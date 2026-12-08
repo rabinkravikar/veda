@@ -4,7 +4,7 @@ import { memoryStore } from '../utils/seedData.js';
 import { persistLocalStore } from '../utils/localStore.js';
 
 const SNAPSHOT_FIELDS = [
-  'slug', 'title', 'subtitle', 'summary', 'body', 'moduleType', 'category', 'categoryLabel',
+  'slug', 'title', 'subtitle', 'summary', 'body', 'moduleType', 'newsLane', 'category', 'categoryLabel',
   'taxonomyTopicId', 'contentPath', 'knowledgeDetails', 'author', 'authorName', 'sourceReferences',
   'contentRights', 'reviewedBy', 'verifiedBy', 'isScholarVerified', 'coverImage', 'coverImageRights',
   'tags', 'readingTimeMinutes', 'status', 'viewsCount', 'accessPolicy', 'seo', 'createdAt', 'updatedAt',

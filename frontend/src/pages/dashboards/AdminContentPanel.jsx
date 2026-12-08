@@ -7,6 +7,8 @@ import { hasAdminPermission } from './adminDashboardNavigation.js';
 
 const LANGUAGES = [['en', 'English'], ['ne', 'Nepali'], ['hi', 'Hindi'], ['sa', 'Sanskrit']];
 const PATH_LEVELS = [['section', 'Section'], ['subsection', 'Subsection'], ['category', 'Taxonomy category'], ['subcategory', 'Subcategory'], ['topic', 'Topic']];
+const NEWS_LANES = [['religious_news', 'Religious News'], ['astrology_news', 'Astrology News']];
+const NEWS_LANE_LABELS = Object.fromEntries(NEWS_LANES);
 const blankLocalized = () => Object.fromEntries(LANGUAGES.map(([code]) => [code, '']));
 const blankPath = () => Object.fromEntries(PATH_LEVELS.map(([key]) => [key, '']));
 const blankRights = () => ({ basis: 'unknown', translator: '', rightsHolder: '', sourceReference: '', publicDomainBasis: '', licenseName: '', licenseUrl: '', permissionReference: '' });
@@ -17,7 +19,7 @@ const blankKnowledgeDetails = () => ({
 const slugify = (value) => value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const emptyDraft = () => ({
   title: blankLocalized(), subtitle: blankLocalized(), summary: blankLocalized(), body: blankLocalized(),
-  slug: '', moduleType: 'blog', categoryLabel: '', taxonomyTopicId: '', contentPath: blankPath(), tags: '',
+  slug: '', moduleType: 'blog', newsLane: '', categoryLabel: '', taxonomyTopicId: '', contentPath: blankPath(), tags: '',
   readingTimeMinutes: '6', coverImage: '', coverImageRights: blankRights(), knowledgeDetailsText: JSON.stringify(blankKnowledgeDetails(), null, 2), sourceReferencesText: '', contentRights: blankRights(), anyOf: ['public'], allowedUserIds: '', price: '', currency: 'USD',
   seoTitle: '', seoDescription: '', seoKeywords: '',
 });
@@ -52,6 +54,7 @@ export default function AdminContentPanel({ adminAccess, isMasterAdmin = false }
   const canDelete = hasAdminPermission(role, effectiveAccess, 'content.articles.delete', 'articles');
   const [articles, setArticles] = useState([]);
   const [taxonomyNodes, setTaxonomyNodes] = useState([]);
+  const [laneFilter, setLaneFilter] = useState('all');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [editingId, setEditingId] = useState('');
@@ -62,17 +65,20 @@ export default function AdminContentPanel({ adminAccess, isMasterAdmin = false }
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState('');
 
-  const load = () => apiClient.get('/admin/articles')
+  const load = () => apiClient.get(`/admin/articles?newsLane=${encodeURIComponent(laneFilter)}`)
     .then((response) => setArticles(response.data || []))
     .catch((requestError) => dispatch(showToast({ type: 'error', message: requestError.message || 'Could not load editorial drafts.' })))
     .finally(() => setLoading(false));
   useEffect(() => {
     load();
+  }, [user?.role, laneFilter]);
+  useEffect(() => {
     if (user?.role === 'super_admin') {
       apiClient.get('/admin/taxonomy').then((response) => setTaxonomyNodes(response.data || [])).catch(() => setTaxonomyNodes([]));
     }
   }, [user?.role]);
   const setField = (key, value) => setDraft((current) => ({ ...current, [key]: value }));
+  const setNewsLane = (value) => setDraft((current) => ({ ...current, newsLane: value, ...(value ? { moduleType: 'blog' } : {}) }));
   const setLocalizedField = (key, language, value) => setDraft((current) => ({ ...current, [key]: { ...current[key], [language]: value } }));
   const setPathField = (key, value) => setDraft((current) => ({ ...current, contentPath: { ...current.contentPath, [key]: value } }));
   const resetEditor = () => { setEditingId(''); setDraft(emptyDraft()); setError(''); };
@@ -87,7 +93,7 @@ export default function AdminContentPanel({ adminAccess, isMasterAdmin = false }
     setDraft({
       ...emptyDraft(),
       title: localized(article.title), subtitle: localized(article.subtitle), summary: localized(article.summary), body: localized(article.body),
-      slug: article.slug || '', moduleType: article.moduleType || 'blog', categoryLabel: article.categoryLabel || '',
+      slug: article.slug || '', moduleType: article.moduleType || 'blog', newsLane: article.newsLane || '', categoryLabel: article.categoryLabel || '',
       taxonomyTopicId: article.taxonomyTopicId || '',
       contentPath: { ...blankPath(), ...(article.contentPath || {}) }, tags: (article.tags || []).join(', '),
       readingTimeMinutes: String(article.readingTimeMinutes || 6), coverImage: article.coverImage || '', coverImageRights: { ...blankRights(), ...(article.coverImageRights || {}) },
@@ -117,7 +123,7 @@ export default function AdminContentPanel({ adminAccess, isMasterAdmin = false }
     return {
       title: draft.title, slug: (draft.slug || slugify(draft.title.en)).trim(),
       ...(draft.subtitle.en.trim() ? { subtitle: draft.subtitle } : {}), summary: draft.summary, body: draft.body,
-      moduleType: draft.moduleType, categoryLabel: draft.categoryLabel.trim() || 'Veda Dharma',
+      moduleType: draft.moduleType, ...(!editingId ? { newsLane: draft.newsLane || null } : {}), categoryLabel: draft.categoryLabel.trim() || 'Veda Dharma',
       taxonomyTopicId: draft.taxonomyTopicId || null, contentPath,
       knowledgeDetails,
       sourceReferences: draft.sourceReferencesText.split('\n').map((value) => value.trim()).filter(Boolean),
@@ -207,7 +213,11 @@ export default function AdminContentPanel({ adminAccess, isMasterAdmin = false }
         <details className="rounded-xl border border-gold-500/30 p-3 md:col-span-2"><summary className="cursor-pointer text-sm font-semibold text-maroon-900">Structured library entry · references, practice classification, media & courses</summary><p className="mt-2 text-xs leading-relaxed text-earth-700">Enter reviewed facts only. This structured data supports historical and philosophical background; source references; deity systems, mantra/yantra/ritual topics; upasana, sampradaya and guru–shishya context; Yoga explanations, instructions, benefits, limits, precautions and Sanskrit terms; image/video/audio references; and course or guided-session lessons. Tantra entries should describe restricted practices as such, not disclose initiation-only instructions. Media is stored as a reference only; playback and uploads are not configured.</p><label className="mt-3 block text-xs font-semibold text-earth-800">Structured knowledgeDetails JSON<textarea aria-label="Structured knowledge details JSON" rows="16" value={draft.knowledgeDetailsText} onChange={(event) => setField('knowledgeDetailsText', event.target.value)} placeholder={'{\n  "historicalBackground": {"en": ""},\n  "philosophicalFoundations": {"en": ""},\n  "scripturalSources": [],\n  "introduction": {"en": ""},\n  "detailedExplanation": {"en": ""},\n  "instructions": {"en": ""},\n  "sanskritTerms": [{"term": "", "transliterationIAST": "", "meaning": {"en": ""}}],\n  "benefits": {"en": ""},\n  "limitations": {"en": ""},\n  "precautions": {"en": ""},\n  "references": [],\n  "media": {"imageUrl": "", "videoUrl": "", "audioUrl": ""},\n  "practiceClassification": "scholarly",\n  "initiationNotice": {"en": ""},\n  "course": {"title": "", "format": "none", "lessons": []}\n}'} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 font-mono text-xs" /></label></details>
         <fieldset className="rounded-xl border border-gold-500/30 p-3 md:col-span-2"><legend className="px-1 text-xs font-bold text-maroon-900">Publication sources and rights</legend><label className="block text-xs font-semibold text-earth-800">Source references (one per line)<textarea rows="3" value={draft.sourceReferencesText} onChange={(event) => setField('sourceReferencesText', event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm" /></label><div className="mt-3 grid gap-3 sm:grid-cols-2"><label className="text-xs font-semibold text-earth-800">Rights basis<select value={draft.contentRights.basis} onChange={(event) => setDraft((current) => ({ ...current, contentRights: { ...current.contentRights, basis: event.target.value } }))} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm"><option value="unknown">Not established — publication blocked</option><option value="original">Original/editorial work</option><option value="public_domain">Public domain — document basis</option><option value="licensed">Licensed / permission granted</option></select></label>{[['translator', 'Author/editor attribution'], ['rightsHolder', 'Rights holder'], ['sourceReference', 'Rights source / edition'], ['publicDomainBasis', 'Public-domain determination'], ['licenseName', 'License name'], ['licenseUrl', 'License URL (HTTPS)'], ['permissionReference', 'Permission record reference']].map(([key, label]) => <label key={key} className="text-xs font-semibold text-earth-800">{label}<input value={draft.contentRights[key]} onChange={(event) => setDraft((current) => ({ ...current, contentRights: { ...current.contentRights, [key]: event.target.value } }))} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm" /></label>)}</div><p className="mt-2 text-[11px] leading-relaxed text-earth-600">Publication is blocked until sources and a rights basis are recorded. These fields document an editor assertion; they do not independently verify copyright, licensing, or public-domain status.</p></fieldset>
         <label className="text-xs font-semibold text-earth-800">Module
-          <select value={draft.moduleType} onChange={(event) => setField('moduleType', event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm">{['blog', 'vedic_knowledge', 'astrology_knowledge', 'tantra_agama', 'yoga_meditation'].map((type) => <option key={type}>{type}</option>)}</select>
+          <select value={draft.moduleType} disabled={Boolean(draft.newsLane)} onChange={(event) => setField('moduleType', event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm">{(draft.newsLane ? ['blog'] : ['blog', 'vedic_knowledge', 'astrology_knowledge', 'tantra_agama', 'yoga_meditation']).map((type) => <option key={type}>{type}</option>)}</select>
+        </label>
+        <label className="text-xs font-semibold text-earth-800">News lane · set when created
+          <select value={draft.newsLane} disabled={Boolean(editingId)} onChange={(event) => setNewsLane(event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm"><option value="">No news lane</option>{NEWS_LANES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
+          <span className="mt-1 block font-normal text-earth-600">News lane is fixed at draft creation so news cannot be reclassified as Jyotisha Knowledge.</span>
         </label>
         <label className="text-xs font-semibold text-earth-800">Display category
           <input value={draft.categoryLabel} onChange={(event) => setField('categoryLabel', event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm" />
@@ -234,11 +244,14 @@ export default function AdminContentPanel({ adminAccess, isMasterAdmin = false }
         <div className="flex gap-2 md:col-span-2"><button type="submit" disabled={saving || (editingId ? !canEdit : !canCreate)} className="flex-1 rounded-xl bg-maroon-800 px-4 py-3 text-sm font-semibold text-white hover:bg-saffron-600 disabled:opacity-50">{saving ? 'Saving…' : editingId ? 'Save edit as private draft' : 'Save private draft'}</button>{editingId && <button type="button" onClick={resetEditor} className="rounded-xl border border-gold-500/40 px-4 py-3 text-sm">Cancel edit</button>}</div>
       </form>}
       <div>
+        <label className="mb-3 block max-w-sm text-xs font-semibold text-earth-800">Review queue
+          <select value={laneFilter} onChange={(event) => setLaneFilter(event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm"><option value="all">All articles and news</option>{NEWS_LANES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
+        </label>
         <h3 className="mb-3 font-sacred text-xl font-bold text-maroon-900">Articles and review status</h3>
         {loading ? <p className="text-sm text-earth-600">Loading editorial records…</p> : articles.length === 0 ? <p className="rounded-xl bg-ivory-100 p-4 text-sm text-earth-700">{canCreate ? 'No article records. Create a draft above.' : 'No article records are currently available.'}</p> : <div className="space-y-3">{articles.map((article) => {
           const hasRealAuthor = Boolean(article.author);
           return <article key={article._id || article.slug} className="rounded-xl border border-gold-500/30 bg-ivory-50 p-4">
-            <div className="flex flex-wrap items-start justify-between gap-3"><div><h4 className="font-semibold text-maroon-900">{article.title?.en || article.slug}</h4><p className="mt-1 text-xs text-earth-600">{article.author?.fullName || article.authorName || 'No linked author'} · {article.status || 'draft'}{article.reviewedBy ? ` · admin-reviewed${article.reviewedBy.fullName ? ` by ${article.reviewedBy.fullName}` : ''}` : ' · not reviewed'}</p><p className="mt-1 text-[11px] text-earth-600">Access: {(article.accessPolicy?.anyOf || ['public']).join(' OR ')}</p></div>
+            <div className="flex flex-wrap items-start justify-between gap-3"><div><h4 className="font-semibold text-maroon-900">{article.title?.en || article.slug}</h4><p className="mt-1 text-xs text-earth-600">{article.author?.fullName || article.authorName || 'No linked author'} · {article.newsLane ? NEWS_LANE_LABELS[article.newsLane] || article.newsLane : article.moduleType || 'article'} · {article.status || 'draft'}{article.reviewedBy ? ` · admin-reviewed${article.reviewedBy.fullName ? ` by ${article.reviewedBy.fullName}` : ''}` : ' · not reviewed'}</p><p className="mt-1 text-[11px] text-earth-600">Access: {(article.accessPolicy?.anyOf || ['public']).join(' OR ')}</p></div>
               <div className="flex flex-wrap gap-2">{canEdit && <button type="button" onClick={() => editArticle(article)} className="rounded-lg border border-gold-500/50 px-3 py-1.5 text-xs font-semibold text-maroon-900">Edit</button>}{user?.role === 'super_admin' && <button type="button" onClick={() => toggleRevisionHistory(article)} className="rounded-lg border border-saffron-600/50 px-3 py-1.5 text-xs font-semibold text-saffron-800">{historyFor === String(article._id) ? 'Hide history' : 'Revision history'}</button>}{canReview && article.status !== 'published' && <button type="button" disabled={!hasRealAuthor} title={!hasRealAuthor ? 'A real author account must be linked before publishing.' : 'Publish after review'} onClick={() => review(article, 'published')} className="rounded-lg bg-emerald-800 px-3 py-1.5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">Review & publish</button>}{canReview && article.status !== 'archived' && <button type="button" onClick={() => review(article, 'archived')} className="rounded-lg border border-red-300 px-3 py-1.5 text-xs font-semibold text-red-800">Archive</button>}{canDelete && article.status !== 'published' && <button type="button" onClick={() => remove(article)} className="rounded-lg border border-red-300 px-3 py-1.5 text-xs font-semibold text-red-800">Delete</button>}</div>
             </div>
             {user?.role === 'super_admin' && historyFor === String(article._id) && <div className="mt-4 rounded-xl border border-saffron-600/30 bg-white p-3"><h5 className="font-semibold text-maroon-900">Read-only revision history</h5><p className="mt-1 text-xs leading-relaxed text-earth-600">Snapshots preserve the article state and authenticated editor role at each recorded change. This panel does not restore or publish versions.</p>{historyLoading ? <p className="mt-3 text-sm text-earth-600">Loading revisions…</p> : historyError ? <p role="alert" className="mt-3 text-sm text-red-800">{historyError}</p> : revisionHistory.length === 0 ? <p className="mt-3 text-sm text-earth-600">No saved revisions are available for this article yet.</p> : <div className="mt-3 space-y-2">{[...revisionHistory].reverse().map((revision) => <details key={`${revision.articleId}-${revision.revisionNumber}`} className="rounded-lg border border-gold-500/25 bg-ivory-50 p-3"><summary className="cursor-pointer text-sm font-semibold text-maroon-900">Revision {revision.revisionNumber} · {revision.action} · {new Date(revision.createdAt).toLocaleString()}</summary><p className="mt-2 text-[11px] text-earth-600">Recorded by role: {revision.actorRole} · account ID: {revision.actorId}</p><pre className="mt-2 max-h-96 overflow-auto rounded-lg bg-white p-3 text-[11px] leading-relaxed text-earth-800">{JSON.stringify(revision.snapshot, null, 2)}</pre></details>)}</div>}</div>}

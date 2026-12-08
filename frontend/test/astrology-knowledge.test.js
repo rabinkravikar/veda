@@ -51,6 +51,7 @@ test('Jyotisha Knowledge uses the editorial Article module and a direct public r
   const router = readFileSync(new URL('../src/routes/AppRouter.jsx', import.meta.url), 'utf8');
   const navbar = readFileSync(new URL('../src/components/common/Navbar.jsx', import.meta.url), 'utf8');
   const catalogue = readFileSync(new URL('../src/pages/KnowledgeModulePage.jsx', import.meta.url), 'utf8');
+  const adminPanel = readFileSync(new URL('../src/pages/dashboards/AdminContentPanel.jsx', import.meta.url), 'utf8');
   assert.match(page, /moduleType="astrology_knowledge"/);
   assert.match(page, /topics=\{\[\]\}/);
   assert.match(page, /astrologyKnowledge\.catalogue\.\$\{key\}/);
@@ -58,4 +59,8 @@ test('Jyotisha Knowledge uses the editorial Article module and a direct public r
   assert.match(catalogue, /const availableTopics = useMemo/);
   assert.match(router, /path="\/jyotisha-knowledge"/);
   assert.match(navbar, /id: 'jyotisha-knowledge', to: '\/jyotisha-knowledge'/);
+  assert.ok(adminPanel.includes("const NEWS_LANES = [['religious_news', 'Religious News'], ['astrology_news', 'Astrology News']];"));
+  assert.ok(adminPanel.includes('/admin/articles?newsLane=${encodeURIComponent(laneFilter)}'));
+  assert.ok(adminPanel.includes('disabled={Boolean(editingId)}'));
+  assert.ok(adminPanel.includes('{ newsLane: draft.newsLane || null }'));
 });

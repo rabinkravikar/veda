@@ -99,6 +99,7 @@ export const createArticleSchema = z.object({
   summary: localizedTextSchema.optional(),
   body: localizedTextSchema,
   moduleType: z.enum(['vedic_knowledge', 'blog', 'tantra_agama', 'yoga_meditation', 'astrology_knowledge']).default('blog'),
+  newsLane: z.enum(['religious_news', 'astrology_news']).nullable().optional().default(null),
   categoryLabel: z.string().max(120).optional().default('Sanatana Dharma'),
   taxonomyTopicId: z.string().trim().min(1).max(120).nullable().optional(),
   contentPath: contentPathSchema.optional().default({}),
@@ -111,6 +112,14 @@ export const createArticleSchema = z.object({
   coverImageRights: rightsSchema.optional().default({}),
   accessPolicy: accessPolicySchema.optional().default({ anyOf: ['public'] }),
   seo: seoSchema.optional(),
+}).superRefine((article, context) => {
+  if (article.newsLane && article.moduleType !== 'blog') {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['moduleType'],
+      message: 'News-lane articles must use the blog base module.',
+    });
+  }
 });
 
 export const updateArticleSchema = z.object({

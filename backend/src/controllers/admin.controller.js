@@ -363,10 +363,15 @@ export const updateUserStatus = asyncHandler(async (req, res) => {
   return res.json(new ApiResponse(200, safeAdminUser(account), `Account ${isActive ? 'reactivated' : 'suspended'}.`));
 });
 
-export const getAdminArticles = asyncHandler(async (_req, res) => {
+const NEWS_LANES = new Set(['religious_news', 'astrology_news']);
+
+export const getAdminArticles = asyncHandler(async (req, res) => {
+  const requestedLane = typeof req.query.newsLane === 'string' ? req.query.newsLane.trim() : '';
+  if (requestedLane && requestedLane !== 'all' && !NEWS_LANES.has(requestedLane)) throw new ApiError(400, 'Unsupported news lane.');
+  const query = requestedLane && requestedLane !== 'all' ? { newsLane: requestedLane } : {};
   const items = isMongoConnected()
-    ? await Article.find({}).populate('author', 'fullName email').populate('reviewedBy', 'fullName email').sort({ updatedAt: -1 }).limit(500)
-    : memoryStore.articles;
+    ? await Article.find(query).populate('author', 'fullName email').populate('reviewedBy', 'fullName email').sort({ updatedAt: -1 }).limit(500)
+    : memoryStore.articles.filter((article) => !query.newsLane || article.newsLane === query.newsLane);
   return res.json(new ApiResponse(200, items));
 });
 
@@ -404,6 +409,12 @@ export const reviewArticle = asyncHandler(async (req, res) => {
 
 const adminArticleFields = ['slug', 'title', 'subtitle', 'summary', 'body', 'moduleType', 'categoryLabel', 'taxonomyTopicId', 'contentPath', 'knowledgeDetails', 'sourceReferences', 'contentRights', 'tags', 'readingTimeMinutes', 'coverImage', 'coverImageRights', 'accessPolicy', 'seo'];
 
+const validateNewsArticleModuleType = (article, updates) => {
+  if (article.newsLane && Object.hasOwn(updates, 'moduleType') && updates.moduleType !== 'blog') {
+    throw new ApiError(409, 'News-lane articles must remain in the blog base module.');
+  }
+};
+
 const validateArticleTaxonomyAssignment = async (updates, article) => {
   if (!Object.hasOwn(updates, 'taxonomyTopicId')) return;
   if (!updates.taxonomyTopicId) {
@@ -427,6 +438,7 @@ export const updateAdminArticle = asyncHandler(async (req, res) => {
     if (!/^[0-9a-fA-F]{24}$/.test(String(req.params.id))) throw new ApiError(400, 'Invalid article id.');
     const article = await Article.findById(req.params.id);
     if (!article) throw new ApiError(404, 'Article not found.');
+    validateNewsArticleModuleType(article, updates);
     await validateArticleTaxonomyAssignment(updates, article);
     if (updates.slug && updates.slug !== article.slug && await Article.exists({ slug: updates.slug })) throw new ApiError(409, 'That article slug is already in use.');
     if (updates.contentPath) updates.contentPath = { ...(article.contentPath?.toObject?.() || article.contentPath || {}), ...updates.contentPath };
@@ -444,6 +456,7 @@ export const updateAdminArticle = asyncHandler(async (req, res) => {
   }
   const article = memoryStore.articles.find((item) => String(item._id) === String(req.params.id));
   if (!article) throw new ApiError(404, 'Article not found.');
+  validateNewsArticleModuleType(article, updates);
   await validateArticleTaxonomyAssignment(updates, article);
   if (updates.slug && updates.slug !== article.slug && memoryStore.articles.some((item) => item.slug === updates.slug)) throw new ApiError(409, 'That article slug is already in use.');
   if (updates.contentPath) updates.contentPath = { ...(article.contentPath || {}), ...updates.contentPath };

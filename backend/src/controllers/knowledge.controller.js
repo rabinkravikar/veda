@@ -27,6 +27,7 @@ export const assertValidMongoArticleDraftId = (id) => {
 };
 const PUBLIC_LOCALES = ['en', 'ne', 'hi', 'sa'];
 const PUBLIC_ACCESS_TAGS = new Set(['public', 'free', 'premium', 'sangha', 'restricted', 'individual_purchase']);
+const NEWS_LANES = new Set(['religious_news', 'astrology_news']);
 const safeLocalizedText = (value) => Object.fromEntries(PUBLIC_LOCALES.map((locale) => [locale, typeof value?.[locale] === 'string' ? value[locale] : '']));
 const safeStringList = (value) => Array.isArray(value) ? value.filter((entry) => typeof entry === 'string') : [];
 const PUBLIC_KNOWLEDGE_TEXT_FIELDS = ['historicalBackground', 'philosophicalFoundations', 'upasana', 'sampradaya', 'guruShishya', 'introduction', 'detailedExplanation', 'instructions', 'benefits', 'limitations', 'precautions'];
@@ -77,6 +78,7 @@ const sanitizePublicArticle = (output) => {
     summary: safeLocalizedText(output.summary),
     body: safeLocalizedText(output.body),
     moduleType: typeof output.moduleType === 'string' ? output.moduleType : '',
+    newsLane: NEWS_LANES.has(output.newsLane) ? output.newsLane : null,
     categoryLabel: typeof output.categoryLabel === 'string' ? output.categoryLabel : '',
     taxonomyTopicId: typeof output.taxonomyTopicId === 'string' ? output.taxonomyTopicId : '',
     taxonomyPath: safeTaxonomyPath(output.taxonomyPath),
@@ -121,6 +123,7 @@ const sanitizeArticleForDelivery = (article, taxonomyNodes = []) => {
     summary: safeLocalizedText(null),
     body: safeLocalizedText(null),
     moduleType: typeof output.moduleType === 'string' ? output.moduleType : '',
+    newsLane: NEWS_LANES.has(output.newsLane) ? output.newsLane : null,
     categoryLabel: typeof output.categoryLabel === 'string' ? output.categoryLabel : '',
     taxonomyTopicId: typeof output.taxonomyTopicId === 'string' ? output.taxonomyTopicId : '',
     taxonomyPath: safeTaxonomyPath(output.taxonomyPath),
@@ -142,12 +145,15 @@ const sanitizeArticleForDelivery = (article, taxonomyNodes = []) => {
 };
 
 export const getArticles = asyncHandler(async (req, res) => {
-  const { moduleType, tag, q, section, subsection, category, subcategory, topic, taxonomyTopicId } = req.query;
+  const { moduleType, newsLane, tag, q, section, subsection, category, subcategory, topic, taxonomyTopicId } = req.query;
+  const requestedNewsLane = typeof newsLane === 'string' ? newsLane.trim() : '';
+  if (requestedNewsLane && !NEWS_LANES.has(requestedNewsLane)) throw new ApiError(400, 'Unsupported news lane.');
   let items = isMongoConnected()
     ? await Article.find({ status: 'published', author: { $exists: true, $ne: null }, reviewedBy: { $exists: true, $ne: null } }).populate('author', 'fullName').populate('reviewedBy', 'fullName').sort({ createdAt: -1 }).limit(2000)
     : memoryStore.articles.filter((article) => article.status === 'published' && Boolean(article.author) && Boolean(article.reviewedBy));
   const taxonomyNodes = await listContentTaxonomyNodes();
   items = items.map((article) => applyTaxonomyPath(article, taxonomyNodes));
+  items = items.filter((article) => requestedNewsLane ? article.newsLane === requestedNewsLane : !article.newsLane);
   if (moduleType) items = items.filter((article) => article.moduleType === moduleType);
   if (taxonomyTopicId) items = items.filter((article) => String(article.taxonomyTopicId || '') === String(taxonomyTopicId));
   if (tag) items = items.filter((article) => article.knowledgeDetails?.practiceClassification !== 'initiation_restricted' && article.tags?.includes(tag));
@@ -201,6 +207,7 @@ export const createArticle = asyncHandler(async (req, res) => {
   if (req.body.taxonomyTopicId && !taxonomy) throw new ApiError(400, 'Choose an active topic with a complete section-to-topic hierarchy.');
   const payload = {
     ...req.body,
+    newsLane: req.body.newsLane || null,
     taxonomyTopicId: req.body.taxonomyTopicId || '',
     ...(taxonomy ? { contentPath: { ...(req.body.contentPath || {}), ...taxonomy.contentPath } } : {}),
     slug: normalizedSlug,
@@ -242,6 +249,9 @@ export const updateMyArticleDraft = asyncHandler(async (req, res) => {
     : memoryStore.articles.find((item) => String(item._id) === String(req.params.id) && String(item.author) === String(req.user.id));
   if (!article) throw new ApiError(404, 'Your article draft was not found.');
   if (article.status !== 'draft') throw new ApiError(409, 'Only unpublished drafts can be edited by their author; ask an administrator to return this article to draft.');
+  if (article.newsLane && Object.hasOwn(updates, 'moduleType') && updates.moduleType !== 'blog') {
+    throw new ApiError(409, 'News-lane articles must remain in the blog base module.');
+  }
   if (Object.hasOwn(updates, 'taxonomyTopicId')) {
     if (!updates.taxonomyTopicId) updates.taxonomyTopicId = '';
     else {

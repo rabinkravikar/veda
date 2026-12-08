@@ -77,6 +77,7 @@ const articleSchema = new mongoose.Schema(
       default: 'blog',
       index: true,
     },
+    newsLane: { type: String, enum: ['religious_news', 'astrology_news'], default: null, index: true },
     category: { type: mongoose.Schema.Types.ObjectId, ref: 'Category' },
     categoryLabel: { type: String, default: 'Sanatana Dharma' },
     taxonomyTopicId: { type: String, trim: true, default: '' },
@@ -117,6 +118,7 @@ const articleSchema = new mongoose.Schema(
 );
 
 articleSchema.index({ moduleType: 1, status: 1, createdAt: -1 });
+articleSchema.index({ newsLane: 1, status: 1, createdAt: -1 });
 
 export const Article =
   mongoose.models.Article || mongoose.model('Article', articleSchema);

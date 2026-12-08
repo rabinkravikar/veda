@@ -47,13 +47,14 @@ export const searchAllContent = asyncHandler(async (req, res) => {
   const allowedTypes = new Set([
     'all', 'scripture', 'scriptures', 'verse', 'shloka', 'mantra', 'mantras', 'puja', 'pujas',
     'article', 'articles', 'practitioner', 'practitioners', 'vedic_knowledge', 'astrology_knowledge', 'tantra_agama',
-    'yoga_meditation', 'blog',
+    'yoga_meditation', 'blog', 'religious_news', 'astrology_news',
   ]);
   if (q.length < 2 || q.length > 120) throw new ApiError(400, 'Search query must contain 2 to 120 characters.');
   if (!allowedTypes.has(requestedType)) throw new ApiError(400, 'Unsupported search type.');
   const terms = normalize(q).split(/\s+/).filter(Boolean);
   const include = (singular, plural) => requestedType === 'all' || requestedType === singular || requestedType === plural;
   const articleCategory = ['vedic_knowledge', 'astrology_knowledge', 'tantra_agama', 'yoga_meditation', 'blog'].includes(requestedType) ? requestedType : null;
+  const articleLane = ['religious_news', 'astrology_news'].includes(requestedType) ? requestedType : null;
   const results = [];
 
   if (include('scripture', 'scriptures')) {
@@ -109,12 +110,14 @@ export const searchAllContent = asyncHandler(async (req, res) => {
     }
   }
 
-  if (include('article', 'articles') || articleCategory) {
+  if (include('article', 'articles') || articleCategory || articleLane) {
     let items = await fromAuthoritativeSource(
       () => Article.find({ status: 'published', author: { $exists: true, $ne: null }, reviewedBy: { $exists: true, $ne: null } }).limit(2000),
       memoryStore.articles.filter((item) => item.status === 'published' && Boolean(item.author) && Boolean(item.reviewedBy)),
     );
-    if (articleCategory) items = items.filter((item) => item.moduleType === articleCategory);
+    if (articleLane) items = items.filter((item) => item.newsLane === articleLane);
+    else if (articleCategory === 'blog') items = items.filter((item) => item.moduleType === 'blog' && !item.newsLane);
+    else if (articleCategory) items = items.filter((item) => item.moduleType === articleCategory);
     items = await filterAccessibleContent(items, req.user, { contentType: 'article' });
     for (const item of items) {
       const initiationRestricted = item.knowledgeDetails?.practiceClassification === 'initiation_restricted';
@@ -131,11 +134,13 @@ export const searchAllContent = asyncHandler(async (req, res) => {
         : item;
       if (!searchable(publicArticleSearchFields, initiationRestricted
         ? ['title', 'categoryLabel', 'contentPath', 'historicalBackground', 'philosophicalFoundations', 'scripturalSources', 'references']
-        : ['title', 'subtitle', 'summary', 'body', 'moduleType', 'categoryLabel', 'contentPath', 'knowledgeDetails', 'tags', 'authorName', 'seo'], terms)) continue;
+        : ['title', 'subtitle', 'summary', 'body', 'moduleType', 'newsLane', 'categoryLabel', 'contentPath', 'knowledgeDetails', 'tags', 'authorName', 'seo'], terms)) continue;
       const articleExcerpt = initiationRestricted
         ? excerpt(item.knowledgeDetails?.historicalBackground || item.knowledgeDetails?.philosophicalFoundations || item.knowledgeDetails?.scripturalSources)
         : excerpt(item.summary || item.body);
-      results.push({ id: String(item._id || item.slug), type: 'article', slug: item.slug, title: item.title, subtitle: item.categoryLabel || item.moduleType || '', excerpt: articleExcerpt, category: item.moduleType });
+      const category = item.newsLane || item.moduleType;
+      const categoryLabel = item.newsLane === 'religious_news' ? 'Religious News' : item.newsLane === 'astrology_news' ? 'Astrology News' : item.moduleType;
+      results.push({ id: String(item._id || item.slug), type: 'article', slug: item.slug, title: item.title, subtitle: item.newsLane ? categoryLabel : item.categoryLabel || category || '', excerpt: articleExcerpt, category });
     }
   }
 
