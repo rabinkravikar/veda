@@ -3,7 +3,7 @@ import { after, before, test } from 'node:test';
 import app from '../src/app.js';
 import { BS_DATE_CONVERTER, computePanchangaForDate, computePanchangaRange, isValidGregorianDate, resolveKundaliBirthDate } from '../src/services/calendar.service.js';
 import { calculateParashariVargaPosition, calculateVedicKundali, SHODASHAVARGA_DIVISIONS } from '../src/services/jyotisha.service.js';
-import { localDateTimeToUtc, normalizeLocation } from '../src/services/astronomy.service.js';
+import { getSiderealDailyMotion, getSiderealLongitudes, localDateTimeToUtc, normalizeLocation } from '../src/services/astronomy.service.js';
 import { memoryStore } from '../src/utils/seedData.js';
 import { signAccessToken } from './helpers/auth.js';
 
@@ -114,6 +114,26 @@ test('birth time conversion rejects daylight-saving gaps and duplicated local cl
   assert.equal(resolved.instant.toISOString(), '2024-06-01T16:00:00.000Z');
 });
 
+test('sidereal daily motion classifies direct and retrograde positions from a centered 24-hour sample', () => {
+  const retrogradeSeason = getSiderealDailyMotion(new Date('2024-04-10T12:00:00.000Z'));
+  assert.ok(retrogradeSeason.Mercury < 0);
+  assert.ok(retrogradeSeason.Jupiter > 0);
+  assert.ok(retrogradeSeason.Rahu < 0);
+  assert.ok(retrogradeSeason.Ketu < 0);
+  assert.ok(Object.values(retrogradeSeason).every(Number.isFinite));
+
+  const directSeason = getSiderealDailyMotion(new Date('2024-07-01T12:00:00.000Z'));
+  assert.ok(directSeason.Mercury > 0);
+  assert.throws(() => getSiderealDailyMotion(new Date('invalid')), /valid instant/);
+  assert.throws(() => getSiderealDailyMotion(new Date('2024-04-10T12:00:00.000Z'), 0), /half-window/);
+
+  const wrapInstant = new Date('2024-04-13T06:00:00.000Z');
+  const before = getSiderealLongitudes(new Date(wrapInstant.getTime() - 12 * 60 * 60 * 1000)).positions.Sun;
+  const after = getSiderealLongitudes(new Date(wrapInstant.getTime() + 12 * 60 * 60 * 1000)).positions.Sun;
+  assert.ok(before > 359 && after < 1, 'the sample crosses the 360°/0° boundary');
+  assert.ok(getSiderealDailyMotion(wrapInstant).Sun > 0, 'the shortest wrapped delta retains direct motion');
+});
+
 test('Parashari varga mappings cover all 16 charts and preserve unequal/special segment conventions', () => {
   const position = (sign, degree, division) => calculateParashariVargaPosition(sign, degree, division);
   assert.deepEqual(SHODASHAVARGA_DIVISIONS, [1, 2, 3, 4, 7, 9, 10, 12, 16, 20, 24, 27, 30, 40, 45, 60]);
@@ -148,6 +168,15 @@ test('Parashari varga mappings cover all 16 charts and preserve unequal/special 
 test('local Jyotisha calculation returns documented chart foundations and nested Dasha periods', () => {
   const result = calculateVedicKundali(chartInput, new Date('2026-12-08T00:00:00.000Z'));
   const data = result.featureData;
+  const forgedConversionSummary = calculateVedicKundali({
+    ...chartInput,
+    birthDateConversion: { gregorianDate: chartInput.dateOfBirth, originalDate: '2099-99-99', originalCalendar: 'bs', bikramSambatDate: '2099-99-99', converter: 'untrusted' },
+  }, new Date('2026-12-08T00:00:00.000Z')).featureData.birthSummary;
+  assert.equal(forgedConversionSummary.birthDateOriginal, chartInput.dateOfBirth);
+  assert.equal(forgedConversionSummary.birthDateCalendar, 'ad');
+  assert.notEqual(forgedConversionSummary.birthDateBikramSambat, '2099-99-99');
+  assert.throws(() => calculateVedicKundali({ ...chartInput, birthDateOriginal: '2083-08-22', birthDateCalendar: 'bs' }, new Date('2026-12-08T00:00:00.000Z')), /does not match/);
+  assert.throws(() => calculateVedicKundali(chartInput, new Date('invalid')), /valid Date/);
   const alternateLayoutData = calculateVedicKundali({ ...chartInput, chartLayout: 'south_indian' }, new Date('2026-12-08T00:00:00.000Z')).featureData;
   assert.deepEqual(alternateLayoutData, data, 'North/South display layout must not change planetary or divisional calculations');
   assert.equal(result.success, true);
@@ -162,6 +191,8 @@ test('local Jyotisha calculation returns documented chart foundations and nested
   assert.ok(data.d1Chart.placements.every((placement) => Math.abs(placement.degree - placement.degreeInVarga) < 0.001));
   assert.match(result.engine.vargaConvention, /D27.*D30.*D60/);
   assert.ok(data.planetaryPositions.every((planet) => Number.isFinite(planet.longitude) && Number.isInteger(planet.pada)));
+  assert.ok(data.planetaryPositions.every((planet) => ['direct', 'retrograde'].includes(planet.motionDirection) && Number.isFinite(planet.dailyMotionDegPerDay)));
+  assert.match(result.engine.motionConvention, /centered 24-hour difference/);
   assert.ok(data.d1Chart.houses.some((house) => house.isLagna));
   assert.ok(data.vimshottariDasha.current.mahadasha);
   assert.ok(data.vimshottariDasha.current.antardasha);
@@ -233,6 +264,8 @@ test('Jyotisha API keeps basic fields public and never lets admin assignments ma
     const basic = (await basicResponse.json()).data;
     assert.ok(basic.featureData.birthSummary);
     assert.ok(basic.featureData.planetaryPositions);
+    assert.ok(basic.featureData.planetaryPositions.every((planet) => Number.isFinite(planet.dailyMotionDegPerDay)
+      && ['direct', 'retrograde'].includes(planet.motionDirection)));
     assert.ok(basic.featureData.d1Chart);
     assert.equal(basic.featureData.d9Chart, undefined);
     assert.equal(basic.featureData.extendedDivisionalCharts, undefined);

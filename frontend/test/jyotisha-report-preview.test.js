@@ -43,7 +43,8 @@ const sample = {
   d1Chart: chartFor('D1'),
   planetaryPositions: [{
     name: 'Sun', longitude: 280.5, sign: 'Capricorn', degreeInSign: 10.5,
-    nakshatra: 'Shravana', pada: 1, house: 10, dignity: 'invented-field', extra: 'must be stripped',
+    nakshatra: 'Shravana', pada: 1, house: 10, motionDirection: 'retrograde', dailyMotionDegPerDay: -0.716852,
+    dignity: 'invented-field', motionExtra: 'must be stripped', extra: 'must be stripped',
   }],
 };
 const bavTotals = { Sun: 48, Moon: 49, Mars: 39, Mercury: 54, Jupiter: 56, Venus: 52, Saturn: 39 };
@@ -78,13 +79,22 @@ test('Section 1 uses returned birth and chart values and strips unrelated calcul
   assert.equal(report.unavailableSections.some((section) => section.number === 2), false);
   assert.deepEqual(report.planetaryPositions[0], {
     name: 'Sun', longitude: 280.5, sign: 'Capricorn', degreeInSign: 10.5,
-    nakshatra: 'Shravana', pada: 1, house: 10,
+    nakshatra: 'Shravana', pada: 1, house: 10, motionDirection: 'retrograde', dailyMotionDegPerDay: -0.716852,
   });
   assert.equal('untrustedExtra' in report.birth, false);
   assert.equal('extra' in report.planetaryPositions[0], false);
   assert.equal('dignity' in report.planetaryPositions[0], false);
+  assert.equal('motionExtra' in report.planetaryPositions[0], false);
   assert.equal('predictions' in report, false);
   assert.equal('remedies' in report, false);
+});
+
+test('unrecognized motion claims and non-finite daily speeds are omitted', () => {
+  const report = buildJyotishaReportPreview({ planetaryPositions: [{
+    name: 'Mercury', motionDirection: 'stationary', dailyMotionDegPerDay: Number.NaN,
+  }] }, {});
+  assert.equal(report.planetaryPositions[0].motionDirection, undefined);
+  assert.equal(report.planetaryPositions[0].dailyMotionDegPerDay, undefined);
 });
 
 test('Sections without a returned divisional chart remain explicit not-configured states in both languages', () => {
@@ -196,6 +206,10 @@ test('language choices and common labels are present for English, Nepali, and bi
     assert.ok(copy.disclaimer);
     assert.ok(copy.section2);
     assert.ok(copy.vargaLimitation);
+    assert.ok(copy.motionDirection);
+    assert.ok(copy.dailyMotion);
+    assert.ok(copy.direct);
+    assert.ok(copy.retrograde);
   }
   assert.equal(JYOTISHA_REPORT_UNAVAILABLE_SECTIONS.length, 10);
 });

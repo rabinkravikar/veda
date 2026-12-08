@@ -3,6 +3,7 @@ import { resolveKundaliBirthDate } from './calendar.service.js';
 import {
   ASTRONOMY_ENGINE_VERSION,
   getLahiriAyanamshaDegrees,
+  getSiderealDailyMotion,
   getLocalSiderealDegrees,
   getSiderealLongitudes,
   julianDate,
@@ -274,9 +275,12 @@ const planetMetadata = (name, longitude) => {
 export const calculateVedicKundali = (input, now = new Date()) => {
   const birthDate = String(input.dateOfBirth || input.birthDate || '');
   const birthTime = String(input.exactBirthTime || input.birthTime || '');
-  const birthDateConversion = input.birthDateConversion?.gregorianDate === birthDate
-    ? input.birthDateConversion
-    : resolveKundaliBirthDate(birthDate, 'ad');
+  const selectedDate = String(input.birthDateOriginal || birthDate);
+  const selectedCalendar = input.birthDateCalendar || 'ad';
+  const birthDateConversion = resolveKundaliBirthDate(selectedDate, selectedCalendar);
+  if (birthDateConversion.gregorianDate !== birthDate) {
+    throw new RangeError('The normalized Gregorian date does not match the selected birth date and calendar.');
+  }
   const location = normalizeLocation({
     city: input.birthCity || input.city,
     country: input.birthCountry || input.country,
@@ -285,16 +289,28 @@ export const calculateVedicKundali = (input, now = new Date()) => {
     elevationMeters: input.elevationMeters ?? 0,
     timeZone: input.timeZone || input.timezone,
   });
+  if (!(now instanceof Date) || !Number.isFinite(now.getTime())) {
+    throw new RangeError('The calculation timestamp must be a valid Date.');
+  }
   const { instant: birthInstant, offsetMinutes } = localDateTimeToUtc(birthDate, birthTime, location.timeZone);
   if (birthInstant.getTime() > now.getTime()) throw new RangeError('Birth date and time cannot be in the future.');
   const year = DateTime.fromJSDate(birthInstant, { zone: 'UTC' }).year;
   if (year < 1800 || year > 2100) throw new RangeError('The local chart engine is configured for birth years 1800–2100.');
 
   const { positions: sidereal, tropical, ayanamsha } = getSiderealLongitudes(birthInstant);
+  const natalDailyMotion = getSiderealDailyMotion(birthInstant);
   const localSidereal = getLocalSiderealDegrees(birthInstant, location.longitude);
   const lagnaTropical = calculateAscendantTropical(localSidereal, location.latitude, meanObliquityDegrees(birthInstant));
   const lagnaLongitude = mod(lagnaTropical - getLahiriAyanamshaDegrees(birthInstant), 360);
-  const planets = Object.entries(sidereal).map(([name, longitude]) => ({ ...planetMetadata(name, longitude), tropicalLongitude: roundTo(tropical[name], 5) }));
+  const planets = Object.entries(sidereal).map(([name, longitude]) => {
+    const dailyMotionDegPerDay = natalDailyMotion[name];
+    return {
+      ...planetMetadata(name, longitude),
+      dailyMotionDegPerDay,
+      motionDirection: dailyMotionDegPerDay < 0 ? 'retrograde' : 'direct',
+      tropicalLongitude: roundTo(tropical[name], 5),
+    };
+  });
   const moon = planets.find((planet) => planet.name === 'Moon');
   const lagnaSignIndex = Math.floor(lagnaLongitude / 30);
   const lagnaNakshatra = nakshatraAt(lagnaLongitude);
@@ -312,12 +328,13 @@ export const calculateVedicKundali = (input, now = new Date()) => {
     Lagna: lagnaSignIndex,
   });
   const d1 = chartForDivision(1, lagnaLongitude, planets);
+  const currentTransitDailyMotion = getSiderealDailyMotion(now);
   const featureData = {
     birthSummary: {
       name: String(input.name || '').trim().slice(0, 80) || null,
       birthDate,
-      birthDateOriginal: String(input.birthDateOriginal || birthDateConversion.originalDate),
-      birthDateCalendar: input.birthDateCalendar || birthDateConversion.originalCalendar,
+      birthDateOriginal: birthDateConversion.originalDate,
+      birthDateCalendar: birthDateConversion.originalCalendar,
       birthDateGregorian: birthDateConversion.gregorianDate,
       birthDateBikramSambat: birthDateConversion.bikramSambatDate,
       birthDateConversionStatus: birthDateConversion.conversionStatus,
@@ -348,7 +365,14 @@ export const calculateVedicKundali = (input, now = new Date()) => {
     vimshottariDasha: findDashaAt(moon.longitude, birthInstant, now),
     currentTransits: {
       calculatedAt: now.toISOString(),
-      positions: Object.entries(getSiderealLongitudes(now).positions).map(([name, longitude]) => planetMetadata(name, longitude)),
+      positions: Object.entries(getSiderealLongitudes(now).positions).map(([name, longitude]) => {
+        const dailyMotionDegPerDay = currentTransitDailyMotion[name];
+        return {
+          ...planetMetadata(name, longitude),
+          dailyMotionDegPerDay,
+          motionDirection: dailyMotionDegPerDay < 0 ? 'retrograde' : 'direct',
+        };
+      }),
       note: 'Current sidereal sky positions only. No event-specific prediction or outcome is inferred.',
     },
     introductoryInterpretation: makeInterpretation(lagna.sign, moon.sign, moon.nakshatra),
@@ -360,6 +384,7 @@ export const calculateVedicKundali = (input, now = new Date()) => {
       astronomy: `Astronomy Engine ${ASTRONOMY_ENGINE_VERSION} (MIT)`,
       calculationMethod: 'Drik-style local astronomical approximation; Surya Siddhanta is not configured.',
       siderealConvention: 'Lahiri / Chitrapaksha linear approximation anchored at J2000 (not Swiss Ephemeris).',
+      motionConvention: 'Direct/retrograde direction and degrees per day use a centered 24-hour difference of locally calculated sidereal longitudes. Mean-node motion is used for Rahu/Ketu; estimates can blur near stations and are not ephemeris-certified.',
       vargaConvention: 'Parashari-style Shodashavarga sign mappings; D27 uses element starts (Fire Aries, Earth Cancer, Air Libra, Water Capricorn), D30 uses unequal odd/even segments, and D60 maps within-sign half-degree segments from Aries without using the natal sign. Equal-varga positions are scaled into 0–30 degrees. D60 deity/quality labels and all divisional interpretations are not generated. These mappings inherit the local approximate astronomy and are not independently ephemeris-certified.',
       houses: 'Whole-sign Bhava from calculated sidereal Lagna.',
       nodes: 'Mean lunar node for Rahu; Ketu exactly opposite.',

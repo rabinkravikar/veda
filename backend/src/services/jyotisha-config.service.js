@@ -19,7 +19,7 @@ export const JYOTISHA_FEATURES = Object.freeze({
 
 export const JYOTISHA_FEATURE_LABELS = Object.freeze({
   basicKundali: 'Basic Kundali summary',
-  basicPlanetaryPositions: 'Basic planetary positions, Rashi and Nakshatra',
+  basicPlanetaryPositions: 'Basic planetary positions, Rashi, Nakshatra, and local daily-motion estimate',
   introductoryInterpretation: 'Introductory interpretation',
   d1Chart: 'D1 Rashi chart',
   d9Chart: 'D9 Navamsha chart',

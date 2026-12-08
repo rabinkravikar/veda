@@ -172,5 +172,23 @@ export const getSiderealLongitudes = (instant) => {
   };
 };
 
+export const getSiderealDailyMotion = (instant, halfWindowHours = 12) => {
+  if (!(instant instanceof Date) || !Number.isFinite(instant.getTime())) {
+    throw new RangeError('Sidereal motion requires a valid instant.');
+  }
+  if (!Number.isFinite(halfWindowHours) || halfWindowHours <= 0 || halfWindowHours > 24) {
+    throw new RangeError('The motion sampling half-window must be greater than 0 and no more than 24 hours.');
+  }
+
+  const halfWindowMs = halfWindowHours * 60 * 60 * 1000;
+  const before = getSiderealLongitudes(new Date(instant.getTime() - halfWindowMs)).positions;
+  const after = getSiderealLongitudes(new Date(instant.getTime() + halfWindowMs)).positions;
+  const elapsedDays = halfWindowHours / 12;
+  return Object.fromEntries(Object.entries(before).map(([name, longitude]) => {
+    const shortestAngularDelta = mod(after[name] - longitude + 180, 360) - 180;
+    return [name, roundTo(shortestAngularDelta / elapsedDays, 6)];
+  }));
+};
+
 export const getLocalSiderealDegrees = (instant, longitude) =>
   mod(SiderealTime(instant) * 15 + longitude, 360);

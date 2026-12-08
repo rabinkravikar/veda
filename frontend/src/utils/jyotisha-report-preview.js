@@ -35,6 +35,11 @@ const copy = Object.freeze({
   rashi: { en: 'Rashi', ne: 'राशि' },
   degree: { en: 'Degree in sign', ne: 'राशिमा अंश' },
   house: { en: 'Whole-sign house', ne: 'पूर्ण राशि भाव' },
+  motionDirection: { en: 'Motion direction', ne: 'गतिको दिशा' },
+  dailyMotion: { en: '24-hour mean (°/day)', ne: '२४ घण्टाको औसत (°/दिन)' },
+  dailyMotionUnit: { en: '°/day', ne: '°/दिन' },
+  direct: { en: 'Direct', ne: 'मार्गी' },
+  retrograde: { en: 'Retrograde', ne: 'वक्री' },
   ashtakavarga: { en: 'Ashtakavarga · numeric BAV/SAV only', ne: 'अष्टकवर्ग · संख्यात्मक BAV/SAV मात्र' },
   bhinna: { en: 'Bhinna Ashtakavarga (BAV)', ne: 'भिन्नाष्टकवर्ग (BAV)' },
   sarva: { en: 'Sarvashtakavarga (SAV)', ne: 'सर्वाष्टकवर्ग (SAV)' },
@@ -65,8 +70,8 @@ export const JYOTISHA_REPORT_UNAVAILABLE_SECTIONS = Object.freeze([
 ]);
 
 export const JYOTISHA_REPORT_UNAVAILABLE_FIELDS = Object.freeze({
-  en: 'Planetary dignity, combustion/retrogression, vargottama, functional benefic/malefic status, validated strength, yogas, doshas, and independently certified interpretation are not available.',
-  ne: 'ग्रहको दिग्निटी, अस्त/वक्री/वर्गोत्तम अवस्था, कार्यात्मक शुभ/अशुभ स्थिति, प्रमाणित ग्रहबल, योग, दोष र स्वतन्त्र रूपमा प्रमाणित व्याख्या उपलब्ध छैन।',
+  en: 'Planetary dignity, combustion, vargottama, functional benefic/malefic status, validated strength, yogas, doshas, and independently certified interpretation are not available. Motion direction and daily speed are only local 24-hour mean estimates, not ephemeris-certified statuses.',
+  ne: 'ग्रहको दिग्निटी, अस्त/वर्गोत्तम अवस्था, कार्यात्मक शुभ/अशुभ स्थिति, प्रमाणित ग्रहबल, योग, दोष र स्वतन्त्र रूपमा प्रमाणित व्याख्या उपलब्ध छैन। गतिको दिशा र दैनिक गति स्थानीय २४ घण्टाको औसत अनुमान मात्र हुन्, प्रमाणित खगोलीय स्थिति होइनन्।',
 });
 
 const BAV_PLANETS = Object.freeze(['Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn']);
@@ -175,6 +180,8 @@ export const buildJyotishaReportPreview = (featureData, engine, generatedAt = ne
       nakshatra: planet.nakshatra ?? null,
       pada: Number.isInteger(planet.pada) ? planet.pada : null,
       house: Number.isInteger(planet.house) ? planet.house : null,
+      ...(['direct', 'retrograde'].includes(planet.motionDirection) ? { motionDirection: planet.motionDirection } : {}),
+      ...(Number.isFinite(planet.dailyMotionDegPerDay) ? { dailyMotionDegPerDay: planet.dailyMotionDegPerDay } : {}),
     }))
     : [];
   return {
