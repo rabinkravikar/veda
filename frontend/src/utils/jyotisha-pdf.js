@@ -1,4 +1,4 @@
-import { getReturnedVargaCharts } from './jyotisha-explorer-data.js';
+import { getAgeIndexedDashaTimeline, getReturnedVargaCharts } from './jyotisha-explorer-data.js';
 
 const LABELS = Object.freeze({
   birthName: 'Name', birthDateAd: 'Birth date · Gregorian / AD', birthDateBs: 'Birth date · Bikram Sambat / BS',
@@ -15,7 +15,7 @@ const present = (value) => value !== null && value !== undefined && String(value
 const fmt = (value) => typeof value === 'number' && Number.isFinite(value) ? String(value) : present(value) ? String(value) : '';
 const enabled = (options, key) => options?.[key] !== false;
 const row = (label, value) => present(value) ? `<tr><th>${esc(label)}</th><td>${esc(value)}</td></tr>` : '';
-const section = (title, body) => body ? `<section><h2>${esc(title)}</h2>${body}</section>` : '';
+const section = (title, body, className = '') => body ? `<section${className ? ` class="${esc(className)}"` : ''}><h2>${esc(title)}</h2>${body}</section>` : '';
 const table = (headers, rows) => rows.length ? `<div class="table-wrap"><table><thead><tr>${headers.map((header) => `<th>${esc(header)}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>` : '';
 
 export const buildJyotishaPdfHtml = ({ featureData = {}, engine = {}, pdfContent = {}, generatedAt, reportId, savedSnapshot = false } = {}) => {
@@ -75,14 +75,41 @@ export const buildJyotishaPdfHtml = ({ featureData = {}, engine = {}, pdfContent
 
   const dasha = featureData.vimshottariDasha;
   const dashaRows = [];
+  let ageTimelineSection = '';
   if (dasha && enabled(pdfContent, 'vimshottariDasha')) {
     if (dasha.birthMahadashaLord) dashaRows.push(row('Birth Mahadasha lord', dasha.birthMahadashaLord));
     if (present(dasha.birthMahadashaBalanceYears)) dashaRows.push(row('Birth balance (years)', dasha.birthMahadashaBalanceYears));
     for (const [label, stack] of [['Period at birth', dasha.atBirth], ['Period at calculation time', dasha.current]]) {
       for (const [level, period] of Object.entries(stack || {})) dashaRows.push(row(`${label} · ${level}`, period?.lord ? `${period.lord} · ${period.start || ''} – ${period.end || ''}` : ''));
     }
+    const timeline = getAgeIndexedDashaTimeline(featureData);
+    if (timeline) {
+      const timezone = featureData.birthSummary?.timeZone || 'UTC';
+      let displayTimezone = timezone;
+      let dateFormatter;
+      try {
+        dateFormatter = new Intl.DateTimeFormat('en-GB', { timeZone: timezone, year: 'numeric', month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
+      } catch {
+        displayTimezone = 'UTC';
+        dateFormatter = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', year: 'numeric', month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
+      }
+      const timelineRows = [];
+      const addTimelineRow = (level, period, parents = '') => {
+        const ageRange = `${period.ageStartYears.toFixed(2)}–${period.ageEndYears.toFixed(2)} years${period.startsBeforeBirth ? ' · running at birth' : ''}${period.endsAfterHorizon ? ' · continues beyond age 120' : ''}`;
+        const dates = `${dateFormatter.format(new Date(period.start))} – ${dateFormatter.format(new Date(period.end))}`;
+        timelineRows.push(`<tr><td>${esc(level)}</td><th>${esc(period.lord)}</th><td>${esc(parents)}</td><td>${esc(ageRange)}</td><td>${esc(dates)}</td></tr>`);
+      };
+      for (const maha of timeline.periods) {
+        addTimelineRow('Mahadasha', maha);
+        for (const antar of maha.antardashas) {
+          addTimelineRow('Antardasha', antar, maha.lord);
+          for (const pratyantar of antar.pratyantardashas) addTimelineRow('Pratyantardasha', pratyantar, `${maha.lord} / ${antar.lord}`);
+        }
+      }
+      ageTimelineSection = section('Age-indexed Vimshottari timeline · birth to age 120', `<p class="caption">Age is elapsed time from the exact birth instant in 365.2425-day calculation years. Timing values only; no life-event outcome is inferred. ${esc(dasha.calculationConvention || '')}</p>${table(['Level', 'Lord', 'Mahadasha / Antardasha', 'Age range', `Local period (${displayTimezone})`], timelineRows)}`, 'dasha-timeline');
+    }
   }
-  const dashaSection = section('Returned Vimshottari periods', dashaRows.length ? `<table class="key-values"><tbody>${dashaRows.join('')}</tbody></table>` : '');
+  const dashaSection = section('Returned Vimshottari periods', `${dashaRows.length ? `<table class="key-values"><tbody>${dashaRows.join('')}</tbody></table>` : ''}${ageTimelineSection}`);
 
   const ashtakavarga = featureData.ashtakavarga;
   const bavRows = ashtakavarga?.bhinnaAshtakavarga && Array.isArray(ashtakavarga.signOrder)
@@ -105,7 +132,7 @@ export const buildJyotishaPdfHtml = ({ featureData = {}, engine = {}, pdfContent
   const contents = [birthSection, ...chartSections, planetarySection, dashaSection, ashtakavargaSection, transitSection, chartFactsSection].filter(Boolean).join('');
   const disclosure = engine.validation || 'The local astronomical values are approximate and have not been independently ephemeris-certified.';
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Jyotisha chart · printable PDF</title><style>
-    *{box-sizing:border-box}body{font:14px/1.5 Arial,sans-serif;color:#2c2520;margin:0;padding:32px;background:#fff}header{border-bottom:2px solid #7a312c;margin-bottom:24px;padding-bottom:16px}h1{font-size:24px;color:#5b2421;margin:0}h2{font-size:17px;color:#5b2421;margin:0 0 10px}section{margin:0 0 22px;break-inside:avoid}p{margin:7px 0}.caption{font-size:11px;color:#61564f}table{width:100%;border-collapse:collapse;font-size:11px}th,td{border:1px solid #d9c9a6;padding:6px;text-align:left;vertical-align:top}thead{background:#f6efd9}tbody th{background:#fbf8ef}.key-values{max-width:780px}.key-values th{width:30%}.table-wrap{overflow:visible}.disclosure{border-top:1px solid #d9c9a6;padding-top:12px;font-size:10px;color:#61564f}.empty{border:1px solid #e0c88e;background:#fff8e6;padding:12px}@media print{body{padding:12mm}section{break-inside:avoid}.table-wrap{overflow:visible}a{color:inherit;text-decoration:none}}@page{size:auto;margin:12mm}
+    *{box-sizing:border-box}body{font:14px/1.5 Arial,sans-serif;color:#2c2520;margin:0;padding:32px;background:#fff}header{border-bottom:2px solid #7a312c;margin-bottom:24px;padding-bottom:16px}h1{font-size:24px;color:#5b2421;margin:0}h2{font-size:17px;color:#5b2421;margin:0 0 10px}section{margin:0 0 22px;break-inside:avoid}.dasha-timeline{break-inside:auto;page-break-inside:auto}.dasha-timeline thead{display:table-header-group}.dasha-timeline tr{break-inside:avoid;page-break-inside:avoid}p{margin:7px 0}.caption{font-size:11px;color:#61564f}table{width:100%;border-collapse:collapse;font-size:11px}th,td{border:1px solid #d9c9a6;padding:6px;text-align:left;vertical-align:top}thead{background:#f6efd9}tbody th{background:#fbf8ef}.key-values{max-width:780px}.key-values th{width:30%}.table-wrap{overflow:visible}.disclosure{border-top:1px solid #d9c9a6;padding-top:12px;font-size:10px;color:#61564f}.empty{border:1px solid #e0c88e;background:#fff8e6;padding:12px}@media print{body{padding:12mm}section{break-inside:avoid}.dasha-timeline{break-inside:auto;page-break-inside:auto}.table-wrap{overflow:visible}a{color:inherit;text-decoration:none}}@page{size:auto;margin:12mm}
     </style></head><body><header><h1>Jyotisha chart</h1><p class="caption">Printable view · only server-returned values selected by the Master Admin are included.</p></header>${contents || '<p class="empty">No selected PDF fields are present in this result under the current access settings.</p>'}<p class="disclosure">${esc(disclosure)} This document does not add personal predictions, transit houses, remedies, or calculations that were not returned. Choose “Save as PDF” in the browser print dialog to create a PDF file.</p></body></html>`;
 };
 

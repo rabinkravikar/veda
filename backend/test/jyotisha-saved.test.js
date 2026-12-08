@@ -221,6 +221,49 @@ test('saved planetary positions and house fields are re-filtered against current
   }
 });
 
+test('saved Vimshottari timelines persist under access and are re-filtered without rewriting the saved snapshot', async () => {
+  const previousUsers = [...memoryStore.users];
+  const previousReports = [...memoryStore.jyotishaReports];
+  const previousConfigs = [...memoryStore.jyotishaConfigs];
+  const owner = { _id: 'saved-dasha-owner', email: 'dasha-owner@example.test', role: 'user', fullName: 'Dasha Owner', isActive: true };
+  memoryStore.users.push(owner);
+  memoryStore.jyotishaReports.splice(0, memoryStore.jyotishaReports.length);
+  memoryStore.jyotishaConfigs.splice(0, memoryStore.jyotishaConfigs.length, {
+    configKey: 'default', isVisible: true, featureAccess: { d1Chart: 'free', vimshottariDasha: 'free' },
+  });
+  try {
+    const token = tokenFor(owner);
+    const createdResponse = await send('/users/jyotisha-reports', { token, method: 'POST', body: input });
+    assert.equal(createdResponse.status, 201);
+    const created = (await createdResponse.json()).data;
+    const savedTimeline = created.featureData.vimshottariDasha.ageIndexedTimeline;
+    assert.equal(savedTimeline.periods.length, 10);
+    assert.equal(savedTimeline.horizonAgeYears, 120);
+    const storedReport = memoryStore.jyotishaReports.find((record) => record._id === created._id);
+    assert.ok(storedReport.featureData.vimshottariDasha.ageIndexedTimeline, 'the original snapshot remains stored');
+
+    memoryStore.jyotishaConfigs[0].featureAccess.vimshottariDasha = 'disabled';
+    const restrictedSingle = await send(`/users/jyotisha-reports/${created._id}`, { token });
+    assert.equal(restrictedSingle.status, 200);
+    assert.equal((await restrictedSingle.json()).data.featureData.vimshottariDasha, undefined);
+    const restrictedList = await send('/users/jyotisha-reports', { token });
+    assert.equal((await restrictedList.json()).data[0].featureData.vimshottariDasha, undefined);
+
+    memoryStore.jyotishaConfigs[0].featureAccess.vimshottariDasha = 'free';
+    const restored = await send(`/users/jyotisha-reports/${created._id}`, { token });
+    assert.deepEqual((await restored.json()).data.featureData.vimshottariDasha.ageIndexedTimeline, savedTimeline);
+
+    memoryStore.jyotishaConfigs[0].featureAccess.vimshottariDasha = 'paid';
+    const paidOnly = await send(`/users/jyotisha-reports/${created._id}`, { token });
+    assert.equal((await paidOnly.json()).data.featureData.vimshottariDasha, undefined);
+    assert.ok(storedReport.featureData.vimshottariDasha.ageIndexedTimeline, 'access filtering never deletes the saved Dasha data');
+  } finally {
+    memoryStore.users.splice(0, memoryStore.users.length, ...previousUsers);
+    memoryStore.jyotishaReports.splice(0, memoryStore.jyotishaReports.length, ...previousReports);
+    memoryStore.jyotishaConfigs.splice(0, memoryStore.jyotishaConfigs.length, ...previousConfigs);
+  }
+});
+
 test('saved Kundali endpoint respects disabled and paid-only feature settings', async () => {
   const previousUsers = [...memoryStore.users];
   const previousReports = [...memoryStore.jyotishaReports];

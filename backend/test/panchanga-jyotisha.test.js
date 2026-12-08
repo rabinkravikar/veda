@@ -4,6 +4,7 @@ import app from '../src/app.js';
 import { BS_DATE_CONVERTER, computePanchangaForDate, computePanchangaRange, isValidGregorianDate, resolveKundaliBirthDate } from '../src/services/calendar.service.js';
 import { calculateParashariVargaPosition, calculateVedicKundali, SHODASHAVARGA_DIVISIONS } from '../src/services/jyotisha.service.js';
 import { getSiderealDailyMotion, getSiderealLongitudes, localDateTimeToUtc, normalizeLocation } from '../src/services/astronomy.service.js';
+import { getAgeIndexedDashaTimeline } from '../../frontend/src/utils/jyotisha-explorer-data.js';
 import { memoryStore } from '../src/utils/seedData.js';
 import { signAccessToken } from './helpers/auth.js';
 
@@ -197,6 +198,41 @@ test('local Jyotisha calculation returns documented chart foundations and nested
   assert.ok(data.vimshottariDasha.current.mahadasha);
   assert.ok(data.vimshottariDasha.current.antardasha);
   assert.ok(data.vimshottariDasha.current.pratyantardasha);
+  const ageTimeline = data.vimshottariDasha.ageIndexedTimeline;
+  const dashaOrder = ['Ketu', 'Venus', 'Sun', 'Moon', 'Mars', 'Rahu', 'Jupiter', 'Saturn', 'Mercury'];
+  const yearMs = 365.2425 * 86400000;
+  const birthMs = Date.parse(ageTimeline.birthInstant);
+  const horizonMs = birthMs + 120 * yearMs;
+  assert.equal(ageTimeline.horizonAgeYears, 120);
+  assert.equal(ageTimeline.ageBasis, 'elapsed_mean_solar_years_from_exact_birth_instant');
+  assert.equal(ageTimeline.periods.length, 10);
+  assert.equal(ageTimeline.periods[0].ageStartYears, 0);
+  assert.ok(Date.parse(ageTimeline.periods[0].start) <= birthMs);
+  assert.equal(ageTimeline.periods.at(-1).ageEndYears, 120);
+  assert.ok(Date.parse(ageTimeline.periods.at(-1).end) > horizonMs);
+  assert.equal(ageTimeline.periods.at(-1).endsAfterHorizon, true);
+  const firstLordIndex = dashaOrder.indexOf(ageTimeline.periods[0].lord);
+  assert.equal(ageTimeline.periods[0].lord, data.vimshottariDasha.birthMahadashaLord);
+  assert.deepEqual(ageTimeline.periods.slice(0, 9).map((period) => period.lord),
+    dashaOrder.map((_, index) => dashaOrder[(firstLordIndex + index) % dashaOrder.length]));
+  const projectedTimeline = getAgeIndexedDashaTimeline({ vimshottariDasha: data.vimshottariDasha });
+  assert.ok(projectedTimeline, 'frontend validation accepts the exact backend-generated age-indexed timeline');
+  assert.deepEqual(projectedTimeline.periods.map((period) => period.lord), ageTimeline.periods.map((period) => period.lord));
+  for (const [index, maha] of ageTimeline.periods.entries()) {
+    assert.ok(maha.antardashas.length > 0 && maha.antardashas.length <= 9);
+    assert.ok(Math.abs(maha.antardashas[0].ageStartYears - maha.ageStartYears) <= 0.00001);
+    assert.ok(Math.abs(maha.antardashas.at(-1).ageEndYears - maha.ageEndYears) <= 0.00001);
+    if (index > 0) assert.equal(ageTimeline.periods[index - 1].end, maha.start, 'Mahadasha boundaries are exact and contiguous');
+    for (const [antarIndex, antar] of maha.antardashas.entries()) {
+      assert.ok(antar.pratyantardashas.length > 0 && antar.pratyantardashas.length <= 9);
+      assert.ok(Math.abs(antar.pratyantardashas[0].ageStartYears - antar.ageStartYears) <= 0.00001);
+      assert.ok(Math.abs(antar.pratyantardashas.at(-1).ageEndYears - antar.ageEndYears) <= 0.00001);
+      if (antarIndex > 0) assert.equal(maha.antardashas[antarIndex - 1].end, antar.start, 'Antardasha boundaries are contiguous');
+      for (let subIndex = 1; subIndex < antar.pratyantardashas.length; subIndex += 1) {
+        assert.equal(antar.pratyantardashas[subIndex - 1].end, antar.pratyantardashas[subIndex].start, 'Pratyantardasha boundaries are contiguous');
+      }
+    }
+  }
   assert.equal(data.currentTransits.calculatedAt, '2026-12-08T00:00:00.000Z');
   assert.equal(data.currentTransits.positions.length, 9);
   assert.equal(new Set(data.currentTransits.positions.map((planet) => planet.name)).size, 9);
@@ -270,6 +306,13 @@ test('Jyotisha API keeps basic fields public and never lets admin assignments ma
     assert.equal(publicSettings.publicVisibility.astrologerOption, true);
     assert.equal(publicSettings.pdfContent.chartD1, true);
     assert.equal(publicSettings.pdfContent.planetaryLongitude, true);
+    assert.match(publicSettings.featureLabels.vimshottariDasha, /age 120/i);
+
+    const adminSettingsResponse = await send('/admin/jyotisha-settings', { token: master });
+    assert.equal(adminSettingsResponse.status, 200);
+    const adminSettings = (await adminSettingsResponse.json()).data;
+    assert.match(adminSettings.featureLabels.vimshottariDasha, /age 120/i);
+    assert.match(adminSettings.pdfContentLabels.vimshottariDasha, /timeline \(0–120\)/i);
 
     const basicResponse = await send('/jyotisha/calculate', { method: 'POST', body: chartInput });
     assert.equal(basicResponse.status, 200);
@@ -328,6 +371,7 @@ test('Jyotisha API keeps basic fields public and never lets admin assignments ma
     assert.deepEqual(newlyFreeData.featureData.extendedDivisionalCharts.map((chart) => chart.division), ['D2', 'D3', 'D4', 'D7', 'D12', 'D16', 'D20', 'D24', 'D27', 'D30', 'D40', 'D45', 'D60']);
     assert.equal(newlyFreeData.featureData.ashtakavarga.sarvashtakavarga.total, 337);
     assert.ok(newlyFreeData.featureData.vimshottariDasha);
+    assert.equal(newlyFreeData.featureData.vimshottariDasha.ageIndexedTimeline.periods.length, 10);
     assert.equal(memoryStore.memberships.length, membershipCount);
     assert.equal(memoryStore.paymentRecords.length, paymentCount);
 
@@ -342,6 +386,12 @@ test('Jyotisha API keeps basic fields public and never lets admin assignments ma
     const paidAshtakavarga = await send('/jyotisha/calculate', { token: freeUser, method: 'POST', body: chartInput });
     assert.equal(paidAshtakavarga.status, 200);
     assert.equal((await paidAshtakavarga.json()).data.featureData.ashtakavarga, undefined);
+
+    const dashaPaid = await send('/admin/jyotisha-settings', { token: master, method: 'PATCH', body: { featureAccess: { vimshottariDasha: 'paid' } } });
+    assert.equal(dashaPaid.status, 200);
+    const withoutDashaAccess = await send('/jyotisha/calculate', { token: freeUser, method: 'POST', body: chartInput });
+    assert.equal(withoutDashaAccess.status, 200);
+    assert.equal((await withoutDashaAccess.json()).data.featureData.vimshottariDasha, undefined);
 
     const ashtakavargaDisabled = await send('/admin/jyotisha-settings', { token: master, method: 'PATCH', body: { featureAccess: { ashtakavarga: 'disabled' } } });
     assert.equal(ashtakavargaDisabled.status, 200);

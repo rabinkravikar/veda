@@ -4,6 +4,7 @@ import {
   getLinkedHouseData,
   getLinkedPlanetData,
   getLinkedSignData,
+  getAgeIndexedDashaTimeline,
   getNakshatraData,
   getReturnedVargaCharts,
 } from '../../utils/jyotisha-explorer-data.js';
@@ -101,7 +102,69 @@ function NakshatraDetails({ featureData, selection, onSelect }) {
   </div>;
 }
 
-export default function JyotishaInteractiveExplorer({ featureData, engine, chartLayout, onChartLayoutChange, savedSnapshot = false }) {
+const DASHA_TIMELINE_COPY = Object.freeze({
+  title: { en: 'Age-indexed Vimshottari timeline · birth to age 120', ne: 'उमेरअनुसार विम्शोत्तरी समयरेखा · जन्मदेखि १२० वर्षसम्म' },
+  intro: { en: 'Expand a Mahadasha, Antardasha, or Pratyantardasha to see its calculated dates and age range. Select its lord to inspect only the chart placements returned by the server.', ne: 'महादशा, अन्तर्दशा वा प्रत्यन्तर्दशा खोल्दा गणना गरिएका मिति र उमेर-दायरा हेर्नुहोस्। त्यसको स्वामी छान्दा सर्भरबाट प्राप्त कुण्डलीका स्थिति मात्र हेर्न सकिन्छ।' },
+  ageBasis: { en: 'Age is elapsed time from the exact birth instant in 365.2425-day calculation years; it is not rounded to birthdays.', ne: 'उमेर जन्मको ठ्याक्कै समयदेखि ३६५.२४२५-दिनका गणना-वर्षमा बितेको समय हो; जन्मदिनअनुसार उमेर गोलाइ गरिएको होइन।' },
+  levelMaha: { en: 'Mahadasha', ne: 'महादशा' },
+  levelAntar: { en: 'Antardasha', ne: 'अन्तर्दशा' },
+  levelPratyantar: { en: 'Pratyantardasha', ne: 'प्रत्यन्तर्दशा' },
+  openChart: { en: 'Open this lord’s returned chart placements', ne: 'यस स्वामीका प्राप्त कुण्डली स्थिति खोल्नुहोस्' },
+  years: { en: 'years', ne: 'वर्ष' },
+  birthRunning: { en: 'Already running at birth', ne: 'जन्मअघि सुरु भई जन्ममा चलिरहेको' },
+  beyondHorizon: { en: 'continues beyond age 120', ne: '१२० वर्षपछि पनि जारी' },
+  unavailable: { en: 'No complete age-indexed timeline was returned for this chart. Older saved snapshots may need a new calculation.', ne: 'यस कुण्डलीका लागि पूर्ण उमेरअनुसारको समयरेखा प्राप्त भएन। पुराना सुरक्षित स्न्यापसटमा नयाँ गणना आवश्यक पर्न सक्छ।' },
+  boundary: { en: 'Calculated period boundary', ne: 'गणना गरिएको अवधि सीमा' },
+  notPrediction: { en: 'Timing values only. No life-event, subject-specific outcome, or advice is inferred. The local astronomical calculation is not ephemeris-certified.', ne: 'अवधिको समय मात्र। जीवन-घटना, विषयगत परिणाम वा सल्लाह अनुमान गरिएको छैन। स्थानीय खगोलीय गणना प्रमाणित इफेमेरिस होइन।' },
+});
+
+const dashaText = (key, language) => {
+  const value = DASHA_TIMELINE_COPY[key];
+  if (!value) return '';
+  if (language === 'ne') return value.ne;
+  if (language === 'en_ne') return `${value.en} / ${value.ne}`;
+  return value.en;
+};
+
+function DashaTimeline({ featureData, timeline, language, selection, onSelectLord }) {
+  const timezone = featureData?.birthSummary?.timeZone || 'UTC';
+  const dateFormatter = useMemo(() => {
+    const options = { timeZone: timezone, year: 'numeric', month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true };
+    try {
+      return new Intl.DateTimeFormat(language === 'ne' ? 'ne-NP' : 'en-GB', options);
+    } catch {
+      return new Intl.DateTimeFormat(language === 'ne' ? 'ne-NP' : 'en-GB', { ...options, timeZone: 'UTC' });
+    }
+  }, [language, timezone]);
+  if (!featureData?.vimshottariDasha) return null;
+  if (!timeline) return <section className="rounded-xl border border-amber-300 bg-amber-50 p-4" aria-label="Age-indexed Vimshottari timeline"><h3 className="font-semibold text-amber-950">{dashaText('title', language)}</h3><p className="mt-2 text-xs text-amber-950">{dashaText('unavailable', language)}</p></section>;
+  const ageRange = (period) => `${period.ageStartYears.toFixed(2)}–${period.ageEndYears.toFixed(2)} ${dashaText('years', language)}`;
+  const dateRange = (period) => `${dateFormatter.format(new Date(period.start))} – ${dateFormatter.format(new Date(period.end))}`;
+  const LordButton = ({ lord }) => <button type="button" onClick={() => onSelectLord(lord)} className={`rounded-md border px-2.5 py-1.5 text-left text-xs font-semibold ${selection?.type === 'planet' && selection.planet === lord ? 'border-maroon-800 bg-gold-100 text-maroon-900' : 'border-gold-500/30 bg-white text-maroon-800 hover:bg-gold-100'}`}>{lord} · {dashaText('openChart', language)}</button>;
+
+  return <section className="rounded-xl border border-gold-500/25 bg-white/70 p-4" aria-label="Age-indexed Vimshottari timeline">
+    <h3 className="font-semibold text-maroon-900">{dashaText('title', language)}</h3>
+    <p className="mt-1 text-xs leading-relaxed text-earth-700">{dashaText('intro', language)}</p>
+    <p className="mt-1 text-[10px] leading-relaxed text-earth-600">{dashaText('ageBasis', language)}</p>
+    <div className="mt-3 space-y-2">
+      {timeline.periods.map((period, index) => <details key={`${period.lord}-${period.start}`} className="rounded-lg border border-gold-500/20 bg-ivory-50 p-3">
+        <summary className="cursor-pointer list-inside text-xs font-semibold text-maroon-900">{index + 1}. {dashaText('levelMaha', language)} · {period.lord} · {ageRange(period)}{period.startsBeforeBirth ? ` · ${dashaText('birthRunning', language)}` : ''}{period.endsAfterHorizon ? ` · ${dashaText('beyondHorizon', language)}` : ''}<span className="mt-1 block pl-4 text-[10px] font-normal text-earth-700">{dashaText('boundary', language)}: {dateRange(period)}</span></summary>
+        <div className="mt-3 space-y-2 pl-3">
+          <LordButton lord={period.lord} />
+          {period.antardashas.map((antar) => <details key={`${antar.lord}-${antar.start}`} className="rounded-lg border border-gold-500/20 bg-white p-3">
+            <summary className="cursor-pointer list-inside text-xs font-semibold text-earth-900">{dashaText('levelAntar', language)} · {antar.lord} · {ageRange(antar)}<span className="mt-1 block pl-4 text-[10px] font-normal text-earth-600">{dateRange(antar)}</span></summary>
+            <div className="mt-2 space-y-2 pl-3"><LordButton lord={antar.lord} />
+              <ul className="space-y-1">{antar.pratyantardashas.map((sub) => <li key={`${sub.lord}-${sub.start}`} className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-ivory-100 p-2 text-[10px]"><span>{dashaText('levelPratyantar', language)} · {sub.lord} · {ageRange(sub)}<span className="mt-0.5 block text-earth-600">{dateRange(sub)}</span></span><LordButton lord={sub.lord} /></li>)}</ul>
+            </div>
+          </details>)}
+        </div>
+      </details>)}
+    </div>
+    <p className="mt-3 border-t border-gold-500/20 pt-3 text-[10px] leading-relaxed text-earth-600">{dashaText('notPrediction', language)}</p>
+  </section>;
+}
+
+export default function JyotishaInteractiveExplorer({ featureData, engine, chartLayout, onChartLayoutChange, savedSnapshot = false, language = 'en_ne' }) {
   const charts = useMemo(() => getReturnedVargaCharts(featureData), [featureData]);
   const [division, setDivision] = useState('D1');
   const [internalLayout, setInternalLayout] = useState('north_indian');
@@ -126,6 +189,7 @@ export default function JyotishaInteractiveExplorer({ featureData, engine, chart
   const selectLayout = (value) => onChartLayoutChange ? onChartLayoutChange(value) : setInternalLayout(value);
   const currentNakshatra = featureData?.birthSummary?.moonNakshatra?.name;
   const transit = featureData?.currentTransits;
+  const dashaTimeline = useMemo(() => getAgeIndexedDashaTimeline(featureData), [featureData]);
   const displayOrder = useMemo(() => Array.isArray(featureData?.planetaryPositions)
     ? [...featureData.planetaryPositions].sort((left, right) => PLANET_ORDER.indexOf(left.name) - PLANET_ORDER.indexOf(right.name))
     : [], [featureData]);
@@ -160,6 +224,8 @@ export default function JyotishaInteractiveExplorer({ featureData, engine, chart
     {currentNakshatra && <div className="rounded-lg bg-ivory-100 p-3 text-xs"><span className="text-[10px] text-earth-600">Returned Moon Nakshatra</span><p className="mt-1"><SelectableLabel label={`Explore Moon Nakshatra ${currentNakshatra}`} onClick={() => setSelection({ type: 'nakshatra', nakshatra: currentNakshatra })}>{currentNakshatra} · Pada {displayValue(featureData?.birthSummary?.moonNakshatra?.pada)}</SelectableLabel></p></div>}
 
     {Array.isArray(transit?.positions) && transit.positions.length > 0 && <div><h3 className="font-semibold text-maroon-900">{savedSnapshot ? 'Saved transit snapshot' : 'Current transit snapshot'} · select a planet</h3><p className="mt-1 text-[10px] text-earth-600">{savedSnapshot ? 'Saved calculation snapshot from' : 'Server-calculated at'} {displayValue(transit.calculatedAt)}. Sidereal positions only; no transit-house placements or event/personal predictions are inferred.</p><div className="mt-2 overflow-x-auto rounded-lg border border-gold-500/20"><table className="w-full min-w-[36rem] text-left text-xs"><thead className="bg-ivory-100"><tr><th className="p-2">Graha</th><th className="p-2">Longitude</th><th className="p-2">Rashi</th><th className="p-2">Degree</th><th className="p-2">Motion</th></tr></thead><tbody className="divide-y divide-gold-500/15">{transit.positions.map((planet) => <tr key={planet.name}><td className="p-2"><SelectableLabel label={`Explore transit and natal ${planet.name}`} selected={selection?.type === 'planet' && selection.planet === planet.name} onClick={() => selectPlanet(planet.name)}>{planet.name}</SelectableLabel></td><td className="p-2">{degrees(planet.longitude)}</td><td className="p-2">{displayValue(planet.sign)}</td><td className="p-2">{degrees(planet.degreeInSign, 3)}</td><td className="p-2">{displayValue(planet.motionDirection)}</td></tr>)}</tbody></table></div></div>}
+
+    <DashaTimeline featureData={featureData} timeline={dashaTimeline} language={language} selection={selection} onSelectLord={(lord) => selectPlanet(lord, { division: currentChart?.division || 'D1' })} />
 
     <p className="border-t border-gold-500/20 pt-3 text-[10px] leading-relaxed text-earth-600">Only server-returned values are displayed. Current membership gates apply to each field; this view does not fetch other users' saved charts. The local Drik-style approximation is not ephemeris-certified. Detailed classical interpretations, validated strength analysis, transit-house relationships, predictions and remedies are not generated.</p>
   </section>;

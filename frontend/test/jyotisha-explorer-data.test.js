@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  getAgeIndexedDashaTimeline,
   getLinkedHouseData,
   getLinkedPlanetData,
   getLinkedSignData,
@@ -46,6 +47,52 @@ const fixture = {
   } },
 };
 
+const dashaOrder = ['Ketu', 'Venus', 'Sun', 'Moon', 'Mars', 'Rahu', 'Jupiter', 'Saturn', 'Mercury'];
+const dashaYears = { Ketu: 7, Venus: 20, Sun: 6, Moon: 10, Mars: 7, Rahu: 18, Jupiter: 16, Saturn: 19, Mercury: 17 };
+const dashaYearMs = 365.2425 * 86400000;
+const agePeriod = (lord, startMs, endMs, birthMs, horizonEndMs, nested = {}) => ({
+  lord,
+  start: new Date(startMs).toISOString(),
+  end: new Date(endMs).toISOString(),
+  ageStartYears: Math.round(((Math.max(startMs, birthMs) - birthMs) / dashaYearMs) * 1e6) / 1e6,
+  ageEndYears: Math.round(((Math.min(endMs, horizonEndMs) - birthMs) / dashaYearMs) * 1e6) / 1e6,
+  startsBeforeBirth: startMs < birthMs,
+  endsAfterHorizon: endMs > horizonEndMs,
+  ...nested,
+});
+const fullAgeTimelineFixture = (elapsedBeforeBirthYears = 2) => {
+  const birthInstant = '2000-01-01T00:00:00.000Z';
+  const birthMs = Date.parse(birthInstant);
+  const horizonEndMs = birthMs + 120 * dashaYearMs;
+  let mahaStart = birthMs - elapsedBeforeBirthYears * dashaYearMs;
+  const periods = [];
+  for (let mahaIndex = 0; mahaIndex < 10; mahaIndex += 1) {
+    const mahaLord = dashaOrder[mahaIndex % 9];
+    const mahaEnd = mahaStart + dashaYears[mahaLord] * dashaYearMs;
+    const antardashas = [];
+    let antarStart = mahaStart;
+    for (let antarIndex = 0; antarIndex < 9; antarIndex += 1) {
+      const antarLord = dashaOrder[(mahaIndex + antarIndex) % 9];
+      const antarEnd = antarStart + dashaYears[mahaLord] * dashaYears[antarLord] / 120 * dashaYearMs;
+      const pratyantardashas = [];
+      let subStart = antarStart;
+      for (let subIndex = 0; subIndex < 9; subIndex += 1) {
+        const subLord = dashaOrder[((mahaIndex + antarIndex) % 9 + subIndex) % 9];
+        const subEnd = subStart + (antarEnd - antarStart) * dashaYears[subLord] / 120;
+        if (Math.min(subEnd, horizonEndMs) > Math.max(subStart, birthMs)) pratyantardashas.push(agePeriod(subLord, subStart, subEnd, birthMs, horizonEndMs));
+        subStart = subEnd;
+      }
+      if (Math.min(antarEnd, horizonEndMs) > Math.max(antarStart, birthMs)) {
+        antardashas.push(agePeriod(antarLord, antarStart, antarEnd, birthMs, horizonEndMs, { pratyantardashas }));
+      }
+      antarStart = antarEnd;
+    }
+    if (Math.min(mahaEnd, horizonEndMs) > Math.max(mahaStart, birthMs)) periods.push(agePeriod(mahaLord, mahaStart, mahaEnd, birthMs, horizonEndMs, { antardashas }));
+    mahaStart = mahaEnd;
+  }
+  return { vimshottariDasha: { birthMahadashaLord: dashaOrder[0], ageIndexedTimeline: { birthInstant, horizonAgeYears: 120, ageBasis: 'elapsed_mean_solar_years_from_exact_birth_instant', periods } } };
+};
+
 test('explorer returns only server-provided divisional charts in standard order and ignores duplicates or unknown divisions', () => {
   assert.deepEqual(getReturnedVargaCharts(fixture).map((chart) => chart.division), ['D1', 'D2', 'D9']);
   assert.deepEqual(getReturnedVargaCharts({}).map((chart) => chart.division), []);
@@ -85,4 +132,57 @@ test('Nakshatra grouping includes only exact server-returned planet matches and 
   assert.deepEqual(getNakshatraData({ birthSummary: fixture.birthSummary }, 'Bharani'), { nakshatra: 'Bharani', planets: [], markers: ['Moon'] });
   assert.deepEqual(getNakshatraData(fixture, 'Unknown'), { nakshatra: 'Unknown', planets: [], markers: [] });
   assert.deepEqual(getNakshatraData({}, 'Ashwini'), { nakshatra: 'Ashwini', planets: [], markers: [] });
+});
+
+test('age-indexed Vimshottari projection validates a complete birth-to-120 nested schedule', () => {
+  const data = fullAgeTimelineFixture();
+  const timeline = getAgeIndexedDashaTimeline(data);
+  assert.equal(timeline.periods.length, 10);
+  assert.equal(timeline.periods[0].lord, 'Ketu');
+  assert.equal(timeline.periods[0].ageStartYears, 0);
+  assert.equal(timeline.periods[0].startsBeforeBirth, true);
+  assert.equal(timeline.periods.at(-1).ageEndYears, 120);
+  assert.equal(timeline.periods.at(-1).endsAfterHorizon, true);
+  assert.deepEqual(timeline.periods.slice(0, 9).map((period) => period.lord), dashaOrder);
+  assert.equal(timeline.periods[1].antardashas.length, 9);
+  assert.equal(timeline.periods[1].antardashas[0].pratyantardashas.length, 9);
+  assert.equal('untrustedExtra' in timeline, false);
+  assert.equal(getAgeIndexedDashaTimeline({}), null);
+});
+
+test('age-indexed Vimshottari projection accepts a complete 9-period cycle ending exactly at age 120', () => {
+  const data = fullAgeTimelineFixture(0);
+  const timeline = getAgeIndexedDashaTimeline(data);
+  assert.ok(timeline);
+  assert.equal(timeline.periods.length, 9);
+  assert.equal(timeline.periods[0].ageStartYears, 0);
+  assert.equal(timeline.periods.at(-1).ageEndYears, 120);
+  assert.equal(timeline.periods.at(-1).endsAfterHorizon, false);
+  assert.equal(timeline.periods.at(-1).end, new Date(Date.parse(timeline.birthInstant) + 120 * dashaYearMs).toISOString());
+});
+
+test('age-indexed Vimshottari projection rejects discontinuities and inconsistent birth/horizon ages', () => {
+  const broken = fullAgeTimelineFixture();
+  broken.vimshottariDasha.ageIndexedTimeline.periods[1].start = '2020-01-01T00:00:00.000Z';
+  assert.equal(getAgeIndexedDashaTimeline(broken), null);
+
+  const wrongAge = fullAgeTimelineFixture();
+  wrongAge.vimshottariDasha.ageIndexedTimeline.periods[0].ageEndYears += 0.1;
+  assert.equal(getAgeIndexedDashaTimeline(wrongAge), null);
+
+  const wrongRole = fullAgeTimelineFixture();
+  wrongRole.vimshottariDasha.ageIndexedTimeline.periods[0].antardashas[0].pratyantardashas[0].lord = 'Pluto';
+  assert.equal(getAgeIndexedDashaTimeline(wrongRole), null);
+
+  const missingAntar = fullAgeTimelineFixture();
+  missingAntar.vimshottariDasha.ageIndexedTimeline.periods[1].antardashas.splice(4, 1);
+  assert.equal(getAgeIndexedDashaTimeline(missingAntar), null);
+
+  const reorderedAntar = fullAgeTimelineFixture();
+  reorderedAntar.vimshottariDasha.ageIndexedTimeline.periods[1].antardashas.reverse();
+  assert.equal(getAgeIndexedDashaTimeline(reorderedAntar), null);
+
+  const missingPratyantar = fullAgeTimelineFixture();
+  missingPratyantar.vimshottariDasha.ageIndexedTimeline.periods[1].antardashas[0].pratyantardashas.splice(3, 1);
+  assert.equal(getAgeIndexedDashaTimeline(missingPratyantar), null);
 });

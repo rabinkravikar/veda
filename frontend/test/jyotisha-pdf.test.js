@@ -19,6 +19,65 @@ const fixture = {
   currentTransits: { calculatedAt: '2026-12-08T00:00:00.000Z', positions: [{ name: 'Mars', longitude: 200, sign: 'Tula', degreeInSign: 20 }] },
 };
 
+const dashaOrder = ['Ketu', 'Venus', 'Sun', 'Moon', 'Mars', 'Rahu', 'Jupiter', 'Saturn', 'Mercury'];
+const dashaYears = { Ketu: 7, Venus: 20, Sun: 6, Moon: 10, Mars: 7, Rahu: 18, Jupiter: 16, Saturn: 19, Mercury: 17 };
+const dashaYearMs = 365.2425 * 86400000;
+const agePeriod = (lord, startMs, endMs, birthMs, horizonEndMs, nested = {}) => ({
+  lord,
+  start: new Date(startMs).toISOString(),
+  end: new Date(endMs).toISOString(),
+  ageStartYears: Math.round(((Math.max(startMs, birthMs) - birthMs) / dashaYearMs) * 1e6) / 1e6,
+  ageEndYears: Math.round(((Math.min(endMs, horizonEndMs) - birthMs) / dashaYearMs) * 1e6) / 1e6,
+  startsBeforeBirth: startMs < birthMs,
+  endsAfterHorizon: endMs > horizonEndMs,
+  ...nested,
+});
+
+const dashaFeatureData = () => {
+  const birthInstant = '2000-01-01T00:00:00.000Z';
+  const birthMs = Date.parse(birthInstant);
+  const horizonEndMs = birthMs + 120 * dashaYearMs;
+  let mahaStart = birthMs - 2 * dashaYearMs;
+  const periods = [];
+  for (let mahaIndex = 0; mahaIndex < 10; mahaIndex += 1) {
+    const mahaLord = dashaOrder[mahaIndex % 9];
+    const mahaEnd = mahaStart + dashaYears[mahaLord] * dashaYearMs;
+    const antardashas = [];
+    let antarStart = mahaStart;
+    for (let antarIndex = 0; antarIndex < 9; antarIndex += 1) {
+      const antarLord = dashaOrder[(mahaIndex + antarIndex) % 9];
+      const antarEnd = antarStart + dashaYears[mahaLord] * dashaYears[antarLord] / 120 * dashaYearMs;
+      const pratyantardashas = [];
+      let subStart = antarStart;
+      for (let subIndex = 0; subIndex < 9; subIndex += 1) {
+        const subLord = dashaOrder[((mahaIndex + antarIndex) % 9 + subIndex) % 9];
+        const subEnd = subStart + (antarEnd - antarStart) * dashaYears[subLord] / 120;
+        if (Math.min(subEnd, horizonEndMs) > Math.max(subStart, birthMs)) pratyantardashas.push(agePeriod(subLord, subStart, subEnd, birthMs, horizonEndMs));
+        subStart = subEnd;
+      }
+      if (Math.min(antarEnd, horizonEndMs) > Math.max(antarStart, birthMs)) {
+        antardashas.push(agePeriod(antarLord, antarStart, antarEnd, birthMs, horizonEndMs, { pratyantardashas }));
+      }
+      antarStart = antarEnd;
+    }
+    if (Math.min(mahaEnd, horizonEndMs) > Math.max(mahaStart, birthMs)) periods.push(agePeriod(mahaLord, mahaStart, mahaEnd, birthMs, horizonEndMs, { antardashas }));
+    mahaStart = mahaEnd;
+  }
+  return {
+    birthSummary: { timeZone: 'Asia/Kathmandu' },
+    vimshottariDasha: {
+      birthMahadashaLord: dashaOrder[0],
+      calculationConvention: 'Vimshottari 120-year cycle; local approximation.',
+      ageIndexedTimeline: {
+        birthInstant,
+        horizonAgeYears: 120,
+        ageBasis: 'elapsed_mean_solar_years_from_exact_birth_instant',
+        periods,
+      },
+    },
+  };
+};
+
 test('PDF renderer includes only the Admin-selected, returned fields and charts', () => {
   const html = buildJyotishaPdfHtml({
     featureData: fixture,
@@ -51,4 +110,29 @@ test('PDF renderer escapes user-provided values and identifies browser Save as P
   assert.match(html, /&lt;img src=x onerror=alert\(1\)&gt;/);
   assert.doesNotMatch(html, /<img src=x/);
   assert.match(html, /Choose “Save as PDF” in the browser print dialog/);
+});
+
+test('PDF renders the complete access-enabled nested age timeline and falls back safely for invalid timezones', () => {
+  const featureData = dashaFeatureData();
+  const html = buildJyotishaPdfHtml({ featureData, pdfContent: { vimshottariDasha: true, timezone: false } });
+  assert.match(html, /<section class="dasha-timeline"><h2>Age-indexed Vimshottari timeline · birth to age 120/);
+  assert.match(html, /Mahadasha/);
+  assert.match(html, /Antardasha/);
+  assert.match(html, /Pratyantardasha/);
+  assert.match(html, /continues beyond age 120/);
+  assert.match(html, /0\.00–/);
+  assert.match(html, /\d{2}:\d{2}:\d{2}/, 'the PDF preserves seconds in calculated boundaries');
+  assert.match(html, /Local period \(Asia\/Kathmandu\)/);
+  assert.match(html, /\.dasha-timeline\{break-inside:auto/);
+  const expectedTimelineRows = featureData.vimshottariDasha.ageIndexedTimeline.periods.reduce((total, maha) => total + 1
+    + maha.antardashas.reduce((antarTotal, antar) => antarTotal + 1 + antar.pratyantardashas.length, 0), 0);
+  assert.equal((html.match(/<tr>/g) || []).length, expectedTimelineRows + 2, 'the PDF includes every returned Maha, Antar and Pratyantar row, plus the table header and birth-lord summary');
+
+  const hidden = buildJyotishaPdfHtml({ featureData, pdfContent: { vimshottariDasha: false } });
+  assert.doesNotMatch(hidden, /Age-indexed Vimshottari timeline/);
+
+  const badTimezone = dashaFeatureData();
+  badTimezone.birthSummary.timeZone = 'Mars/Olympus';
+  const fallback = buildJyotishaPdfHtml({ featureData: badTimezone, pdfContent: { vimshottariDasha: true } });
+  assert.match(fallback, /Local period \(UTC\)/);
 });

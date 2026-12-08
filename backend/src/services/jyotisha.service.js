@@ -186,6 +186,21 @@ const toPeriod = (lord, startMs, endMs) => ({
   end: new Date(endMs).toISOString(),
 });
 
+const DASHA_TIMELINE_HORIZON_YEARS = 120;
+const toAgeIndexedPeriod = (lord, startMs, endMs, birthMs, horizonEndMs) => {
+  const visibleStartMs = Math.max(startMs, birthMs);
+  const visibleEndMs = Math.min(endMs, horizonEndMs);
+  if (visibleEndMs <= visibleStartMs) return null;
+  const yearMs = DAYS_PER_DASHA_YEAR * DAY_MS;
+  return {
+    ...toPeriod(lord, startMs, endMs),
+    ageStartYears: roundTo((visibleStartMs - birthMs) / yearMs, 6),
+    ageEndYears: roundTo((visibleEndMs - birthMs) / yearMs, 6),
+    startsBeforeBirth: startMs < birthMs,
+    endsAfterHorizon: endMs > horizonEndMs,
+  };
+};
+
 const findDashaAt = (longitude, birthInstant, targetInstant) => {
   const span = 360 / 27;
   const nakshatraIndex = Math.min(26, Math.floor(mod(longitude, 360) / span));
@@ -198,6 +213,9 @@ const findDashaAt = (longitude, birthInstant, targetInstant) => {
   let birthPeriod = null;
   let currentPeriod = null;
   const futureMajors = [];
+  const ageIndexedPeriods = [];
+  const birthMs = birthInstant.getTime();
+  const horizonEndMs = birthMs + DASHA_TIMELINE_HORIZON_YEARS * DAYS_PER_DASHA_YEAR * DAY_MS;
 
   // Three cycles allow historical births as well as forecasts in the common 120-year life horizon.
   for (let majorIndex = 0; majorIndex < 27; majorIndex += 1) {
@@ -237,6 +255,21 @@ const findDashaAt = (longitude, birthInstant, targetInstant) => {
     birthPeriod ||= findAt(birthInstant);
     currentPeriod ||= findAt(targetInstant);
     if (majorEnd > targetInstant.getTime() && futureMajors.length < 4) futureMajors.push(toPeriod(lord, majorStart, majorEnd));
+    if (majorIndex < 10) {
+      const major = toAgeIndexedPeriod(lord, majorStart, majorEnd, birthMs, horizonEndMs);
+      if (major) {
+        const ageAntardashas = antardashas.flatMap((antar) => {
+          const ageAntar = toAgeIndexedPeriod(antar.lord, antar.startMs, antar.endMs, birthMs, horizonEndMs);
+          if (!ageAntar) return [];
+          ageAntar.pratyantardashas = antar.pratyantardashas.flatMap((pratyantar) => {
+            const agePratyantar = toAgeIndexedPeriod(pratyantar.lord, pratyantar.startMs, pratyantar.endMs, birthMs, horizonEndMs);
+            return agePratyantar ? [agePratyantar] : [];
+          });
+          return [ageAntar];
+        });
+        ageIndexedPeriods.push({ ...major, antardashas: ageAntardashas });
+      }
+    }
     majorStart = majorEnd;
   }
   return {
@@ -246,6 +279,12 @@ const findDashaAt = (longitude, birthInstant, targetInstant) => {
     atBirth: birthPeriod,
     current: currentPeriod,
     upcomingMahadashas: futureMajors,
+    ageIndexedTimeline: {
+      birthInstant: birthInstant.toISOString(),
+      horizonAgeYears: DASHA_TIMELINE_HORIZON_YEARS,
+      ageBasis: 'elapsed_mean_solar_years_from_exact_birth_instant',
+      periods: ageIndexedPeriods,
+    },
     calculationConvention: `Vimshottari 120-year cycle; year = ${DAYS_PER_DASHA_YEAR} days; mean-node/Rahu-Ketu positions; periods are local calculations, not professional ephemeris-certified.`,
   };
 };

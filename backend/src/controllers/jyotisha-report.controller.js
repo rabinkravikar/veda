@@ -122,6 +122,7 @@ const reportView = (record, available) => {
   }
   if (available('ashtakavarga') && plain.featureData?.ashtakavarga) featureData.ashtakavarga = plain.featureData.ashtakavarga;
   if (available('currentTransits') && plain.featureData?.currentTransits) featureData.currentTransits = plain.featureData.currentTransits;
+  if (available('vimshottariDasha') && plain.featureData?.vimshottariDasha) featureData.vimshottariDasha = plain.featureData.vimshottariDasha;
   return {
     _id: plain._id,
     user: String(plain.user),
@@ -165,6 +166,7 @@ export const createMyJyotishaReport = asyncHandler(async (req, res) => {
   }
   if (available('ashtakavarga')) savedFeatureData.ashtakavarga = calculated.featureData.ashtakavarga;
   if (available('currentTransits')) savedFeatureData.currentTransits = calculated.featureData.currentTransits;
+  if (available('vimshottariDasha')) savedFeatureData.vimshottariDasha = calculated.featureData.vimshottariDasha;
 
   const saved = {
     title: `${req.body.name?.trim() ? `${req.body.name.trim()} · ` : 'Kundali · '}${chartDateLabel}`.slice(0, 160),
