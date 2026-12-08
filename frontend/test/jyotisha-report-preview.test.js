@@ -44,7 +44,7 @@ const sample = {
   planetaryPositions: [{
     name: 'Sun', longitude: 280.5, sign: 'Capricorn', degreeInSign: 10.5,
     nakshatra: 'Shravana', pada: 1, house: 10, motionDirection: 'retrograde', dailyMotionDegPerDay: -0.716852,
-    dignity: 'invented-field', motionExtra: 'must be stripped', extra: 'must be stripped',
+    vargottama: true, dignity: 'invented-field', motionExtra: 'must be stripped', extra: 'must be stripped',
   }],
 };
 const bavTotals = { Sun: 48, Moon: 49, Mars: 39, Mercury: 54, Jupiter: 56, Venus: 52, Saturn: 39 };
@@ -85,8 +85,33 @@ test('Section 1 uses returned birth and chart values and strips unrelated calcul
   assert.equal('extra' in report.planetaryPositions[0], false);
   assert.equal('dignity' in report.planetaryPositions[0], false);
   assert.equal('motionExtra' in report.planetaryPositions[0], false);
+  assert.equal('vargottama' in report.planetaryPositions[0], false, 'a client claim is not trusted without a validated D9 chart');
   assert.equal('predictions' in report, false);
   assert.equal('remedies' in report, false);
+});
+
+test('Vargottama is derived only from validated D1 and D9 signs', () => {
+  const d9 = chartFor('D9');
+  d9.houses[0].planets = [];
+  d9.houses[1].planets.push('Sun');
+  const report = buildJyotishaReportPreview({
+    d1Chart: chartFor('D1'),
+    d9Chart: d9,
+    planetaryPositions: [{ name: 'Sun' }, { name: 'Moon' }],
+  }, {});
+  assert.deepEqual(report.planetaryPositions.map(({ name, vargottama }) => [name, vargottama]), [
+    ['Sun', false],
+    ['Moon', true],
+  ]);
+
+  const invalidD9 = chartFor('D9');
+  invalidD9.houses[0].signIndex = 4;
+  const withoutValidatedD9 = buildJyotishaReportPreview({
+    d1Chart: chartFor('D1'),
+    d9Chart: invalidD9,
+    planetaryPositions: [{ name: 'Sun', vargottama: true }],
+  }, {});
+  assert.equal(withoutValidatedD9.planetaryPositions[0].vargottama, undefined);
 });
 
 test('unrecognized motion claims and non-finite daily speeds are omitted', () => {
@@ -208,6 +233,9 @@ test('language choices and common labels are present for English, Nepali, and bi
     assert.ok(copy.vargaLimitation);
     assert.ok(copy.motionDirection);
     assert.ok(copy.dailyMotion);
+    assert.ok(copy.vargottama);
+    assert.ok(copy.yes);
+    assert.ok(copy.no);
     assert.ok(copy.direct);
     assert.ok(copy.retrograde);
   }

@@ -38,6 +38,9 @@ const copy = Object.freeze({
   motionDirection: { en: 'Motion direction', ne: 'गतिको दिशा' },
   dailyMotion: { en: '24-hour mean (°/day)', ne: '२४ घण्टाको औसत (°/दिन)' },
   dailyMotionUnit: { en: '°/day', ne: '°/दिन' },
+  vargottama: { en: 'Vargottama · same sign in D1 and D9', ne: 'वर्गोत्तम · D1 र D9 मा उही राशि' },
+  yes: { en: 'Yes', ne: 'हो' },
+  no: { en: 'No', ne: 'होइन' },
   direct: { en: 'Direct', ne: 'मार्गी' },
   retrograde: { en: 'Retrograde', ne: 'वक्री' },
   ashtakavarga: { en: 'Ashtakavarga · numeric BAV/SAV only', ne: 'अष्टकवर्ग · संख्यात्मक BAV/SAV मात्र' },
@@ -70,8 +73,8 @@ export const JYOTISHA_REPORT_UNAVAILABLE_SECTIONS = Object.freeze([
 ]);
 
 export const JYOTISHA_REPORT_UNAVAILABLE_FIELDS = Object.freeze({
-  en: 'Planetary dignity, combustion, vargottama, functional benefic/malefic status, validated strength, yogas, doshas, and independently certified interpretation are not available. Motion direction and daily speed are only local 24-hour mean estimates, not ephemeris-certified statuses.',
-  ne: 'ग्रहको दिग्निटी, अस्त/वर्गोत्तम अवस्था, कार्यात्मक शुभ/अशुभ स्थिति, प्रमाणित ग्रहबल, योग, दोष र स्वतन्त्र रूपमा प्रमाणित व्याख्या उपलब्ध छैन। गतिको दिशा र दैनिक गति स्थानीय २४ घण्टाको औसत अनुमान मात्र हुन्, प्रमाणित खगोलीय स्थिति होइनन्।',
+  en: 'Planetary dignity, combustion, functional benefic/malefic status, validated strength, yogas, doshas, and independently certified interpretation are not available. A Vargottama marker appears only when both validated D1 and D9 charts are returned; it only compares signs and is not a strength reading. Motion direction and daily speed are local 24-hour mean estimates, not ephemeris-certified statuses.',
+  ne: 'ग्रहको दिग्निटी, अस्त, कार्यात्मक शुभ/अशुभ स्थिति, प्रमाणित ग्रहबल, योग, दोष र स्वतन्त्र रूपमा प्रमाणित व्याख्या उपलब्ध छैन। प्रमाणित D1 र D9 दुवै कुण्डली प्राप्त हुँदा मात्र वर्गोत्तम सूचक देखाइन्छ; यसले राशि मात्र तुलना गर्छ, ग्रहबलको व्याख्या होइन। गतिको दिशा र दैनिक गति स्थानीय २४ घण्टाको औसत अनुमान मात्र हुन्, प्रमाणित खगोलीय स्थिति होइनन्।',
 });
 
 const BAV_PLANETS = Object.freeze(['Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn']);
@@ -117,6 +120,10 @@ const buildDivisionalChartPreviews = (featureData) => {
   }
   return VARGA_ORDER.flatMap((division) => validByDivision.has(division) ? [validByDivision.get(division)] : []);
 };
+
+const planetSignsInChart = (chart) => new Map(
+  chart.houses.flatMap((house) => house.planets.map((planet) => [planet, house.signIndex])),
+);
 
 const buildAshtakavargaPreview = (source) => {
   if (!source || source.version !== EXPECTED_RULE_VERSION) return null;
@@ -168,6 +175,13 @@ export const getJyotishaReportCopy = (language = 'en_ne') => Object.fromEntries(
 export const buildJyotishaReportPreview = (featureData, engine, generatedAt = new Date().toISOString()) => {
   const summary = featureData?.birthSummary || {};
   const divisionalCharts = buildDivisionalChartPreviews(featureData);
+  const d1 = divisionalCharts.find((chart) => chart.division === 'D1');
+  const d9 = divisionalCharts.find((chart) => chart.division === 'D9');
+  const d1PlanetSigns = d1 ? planetSignsInChart(d1) : null;
+  const d9PlanetSigns = d9 ? planetSignsInChart(d9) : null;
+  const vargottamaByPlanet = d1PlanetSigns && d9PlanetSigns
+    ? new Map(PLANET_NAMES.map((planet) => [planet, d1PlanetSigns.get(planet) === d9PlanetSigns.get(planet)]))
+    : null;
   const coordinates = summary.coordinates && Number.isFinite(summary.coordinates.latitude) && Number.isFinite(summary.coordinates.longitude)
     ? { latitude: summary.coordinates.latitude, longitude: summary.coordinates.longitude }
     : null;
@@ -182,6 +196,7 @@ export const buildJyotishaReportPreview = (featureData, engine, generatedAt = ne
       house: Number.isInteger(planet.house) ? planet.house : null,
       ...(['direct', 'retrograde'].includes(planet.motionDirection) ? { motionDirection: planet.motionDirection } : {}),
       ...(Number.isFinite(planet.dailyMotionDegPerDay) ? { dailyMotionDegPerDay: planet.dailyMotionDegPerDay } : {}),
+      ...(vargottamaByPlanet?.has(planet.name) ? { vargottama: vargottamaByPlanet.get(planet.name) } : {}),
     }))
     : [];
   return {
