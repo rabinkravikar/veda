@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import { createLocalizedTextSchema } from './plugins/localized.schema.js';
 import { createAccessPolicySchema } from './plugins/access-policy.schema.js';
+import { scriptureItemSourceProvenanceSchema } from './scripture-import-provenance.schema.js';
 
 const rightsSchema = new mongoose.Schema(
   {
@@ -44,7 +45,7 @@ const shlokaSchema = new mongoose.Schema(
     scriptureSlug: { type: String, required: true, index: true },
     chapterNumber: { type: Number, required: true },
     verseNumber: { type: Number, required: true },
-    sanskritDevanagari: { type: String, default: '', trim: true },
+    sanskritDevanagari: { type: String, default: '' },
     sanskritRights: { type: rightsSchema, default: () => ({}) },
     transliterationIAST: { type: String, default: '', trim: true },
     transliterationRights: { type: rightsSchema, default: () => ({}) },
@@ -59,6 +60,9 @@ const shlokaSchema = new mongoose.Schema(
     commentaryRights: { type: rightsSchema, default: () => ({}) },
     traditionalCommentaries: { type: [traditionalCommentarySchema], default: [] },
     sourceReferences: [{ type: String, trim: true }],
+    sourceOrder: { type: Number, default: undefined },
+    sourceNumbering: { type: String, default: '' },
+    sourceProvenance: { type: scriptureItemSourceProvenanceSchema, default: undefined },
     relatedVerses: [{ type: String, trim: true }],
     chandas: { type: String, default: '' },
     audioUrl: { type: String, default: '' },

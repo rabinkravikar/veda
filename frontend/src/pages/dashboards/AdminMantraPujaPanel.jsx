@@ -104,6 +104,7 @@ export default function AdminMantraPujaPanel() {
   const [editingId, setEditingId] = useState('');
   const [draft, setDraft] = useState(() => makeDraft('mantra'));
   const [arrayText, setArrayText] = useState(() => blankArrayText('mantra'));
+  const [importingScripture, setImportingScripture] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
@@ -150,7 +151,7 @@ export default function AdminMantraPujaPanel() {
 
   const buildPayload = () => {
     const payload = { ...draft };
-    for (const key of ['_id', '__v', 'status', 'reviewedBy', 'publishedAt', 'createdAt', 'updatedAt', 'scripture']) delete payload[key];
+    for (const key of ['_id', '__v', 'status', 'reviewedBy', 'publishedAt', 'createdAt', 'updatedAt', 'scripture', 'importProvenance', 'sourceProvenance', 'sourceOrder', 'sourceNumbering']) delete payload[key];
     for (const field of ARRAY_FIELDS[kind]) {
       let parsed;
       try { parsed = JSON.parse(arrayText[field] || '[]'); }
@@ -195,6 +196,22 @@ export default function AdminMantraPujaPanel() {
     } finally { setSaving(false); }
   };
 
+  const importBhagavadGitaDraft = async () => {
+    if (!window.confirm('Import the pinned Sanskrit-only Bhagavad Gita package (18 chapters, 700 verses) as private unpublished drafts? This does not add translations or commentary and cannot publish content.')) return;
+    setError(''); setNotice(''); setImportingScripture(true);
+    try {
+      const response = await apiClient.post('/admin/scripture-imports/bhagavad-gita-sanskrit', { confirm: true });
+      const result = response?.data || {};
+      const importSummary = result.result === 'already_imported'
+        ? 'No existing records were changed.'
+        : `Created ${result.scripturesCreated || 0} Scripture record(s) and ${result.versesCreated || 0} verse drafts; ${result.versesAlreadyPresent || 0} package verses already matched.`;
+      setNotice(`${response?.message || 'Import checked.'} ${importSummary} Package: ${result.packageId || 'Bhagavad Gita Sanskrit'}. Current status: ${result.status || 'draft'}.`);
+      await load();
+    } catch (requestError) {
+      setError(requestError.message || 'The fixed Scripture package could not be imported.');
+    } finally { setImportingScripture(false); }
+  };
+
   const review = async (record, status) => {
     setError(''); setNotice('');
     try {
@@ -231,6 +248,8 @@ export default function AdminMantraPujaPanel() {
       <div className="flex flex-wrap gap-2" role="tablist" aria-label="Sacred content type">
         {KINDS.map((item) => <button key={item.id} type="button" role="tab" aria-selected={kind === item.id} onClick={() => setKind(item.id)} className={`rounded-xl px-4 py-2 text-sm font-semibold ${kind === item.id ? 'bg-maroon-800 text-white' : 'border border-gold-500/40 bg-ivory-50 text-maroon-900'}`}>{item.label}</button>)}
       </div>
+
+      {kind === 'scripture' && <div className="rounded-xl border border-amber-300 bg-amber-50 p-4"><h3 className="text-sm font-bold text-amber-950">Pinned Sanskrit Bhagavad Gita source package</h3><p className="mt-1 text-xs leading-relaxed text-amber-950">Imports only the checked-in Sanskrit Devanagari source as 18 chapters and 700 private drafts. Wikisource revision, attribution, and CC BY-SA provenance are retained; item-level rights review remains pending. No IAST, translations, meanings, Bhavartha, or commentary are supplied.</p><button type="button" onClick={importBhagavadGitaDraft} disabled={importingScripture || loading} className="mt-3 rounded-lg bg-maroon-800 px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">{importingScripture ? 'Importing…' : 'Import fixed package as drafts'}</button></div>}
 
       {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
       {notice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">{notice}</p>}
@@ -321,7 +340,11 @@ export default function AdminMantraPujaPanel() {
 
           <fieldset className="rounded-xl border border-gold-500/30 p-3"><legend className="px-1 text-xs font-bold text-maroon-900">Access classification · any selected tier can view</legend><div className="grid gap-2 sm:grid-cols-2">{[['public', 'Free'], ['premium', 'Paid membership'], ['sangha', 'Sangha membership'], ['individual_purchase', 'Individual purchase (manual admin attestation)']].map(([tier, label]) => <label key={tier} className="flex items-center gap-2 text-sm text-earth-800"><input type="checkbox" checked={draft.accessPolicy.anyOf.includes(tier)} onChange={() => toggleTier(tier)} />{label}</label>)}</div><p className="mt-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs leading-relaxed text-amber-950">Paid membership remains fail-closed without an active payment-verified membership. An individual entitlement is a Master Admin’s manual record tied to one user and item, requiring an external reference and verification note; the app does not process or independently verify payment or refunds. No checkout is triggered.</p></fieldset>
 
-          <div className="flex flex-wrap gap-2"><button type="submit" disabled={saving} className="flex-1 rounded-xl bg-maroon-800 px-4 py-3 text-sm font-semibold text-white hover:bg-maroon-900 disabled:opacity-50">{saving ? 'Saving…' : editingId ? 'Save changes as private draft' : 'Save private draft'}</button>{editingId && <button type="button" onClick={() => { const item = records.find((entry) => entry._id === editingId); if (item && item.status !== 'published') review(item, 'published'); }} disabled={saving || records.find((entry) => entry._id === editingId)?.status === 'published'} className="rounded-xl bg-emerald-800 px-4 py-3 text-sm font-semibold text-white disabled:opacity-50">Review & publish</button>}</div>
+          <div className="flex flex-wrap gap-2">
+            <button type="submit" disabled={saving} className="flex-1 rounded-xl bg-maroon-800 px-4 py-3 text-sm font-semibold text-white hover:bg-maroon-900 disabled:opacity-50">{saving ? 'Saving…' : editingId ? 'Save changes as private draft' : 'Save private draft'}</button>
+            {editingId && draft.importProvenance?.packageReviewStatus === 'requires_master_admin_review' && <span className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-950">Source / rights review required before publication</span>}
+            {editingId && draft.importProvenance?.packageReviewStatus !== 'requires_master_admin_review' && <button type="button" onClick={() => { const item = records.find((entry) => entry._id === editingId); if (item && item.status !== 'published') review(item, 'published'); }} disabled={saving || records.find((entry) => entry._id === editingId)?.status === 'published'} className="rounded-xl bg-emerald-800 px-4 py-3 text-sm font-semibold text-white disabled:opacity-50">Review & publish</button>}
+          </div>
           <p className="text-[11px] leading-relaxed text-earth-600">A new record is saved as a draft first. Use the entry list to publish after saving; publication checks required text fields and the initiation classification.</p>
         </form>
 
@@ -332,7 +355,9 @@ export default function AdminMantraPujaPanel() {
           <div className="max-h-[72rem] space-y-3 overflow-y-auto pr-1">{sortedRecords.map((record) => <article key={record._id} className="rounded-xl border border-gold-500/30 bg-ivory-50 p-4">
             <div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><h4 className="break-words text-sm font-semibold text-maroon-900">{recordLabel(kind, record)}</h4><p className="mt-1 text-xs text-earth-600">{kind === 'shloka' ? `${record.scriptureSlug} · Ch. ${record.chapterNumber}, verse ${record.verseNumber}` : record.category}</p></div><span className={`rounded-full px-2 py-1 text-[10px] font-bold uppercase ${record.status === 'published' ? 'bg-emerald-100 text-emerald-900' : record.status === 'archived' ? 'bg-slate-200 text-slate-700' : 'bg-amber-100 text-amber-900'}`}>{record.status || 'draft'}</span></div>
             <p className="mt-2 text-[11px] text-earth-600">Access: {accessLabel(record)}{record.initiationStatus ? ` · Initiation: ${record.initiationStatus.replaceAll('_', ' ')}` : ''}</p>
-            <div className="mt-3 flex flex-wrap gap-2"><button type="button" onClick={() => editRecord(record)} className="rounded-lg border border-gold-500/50 px-3 py-1.5 text-xs font-semibold text-maroon-900">Edit all fields</button>{record.status !== 'published' && <button type="button" onClick={() => review(record, 'published')} className="rounded-lg bg-emerald-800 px-3 py-1.5 text-xs font-semibold text-white">Review & publish</button>}{record.status !== 'archived' && <button type="button" onClick={() => review(record, 'archived')} className="rounded-lg border border-red-300 px-3 py-1.5 text-xs font-semibold text-red-800">Archive</button>}{record.status !== 'published' && <button type="button" onClick={() => remove(record)} className="rounded-lg border border-red-300 px-3 py-1.5 text-xs font-semibold text-red-800">Delete</button>}</div>
+            {kind === 'scripture' && record.importProvenance && <div className="mt-3 rounded-lg border border-gold-500/30 bg-white p-3 text-[11px] leading-relaxed text-earth-700"><strong className="text-maroon-900">Read-only import provenance</strong><p>Package: {record.importProvenance.importerId} · SHA-256: <code className="break-all">{record.importProvenance.packageSha256}</code></p><p>Attribution: {record.importProvenance.attribution} · License: {record.importProvenance.license?.spdxId || 'not recorded'}</p><p>Source index revision: {record.importProvenance.sourceIndex?.revisionId} · Review: {record.importProvenance.packageReviewStatus?.replaceAll('_', ' ')}</p>{record.importProvenance.license?.additionalConditionsNotice && <p>{record.importProvenance.license.additionalConditionsNotice}</p>}{(record.chapters || []).filter((chapter) => chapter.sourceProvenance).map((chapter) => <p key={chapter.number}>Chapter {chapter.number}: {chapter.sourceProvenance.site}, revision {chapter.sourceProvenance.sourceRevisionId} · <a className="underline" href={chapter.sourceProvenance.sourceUrl} target="_blank" rel="noreferrer">source revision</a></p>)}</div>}
+            {kind === 'shloka' && record.sourceProvenance && <div className="mt-3 rounded-lg border border-gold-500/30 bg-white p-3 text-[11px] leading-relaxed text-earth-700"><strong className="text-maroon-900">Read-only verse provenance</strong><p>{record.sourceProvenance.attribution} · {record.sourceProvenance.licenseSpdxId} · revision {record.sourceProvenance.sourceRevisionId} · package {record.sourceProvenance.importerId}</p><p><a className="underline" href={record.sourceProvenance.sourceUrl} target="_blank" rel="noreferrer">Wikisource source revision</a> · index revision {record.sourceProvenance.indexRevisionId}</p><p>{record.sourceProvenance.licenseAdditionalConditionsNotice}</p></div>}
+            <div className="mt-3 flex flex-wrap gap-2"><button type="button" onClick={() => editRecord(record)} className="rounded-lg border border-gold-500/50 px-3 py-1.5 text-xs font-semibold text-maroon-900">Edit all fields</button>{record.status !== 'published' && !(kind === 'scripture' && record.importProvenance?.packageReviewStatus === 'requires_master_admin_review') && <button type="button" onClick={() => review(record, 'published')} className="rounded-lg bg-emerald-800 px-3 py-1.5 text-xs font-semibold text-white">Review & publish</button>}{kind === 'scripture' && record.importProvenance?.packageReviewStatus === 'requires_master_admin_review' && <span className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-[11px] font-semibold text-amber-950">Publication blocked pending source / rights review</span>}{record.status !== 'archived' && <button type="button" onClick={() => review(record, 'archived')} className="rounded-lg border border-red-300 px-3 py-1.5 text-xs font-semibold text-red-800">Archive</button>}{record.status !== 'published' && <button type="button" onClick={() => remove(record)} className="rounded-lg border border-red-300 px-3 py-1.5 text-xs font-semibold text-red-800">Delete</button>}</div>
           </article>)}</div>
         </aside>
       </div>

@@ -53,6 +53,8 @@ import {
   createContentEntitlementSchema,
   revokeContentEntitlementSchema,
 } from '../validators/content-entitlement.validator.js';
+import { importBhagavadGitaSanskrit } from '../controllers/scripture-import.controller.js';
+import { scriptureImportConfirmationSchema } from '../validators/scripture-import.validator.js';
 
 const router = Router();
 
@@ -95,6 +97,7 @@ router.get('/consultation-settings', authorizeRoles(...MASTER_ADMIN_ROLES), getC
 router.patch('/consultation-settings', authorizeRoles(...MASTER_ADMIN_ROLES), updateConsultationSettings);
 router.get('/analytics', authorizeRoles(...MASTER_ADMIN_ROLES), getAdminAnalytics);
 router.get('/analytics.csv', authorizeRoles(...MASTER_ADMIN_ROLES), downloadAdminAnalyticsCsv);
+router.post('/scripture-imports/bhagavad-gita-sanskrit', authorizeRoles(...MASTER_ADMIN_ROLES), validateRequest(scriptureImportConfirmationSchema), importBhagavadGitaSanskrit);
 router.use('/sacred', sacredContentAdminRoutes);
 
 export default router;

@@ -110,6 +110,9 @@ const assertReadyToPublish = async (kind, item) => {
   }
 
   if (kind === 'scripture') {
+    if (item.importProvenance?.packageReviewStatus === 'requires_master_admin_review') {
+      throw new ApiError(409, 'This imported Scripture requires item-level source and rights review; it cannot be published through the current CMS workflow.');
+    }
     const missing = [];
     if (!String(item.title?.en || '').trim()) missing.push('English title');
     if (!String(item.description?.en || '').trim()) missing.push('English description');

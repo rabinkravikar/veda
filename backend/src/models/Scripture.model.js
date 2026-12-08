@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import { createLocalizedTextSchema } from './plugins/localized.schema.js';
 import { createAccessPolicySchema } from './plugins/access-policy.schema.js';
+import { scriptureImportProvenanceSchema, scriptureItemSourceProvenanceSchema } from './scripture-import-provenance.schema.js';
 
 const chapterSummarySchema = new mongoose.Schema(
   {
@@ -8,6 +9,7 @@ const chapterSummarySchema = new mongoose.Schema(
       title: { type: createLocalizedTextSchema(), required: true },
       summary: { type: createLocalizedTextSchema({ requiredEn: false }) },
       versesCount: { type: Number, default: 0 },
+      sourceProvenance: { type: scriptureItemSourceProvenanceSchema, default: undefined },
   },
   { _id: false }
 );
@@ -50,6 +52,7 @@ const scriptureSchema = new mongoose.Schema(
     totalVerses: { type: Number, default: 0 },
     chapters: [chapterSummarySchema],
     sourceReferences: [{ type: String, trim: true }],
+    importProvenance: { type: scriptureImportProvenanceSchema, default: undefined },
     coverImage: { type: String, default: '' },
     isFeatured: { type: Boolean, default: false },
     status: { type: String, enum: ['draft', 'published', 'archived'], default: 'draft', index: true },
