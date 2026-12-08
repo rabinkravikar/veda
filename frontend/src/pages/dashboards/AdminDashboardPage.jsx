@@ -20,6 +20,7 @@ import AdminConsultationPanel from './AdminConsultationPanel.jsx';
 import AdminAnalyticsPanel from './AdminAnalyticsPanel.jsx';
 import AdminContactInquiriesPanel from './AdminContactInquiriesPanel.jsx';
 import AdminHomepageModuleOrderPanel from './AdminHomepageModuleOrderPanel.jsx';
+import { getAdminDashboardNavigation } from './adminDashboardNavigation.js';
 
 export default function AdminDashboardPage() {
   const dispatch = useDispatch();
@@ -75,10 +76,11 @@ export default function AdminDashboardPage() {
   if (!overview) return <div className="sacred-manuscript-card rounded-2xl p-8 text-sm text-earth-600">Loading Admin Governance Metrics...</div>;
   const m = overview.metrics;
   const verifiedPractitioners = (overview.practitioners || []).filter((profile) => profile.verificationStatus === 'verified');
+  const consoleNavigation = getAdminDashboardNavigation(user?.role);
 
   return (
     <div className="space-y-8">
-      <div className="sacred-manuscript-card rounded-2xl p-6">
+      <div id="admin-overview" className="sacred-manuscript-card scroll-mt-6 rounded-2xl p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div><h1 className="font-sacred text-3xl font-bold text-maroon-900">Admin & Dharmic Governance Console</h1><p className="text-xs text-earth-600">Monitor platform users, approve practitioner profiles, and oversee sacred booking requests.</p></div>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-maroon-800 px-3.5 py-1 text-xs font-semibold text-gold-400"><Database className="h-3.5 w-3.5" /> DB Mode: {overview.dbStatus?.mode}</span>
@@ -91,7 +93,17 @@ export default function AdminDashboardPage() {
         </div>
       </div>
 
-      <div className="sacred-manuscript-card rounded-2xl p-6">
+      <nav aria-label="Admin Console sections" className="sacred-manuscript-card scroll-mt-6 rounded-2xl p-5">
+        <h2 className="font-sacred text-xl font-bold text-maroon-900">Admin Console sections</h2>
+        <p className="mt-1 text-xs text-earth-600">Jump to a section available to your current admin role. The full console remains below.</p>
+        <ul className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {consoleNavigation.map((item) => <li key={item.id}>
+            <a href={`#${item.id}`} className="block rounded-lg border border-gold-500/25 bg-ivory-50 px-3 py-2 text-sm font-medium text-maroon-800 hover:bg-gold-200/40 focus:outline-none focus:ring-2 focus:ring-maroon-700">{item.label}</a>
+          </li>)}
+        </ul>
+      </nav>
+
+      <div id="admin-queues" className="sacred-manuscript-card scroll-mt-6 rounded-2xl p-6">
         <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-sacred text-2xl font-bold text-maroon-900">Booking & Consultation Queues</h2><p className="mt-1 text-xs text-earth-600">Full records are shown for operational review. Payment fields are informational only.</p></div><div className="flex flex-wrap gap-2">
           <select aria-label="Queue type" value={queueKind} onChange={(e) => setQueueKind(e.target.value)} className="rounded-lg border border-gold-500/40 bg-ivory-50 px-2 py-1.5 text-xs"><option value="all">All queues</option><option value="booking">Bookings</option><option value="consultation">Consultations</option></select>
           <select aria-label="Queue status" value={queueStatus} onChange={(e) => setQueueStatus(e.target.value)} className="rounded-lg border border-gold-500/40 bg-ivory-50 px-2 py-1.5 text-xs"><option value="">All statuses</option><option value="requested">Requested</option><option value="confirmed">Confirmed</option><option value="scheduled">Scheduled</option><option value="in_progress">In progress</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select>
@@ -132,24 +144,24 @@ export default function AdminDashboardPage() {
           </div></div>))}</div>
       </div>
 
-      <div className="sacred-manuscript-card rounded-2xl p-6"><h2 className="font-sacred text-2xl font-bold text-maroon-900">Practitioner Profile Review Queue</h2><div className="mt-4 space-y-3">{overview.practitioners?.map((p) => <div key={p._id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gold-500/30 bg-ivory-50 p-4 text-sm"><div><p className="font-semibold text-maroon-900">{p.displayName} <span className="rounded-full bg-saffron-500/15 px-2 py-0.5 text-[11px] uppercase text-saffron-600">{p.practitionerType}</span></p><p className="text-xs text-earth-600">{p.sampradaya ? `${p.sampradaya} • ` : ''}Status: <strong>{p.verificationStatus === 'verified' ? 'admin-approved' : p.verificationStatus}</strong></p></div><div className="flex gap-2">{p.verificationStatus !== 'verified' && <button type="button" onClick={() => handleVerify(p._id, 'verified')} className="rounded-lg bg-emerald-800 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer">Approve profile</button>}{p.verificationStatus !== 'rejected' && <button type="button" onClick={() => handleVerify(p._id, 'rejected')} className="rounded-lg border border-red-300 px-3 py-1.5 text-xs font-semibold text-red-800 cursor-pointer">Reject profile</button>}</div></div>)}</div></div>
+      <div id="admin-practitioner-reviews" className="sacred-manuscript-card scroll-mt-6 rounded-2xl p-6"><h2 className="font-sacred text-2xl font-bold text-maroon-900">Practitioner Profile Review Queue</h2><div className="mt-4 space-y-3">{overview.practitioners?.map((p) => <div key={p._id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gold-500/30 bg-ivory-50 p-4 text-sm"><div><p className="font-semibold text-maroon-900">{p.displayName} <span className="rounded-full bg-saffron-500/15 px-2 py-0.5 text-[11px] uppercase text-saffron-600">{p.practitionerType}</span></p><p className="text-xs text-earth-600">{p.sampradaya ? `${p.sampradaya} • ` : ''}Status: <strong>{p.verificationStatus === 'verified' ? 'admin-approved' : p.verificationStatus}</strong></p></div><div className="flex gap-2">{p.verificationStatus !== 'verified' && <button type="button" onClick={() => handleVerify(p._id, 'verified')} className="rounded-lg bg-emerald-800 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer">Approve profile</button>}{p.verificationStatus !== 'rejected' && <button type="button" onClick={() => handleVerify(p._id, 'rejected')} className="rounded-lg border border-red-300 px-3 py-1.5 text-xs font-semibold text-red-800 cursor-pointer">Reject profile</button>}</div></div>)}</div></div>
 
-      {user?.role === 'super_admin' && <AdminPractitionerManager practitioners={overview.practitioners || []} onRefresh={loadOverview} />}
-      {user?.role === 'super_admin' && <AdminConsultationPanel practitioners={overview.practitioners || []} />}
+      {user?.role === 'super_admin' && <div id="admin-practitioner-profiles" className="scroll-mt-6"><AdminPractitionerManager practitioners={overview.practitioners || []} onRefresh={loadOverview} /></div>}
+      {user?.role === 'super_admin' && <div id="admin-consultation-settings" className="scroll-mt-6"><AdminConsultationPanel practitioners={overview.practitioners || []} /></div>}
 
-      <div className="sacred-manuscript-card rounded-2xl p-6"><h2 className="font-sacred text-2xl font-bold text-maroon-900">8-Role Sangha Directory</h2><div className="mt-4 overflow-x-auto"><table className="w-full text-left text-xs"><thead><tr className="border-b border-gold-500/30 text-maroon-900 uppercase"><th className="py-2">Name</th><th className="py-2">Email</th><th className="py-2">Role</th><th className="py-2">Language</th></tr></thead><tbody className="divide-y divide-gold-500/15">{overview.users?.map((u) => <tr key={u._id}><td className="py-2.5 font-medium text-earth-900">{u.fullName}</td><td className="py-2.5 text-earth-600">{u.email}</td><td className="py-2.5"><span className="rounded-full bg-maroon-800/10 px-2.5 py-0.5 font-semibold text-maroon-800">{u.role}</span></td><td className="py-2.5 uppercase text-earth-600">{u.preferredLanguage}</td></tr>)}</tbody></table></div></div>
-      <AdminGovernancePanel users={overview.users || []} onRefresh={loadOverview} isMasterAdmin={user?.role === 'super_admin'} currentUserId={user?._id || user?.id} />
-      {user?.role === 'super_admin' && <AdminMembershipPanel />}
-      {user?.role === 'super_admin' && <AdminNumerologyPanel />}
-      {user?.role === 'super_admin' && <AdminJyotishaPanel />}
-      {user?.role === 'super_admin' && <AdminAIInterpretationPanel />}
-      {user?.role === 'super_admin' && <AdminAnalyticsPanel />}
-      {user?.role === 'super_admin' && <AdminContactInquiriesPanel />}
-      {user?.role === 'super_admin' && <AdminContentEntitlementPanel currentUserId={user?._id || user?.id} />}
-      {user?.role === 'super_admin' && <AdminMantraPujaPanel />}
-      {user?.role === 'super_admin' && <AdminTaxonomyPanel />}
-      {user?.role === 'super_admin' && <AdminHomepageModuleOrderPanel />}
-      {['admin', 'super_admin'].includes(user?.role) && <AdminContentPanel />}
+      <div id="admin-user-directory" className="sacred-manuscript-card scroll-mt-6 rounded-2xl p-6"><h2 className="font-sacred text-2xl font-bold text-maroon-900">8-Role Sangha Directory</h2><div className="mt-4 overflow-x-auto"><table className="w-full text-left text-xs"><thead><tr className="border-b border-gold-500/30 text-maroon-900 uppercase"><th className="py-2">Name</th><th className="py-2">Email</th><th className="py-2">Role</th><th className="py-2">Language</th></tr></thead><tbody className="divide-y divide-gold-500/15">{overview.users?.map((u) => <tr key={u._id}><td className="py-2.5 font-medium text-earth-900">{u.fullName}</td><td className="py-2.5 text-earth-600">{u.email}</td><td className="py-2.5"><span className="rounded-full bg-maroon-800/10 px-2.5 py-0.5 font-semibold text-maroon-800">{u.role}</span></td><td className="py-2.5 uppercase text-earth-600">{u.preferredLanguage}</td></tr>)}</tbody></table></div></div>
+      <div id="admin-governance" className="scroll-mt-6"><AdminGovernancePanel users={overview.users || []} onRefresh={loadOverview} isMasterAdmin={user?.role === 'super_admin'} currentUserId={user?._id || user?.id} /></div>
+      {user?.role === 'super_admin' && <div id="admin-memberships" className="scroll-mt-6"><AdminMembershipPanel /></div>}
+      {user?.role === 'super_admin' && <div id="admin-numerology" className="scroll-mt-6"><AdminNumerologyPanel /></div>}
+      {user?.role === 'super_admin' && <div id="admin-jyotisha" className="scroll-mt-6"><AdminJyotishaPanel /></div>}
+      {user?.role === 'super_admin' && <div id="admin-ai-interpretation" className="scroll-mt-6"><AdminAIInterpretationPanel /></div>}
+      {user?.role === 'super_admin' && <div id="admin-analytics" className="scroll-mt-6"><AdminAnalyticsPanel /></div>}
+      {user?.role === 'super_admin' && <div id="admin-contact-inquiries" className="scroll-mt-6"><AdminContactInquiriesPanel /></div>}
+      {user?.role === 'super_admin' && <div id="admin-content-entitlements" className="scroll-mt-6"><AdminContentEntitlementPanel currentUserId={user?._id || user?.id} /></div>}
+      {user?.role === 'super_admin' && <div id="admin-sacred-content" className="scroll-mt-6"><AdminMantraPujaPanel /></div>}
+      {user?.role === 'super_admin' && <div id="admin-taxonomy" className="scroll-mt-6"><AdminTaxonomyPanel /></div>}
+      {user?.role === 'super_admin' && <div id="admin-homepage-order" className="scroll-mt-6"><AdminHomepageModuleOrderPanel /></div>}
+      {['admin', 'super_admin'].includes(user?.role) && <div id="admin-articles" className="scroll-mt-6"><AdminContentPanel /></div>}
     </div>
   );
 }
