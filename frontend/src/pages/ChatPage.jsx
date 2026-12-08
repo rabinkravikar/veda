@@ -128,7 +128,7 @@ export default function ChatPage() {
             <Send className="h-4 w-4" /> <span className="hidden sm:inline">{sending ? 'Sending…' : 'Send'}</span>
           </button>
         </div>
-        <p className="mt-2 text-[11px] text-earth-500">Text only. File sharing and voice/video calls remain disabled until secure storage and verified communication providers are configured.</p>
+        <p className="mt-2 text-[11px] text-earth-500">Text only. File sharing is disabled until private encrypted document handling, case-level access, payment verification, and retention/backup controls are ready. Voice/video calls are not configured.</p>
       </form>
     </section>
   );

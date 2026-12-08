@@ -19,7 +19,8 @@ test('chat is participant-scoped, text-only, and cannot open unpaid booking thre
     server.once('error', reject);
   });
   t.after(() => new Promise((resolve) => server.close(resolve)));
-  const base = `http://127.0.0.1:${server.address().port}/api/v1/conversations`;
+  const apiBase = `http://127.0.0.1:${server.address().port}/api/v1`;
+  const base = `${apiBase}/conversations`;
 
   const conversationId = 'conversation-test-privacy';
   const bookingId = 'booking-test-no-payment';
@@ -77,6 +78,19 @@ test('chat is participant-scoped, text-only, and cannot open unpaid booking thre
     });
     assert.equal(attachmentAttempt.status, 503);
     assert.equal(conversation.messages.length, 2);
+
+    const intakeUploadAttempt = await fetch(`${apiBase}/bookings/consultation/${bookingId}/documents/intake`, {
+      method: 'POST',
+      headers: { authorization: userA.authorization, 'content-type': 'application/pdf' },
+      body: Buffer.from('%PDF-1.7\n'),
+    });
+    assert.equal(intakeUploadAttempt.status, 404);
+
+    const documentReadAttempt = await fetch(`${apiBase}/bookings/consultation/${bookingId}/documents`, { headers: userA });
+    assert.equal(documentReadAttempt.status, 404);
+
+    const publicFileAttempt = await fetch(`${apiBase}/consultation-files/private-test.pdf`);
+    assert.equal(publicFileAttempt.status, 404);
 
     const openUnpaid = await fetch(`${base}/bookings/${bookingId}`, {
       method: 'POST',

@@ -112,7 +112,7 @@ export default function PanditDashboardPage() {
           Review incoming Sankalpa Puja requests, confirm consultation slots, and guide global
           seekers.
         </p>
-        <p className="mt-3 rounded-lg border border-amber-400 bg-amber-50 p-3 text-xs text-amber-950">Consultation chat and text reports require a verified payment. Voice/video calls and all consultation file uploads remain unavailable until real providers are configured.</p>
+        <p className="mt-3 rounded-lg border border-amber-400 bg-amber-50 p-3 text-xs text-amber-950">Consultation chat and text reports require a verified payment. File intake and PDF delivery remain disabled until private encrypted storage, reliable payment verification, case-level access, and retention/backup controls are in place. Voice/video calls are not configured.</p>
       </div>
 
       {/* Ritual Bookings Queue */}
