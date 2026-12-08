@@ -1,0 +1,72 @@
+@import "tailwindcss";
+
+@theme {
+  --color-maroon-950: #2D0810;
+  --color-maroon-900: #420D18;
+  --color-maroon-800: #5C1624;
+  --color-maroon-700: #752031;
+
+  --color-saffron-600: #C45A1A;
+  --color-saffron-500: #D96B27;
+  --color-saffron-400: #E88648;
+
+  --color-gold-600: #A67E18;
+  --color-gold-500: #C59B27;
+  --color-gold-400: #DEC068;
+  --color-gold-200: #EFE2B8;
+
+  --color-ivory-50: #FDFBF5;
+  --color-ivory-100: #FAF6EE;
+  --color-ivory-200: #F2EBD9;
+
+  --color-earth-900: #291C16;
+  --color-earth-800: #3B2A22;
+  --color-earth-600: #6B5344;
+  --color-earth-400: #9C8574;
+
+  --font-serif-sacred: "Cormorant Garamond", "Noto Serif Devanagari", Georgia, serif;
+  --font-sans-ui: "Plus Jakarta Sans", "Noto Serif Devanagari", system-ui, sans-serif;
+  --font-devanagari: "Noto Serif Devanagari", serif;
+}
+
+@layer base {
+  body {
+    font-family: var(--font-sans-ui);
+    background-color: var(--color-ivory-50);
+    color: var(--color-earth-800);
+  }
+
+  h1, h2, h3, .font-sacred {
+    font-family: var(--font-serif-sacred);
+  }
+}
+
+.font-devanagari {
+  font-family: var(--font-devanagari);
+  line-height: 1.95;
+}
+
+.sacred-manuscript-card {
+  background: linear-gradient(180deg, #FAF6EE 0%, #FDFBF5 100%);
+  border: 1px solid rgba(197, 155, 39, 0.35);
+  box-shadow: 0 8px 28px -12px rgba(66, 13, 24, 0.08);
+}
+
+.sacred-double-border {
+  position: relative;
+  border: 1px solid rgba(197, 155, 39, 0.45);
+}
+
+.sacred-double-border::after {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border: 1px solid rgba(197, 155, 39, 0.22);
+  pointer-events: none;
+  border-radius: inherit;
+}
+
+.mandala-bg-subtle {
+  background-image: radial-gradient(circle at 20% 20%, rgba(197, 155, 39, 0.07) 0%, transparent 45%),
+    radial-gradient(circle at 80% 80%, rgba(217, 107, 39, 0.06) 0%, transparent 45%);
+}
