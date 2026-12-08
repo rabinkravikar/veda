@@ -263,6 +263,14 @@ test('Jyotisha API keeps basic fields public and never lets admin assignments ma
     assert.equal(access.features.vimshottariDasha.authenticationRequired, true);
     assert.equal(access.checkoutEnabled, false);
 
+    const publicSettingsResponse = await send('/jyotisha/settings');
+    assert.equal(publicSettingsResponse.status, 200);
+    const publicSettings = (await publicSettingsResponse.json()).data;
+    assert.equal(publicSettings.publicVisibility.interactiveExplorer, true);
+    assert.equal(publicSettings.publicVisibility.astrologerOption, true);
+    assert.equal(publicSettings.pdfContent.chartD1, true);
+    assert.equal(publicSettings.pdfContent.planetaryLongitude, true);
+
     const basicResponse = await send('/jyotisha/calculate', { method: 'POST', body: chartInput });
     assert.equal(basicResponse.status, 200);
     const basic = (await basicResponse.json()).data;
@@ -293,6 +301,15 @@ test('Jyotisha API keeps basic fields public and never lets admin assignments ma
     assert.equal((await send('/admin/jyotisha-settings', { token: ordinaryAdmin, method: 'PATCH', body: { featureAccess: { d9Chart: 'free' } } })).status, 403);
     const invalidSetting = await send('/admin/jyotisha-settings', { token: master, method: 'PATCH', body: { featureAccess: { unknownFeature: 'free' } } });
     assert.equal(invalidSetting.status, 400);
+    const invalidPdfSetting = await send('/admin/jyotisha-settings', { token: master, method: 'PATCH', body: { pdfContent: { privateBirthFile: true } } });
+    assert.equal(invalidPdfSetting.status, 400);
+    const invalidVisibilitySetting = await send('/admin/jyotisha-settings', { token: master, method: 'PATCH', body: { publicVisibility: { exposeOtherUsersCharts: true } } });
+    assert.equal(invalidVisibilitySetting.status, 400);
+    const savedDisplayControls = await send('/admin/jyotisha-settings', { token: master, method: 'PATCH', body: { pdfContent: { chartD1: false }, publicVisibility: { astrologerOption: false } } });
+    assert.equal(savedDisplayControls.status, 200);
+    const savedControls = (await savedDisplayControls.json()).data;
+    assert.equal(savedControls.pdfContent.chartD1, false);
+    assert.equal(savedControls.publicVisibility.astrologerOption, false);
 
     const membershipCount = memoryStore.memberships.length;
     const paymentCount = memoryStore.paymentRecords.length;

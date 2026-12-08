@@ -4,11 +4,13 @@ import { useSelector } from 'react-redux';
 import { Compass, FolderOpen, Sparkles } from 'lucide-react';
 import SectionHeader from '../components/common/SectionHeader.jsx';
 import MandalaDivider from '../components/common/MandalaDivider.jsx';
+import JyotishaInteractiveExplorer from '../components/domain/JyotishaInteractiveExplorer.jsx';
 import { contentService } from '../services/contentService.js';
 import { authService } from '../services/authService.js';
 import { hasVerifiedJyotishaSettings } from '../services/configurationGuards.js';
 import { getNorthIndianChartCells, getSouthIndianChartCells } from '../utils/kundali-chart-layout.js';
 import { buildJyotishaReportPreview, getJyotishaReportCopy, JYOTISHA_REPORT_LANGUAGES, localizeReportText } from '../utils/jyotisha-report-preview.js';
+import { openJyotishaPdfPrintView } from '../utils/jyotisha-pdf.js';
 
 const CITY_PRESETS = {
   Kathmandu: { birthCity: 'Kathmandu', birthCountry: 'Nepal', latitude: 27.7172, longitude: 85.324, elevationMeters: 1400, timeZone: 'Asia/Kathmandu' },
@@ -26,7 +28,6 @@ const EMPTY_BIRTH = {
   name: '', dateOfBirth: '', birthDateCalendar: 'ad', exactBirthTime: '', birthCountry: 'Nepal', birthCity: 'Kathmandu',
   latitude: 27.7172, longitude: 85.324, elevationMeters: 1400, timeZone: 'Asia/Kathmandu',
 };
-const VARGA_LABELS = { D1: 'D1 Rashi', D2: 'D2 Hora', D3: 'D3 Drekkana', D4: 'D4 Chaturthamsa', D7: 'D7 Saptamsha', D9: 'D9 Navamsha', D10: 'D10 Dashamsha', D12: 'D12 Dwadashamsha', D16: 'D16 Shodashamsha', D20: 'D20 Vimshamsha', D24: 'D24 Chaturvimshamsha', D27: 'D27 Saptavimshamsha', D30: 'D30 Trimshamsha', D40: 'D40 Khavedamsha', D45: 'D45 Akshavedamsha', D60: 'D60 Shashtiamsha' };
 const planetaryOrder = ['Sun', 'Moon', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Rahu', 'Ketu'];
 const fieldClass = 'mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm text-earth-900';
 
@@ -171,7 +172,6 @@ export default function AstrologyPage() {
   const [birth, setBirth] = useState(EMPTY_BIRTH);
   const [cityPreset, setCityPreset] = useState('Kathmandu');
   const [layout, setLayout] = useState('north_indian');
-  const [selectedChartKey, setSelectedChartKey] = useState('d1Chart');
   const [access, setAccess] = useState(null);
   const [settings, setSettings] = useState(null);
   const [result, setResult] = useState(null);
@@ -190,6 +190,7 @@ export default function AstrologyPage() {
   const [loadingSavedKundalis, setLoadingSavedKundalis] = useState(false);
   const [openingSavedKundaliId, setOpeningSavedKundaliId] = useState('');
   const [reportLanguage, setReportLanguage] = useState('en_ne');
+  const [pdfMessage, setPdfMessage] = useState('');
   const [savedReport, setSavedReport] = useState(null);
 
   useEffect(() => {
@@ -306,7 +307,6 @@ export default function AstrologyPage() {
       setBirth(restoredBirth);
       setCityPreset(Object.hasOwn(CITY_PRESETS, restoredBirth.birthCity) ? restoredBirth.birthCity : 'Custom location');
       setLayout(saved.chartLayout || savedInput.chartLayout || 'north_indian');
-      setSelectedChartKey('d1Chart');
       setCalculationInput(savedInput);
       setResult({
         featureData: saved.featureData || {},
@@ -327,14 +327,11 @@ export default function AstrologyPage() {
   const reportData = savedReport ? (savedReport.featureData || {}) : data;
   const featureLabels = settings?.featureLabels || {};
   const reportPreview = useMemo(() => result ? buildJyotishaReportPreview(reportData, savedReport?.engine || result.engine, savedReport?.createdAt || result.reportGeneratedAt) : null, [reportData, result, savedReport]);
+  const openPdf = () => {
+    const opened = openJyotishaPdfPrintView({ featureData: reportData, engine: savedReport?.engine || result?.engine || {}, pdfContent: settings?.pdfContent || {}, generatedAt: savedReport?.createdAt || result?.reportGeneratedAt, reportId: savedReport?._id, savedSnapshot: Boolean(savedReport) });
+    setPdfMessage(opened ? 'Printable view opened. Choose “Save as PDF” in the browser print dialog.' : 'The browser blocked the PDF print window. Allow pop-ups for this site and try again.');
+  };
   const d1 = data.d1Chart;
-  const chartOptions = [
-    { key: 'd1Chart', title: VARGA_LABELS.D1, chart: data.d1Chart },
-    { key: 'd9Chart', title: VARGA_LABELS.D9, chart: data.d9Chart },
-    { key: 'd10Chart', title: VARGA_LABELS.D10, chart: data.d10Chart },
-    ...(data.extendedDivisionalCharts || []).map((chart) => ({ key: chart.division, title: VARGA_LABELS[chart.division] || `${chart.division} chart`, chart })),
-  ].filter((option) => option.chart);
-  const selectedChartOption = chartOptions.find((option) => option.key === selectedChartKey) || chartOptions[0];
   const planetaryPositions = data.planetaryPositions || [];
   const dasha = data.vimshottariDasha;
 
@@ -399,11 +396,12 @@ export default function AstrologyPage() {
           {result && <>
             {data.birthSummary && <section className="sacred-manuscript-card rounded-2xl p-5 sm:p-6"><div className="flex flex-wrap items-start justify-between gap-2"><div><h2 className="font-sacred text-2xl font-bold text-maroon-900">Janma Kundali summary</h2><p className="mt-1 text-xs text-earth-700">{data.birthSummary.name || 'Birth chart'} · Selected DOB: {data.birthSummary.birthDateOriginal} {data.birthSummary.birthDateCalendar?.toUpperCase() || 'AD'} · AD: {data.birthSummary.birthDateGregorian || data.birthSummary.birthDate} · BS: {data.birthSummary.birthDateBikramSambat || 'outside converter range'} · {data.birthSummary.localBirthTime} · {data.birthSummary.city}, {data.birthSummary.country} · {data.birthSummary.coordinates?.latitude}, {data.birthSummary.coordinates?.longitude} ({data.birthSummary.timeZone}) · Conversion: {data.birthSummary.birthDateConversionStatus} · {data.birthSummary.birthDateConversionSource}</p></div><span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-900">Server-calculated</span></div><div className="mt-4 grid gap-3 sm:grid-cols-2"><div className="rounded-xl bg-ivory-200/50 p-3"><span className="text-xs text-earth-600">Lagna</span><p className="font-semibold text-maroon-900">{data.birthSummary.lagna.sign} · {data.birthSummary.lagna.degreeInSign}°</p><p className="text-xs text-earth-700">{data.birthSummary.lagna.nakshatra}, Pada {data.birthSummary.lagna.pada}</p></div><div className="rounded-xl bg-ivory-200/50 p-3"><span className="text-xs text-earth-600">Moon Rashi & Janma Nakshatra</span><p className="font-semibold text-maroon-900">{data.birthSummary.moonRashi || '—'}</p><p className="text-xs text-earth-700">{data.birthSummary.moonNakshatra?.name}, Pada {data.birthSummary.moonNakshatra?.pada}</p></div></div><p className="mt-3 text-xs text-earth-700">Ayanamsha: {data.birthSummary.ayanamsha.name} · {data.birthSummary.ayanamsha.degrees}°</p></section>}
 
-            {d1 && <section className="sacred-manuscript-card rounded-2xl p-5 sm:p-6"><div className="flex flex-wrap items-end justify-between gap-3"><div><h2 className="font-sacred text-2xl font-bold text-maroon-900">Kundali chart preview</h2><p className="text-xs text-earth-600">{selectedChartOption?.title || 'D1 Rashi'} · {layout === 'north_indian' ? 'North Indian diamond' : 'South Indian fixed-rashi'} layout</p></div><div className="grid gap-2 sm:grid-cols-2"><label className="text-xs font-semibold text-earth-800">Calculated chart<select aria-label="Calculated chart preview" value={selectedChartOption?.key || 'd1Chart'} onChange={(event) => setSelectedChartKey(event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm">{chartOptions.map((option) => <option key={option.key} value={option.key}>{option.title}</option>)}</select></label><label className="text-xs font-semibold text-earth-800">Display style<select aria-label="Chart display style" value={layout} onChange={(event) => setLayout(event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm"><option value="north_indian">North Indian</option><option value="south_indian">South Indian</option></select></label></div></div><p className="mt-3 text-[11px] text-earth-600">Changing the layout only changes chart presentation, not calculated planetary positions. The selector lists only charts returned by current server-side feature access.</p><div className="mt-4"><ChartGrid chart={selectedChartOption?.chart || d1} layout={layout} /></div></section>}
+            {d1 && settings?.publicVisibility?.interactiveExplorer !== false && <JyotishaInteractiveExplorer featureData={reportData} engine={savedReport?.engine || result.engine} chartLayout={layout} onChartLayoutChange={setLayout} savedSnapshot={Boolean(savedReport)} />}
 
             {planetaryPositions.length > 0 && <section className="sacred-manuscript-card overflow-hidden rounded-2xl p-5 sm:p-6"><h2 className="font-sacred text-2xl font-bold text-maroon-900">Planetary positions</h2><div className="mt-3 overflow-x-auto"><table className="w-full min-w-[34rem] text-left text-xs"><thead><tr className="border-b border-gold-500/30 text-maroon-900"><th className="py-2">Graha</th><th>Sidereal longitude</th><th>Rashi</th><th>Degree</th><th>Nakshatra / Pada</th><th>House</th></tr></thead><tbody className="divide-y divide-gold-500/15">{[...planetaryPositions].sort((a, b) => planetaryOrder.indexOf(a.name) - planetaryOrder.indexOf(b.name)).map((planet) => <tr key={planet.name}><td className="py-2 font-semibold">{planet.name}</td><td>{planet.longitude}°</td><td>{planet.sign}</td><td>{planet.degreeInSign}°</td><td>{planet.nakshatra} · {planet.pada}</td><td>{planet.house}</td></tr>)}</tbody></table></div></section>}
 
-            {reportPreview && (reportData.birthSummary || savedReport) && <JyotishaReportPreview report={reportPreview} language={reportLanguage} onLanguageChange={setReportLanguage} layout={savedReport?.chartLayout || layout} />}
+            {settings?.publicVisibility?.reportPreview !== false && reportPreview && (reportData.birthSummary || savedReport) && <JyotishaReportPreview report={reportPreview} language={reportLanguage} onLanguageChange={setReportLanguage} layout={savedReport?.chartLayout || layout} />}
+            {result && settings?.publicVisibility?.pdfDownload !== false && <section className="sacred-manuscript-card rounded-2xl p-4"><h2 className="font-semibold text-maroon-900">PDF download</h2><p className="mt-1 text-xs text-earth-700">Includes only Admin-selected fields present in this result and allowed by your current server access. The browser print dialog lets you save the document as PDF.</p><button type="button" onClick={openPdf} className="mt-3 rounded-xl bg-maroon-800 px-4 py-2.5 text-sm font-semibold text-white hover:bg-maroon-900">Download / Save PDF</button>{pdfMessage && <p role="status" className="mt-2 text-xs text-earth-700">{pdfMessage}</p>}</section>}
 
             {dasha && <section className="sacred-manuscript-card rounded-2xl p-5"><h2 className="font-sacred text-2xl font-bold text-maroon-900">Vimshottari Dasha</h2><p className="mt-1 text-xs text-earth-700">Birth Mahadasha: {dasha.birthMahadashaLord} · balance {dasha.birthMahadashaBalanceYears} years</p>{dasha.current ? <div className="mt-3 grid gap-2 sm:grid-cols-3">{[['Maha', dasha.current.mahadasha], ['Antar', dasha.current.antardasha], ['Pratyantar', dasha.current.pratyantardasha]].map(([label, period]) => <div key={label} className="rounded-xl bg-ivory-200/50 p-3"><span className="text-xs text-earth-600">Current {label} Dasha</span><p className="font-semibold text-maroon-900">{period.lord}</p><p className="text-[10px] text-earth-600">{period.start.slice(0, 10)} – {period.end.slice(0, 10)}</p></div>)}</div> : <p className="mt-2 text-sm text-earth-700">No current period fell in the calculator’s generated date range.</p>}<p className="mt-3 text-[11px] text-earth-600">{dasha.calculationConvention}</p></section>}
 
@@ -420,7 +418,7 @@ export default function AstrologyPage() {
       </div>
 
       <MandalaDivider />
-      <div className="flex flex-wrap justify-center gap-3"><Link to="/consultations" className="rounded-xl bg-maroon-800 px-5 py-3 text-sm font-semibold text-white hover:bg-maroon-900"><Sparkles className="mr-2 inline h-4 w-4" />Request practitioner consultation</Link><Link to="/numerology" className="rounded-xl border border-gold-500/50 bg-ivory-50 px-5 py-3 text-sm font-semibold text-maroon-900 hover:bg-gold-200/40">Try free Vedic numerology</Link></div>
+      <div className="flex flex-wrap justify-center gap-3">{settings?.publicVisibility?.astrologerOption !== false && <><Link to="/pandits" className="rounded-xl border border-gold-500/50 bg-ivory-50 px-5 py-3 text-sm font-semibold text-maroon-900 hover:bg-gold-200/40">Find an astrologer</Link><Link to="/consultations" className="rounded-xl bg-maroon-800 px-5 py-3 text-sm font-semibold text-white hover:bg-maroon-900"><Sparkles className="mr-2 inline h-4 w-4" />Request practitioner consultation</Link></>}<Link to="/numerology" className="rounded-xl border border-gold-500/50 bg-ivory-50 px-5 py-3 text-sm font-semibold text-maroon-900 hover:bg-gold-200/40">Try free Vedic numerology</Link></div>
     </div>
   );
 }

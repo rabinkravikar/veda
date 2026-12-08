@@ -28,6 +28,8 @@ const jyotishaConfigSchema = new mongoose.Schema(
         message: 'Feature access values must be free, paid, or disabled.',
       },
     },
+    pdfContent: { type: mongoose.Schema.Types.Mixed, default: () => ({}) },
+    publicVisibility: { type: mongoose.Schema.Types.Mixed, default: () => ({}) },
     updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
   },
   { timestamps: true, minimize: false }

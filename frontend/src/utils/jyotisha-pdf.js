@@ -1,0 +1,125 @@
+import { getReturnedVargaCharts } from './jyotisha-explorer-data.js';
+
+const LABELS = Object.freeze({
+  birthName: 'Name', birthDateAd: 'Birth date · Gregorian / AD', birthDateBs: 'Birth date · Bikram Sambat / BS',
+  birthTime: 'Local birth time', birthCountry: 'Country', birthPlace: 'Birthplace', latitude: 'Latitude', longitude: 'Longitude',
+  timezone: 'IANA timezone', calculationMethod: 'Calculation method', ayanamsha: 'Ayanamsha', reportDate: 'Report date', reportId: 'Saved report ID',
+  lagna: 'Lagna', moonSign: 'Moon sign', moonNakshatra: 'Moon Nakshatra',
+  planetaryLongitude: 'Sidereal longitude', planetarySign: 'Rashi / sign', planetaryDegree: 'Degree in sign', planetaryHouse: 'Whole-sign house',
+  planetaryNakshatra: 'Nakshatra', planetaryPada: 'Pada', planetaryMotionDirection: 'Motion estimate',
+  planetaryDailyMotion: 'Daily motion estimate (°/day)',
+});
+
+const esc = (value) => String(value).replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
+const present = (value) => value !== null && value !== undefined && String(value).trim() !== '';
+const fmt = (value) => typeof value === 'number' && Number.isFinite(value) ? String(value) : present(value) ? String(value) : '';
+const enabled = (options, key) => options?.[key] !== false;
+const row = (label, value) => present(value) ? `<tr><th>${esc(label)}</th><td>${esc(value)}</td></tr>` : '';
+const section = (title, body) => body ? `<section><h2>${esc(title)}</h2>${body}</section>` : '';
+const table = (headers, rows) => rows.length ? `<div class="table-wrap"><table><thead><tr>${headers.map((header) => `<th>${esc(header)}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>` : '';
+
+export const buildJyotishaPdfHtml = ({ featureData = {}, engine = {}, pdfContent = {}, generatedAt, reportId, savedSnapshot = false } = {}) => {
+  const birth = featureData.birthSummary || {};
+  const birthRows = [
+    ['birthName', birth.name],
+    ['birthDateAd', birth.birthDateGregorian || birth.birthDate],
+    ['birthDateBs', birth.birthDateBikramSambat],
+    ['birthTime', birth.localBirthTime],
+    ['birthCountry', birth.country],
+    ['birthPlace', birth.city],
+    ['latitude', birth.coordinates?.latitude],
+    ['longitude', birth.coordinates?.longitude],
+    ['timezone', birth.timeZone],
+    ['calculationMethod', engine.calculationMethod || birth.calculationMethod],
+    ['ayanamsha', birth.ayanamsha ? `${birth.ayanamsha.name || ''}${present(birth.ayanamsha.degrees) ? ` · ${birth.ayanamsha.degrees}°` : ''}` : ''],
+    ['reportDate', generatedAt],
+    ['reportId', reportId],
+    ['lagna', birth.lagna ? [birth.lagna.sign, present(birth.lagna.degreeInSign) ? `${birth.lagna.degreeInSign}°` : '', birth.lagna.nakshatra, birth.lagna.pada ? `Pada ${birth.lagna.pada}` : ''].filter(Boolean).join(' · ') : ''],
+    ['moonSign', birth.moonRashi],
+    ['moonNakshatra', birth.moonNakshatra ? [birth.moonNakshatra.name, birth.moonNakshatra.pada ? `Pada ${birth.moonNakshatra.pada}` : ''].filter(Boolean).join(' · ') : ''],
+  ].filter(([key]) => enabled(pdfContent, key)).map(([key, value]) => row(LABELS[key], fmt(value))).join('');
+  const birthSection = section('Birth information and calculation', birthRows ? `<table class="key-values"><tbody>${birthRows}</tbody></table>` : '');
+
+  const charts = getReturnedVargaCharts(featureData).filter((chart) => enabled(pdfContent, `chart${chart.division}`));
+  const chartSections = charts.map((chart) => {
+    const houses = Array.isArray(chart.houses) ? chart.houses : [];
+    const placementByPlanet = new Map((Array.isArray(chart.placements) ? chart.placements : []).map((placement) => [placement.planet, placement]));
+    const rows = houses.map((house) => {
+      const planets = Array.isArray(house.planets) ? house.planets : [];
+      const placementDetails = planets.map((planet) => {
+        const placement = placementByPlanet.get(planet);
+        return placement ? `${planet}${present(placement.degreeInVarga) ? ` · ${placement.degreeInVarga}°` : ''}` : planet;
+      }).join(', ');
+      return `<tr><td>${esc(house.house ?? '')}${house.isLagna ? ' · Lagna' : ''}</td><td>${esc(house.sign || '')}</td><td>${esc(placementDetails)}</td></tr>`;
+    });
+    return section(`${chart.division} · returned house and sign layout`, table(['House', 'Sign', 'Returned planets / varga degree'], rows));
+  }).join('');
+
+  const positions = Array.isArray(featureData.planetaryPositions) ? featureData.planetaryPositions : [];
+  const planetColumns = [
+    ['planetaryLongitude', 'longitude'], ['planetarySign', 'sign'], ['planetaryDegree', 'degreeInSign'],
+    ['planetaryHouse', 'house'], ['planetaryNakshatra', 'nakshatra'], ['planetaryPada', 'pada'],
+    ['planetaryMotionDirection', 'motionDirection'], ['planetaryDailyMotion', 'dailyMotionDegPerDay'],
+  ].filter(([key]) => enabled(pdfContent, key));
+  const planetRows = positions.map((planet) => {
+    const values = planetColumns.map(([key, property]) => {
+      const value = planet[property];
+      return `<td>${esc(key === 'planetaryDailyMotion' && present(value) ? `${fmt(value)}°/day` : fmt(value))}</td>`;
+    });
+    return `<tr><th>${esc(planet.name || '')}</th>${values.join('')}</tr>`;
+  });
+  const planetTable = positions.length && planetColumns.length
+    ? table(['Graha', ...planetColumns.map(([key]) => LABELS[key])], planetRows)
+    : '';
+  const planetarySection = section('Returned natal planetary data · local approximation', planetTable);
+
+  const dasha = featureData.vimshottariDasha;
+  const dashaRows = [];
+  if (dasha && enabled(pdfContent, 'vimshottariDasha')) {
+    if (dasha.birthMahadashaLord) dashaRows.push(row('Birth Mahadasha lord', dasha.birthMahadashaLord));
+    if (present(dasha.birthMahadashaBalanceYears)) dashaRows.push(row('Birth balance (years)', dasha.birthMahadashaBalanceYears));
+    for (const [label, stack] of [['Period at birth', dasha.atBirth], ['Period at calculation time', dasha.current]]) {
+      for (const [level, period] of Object.entries(stack || {})) dashaRows.push(row(`${label} · ${level}`, period?.lord ? `${period.lord} · ${period.start || ''} – ${period.end || ''}` : ''));
+    }
+  }
+  const dashaSection = section('Returned Vimshottari periods', dashaRows.length ? `<table class="key-values"><tbody>${dashaRows.join('')}</tbody></table>` : '');
+
+  const ashtakavarga = featureData.ashtakavarga;
+  const bavRows = ashtakavarga?.bhinnaAshtakavarga && Array.isArray(ashtakavarga.signOrder)
+    ? Object.entries(ashtakavarga.bhinnaAshtakavarga).map(([planet, values]) => `<tr><th>${esc(planet)} BAV</th>${(Array.isArray(values) ? values : []).map((value) => `<td>${esc(fmt(value))}</td>`).join('')}</tr>`)
+    : [];
+  const sav = Array.isArray(ashtakavarga?.sarvashtakavarga) ? ashtakavarga.sarvashtakavarga : [];
+  if (sav.length) bavRows.push(`<tr><th>SAV</th>${sav.map((value) => `<td>${esc(fmt(value))}</td>`).join('')}</tr>`);
+  const avHeaders = ashtakavarga?.signOrder && Array.isArray(ashtakavarga.signOrder) ? ['Graha / Rashi', ...ashtakavarga.signOrder] : [];
+  const ashtakavargaSection = enabled(pdfContent, 'ashtakavarga') && avHeaders.length ? section('Numeric Ashtakavarga · no interpretation', table(avHeaders, bavRows)) : '';
+
+  const transit = featureData.currentTransits;
+  const transitPositions = Array.isArray(transit?.positions) ? transit.positions : [];
+  const transitTable = enabled(pdfContent, 'currentTransits') && transitPositions.length
+    ? table(['Graha', 'Longitude', 'Sign', 'Degree', 'Motion'], transitPositions.map((planet) => `<tr><th>${esc(planet.name || '')}</th><td>${esc(fmt(planet.longitude))}</td><td>${esc(fmt(planet.sign))}</td><td>${esc(fmt(planet.degreeInSign))}</td><td>${esc(fmt(planet.motionDirection))}</td></tr>`))
+    : '';
+  const transitSection = section(savedSnapshot ? 'Saved transit snapshot' : 'Current transit snapshot', transitTable ? `<p class="caption">Server snapshot time: ${esc(fmt(transit.calculatedAt))}</p>${transitTable}` : '');
+
+  const interpretation = enabled(pdfContent, 'introductoryInterpretation') ? featureData.introductoryInterpretation?.text : '';
+  const interpretationSection = section('Introductory educational association', present(interpretation) ? `<p>${esc(interpretation)}</p><p class="caption">Traditional association only; not a prediction or advice.</p>` : '');
+  const contents = [birthSection, ...chartSections, planetarySection, dashaSection, ashtakavargaSection, transitSection, interpretationSection].filter(Boolean).join('');
+  const disclosure = engine.validation || 'The local astronomical values are approximate and have not been independently ephemeris-certified.';
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Jyotisha chart · printable PDF</title><style>
+    *{box-sizing:border-box}body{font:14px/1.5 Arial,sans-serif;color:#2c2520;margin:0;padding:32px;background:#fff}header{border-bottom:2px solid #7a312c;margin-bottom:24px;padding-bottom:16px}h1{font-size:24px;color:#5b2421;margin:0}h2{font-size:17px;color:#5b2421;margin:0 0 10px}section{margin:0 0 22px;break-inside:avoid}p{margin:7px 0}.caption{font-size:11px;color:#61564f}table{width:100%;border-collapse:collapse;font-size:11px}th,td{border:1px solid #d9c9a6;padding:6px;text-align:left;vertical-align:top}thead{background:#f6efd9}tbody th{background:#fbf8ef}.key-values{max-width:780px}.key-values th{width:30%}.table-wrap{overflow:visible}.disclosure{border-top:1px solid #d9c9a6;padding-top:12px;font-size:10px;color:#61564f}.empty{border:1px solid #e0c88e;background:#fff8e6;padding:12px}@media print{body{padding:12mm}section{break-inside:avoid}.table-wrap{overflow:visible}a{color:inherit;text-decoration:none}}@page{size:auto;margin:12mm}
+    </style></head><body><header><h1>Jyotisha chart</h1><p class="caption">Printable view · only server-returned values selected by the Master Admin are included.</p></header>${contents || '<p class="empty">No selected PDF fields are present in this result under the current access settings.</p>'}<p class="disclosure">${esc(disclosure)} This document does not add personal predictions, transit houses, remedies, or calculations that were not returned. Choose “Save as PDF” in the browser print dialog to create a PDF file.</p></body></html>`;
+};
+
+export const openJyotishaPdfPrintView = (options, browserWindow = window) => {
+  const printWindow = browserWindow.open('', '_blank', 'width=980,height=760');
+  if (!printWindow) return false;
+  printWindow.document.open();
+  printWindow.document.write(buildJyotishaPdfHtml(options));
+  printWindow.document.close();
+  browserWindow.setTimeout(() => {
+    if (!printWindow.closed) {
+      printWindow.focus();
+      printWindow.print();
+    }
+  }, 350);
+  return true;
+};

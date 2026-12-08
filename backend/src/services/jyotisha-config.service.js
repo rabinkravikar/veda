@@ -31,6 +31,46 @@ export const JYOTISHA_FEATURE_LABELS = Object.freeze({
   bhavaAndGrahaDrishti: 'Whole-sign Bhava and Parashari Graha Drishti',
 });
 
+export const JYOTISHA_PDF_CONTENT_DEFAULTS = Object.freeze({
+  birthName: true, birthDateAd: true, birthDateBs: true, birthTime: true, birthCountry: true, birthPlace: true,
+  latitude: true, longitude: true, timezone: true, calculationMethod: true, ayanamsha: true, reportDate: true, reportId: true,
+  lagna: true, moonSign: true, moonNakshatra: true,
+  chartD1: true, chartD2: true, chartD3: true, chartD4: true, chartD7: true, chartD9: true, chartD10: true,
+  chartD12: true, chartD16: true, chartD20: true, chartD24: true, chartD27: true, chartD30: true, chartD40: true, chartD45: true, chartD60: true,
+  planetaryLongitude: true, planetarySign: true, planetaryDegree: true, planetaryHouse: true, planetaryNakshatra: true,
+  planetaryPada: true, planetaryMotionDirection: true, planetaryDailyMotion: true,
+  vimshottariDasha: true, ashtakavarga: true, currentTransits: true, introductoryInterpretation: true,
+});
+
+export const JYOTISHA_PDF_CONTENT_LABELS = Object.freeze({
+  birthName: 'Name', birthDateAd: 'Birth date · Gregorian / AD', birthDateBs: 'Birth date · Bikram Sambat / BS',
+  birthTime: 'Local birth time', birthCountry: 'Country', birthPlace: 'Birthplace', latitude: 'Latitude', longitude: 'Longitude',
+  timezone: 'IANA timezone', calculationMethod: 'Calculation method', ayanamsha: 'Ayanamsha', reportDate: 'Report date', reportId: 'Saved report ID',
+  lagna: 'Lagna and returned Nakshatra / Pada', moonSign: 'Moon sign', moonNakshatra: 'Moon Nakshatra / Pada',
+  chartD1: 'D1 Rashi', chartD2: 'D2 Hora', chartD3: 'D3 Drekkana', chartD4: 'D4 Chaturthansha', chartD7: 'D7 Saptamansha',
+  chartD9: 'D9 Navamsha', chartD10: 'D10 Dashamsha', chartD12: 'D12 Dwadashansha', chartD16: 'D16 Shodashansha',
+  chartD20: 'D20 Vimshamsha', chartD24: 'D24 Chaturvimshamsha', chartD27: 'D27 Saptavimshamsha', chartD30: 'D30 Trimshamsha',
+  chartD40: 'D40 Khavedamsha', chartD45: 'D45 Akshavedamsha', chartD60: 'D60 Shashtiamsha',
+  planetaryLongitude: 'Sidereal longitude', planetarySign: 'Rashi / sign', planetaryDegree: 'Degree in sign',
+  planetaryHouse: 'Whole-sign house (when returned)', planetaryNakshatra: 'Nakshatra', planetaryPada: 'Pada',
+  planetaryMotionDirection: 'Motion direction estimate', planetaryDailyMotion: 'Daily motion estimate',
+  vimshottariDasha: 'Returned Vimshottari periods', ashtakavarga: 'Numeric Ashtakavarga (BAV / SAV)',
+  currentTransits: 'Returned transit snapshot', introductoryInterpretation: 'Introductory educational association',
+});
+
+export const JYOTISHA_PUBLIC_VISIBILITY_DEFAULTS = Object.freeze({
+  interactiveExplorer: true, reportPreview: true, pdfDownload: true, astrologerOption: true,
+});
+
+export const JYOTISHA_PUBLIC_VISIBILITY_LABELS = Object.freeze({
+  interactiveExplorer: 'Interactive chart explorer', reportPreview: 'Jyotisha report preview',
+  pdfDownload: 'Download / save as PDF', astrologerOption: 'Astrologer directory option',
+});
+
+const normalizeBooleanOptions = (source, defaults) => Object.fromEntries(
+  Object.entries(defaults).map(([key, fallback]) => [key, typeof source?.[key] === 'boolean' ? source[key] : fallback])
+);
+
 export const normalizeJyotishaConfig = (source = {}) => {
   const featureAccess = {};
   for (const [feature, fallback] of Object.entries(JYOTISHA_FEATURES)) {
@@ -41,6 +81,8 @@ export const normalizeJyotishaConfig = (source = {}) => {
     configKey: 'default',
     isVisible: typeof source.isVisible === 'boolean' ? source.isVisible : true,
     featureAccess,
+    pdfContent: normalizeBooleanOptions(source.pdfContent, JYOTISHA_PDF_CONTENT_DEFAULTS),
+    publicVisibility: normalizeBooleanOptions(source.publicVisibility, JYOTISHA_PUBLIC_VISIBILITY_DEFAULTS),
   };
 };
 
@@ -61,6 +103,8 @@ export const updateJyotishaConfig = async (patch, updatedBy) => {
     ...current,
     ...patch,
     featureAccess: { ...current.featureAccess, ...(patch.featureAccess || {}) },
+    pdfContent: { ...current.pdfContent, ...(patch.pdfContent || {}) },
+    publicVisibility: { ...current.publicVisibility, ...(patch.publicVisibility || {}) },
   });
   if (isMongoConnected()) {
     const saved = await JyotishaConfig.findOneAndUpdate(
@@ -88,6 +132,8 @@ export const getPublicJyotishaSettings = async () => {
   return {
     isVisible: config.isVisible,
     featureAccess: config.featureAccess,
+    pdfContent: config.pdfContent,
+    publicVisibility: config.publicVisibility,
     featureLabels: JYOTISHA_FEATURE_LABELS,
     checkoutEnabled: false,
     note: 'A setting can assign a feature as free or paid but does not create membership or grant access. Paid fields require existing payment-verified entitlement. This local calculator has separate accuracy and scope limitations.',

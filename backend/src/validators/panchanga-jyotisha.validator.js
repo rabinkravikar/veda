@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { isValidGregorianDate, resolveKundaliBirthDate } from '../services/calendar.service.js';
 import { validateTimeZone } from '../services/astronomy.service.js';
-import { JYOTISHA_FEATURES } from '../services/jyotisha-config.service.js';
+import { JYOTISHA_FEATURES, JYOTISHA_PDF_CONTENT_DEFAULTS, JYOTISHA_PUBLIC_VISIBILITY_DEFAULTS } from '../services/jyotisha-config.service.js';
 
 const validDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD format').refine(
   isValidGregorianDate,
@@ -84,10 +84,14 @@ export const jyotishaCalculateSchema = z.object({
 export const jyotishaConfigUpdateSchema = z.object({
   isVisible: z.boolean().optional(),
   featureAccess: z.record(z.string(), z.enum(['free', 'paid', 'disabled'])).optional(),
+  pdfContent: z.record(z.string(), z.boolean()).optional(),
+  publicVisibility: z.record(z.string(), z.boolean()).optional(),
 }).strict().superRefine((value, context) => {
-  const validKeys = new Set(Object.keys(JYOTISHA_FEATURES));
-  const invalid = Object.keys(value.featureAccess || {}).filter((key) => !validKeys.has(key));
-  if (invalid.length) {
-    context.addIssue({ code: z.ZodIssueCode.custom, path: ['featureAccess'], message: `Unsupported Jyotisha feature key: ${invalid[0]}` });
-  }
+  const validateKeys = (record, allowed, path, label) => {
+    const invalid = Object.keys(record || {}).find((key) => !allowed.has(key));
+    if (invalid) context.addIssue({ code: z.ZodIssueCode.custom, path: [path], message: `Unsupported ${label} option: ${invalid}` });
+  };
+  validateKeys(value.featureAccess, new Set(Object.keys(JYOTISHA_FEATURES)), 'featureAccess', 'Jyotisha feature');
+  validateKeys(value.pdfContent, new Set(Object.keys(JYOTISHA_PDF_CONTENT_DEFAULTS)), 'pdfContent', 'PDF content');
+  validateKeys(value.publicVisibility, new Set(Object.keys(JYOTISHA_PUBLIC_VISIBILITY_DEFAULTS)), 'publicVisibility', 'public-visibility');
 });

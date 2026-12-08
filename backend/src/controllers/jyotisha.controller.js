@@ -4,6 +4,8 @@ import {
   getJyotishaConfig,
   getPublicJyotishaSettings,
   JYOTISHA_FEATURE_LABELS,
+  JYOTISHA_PDF_CONTENT_LABELS,
+  JYOTISHA_PUBLIC_VISIBILITY_LABELS,
   updateJyotishaConfig,
 } from '../services/jyotisha-config.service.js';
 import { ApiError } from '../utils/ApiError.js';
@@ -94,6 +96,8 @@ export const getAdminJyotishaSettings = asyncHandler(async (_req, res) => {
   return res.json(new ApiResponse(200, {
     ...await getJyotishaConfig(),
     featureLabels: JYOTISHA_FEATURE_LABELS,
+    pdfContentLabels: JYOTISHA_PDF_CONTENT_LABELS,
+    publicVisibilityLabels: JYOTISHA_PUBLIC_VISIBILITY_LABELS,
     checkoutEnabled: false,
   }));
 });
