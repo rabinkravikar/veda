@@ -1,0 +1,146 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { test } from 'node:test';
+import app from '../src/app.js';
+import { cloneDefaultNavigationStructure, NAVIGATION_ORDER_IDS } from '../src/config/navigation-structure.js';
+import { initializeLocalStore } from '../src/utils/localStore.js';
+import { memoryStore } from '../src/utils/seedData.js';
+import { signAccessToken } from '../src/utils/jwt.js';
+
+const preservedArticle = { _id: 'navigation-migration-preserve', slug: 'navigation-migration-preserve', title: { en: 'Preserve this record' } };
+
+const reverseStructure = (structure) => Object.fromEntries(
+  Object.entries(structure).map(([key, ids]) => [key, [...ids].reverse()])
+);
+
+test('navigation config is code-allowlisted, public-sanitized, Master-Admin-only, revisioned, and migrated without data loss', async (t) => {
+  const originalDbPath = process.env.VEDA_LOCAL_DB_PATH;
+  const directory = mkdtempSync(path.join(os.tmpdir(), 'veda-navigation-config-'));
+  const databasePath = path.join(directory, 'navigation.sqlite');
+  process.env.VEDA_LOCAL_DB_PATH = databasePath;
+
+  const oldDatabase = new DatabaseSync(databasePath);
+  oldDatabase.exec('CREATE TABLE application_state (id INTEGER PRIMARY KEY CHECK (id = 1), payload TEXT NOT NULL, updated_at TEXT NOT NULL)');
+  oldDatabase.prepare('INSERT INTO application_state (id, payload, updated_at) VALUES (1, ?, ?)')
+    .run(JSON.stringify({ _localStateVersion: 15, articles: [preservedArticle] }), new Date().toISOString());
+  oldDatabase.close();
+
+  initializeLocalStore();
+  assert.deepEqual(memoryStore.navigationConfigRevisions, [], 'migration starts with an empty history and does not fabricate a menu change');
+  assert.ok(memoryStore.articles.some((article) => article._id === preservedArticle._id), 'existing content remains intact');
+  const malformedLegacyRevision = { revisionNumber: 'bad-number', structure: { headerOrder: ['javascript:alert(1)'] }, actorId: '', actorRole: 'admin', createdAt: 'not-a-date' };
+  memoryStore.navigationConfigRevisions.push(malformedLegacyRevision);
+
+  const master = { _id: 'navigation-master-fixture', fullName: 'Navigation Master', email: 'navigation-master@example.test', role: 'super_admin', isActive: true, authVersion: 0 };
+  const ordinaryAdmin = { _id: 'navigation-admin-fixture', fullName: 'Navigation Admin', email: 'navigation-admin@example.test', role: 'admin', isActive: true, authVersion: 0 };
+  const reader = { _id: 'navigation-reader-fixture', fullName: 'Navigation Reader', email: 'navigation-reader@example.test', role: 'user', isActive: true, authVersion: 0 };
+  memoryStore.users.push(master, ordinaryAdmin, reader);
+
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise((resolve, reject) => {
+    server.once('listening', resolve);
+    server.once('error', reject);
+  });
+  const base = `http://127.0.0.1:${server.address().port}/api/v1`;
+  const headersFor = (user) => ({
+    authorization: `Bearer ${signAccessToken({ _id: user._id, email: user.email, role: user.role, fullName: user.fullName })}`,
+    'content-type': 'application/json',
+  });
+  const masterHeaders = headersFor(master);
+  const adminHeaders = headersFor(ordinaryAdmin);
+  const readerHeaders = headersFor(reader);
+
+  t.after(async () => {
+    await new Promise((resolve) => server.close(resolve));
+    memoryStore.users = memoryStore.users.filter((user) => ![master, ordinaryAdmin, reader].includes(user));
+    if (originalDbPath === undefined) delete process.env.VEDA_LOCAL_DB_PATH;
+    else process.env.VEDA_LOCAL_DB_PATH = originalDbPath;
+    rmSync(directory, { recursive: true, force: true });
+  });
+
+  const publicInitial = await fetch(`${base}/navigation/config`);
+  assert.equal(publicInitial.status, 200);
+  const publicInitialBody = (await publicInitial.json()).data;
+  assert.deepEqual(publicInitialBody.structure, cloneDefaultNavigationStructure());
+  assert.deepEqual(Object.keys(publicInitialBody), ['structure'], 'public data excludes actors and revision history');
+
+  assert.equal((await fetch(`${base}/admin/navigation/config`)).status, 401);
+  assert.equal((await fetch(`${base}/admin/navigation/config`, { headers: adminHeaders })).status, 403);
+  assert.equal((await fetch(`${base}/admin/navigation/config`, { headers: readerHeaders })).status, 403);
+  const adminRead = await fetch(`${base}/admin/navigation/config`, { headers: masterHeaders });
+  assert.equal(adminRead.status, 200);
+  const initialAdminData = (await adminRead.json()).data;
+  assert.deepEqual(initialAdminData.structure, cloneDefaultNavigationStructure());
+  assert.deepEqual(initialAdminData.history, [], 'malformed stored history is retained but never exposed');
+
+  const reversed = reverseStructure(cloneDefaultNavigationStructure());
+  const invalidStructures = [
+    { ...reversed, headerOrder: reversed.headerOrder.slice(1) },
+    { ...reversed, headerOrder: [...reversed.headerOrder.slice(1), 'unknown-route'] },
+    { ...reversed, headerOrder: [reversed.headerOrder[0], ...reversed.headerOrder.slice(1, -1), reversed.headerOrder[0]] },
+    { ...reversed, knowledgeOrder: [...reversed.knowledgeOrder.slice(1), 'javascript:alert(1)'] },
+    { ...reversed, href: 'https://untrusted.example/path' },
+  ];
+  for (const structure of invalidStructures) {
+    const invalid = await fetch(`${base}/admin/navigation/config`, {
+      method: 'PATCH', headers: masterHeaders, body: JSON.stringify({ structure }),
+    });
+    assert.equal(invalid.status, 400, 'partial, duplicate, unknown, and arbitrary link structures are rejected');
+  }
+  const forged = await fetch(`${base}/admin/navigation/config`, {
+    method: 'PATCH', headers: masterHeaders, body: JSON.stringify({ structure: reversed, actorId: 'forged', actorRole: 'super_admin', revisionNumber: 99 }),
+  });
+  assert.equal(forged.status, 400, 'client-supplied audit fields are rejected');
+  const deniedWrite = await fetch(`${base}/admin/navigation/config`, {
+    method: 'PATCH', headers: adminHeaders, body: JSON.stringify({ structure: reversed }),
+  });
+  assert.equal(deniedWrite.status, 403);
+
+  const saved = await fetch(`${base}/admin/navigation/config`, {
+    method: 'PATCH', headers: masterHeaders, body: JSON.stringify({ structure: reversed }),
+  });
+  assert.equal(saved.status, 200);
+  const savedData = (await saved.json()).data;
+  assert.deepEqual(savedData.structure, reversed);
+  assert.equal(savedData.revision.revisionNumber, 1);
+  assert.equal(savedData.revision.actorId, master._id);
+  assert.equal(savedData.revision.actorRole, 'super_admin');
+  assert.ok(Number.isFinite(Date.parse(savedData.revision.createdAt)));
+
+  const publicUpdated = await fetch(`${base}/navigation/config`);
+  const publicUpdatedBody = (await publicUpdated.json()).data;
+  assert.deepEqual(publicUpdatedBody.structure, reversed);
+  assert.deepEqual(Object.keys(publicUpdatedBody), ['structure'], 'public output cannot expose change-history metadata');
+
+  const historyResponse = await fetch(`${base}/admin/navigation/config`, { headers: masterHeaders });
+  const historyData = (await historyResponse.json()).data;
+  assert.equal(historyData.history.length, 1);
+  assert.deepEqual(historyData.history[0].structure, reversed);
+  assert.equal(historyData.history[0].actorId, master._id);
+
+  const unchanged = await fetch(`${base}/admin/navigation/config`, {
+    method: 'PATCH', headers: masterHeaders, body: JSON.stringify({ structure: reversed }),
+  });
+  assert.equal(unchanged.status, 200);
+  assert.equal((await unchanged.json()).data.revision.revisionNumber, 1, 'unchanged saves do not create false revisions');
+
+  const database = new DatabaseSync(databasePath);
+  const persisted = JSON.parse(database.prepare('SELECT payload FROM application_state WHERE id = 1').get().payload);
+  database.close();
+  assert.equal(persisted._localStateVersion, 16);
+  assert.deepEqual(persisted.articles, [preservedArticle], 'migration and config changes preserve existing content');
+  assert.equal(persisted.navigationConfigRevisions.length, 2, 'malformed history is not destructively rewritten');
+  const savedRevision = persisted.navigationConfigRevisions.find((revision) => revision.revisionNumber === 1);
+  assert.ok(savedRevision);
+  assert.deepEqual(savedRevision.structure, reversed);
+  assert.deepEqual(persisted.navigationConfigRevisions.find((revision) => revision.revisionNumber === 'bad-number'), malformedLegacyRevision);
+  const restartedLocalStore = await import(`../src/utils/localStore.js?restart=${Date.now()}`);
+  restartedLocalStore.initializeLocalStore();
+  const restoredRevision = memoryStore.navigationConfigRevisions.find((revision) => revision.revisionNumber === 1);
+  assert.deepEqual(restoredRevision.structure, reversed, 'the saved order survives a fresh local-store initialization');
+  assert.ok(memoryStore.articles.some((article) => article._id === preservedArticle._id), 'restart also preserves pre-existing article data');
+  assert.deepEqual(Object.keys(reversed), Object.keys(NAVIGATION_ORDER_IDS));
+});

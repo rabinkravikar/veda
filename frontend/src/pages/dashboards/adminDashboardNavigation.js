@@ -16,6 +16,7 @@ export const ADMIN_DASHBOARD_NAVIGATION = Object.freeze([
   { id: 'admin-sacred-content', label: 'Mantra, Shloka & Puja CMS', roles: ['super_admin'] },
   { id: 'admin-taxonomy', label: 'Content taxonomy', roles: ['super_admin'] },
   { id: 'admin-homepage-order', label: 'Homepage module order', roles: ['super_admin'] },
+  { id: 'admin-navigation-structure', label: 'Header, dropdown & sidebar menus', roles: ['super_admin'] },
   { id: 'admin-articles', label: 'Articles & knowledge CMS', roles: ['admin', 'super_admin'] },
 ]);
 

@@ -20,6 +20,7 @@ import AdminConsultationPanel from './AdminConsultationPanel.jsx';
 import AdminAnalyticsPanel from './AdminAnalyticsPanel.jsx';
 import AdminContactInquiriesPanel from './AdminContactInquiriesPanel.jsx';
 import AdminHomepageModuleOrderPanel from './AdminHomepageModuleOrderPanel.jsx';
+import AdminNavigationConfigPanel from './AdminNavigationConfigPanel.jsx';
 import { getAdminDashboardNavigation } from './adminDashboardNavigation.js';
 
 export default function AdminDashboardPage() {
@@ -161,6 +162,7 @@ export default function AdminDashboardPage() {
       {user?.role === 'super_admin' && <div id="admin-sacred-content" className="scroll-mt-6"><AdminMantraPujaPanel /></div>}
       {user?.role === 'super_admin' && <div id="admin-taxonomy" className="scroll-mt-6"><AdminTaxonomyPanel /></div>}
       {user?.role === 'super_admin' && <div id="admin-homepage-order" className="scroll-mt-6"><AdminHomepageModuleOrderPanel /></div>}
+      {user?.role === 'super_admin' && <div id="admin-navigation-structure" className="scroll-mt-6"><AdminNavigationConfigPanel /></div>}
       {['admin', 'super_admin'].includes(user?.role) && <div id="admin-articles" className="scroll-mt-6"><AdminContentPanel /></div>}
     </div>
   );

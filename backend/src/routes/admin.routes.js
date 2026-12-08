@@ -16,6 +16,7 @@ import {
 import { createArticle } from '../controllers/knowledge.controller.js';
 import { getAdminArticleRevisionHistory } from '../controllers/article-revision.controller.js';
 import { getMasterAdminHomepageModuleOrder, patchMasterAdminHomepageModuleOrder } from '../controllers/homepage-module-order.controller.js';
+import { getMasterAdminNavigationConfig, patchMasterAdminNavigationConfig } from '../controllers/navigation-config.controller.js';
 import { getAdminNumerologySettings, patchAdminNumerologySettings } from '../controllers/numerology.controller.js';
 import { getAdminJyotishaSettings, patchAdminJyotishaSettings } from '../controllers/jyotisha.controller.js';
 import { getConsultationSettings, updateConsultationSettings } from '../controllers/consultation-config.controller.js';
@@ -59,6 +60,7 @@ import {
 import { importBhagavadGitaSanskrit } from '../controllers/scripture-import.controller.js';
 import { scriptureImportConfirmationSchema } from '../validators/scripture-import.validator.js';
 import { updateHomepageModuleOrderSchema } from '../validators/homepage-module-order.validator.js';
+import { updateNavigationConfigSchema } from '../validators/navigation-config.validator.js';
 
 const router = Router();
 
@@ -91,6 +93,8 @@ router.get('/articles', getAdminArticles);
 router.get('/articles/:id/revisions', authorizeRoles(...MASTER_ADMIN_ROLES), getAdminArticleRevisionHistory);
 router.get('/homepage/module-order', authorizeRoles(...MASTER_ADMIN_ROLES), getMasterAdminHomepageModuleOrder);
 router.patch('/homepage/module-order', authorizeRoles(...MASTER_ADMIN_ROLES), validateRequest(updateHomepageModuleOrderSchema), patchMasterAdminHomepageModuleOrder);
+router.get('/navigation/config', authorizeRoles(...MASTER_ADMIN_ROLES), getMasterAdminNavigationConfig);
+router.patch('/navigation/config', authorizeRoles(...MASTER_ADMIN_ROLES), validateRequest(updateNavigationConfigSchema), patchMasterAdminNavigationConfig);
 router.post('/articles', validateRequest(createArticleSchema), createArticle);
 router.patch('/articles/:id', validateRequest(updateArticleSchema), updateAdminArticle);
 router.delete('/articles/:id', deleteAdminArticle);

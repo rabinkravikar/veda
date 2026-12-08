@@ -791,6 +791,7 @@ export const memoryStore = {
   articles: [...SEED_ARTICLES],
   articleRevisions: [],
   homepageModuleOrderRevisions: [],
+  navigationConfigRevisions: [],
   contentTaxonomyNodes: [],
   bookings: [],
   consultations: [],

@@ -5,6 +5,7 @@ export { ContentEntitlement } from './ContentEntitlement.model.js';
 export { Article } from './Article.model.js';
 export { ArticleRevision } from './ArticleRevision.model.js';
 export { HomepageModuleOrderRevision } from './HomepageModuleOrderRevision.model.js';
+export { NavigationConfigRevision } from './NavigationConfigRevision.model.js';
 export { Scripture } from './Scripture.model.js';
 export { Shloka } from './Shloka.model.js';
 export { Mantra, MANTRA_CATEGORIES } from './Mantra.model.js';

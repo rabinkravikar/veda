@@ -12,29 +12,35 @@ import {
 import Navbar from '../components/common/Navbar.jsx';
 import Footer from '../components/common/Footer.jsx';
 import ToastRegion from '../components/common/ToastRegion.jsx';
+import { usePublicNavigationStructure } from '../hooks/usePublicNavigationStructure.js';
+import { orderNavigationItems } from '../utils/navigationStructure.js';
 
 export default function DashboardLayout() {
   const { user } = useSelector((state) => state.auth);
   const { t, language } = useTranslation();
+  const navigationStructure = usePublicNavigationStructure();
   const role = user?.role || 'user';
   const roleLabel = t(`shell.roles.${role}`, role.replaceAll('_', ' '));
 
   const navItems = [
-    { to: '/dashboard/user', label: t('shell.dashboard.seekerOverview'), icon: User, roles: ['*'] },
+    { id: 'user-dashboard', to: '/dashboard/user', label: t('shell.dashboard.seekerOverview'), icon: User, roles: ['*'] },
     {
+      id: 'practitioner-desk',
       to: '/dashboard/practitioner',
       label: t('shell.dashboard.practitionerDesk'),
       icon: CalendarCheck,
       roles: ['pandit', 'astrologer', 'numerologist', 'vedic_scholar', 'content_editor', 'admin', 'super_admin'],
     },
     {
+      id: 'admin-console',
       to: '/dashboard/admin',
       label: t('shell.dashboard.adminConsole'),
       icon: ShieldCheck,
       roles: ['admin', 'super_admin'],
     },
-    { to: '/scriptures', label: t('shell.dashboard.scriptureSvadhyaya'), icon: BookOpen, roles: ['*'] },
+    { id: 'scriptures', to: '/scriptures', label: t('shell.dashboard.scriptureSvadhyaya'), icon: BookOpen, roles: ['*'] },
   ].filter((item) => item.roles.includes('*') || item.roles.includes(role));
+  const orderedNavItems = orderNavigationItems(navItems, navigationStructure.sidebarOrder);
 
   return (
     <div className="flex min-h-screen flex-col bg-ivory-50">
@@ -54,7 +60,7 @@ export default function DashboardLayout() {
             </div>
 
             <nav className="mt-4 space-y-1.5">
-              {navItems.map((item) => {
+              {orderedNavItems.map((item) => {
                 const Icon = item.icon;
                 return (
                   <NavLink

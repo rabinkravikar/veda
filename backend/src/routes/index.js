@@ -20,6 +20,7 @@ import searchRoutes from './search.routes.js';
 import conversationRoutes from './conversation.routes.js';
 import contactRoutes from './contact.routes.js';
 import homepageRoutes from './homepage.routes.js';
+import navigationRoutes from './navigation.routes.js';
 
 const router = Router();
 
@@ -58,5 +59,6 @@ router.use('/search', searchRoutes);
 router.use('/conversations', conversationRoutes);
 router.use('/contact', contactRoutes);
 router.use('/homepage', homepageRoutes);
+router.use('/navigation', navigationRoutes);
 
 export default router;

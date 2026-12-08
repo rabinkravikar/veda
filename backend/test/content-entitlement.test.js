@@ -176,7 +176,7 @@ test('temporary SQLite manual content entitlements enforce ownership, Master Adm
     const snapshot = JSON.parse(database.prepare('SELECT payload FROM application_state WHERE id = 1').get().payload);
     database.close();
     const persisted = snapshot.contentEntitlements.find((record) => record._id === grantData._id);
-    assert.equal(snapshot._localStateVersion, 15);
+    assert.equal(snapshot._localStateVersion, 16);
     assert.equal(persisted.status, 'revoked');
     assert.deepEqual(persisted.auditTrail.map((event) => event.action), ['granted', 'revoked']);
     assert.equal(persisted.externalPaymentReference, baseGrant.externalPaymentReference);

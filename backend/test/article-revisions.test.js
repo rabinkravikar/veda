@@ -161,7 +161,7 @@ test('article revisions preserve old content, enforce Master Admin reads, and su
   const persisted = new DatabaseSync(databasePath);
   const savedState = JSON.parse(persisted.prepare('SELECT payload FROM application_state WHERE id = 1').get().payload);
   persisted.close();
-  assert.equal(savedState._localStateVersion, 15);
+  assert.equal(savedState._localStateVersion, 16);
   assert.equal(savedState.articles.some((article) => article._id === legacyArticle._id), false, 'the deliberate test deletion affects only its temporary database');
   assert.equal(savedState.articleRevisions.some((revision) => revision.articleId === legacyArticle._id && revision.action === 'deleted'), true);
   assert.equal(savedState.articleRevisions.some((revision) => revision.snapshot?.slug === 'revision-created-test' && revision.action === 'created'), true);

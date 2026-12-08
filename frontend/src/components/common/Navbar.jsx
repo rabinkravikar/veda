@@ -15,6 +15,8 @@ import { useTranslation } from '../../i18n/index.js';
 import { logout } from '../../features/auth/authSlice.js';
 import { showToast } from '../../features/ui/uiSlice.js';
 import { authService } from '../../services/authService.js';
+import { usePublicNavigationStructure } from '../../hooks/usePublicNavigationStructure.js';
+import { buildMobileNavigationLinks, orderNavigationItems } from '../../utils/navigationStructure.js';
 
 export const getDashboardPathForRole = (role) => {
   if (role === 'admin' || role === 'super_admin') return '/dashboard/admin';
@@ -32,6 +34,7 @@ export default function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [openDropdown, setOpenDropdown] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const navigationStructure = usePublicNavigationStructure();
 
   const submitSearch = (event) => {
     event.preventDefault();
@@ -43,26 +46,33 @@ export default function Navbar() {
   };
 
   const knowledgeLinks = [
-    { to: '/vedic-knowledge', label: t('nav.knowledge') },
-    { to: '/scriptures', label: t('nav.scriptures') },
-    { to: '/mantras', label: t('nav.mantras') },
-    { to: '/shlokas', label: t('nav.shlokas', 'Shloka Kosha') },
-    { to: '/puja-paddhati', label: t('nav.puja') },
-    { to: '/tantra-agama', label: t('nav.tantra') },
-    { to: '/yoga-meditation', label: t('nav.yoga') },
-    { to: '/articles', label: t('nav.articles') },
+    { id: 'vedic-knowledge', to: '/vedic-knowledge', label: t('nav.knowledge') },
+    { id: 'scriptures', to: '/scriptures', label: t('nav.scriptures') },
+    { id: 'mantras', to: '/mantras', label: t('nav.mantras') },
+    { id: 'shlokas', to: '/shlokas', label: t('nav.shlokas', 'Shloka Kosha') },
+    { id: 'puja', to: '/puja-paddhati', label: t('nav.puja') },
+    { id: 'tantra', to: '/tantra-agama', label: t('nav.tantra') },
+    { id: 'yoga', to: '/yoga-meditation', label: t('nav.yoga') },
+    { id: 'articles', to: '/articles', label: t('nav.articles') },
   ];
 
   const sacredServicesLinks = [
-    { to: '/pandits', label: t('nav.pandits') },
-    { to: '/consultations', label: t('nav.consultations') },
-    { to: '/astrology', label: t('nav.astrology') },
-    { to: '/numerology', label: t('nav.numerology') },
-    { to: '/calendar', label: t('nav.calendar') },
-    { to: '/membership', label: t('nav.join') },
-    { to: '/about', label: t('nav.about') },
-    { to: '/contact', label: t('nav.contact') },
+    { id: 'pandits', to: '/pandits', label: t('nav.pandits') },
+    { id: 'consultations', to: '/consultations', label: t('nav.consultations') },
+    { id: 'astrology', to: '/astrology', label: t('nav.astrology') },
+    { id: 'numerology', to: '/numerology', label: t('nav.numerology') },
+    { id: 'calendar', to: '/calendar', label: t('nav.calendar') },
+    { id: 'membership', to: '/membership', label: t('nav.join') },
+    { id: 'about', to: '/about', label: t('nav.about') },
+    { id: 'contact', to: '/contact', label: t('nav.contact') },
   ];
+  const orderedKnowledgeLinks = orderNavigationItems(knowledgeLinks, navigationStructure.knowledgeOrder);
+  const orderedServiceLinks = orderNavigationItems(sacredServicesLinks, navigationStructure.servicesOrder);
+  const primaryHeaderItems = {
+    home: { id: 'home', to: '/', label: t('nav.home'), end: true },
+    calendar: { id: 'calendar', to: '/calendar', label: t('nav.calendar') },
+    pandits: { id: 'pandits', to: '/pandits', label: t('nav.pandits') },
+  };
 
   const handleLogout = async () => {
     try {
@@ -74,6 +84,57 @@ export default function Navbar() {
     setMobileOpen(false);
     navigate('/');
   };
+
+  const renderDropdown = (id, label, links) => (
+    <div
+      key={id}
+      className="relative"
+      onMouseEnter={() => setOpenDropdown(id)}
+      onMouseLeave={() => setOpenDropdown(null)}
+      onFocus={() => setOpenDropdown(id)}
+      onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setOpenDropdown(null); }}
+    >
+      <button
+        type="button"
+        aria-haspopup="true"
+        aria-expanded={openDropdown === id}
+        aria-controls={`${id}-navigation-menu`}
+        onClick={() => setOpenDropdown(id)}
+        className="flex items-center gap-1 py-2 text-sm font-medium text-earth-800 hover:text-maroon-800 cursor-pointer"
+      >
+        {label} <ChevronDown className="h-3.5 w-3.5" />
+      </button>
+      {openDropdown === id && (
+        <div id={`${id}-navigation-menu`} className="absolute left-0 top-full w-60 rounded-2xl border border-gold-500/40 bg-ivory-50 p-2 shadow-xl">
+          {links.map((item) => (
+            <NavLink
+              key={item.id}
+              to={item.to}
+              onClick={() => setOpenDropdown(null)}
+              className={({ isActive }) => `block rounded-xl px-3.5 py-2 text-sm transition ${isActive ? 'bg-maroon-800 text-ivory-50' : 'text-earth-800 hover:bg-gold-200/40'}`}
+            >
+              {item.label}
+            </NavLink>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+
+  const renderDesktopItem = (id) => {
+    if (id === 'knowledge') return renderDropdown(id, t('nav.scriptures'), orderedKnowledgeLinks);
+    if (id === 'services') return renderDropdown(id, <>{t('nav.astrology')} {t('nav.more')}</>, orderedServiceLinks);
+    const item = primaryHeaderItems[id];
+    if (!item) return null;
+    return <NavLink key={item.id} to={item.to} end={item.end} className={({ isActive }) => `text-sm font-medium transition ${isActive ? 'text-saffron-600 font-semibold' : 'text-earth-800 hover:text-maroon-800'}`}>{item.label}</NavLink>;
+  };
+
+  const mobileNavigationLinks = buildMobileNavigationLinks({
+    headerOrder: navigationStructure.headerOrder,
+    primaryItems: primaryHeaderItems,
+    knowledgeItems: orderedKnowledgeLinks,
+    serviceItems: orderedServiceLinks,
+  });
 
   return (
     <header onKeyDown={(event) => { if (event.key === 'Escape') setOpenDropdown(null); }} className="sticky top-0 z-40 border-b border-gold-500/35 bg-ivory-50/95 backdrop-blur-md">
@@ -95,120 +156,7 @@ export default function Navbar() {
 
         {/* Desktop Nav */}
         <nav className="hidden items-center gap-5 lg:flex">
-          <NavLink
-            to="/"
-            end
-            className={({ isActive }) =>
-              `text-sm font-medium transition ${
-                isActive ? 'text-saffron-600 font-semibold' : 'text-earth-800 hover:text-maroon-800'
-              }`
-            }
-          >
-            {t('nav.home')}
-          </NavLink>
-
-          {/* Knowledge Dropdown */}
-          <div
-            className="relative"
-            onMouseEnter={() => setOpenDropdown('knowledge')}
-            onMouseLeave={() => setOpenDropdown(null)}
-            onFocus={() => setOpenDropdown('knowledge')}
-            onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setOpenDropdown(null); }}
-          >
-            <button
-              type="button"
-              aria-haspopup="true"
-              aria-expanded={openDropdown === 'knowledge'}
-              aria-controls="knowledge-navigation-menu"
-              onClick={() => setOpenDropdown('knowledge')}
-              className="flex items-center gap-1 py-2 text-sm font-medium text-earth-800 hover:text-maroon-800 cursor-pointer"
-            >
-              {t('nav.scriptures')} <ChevronDown className="h-3.5 w-3.5" />
-            </button>
-            {openDropdown === 'knowledge' && (
-              <div id="knowledge-navigation-menu" className="absolute left-0 top-full w-60 rounded-2xl border border-gold-500/40 bg-ivory-50 p-2 shadow-xl">
-                {knowledgeLinks.map((item) => (
-                  <NavLink
-                    key={item.to}
-                    to={item.to}
-                    onClick={() => setOpenDropdown(null)}
-                    className={({ isActive }) =>
-                      `block rounded-xl px-3.5 py-2 text-sm transition ${
-                        isActive
-                          ? 'bg-maroon-800 text-ivory-50'
-                          : 'text-earth-800 hover:bg-gold-200/40'
-                      }`
-                    }
-                  >
-                    {item.label}
-                  </NavLink>
-                ))}
-              </div>
-            )}
-          </div>
-
-          <NavLink
-            to="/calendar"
-            className={({ isActive }) =>
-              `text-sm font-medium transition ${
-                isActive ? 'text-saffron-600 font-semibold' : 'text-earth-800 hover:text-maroon-800'
-              }`
-            }
-          >
-            {t('nav.calendar')}
-          </NavLink>
-
-          <NavLink
-            to="/pandits"
-            className={({ isActive }) =>
-              `text-sm font-medium transition ${
-                isActive ? 'text-saffron-600 font-semibold' : 'text-earth-800 hover:text-maroon-800'
-              }`
-            }
-          >
-            {t('nav.pandits')}
-          </NavLink>
-
-          {/* Services & More Dropdown */}
-          <div
-            className="relative"
-            onMouseEnter={() => setOpenDropdown('services')}
-            onMouseLeave={() => setOpenDropdown(null)}
-            onFocus={() => setOpenDropdown('services')}
-            onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setOpenDropdown(null); }}
-          >
-            <button
-              type="button"
-              aria-haspopup="true"
-              aria-expanded={openDropdown === 'services'}
-              aria-controls="services-navigation-menu"
-              onClick={() => setOpenDropdown('services')}
-              className="flex items-center gap-1 py-2 text-sm font-medium text-earth-800 hover:text-maroon-800 cursor-pointer"
-            >
-              {t('nav.astrology')} {t('nav.more')} <ChevronDown className="h-3.5 w-3.5" />
-            </button>
-            {openDropdown === 'services' && (
-              <div id="services-navigation-menu" className="absolute left-0 top-full w-60 rounded-2xl border border-gold-500/40 bg-ivory-50 p-2 shadow-xl">
-                {sacredServicesLinks.map((item) => (
-                  <NavLink
-                    key={item.to}
-                    to={item.to}
-                    onClick={() => setOpenDropdown(null)}
-                    className={({ isActive }) =>
-                      `block rounded-xl px-3.5 py-2 text-sm transition ${
-                        isActive
-                          ? 'bg-maroon-800 text-ivory-50'
-                          : 'text-earth-800 hover:bg-gold-200/40'
-                      }`
-                    }
-                  >
-                    {item.label}
-                  </NavLink>
-                ))}
-              </div>
-            )}
-          </div>
-
+          {navigationStructure.headerOrder.map(renderDesktopItem)}
         </nav>
 
         {/* Right Controls */}
@@ -279,13 +227,9 @@ export default function Navbar() {
             <button type="submit" className="text-xs font-semibold text-maroon-800">{t('nav.search')}</button>
           </form>
           <div className="grid grid-cols-2 gap-2 text-sm">
-            {[
-              { to: '/', label: t('nav.home') },
-              ...knowledgeLinks,
-              ...sacredServicesLinks,
-            ].map((item) => (
+            {mobileNavigationLinks.map((item) => (
               <NavLink
-                key={item.to}
+                key={item.id}
                 to={item.to}
                 onClick={() => setMobileOpen(false)}
                 className={({ isActive }) =>
