@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import app from '../src/app.js';
 import { BS_DATE_CONVERTER, computePanchangaForDate, computePanchangaRange, isValidGregorianDate, resolveKundaliBirthDate } from '../src/services/calendar.service.js';
-import { calculateVedicKundali } from '../src/services/jyotisha.service.js';
+import { calculateParashariVargaPosition, calculateVedicKundali, SHODASHAVARGA_DIVISIONS } from '../src/services/jyotisha.service.js';
 import { localDateTimeToUtc, normalizeLocation } from '../src/services/astronomy.service.js';
 import { memoryStore } from '../src/utils/seedData.js';
 import { signAccessToken } from './helpers/auth.js';
@@ -114,6 +114,37 @@ test('birth time conversion rejects daylight-saving gaps and duplicated local cl
   assert.equal(resolved.instant.toISOString(), '2024-06-01T16:00:00.000Z');
 });
 
+test('Parashari varga mappings cover all 16 charts and preserve unequal/special segment conventions', () => {
+  const position = (sign, degree, division) => calculateParashariVargaPosition(sign, degree, division);
+  assert.deepEqual(SHODASHAVARGA_DIVISIONS, [1, 2, 3, 4, 7, 9, 10, 12, 16, 20, 24, 27, 30, 40, 45, 60]);
+  const mappingCases = [
+    [0, 12.5, 1, 0, 12.5],
+    [0, 0, 2, 4, 0], [0, 15, 2, 3, 0], [1, 0, 2, 3, 0], [1, 15, 2, 4, 0],
+    [0, 10, 3, 4, 0], [0, 7.5, 4, 3, 0],
+    [0, 0, 7, 0, 0], [1, 0, 7, 7, 0],
+    [0, 0, 9, 0, 0], [1, 0, 9, 9, 0], [2, 0, 9, 6, 0],
+    [0, 0, 10, 0, 0], [1, 0, 10, 9, 0], [0, 2.5, 12, 1, 0],
+    [0, 1.875, 16, 1, 0], [0, 1.5, 20, 1, 0], [0, 0, 24, 4, 0], [1, 0, 24, 3, 0],
+    [0, 0, 40, 0, 0], [1, 0, 40, 6, 0],
+  ];
+  for (const [sign, degree, division, expectedSign, expectedDegree] of mappingCases) {
+    assert.deepEqual([position(sign, degree, division).signIndex, position(sign, degree, division).degreeInVarga], [expectedSign, expectedDegree], `D${division} mapping for sign ${sign} at ${degree}°`);
+  }
+  assert.deepEqual([position(0, 5, 16).signIndex, position(0, 5, 16).degreeInVarga], [2, 20]);
+  assert.deepEqual([position(0, 8, 20).signIndex, position(0, 8, 20).degreeInVarga], [5, 10]);
+  assert.deepEqual([position(0, 6, 24).signIndex, position(0, 6, 24).degreeInVarga], [8, 24]);
+  assert.deepEqual([position(4, 5, 27).signIndex, position(4, 5, 27).segmentNumber], [4, 5]);
+  assert.deepEqual([position(0, 0, 27).signIndex, position(1, 0, 27).signIndex, position(2, 0, 27).signIndex, position(3, 0, 27).signIndex], [0, 3, 6, 9]);
+  assert.deepEqual([position(0, 14, 30).signIndex, position(0, 14, 30).degreeInVarga, position(0, 14, 30).segmentStartDegree, position(0, 14, 30).segmentEndDegree], [8, 15, 10, 18]);
+  assert.deepEqual([position(1, 22, 30).signIndex, position(1, 22, 30).degreeInVarga, position(1, 22, 30).segmentStartDegree, position(1, 22, 30).segmentEndDegree], [9, 12, 20, 25]);
+  assert.deepEqual([position(0, 5, 30).signIndex, position(0, 5, 30).degreeInVarga, position(0, 5, 30).segmentNumber], [10, 0, 2]);
+  assert.equal(position(1, 0, 40).signIndex, 6, 'D40 even signs start from Libra');
+  assert.deepEqual([position(0, 0, 45).signIndex, position(1, 0, 45).signIndex, position(2, 0, 45).signIndex], [0, 4, 8]);
+  assert.deepEqual([position(0, 0.25, 60).signIndex, position(1, 0.25, 60).signIndex, position(1, 0.25, 60).degreeInVarga], [0, 0, 15]);
+  assert.deepEqual([position(0, 0.5, 60).signIndex, position(0, 0.5, 60).degreeInVarga], [1, 0]);
+  assert.throws(() => position(0, 0, 5), /not implemented/);
+});
+
 test('local Jyotisha calculation returns documented chart foundations and nested Dasha periods', () => {
   const result = calculateVedicKundali(chartInput, new Date('2026-12-08T00:00:00.000Z'));
   const data = result.featureData;
@@ -124,7 +155,12 @@ test('local Jyotisha calculation returns documented chart foundations and nested
   assert.equal(data.d1Chart.division, 'D1');
   assert.equal(data.d9Chart.division, 'D9');
   assert.equal(data.d10Chart.division, 'D10');
-  assert.equal(data.extendedDivisionalCharts.length, 5);
+  assert.equal(data.extendedDivisionalCharts.length, 13);
+  const allDivisions = [data.d1Chart.division, data.d9Chart.division, data.d10Chart.division, ...data.extendedDivisionalCharts.map((chart) => chart.division)];
+  assert.deepEqual(allDivisions.map((division) => Number(division.slice(1))).sort((a, b) => a - b), SHODASHAVARGA_DIVISIONS);
+  assert.ok([data.d1Chart, data.d9Chart, data.d10Chart, ...data.extendedDivisionalCharts].every((chart) => chart.placements.length === 9 && chart.houses.length === 12));
+  assert.ok(data.d1Chart.placements.every((placement) => Math.abs(placement.degree - placement.degreeInVarga) < 0.001));
+  assert.match(result.engine.vargaConvention, /D27.*D30.*D60/);
   assert.ok(data.planetaryPositions.every((planet) => Number.isFinite(planet.longitude) && Number.isInteger(planet.pada)));
   assert.ok(data.d1Chart.houses.some((house) => house.isLagna));
   assert.ok(data.vimshottariDasha.current.mahadasha);
@@ -185,6 +221,7 @@ test('Jyotisha API keeps basic fields public and never lets admin assignments ma
     assert.equal(access.features.basicKundali.available, true);
     assert.equal(access.features.d1Chart.available, true);
     assert.equal(access.features.d9Chart.available, false);
+    assert.equal(access.features.extendedVargas.available, false);
     assert.equal(access.features.vimshottariDasha.authenticationRequired, true);
     assert.equal(access.checkoutEnabled, false);
 
@@ -195,6 +232,7 @@ test('Jyotisha API keeps basic fields public and never lets admin assignments ma
     assert.ok(basic.featureData.planetaryPositions);
     assert.ok(basic.featureData.d1Chart);
     assert.equal(basic.featureData.d9Chart, undefined);
+    assert.equal(basic.featureData.extendedDivisionalCharts, undefined);
     assert.equal(basic.featureData.vimshottariDasha, undefined);
     assert.ok(basic.notConfigured.some((item) => item.feature === 'shadbala'));
 
@@ -217,18 +255,26 @@ test('Jyotisha API keeps basic fields public and never lets admin assignments ma
 
     const membershipCount = memoryStore.memberships.length;
     const paymentCount = memoryStore.paymentRecords.length;
-    const saved = await send('/admin/jyotisha-settings', { token: master, method: 'PATCH', body: { featureAccess: { d9Chart: 'free', vimshottariDasha: 'free' } } });
+    const saved = await send('/admin/jyotisha-settings', { token: master, method: 'PATCH', body: { featureAccess: { d9Chart: 'free', extendedVargas: 'free', vimshottariDasha: 'free' } } });
     assert.equal(saved.status, 200);
     assert.equal((await saved.json()).data.checkoutEnabled, false);
     const newlyFree = await send('/jyotisha/calculate', { token: freeUser, method: 'POST', body: chartInput });
     assert.equal(newlyFree.status, 200);
     const newlyFreeData = (await newlyFree.json()).data;
     assert.ok(newlyFreeData.featureData.d9Chart);
+    assert.equal(newlyFreeData.featureData.extendedDivisionalCharts.length, 13);
+    assert.deepEqual(newlyFreeData.featureData.extendedDivisionalCharts.map((chart) => chart.division), ['D2', 'D3', 'D4', 'D7', 'D12', 'D16', 'D20', 'D24', 'D27', 'D30', 'D40', 'D45', 'D60']);
     assert.ok(newlyFreeData.featureData.vimshottariDasha);
     assert.equal(memoryStore.memberships.length, membershipCount);
     assert.equal(memoryStore.paymentRecords.length, paymentCount);
 
-    const paidOnly = await send('/admin/jyotisha-settings', { token: master, method: 'PATCH', body: { featureAccess: { basicKundali: 'paid', d9Chart: 'paid', vimshottariDasha: 'paid' } } });
+    const extendedPaid = await send('/admin/jyotisha-settings', { token: master, method: 'PATCH', body: { featureAccess: { extendedVargas: 'paid' } } });
+    assert.equal(extendedPaid.status, 200);
+    const noExtendedEntitlement = await send('/jyotisha/calculate', { token: freeUser, method: 'POST', body: chartInput });
+    assert.equal(noExtendedEntitlement.status, 200);
+    assert.equal((await noExtendedEntitlement.json()).data.featureData.extendedDivisionalCharts, undefined);
+
+    const paidOnly = await send('/admin/jyotisha-settings', { token: master, method: 'PATCH', body: { featureAccess: { basicKundali: 'paid', d9Chart: 'paid', extendedVargas: 'paid', vimshottariDasha: 'paid' } } });
     assert.equal(paidOnly.status, 200);
     const denied = await send('/jyotisha/calculate', { token: freeUser, method: 'POST', body: chartInput });
     assert.equal(denied.status, 403);

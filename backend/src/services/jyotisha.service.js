@@ -44,36 +44,98 @@ export const calculateAscendantTropical = (localSiderealDegrees, latitude, obliq
   return mod(Math.atan2(a, -b) * 180 / Math.PI, 360);
 };
 
-const vargaSign = (rashiIndex, degreeInRashi, division) => {
-  const segmentIndex = Math.min(division - 1, Math.floor(degreeInRashi / (30 / division)));
-  if (division === 1) return rashiIndex;
-  if (division === 2) {
+export const SHODASHAVARGA_DIVISIONS = Object.freeze([1, 2, 3, 4, 7, 9, 10, 12, 16, 20, 24, 27, 30, 40, 45, 60]);
+const EXTENDED_VARGA_DIVISIONS = SHODASHAVARGA_DIVISIONS.filter((division) => ![1, 9, 10].includes(division));
+const D30_ODD_SEGMENTS = [
+  { start: 0, end: 5, signIndex: 0 },
+  { start: 5, end: 10, signIndex: 10 },
+  { start: 10, end: 18, signIndex: 8 },
+  { start: 18, end: 25, signIndex: 2 },
+  { start: 25, end: 30, signIndex: 6 },
+];
+const D30_EVEN_SEGMENTS = [
+  { start: 0, end: 5, signIndex: 1 },
+  { start: 5, end: 12, signIndex: 5 },
+  { start: 12, end: 20, signIndex: 11 },
+  { start: 20, end: 25, signIndex: 9 },
+  { start: 25, end: 30, signIndex: 7 },
+];
+
+export const calculateParashariVargaPosition = (rashiIndex, degreeInRashi, division) => {
+  if (!Number.isInteger(rashiIndex) || rashiIndex < 0 || rashiIndex > 11 || !Number.isFinite(degreeInRashi)) {
+    throw new RangeError('A varga position needs a sign index from 0 to 11 and a finite degree within that sign.');
+  }
+  if (!SHODASHAVARGA_DIVISIONS.includes(division)) throw new RangeError(`D${division} is not implemented in this local calculator.`);
+
+  const sourceDegree = mod(degreeInRashi, 30);
+  if (division === 30) {
+    const segments = rashiIndex % 2 === 0 ? D30_ODD_SEGMENTS : D30_EVEN_SEGMENTS;
+    const segmentIndex = segments.findIndex((segment, index) => sourceDegree >= segment.start && (sourceDegree < segment.end || index === segments.length - 1));
+    const segment = segments[Math.max(0, segmentIndex)];
+    return {
+      signIndex: segment.signIndex,
+      degreeInVarga: roundTo(((sourceDegree - segment.start) / (segment.end - segment.start)) * 30, 6),
+      segmentIndex: Math.max(0, segmentIndex),
+      segmentNumber: Math.max(0, segmentIndex) + 1,
+      segmentStartDegree: segment.start,
+      segmentEndDegree: segment.end,
+    };
+  }
+
+  const segmentWidth = 30 / division;
+  const segmentIndex = Math.min(division - 1, Math.floor(sourceDegree / segmentWidth));
+  const segmentStartDegree = segmentIndex * segmentWidth;
+  const segmentEndDegree = segmentStartDegree + segmentWidth;
+  let signIndex;
+  const modality = rashiIndex % 3;
+
+  if (division === 1) signIndex = rashiIndex;
+  else if (division === 2) {
     const oddSign = rashiIndex % 2 === 0;
-    if (oddSign) return segmentIndex === 0 ? 4 : 3;
-    return segmentIndex === 0 ? 3 : 4;
-  }
-  if (division === 3) return mod(rashiIndex + segmentIndex * 4, 12);
-  if (division === 4) return mod(rashiIndex + segmentIndex * 3, 12);
-  if (division === 7) return mod((rashiIndex % 2 === 0 ? rashiIndex : rashiIndex + 6) + segmentIndex, 12);
-  if (division === 9) {
-    const modality = rashiIndex % 3;
-    const start = modality === 0 ? rashiIndex : modality === 1 ? rashiIndex + 8 : rashiIndex + 4;
-    return mod(start + segmentIndex, 12);
-  }
-  if (division === 10) return mod((rashiIndex % 2 === 0 ? rashiIndex : rashiIndex + 8) + segmentIndex, 12);
-  if (division === 12) return mod(rashiIndex + segmentIndex, 12);
-  throw new RangeError(`D${division} is not implemented in this local calculator.`);
+    signIndex = oddSign ? (segmentIndex === 0 ? 4 : 3) : (segmentIndex === 0 ? 3 : 4);
+  } else if (division === 3) signIndex = mod(rashiIndex + segmentIndex * 4, 12);
+  else if (division === 4) signIndex = mod(rashiIndex + segmentIndex * 3, 12);
+  else if (division === 7) signIndex = mod((rashiIndex % 2 === 0 ? rashiIndex : rashiIndex + 6) + segmentIndex, 12);
+  else if (division === 9) signIndex = mod((modality === 0 ? rashiIndex : modality === 1 ? rashiIndex + 8 : rashiIndex + 4) + segmentIndex, 12);
+  else if (division === 10) signIndex = mod((rashiIndex % 2 === 0 ? rashiIndex : rashiIndex + 8) + segmentIndex, 12);
+  else if (division === 12) signIndex = mod(rashiIndex + segmentIndex, 12);
+  else if (division === 16) signIndex = mod([0, 4, 8][modality] + segmentIndex, 12);
+  else if (division === 20) signIndex = mod([0, 8, 4][modality] + segmentIndex, 12);
+  else if (division === 24) signIndex = mod((rashiIndex % 2 === 0 ? 4 : 3) + segmentIndex, 12);
+  else if (division === 27) {
+    const elementStart = { Fire: 0, Earth: 3, Air: 6, Water: 9 }[ELEMENTS[rashiIndex]];
+    signIndex = mod(elementStart + segmentIndex, 12);
+  } else if (division === 40) signIndex = mod((rashiIndex % 2 === 0 ? 0 : 6) + segmentIndex, 12);
+  else if (division === 45) signIndex = mod([0, 4, 8][modality] + segmentIndex, 12);
+  else if (division === 60) signIndex = mod(segmentIndex, 12);
+
+  return {
+    signIndex,
+    degreeInVarga: roundTo((sourceDegree - segmentStartDegree) * division, 6),
+    segmentIndex,
+    segmentNumber: segmentIndex + 1,
+    segmentStartDegree: roundTo(segmentStartDegree, 6),
+    segmentEndDegree: roundTo(segmentEndDegree, 6),
+  };
 };
 
 const chartForDivision = (division, lagnaLongitude, planets) => {
-  const ascSignIndex = vargaSign(Math.floor(lagnaLongitude / 30), mod(lagnaLongitude, 30), division);
+  const ascendant = calculateParashariVargaPosition(Math.floor(lagnaLongitude / 30), mod(lagnaLongitude, 30), division);
+  const ascSignIndex = ascendant.signIndex;
   const placements = planets.map((planet) => {
-    const signIndex = vargaSign(Math.floor(planet.longitude / 30), mod(planet.longitude, 30), division);
+    const sourceDegree = mod(planet.longitude, 30);
+    const vargaPosition = calculateParashariVargaPosition(Math.floor(planet.longitude / 30), sourceDegree, division);
     return {
       planet: planet.name,
-      signIndex,
-      sign: RASHIS[signIndex],
-      degree: roundTo(mod(planet.longitude, 30), 3),
+      signIndex: vargaPosition.signIndex,
+      sign: RASHIS[vargaPosition.signIndex],
+      degree: roundTo(sourceDegree, 3),
+      degreeInVarga: vargaPosition.degreeInVarga,
+      vargaSegment: {
+        number: vargaPosition.segmentNumber,
+        startDegree: vargaPosition.segmentStartDegree,
+        endDegree: vargaPosition.segmentEndDegree,
+      },
     };
   });
   const houses = Array.from({ length: 12 }, (_, i) => {
@@ -86,7 +148,15 @@ const chartForDivision = (division, lagnaLongitude, planets) => {
       planets: placements.filter((placement) => placement.signIndex === signIndex).map((placement) => placement.planet),
     };
   });
-  return { division: `D${division}`, ascendantSignIndex: ascSignIndex, ascendantSign: RASHIS[ascSignIndex], houses, placements };
+  return {
+    division: `D${division}`,
+    ascendantSignIndex: ascSignIndex,
+    ascendantSign: RASHIS[ascSignIndex],
+    ascendantDegreeInVarga: ascendant.degreeInVarga,
+    ascendantVargaSegment: { number: ascendant.segmentNumber, startDegree: ascendant.segmentStartDegree, endDegree: ascendant.segmentEndDegree },
+    houses,
+    placements,
+  };
 };
 
 const buildGrahaDrishti = (planets, lagnaSignIndex) => {
@@ -263,7 +333,7 @@ export const calculateVedicKundali = (input, now = new Date()) => {
     d1Chart: d1,
     d9Chart: chartForDivision(9, lagnaLongitude, planets),
     d10Chart: chartForDivision(10, lagnaLongitude, planets),
-    extendedDivisionalCharts: [2, 3, 4, 7, 12].map((division) => chartForDivision(division, lagnaLongitude, planets)),
+    extendedDivisionalCharts: EXTENDED_VARGA_DIVISIONS.map((division) => chartForDivision(division, lagnaLongitude, planets)),
     bhavaAndGrahaDrishti: {
       houseSystem: 'Whole-sign houses from sidereal Lagna',
       houses: d1.houses.map((house) => ({ ...house, planets: chartPlanets.filter((planet) => planet.house === house.house).map((planet) => planet.name) })),
@@ -284,6 +354,7 @@ export const calculateVedicKundali = (input, now = new Date()) => {
       astronomy: `Astronomy Engine ${ASTRONOMY_ENGINE_VERSION} (MIT)`,
       calculationMethod: 'Drik-style local astronomical approximation; Surya Siddhanta is not configured.',
       siderealConvention: 'Lahiri / Chitrapaksha linear approximation anchored at J2000 (not Swiss Ephemeris).',
+      vargaConvention: 'Parashari-style Shodashavarga sign mappings; D27 uses element starts (Fire Aries, Earth Cancer, Air Libra, Water Capricorn), D30 uses unequal odd/even segments, and D60 maps within-sign half-degree segments from Aries without using the natal sign. Equal-varga positions are scaled into 0–30 degrees. D60 deity/quality labels and all divisional interpretations are not generated. These mappings inherit the local approximate astronomy and are not independently ephemeris-certified.',
       houses: 'Whole-sign Bhava from calculated sidereal Lagna.',
       nodes: 'Mean lunar node for Rahu; Ketu exactly opposite.',
       validation: 'Local output is computed from the stated conventions, but has not been independently certified against a professional Vedic ephemeris.',

@@ -23,7 +23,7 @@ export const JYOTISHA_FEATURE_LABELS = Object.freeze({
   d1Chart: 'D1 Rashi chart',
   d9Chart: 'D9 Navamsha chart',
   d10Chart: 'D10 Dashamsha chart',
-  extendedVargas: 'Additional local vargas (D2, D3, D4, D7, D12)',
+  extendedVargas: 'Additional local vargas (D2, D3, D4, D7, D12, D16, D20, D24, D27, D30, D40, D45, D60)',
   vimshottariDasha: 'Vimshottari Maha/Antar/Pratyantar Dasha',
   currentTransits: 'Current transit positions',
   bhavaAndGrahaDrishti: 'Whole-sign Bhava and Parashari Graha Drishti',
