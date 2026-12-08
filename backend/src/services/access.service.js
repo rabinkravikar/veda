@@ -1,6 +1,6 @@
 import { MASTER_ADMIN_ROLES, ADMIN_ROLES } from '../config/roles.js';
 import { isMongoConnected } from '../config/db.js';
-import { Membership, MembershipPlan, Scripture } from '../models/index.js';
+import { ContentEntitlement, Membership, MembershipPlan, Scripture } from '../models/index.js';
 import { memoryStore } from '../utils/seedData.js';
 import { isReviewedScripture, isReviewedShloka } from './publication.service.js';
 
@@ -23,19 +23,25 @@ export const isCurrentMembershipActive = (membership, now = Date.now()) => {
 };
 
 const getAccessContext = async (user) => {
-  if (!user?.id) return { userId: '', role: '', memberships: [], plans: [] };
+  if (!user?.id) return { userId: '', role: '', memberships: [], plans: [], contentEntitlements: [] };
   if (isMongoConnected()) {
-    const memberships = await Membership.find({ user: user.id, status: 'active' }).lean();
+    const [memberships, contentEntitlements] = await Promise.all([
+      Membership.find({ user: user.id, status: 'active' }).lean(),
+      ContentEntitlement.find({ targetUserId: idOf(user.id), status: 'active' }).lean(),
+    ]);
     const activeMemberships = memberships.filter((item) => isCurrentMembershipActive(item));
     const slugs = activeMemberships.map((item) => item.planSlug);
     const plans = slugs.length ? await MembershipPlan.find({ slug: { $in: slugs } }).lean() : [];
-    return { userId: idOf(user.id), role: user.role || '', memberships: activeMemberships, plans };
+    return { userId: idOf(user.id), role: user.role || '', memberships: activeMemberships, plans, contentEntitlements };
   }
   const memberships = memoryStore.memberships
     .filter((item) => idOf(item.user) === idOf(user.id) && isCurrentMembershipActive(item));
   const slugs = new Set(memberships.map((item) => item.planSlug));
   const plans = memoryStore.membershipPlans.filter((plan) => slugs.has(plan.slug));
-  return { userId: idOf(user.id), role: user.role || '', memberships, plans };
+  const contentEntitlements = (memoryStore.contentEntitlements || []).filter((item) =>
+    idOf(item.targetUserId) === idOf(user.id) && item.status === 'active'
+  );
+  return { userId: idOf(user.id), role: user.role || '', memberships, plans, contentEntitlements };
 };
 
 const accessTagsFor = (context) => {
@@ -52,7 +58,7 @@ const accessTagsFor = (context) => {
   return tags;
 };
 
-export const canAccessContentWithContext = (item, context) => {
+export const canAccessContentWithContext = (item, context, contentType = '') => {
   const role = context?.role || '';
   if (MASTER_ADMIN_ROLES.includes(role) || ADMIN_ROLES.includes(role)) return true;
 
@@ -67,9 +73,18 @@ export const canAccessContentWithContext = (item, context) => {
   if (anyOf.some((requirement) => requirement === 'public' || requirement === 'free')) return true;
 
   const tags = accessTagsFor(context || {});
+  const itemId = idOf(item?._id ?? item?.id);
   return anyOf.some((requirement) => {
-    if (requirement === 'individual_purchase' || requirement === 'paid') {
-      // No content-purchase ledger or verified payment path is configured; fail closed.
+    if (requirement === 'individual_purchase') {
+      return Boolean(contentType && itemId && (context?.contentEntitlements || []).some((entitlement) =>
+        entitlement.status === 'active' &&
+        idOf(entitlement.targetUserId) === context?.userId &&
+        entitlement.contentType === contentType &&
+        String(entitlement.contentId || '') === itemId
+      ));
+    }
+    if (requirement === 'paid') {
+      // The generic paid alias has no configured semantics; premium membership uses "premium".
       return false;
     }
     if (requirement === 'sangha' || requirement === 'sangha_membership') return tags.has('sangha');
@@ -81,12 +96,12 @@ export const canAccessContentWithContext = (item, context) => {
   });
 };
 
-export const canAccessContent = async (item, user) =>
-  canAccessContentWithContext(item, await getAccessContext(user));
+export const canAccessContent = async (item, user, contentType = '') =>
+  canAccessContentWithContext(item, await getAccessContext(user), contentType);
 
-export const filterAccessibleContent = async (items, user) => {
+export const filterAccessibleContent = async (items, user, { contentType = '' } = {}) => {
   const context = await getAccessContext(user);
-  return items.filter((item) => canAccessContentWithContext(item, context));
+  return items.filter((item) => canAccessContentWithContext(item, context, contentType));
 };
 
 export const filterAccessibleShlokas = async (items, user) => {
@@ -110,8 +125,8 @@ export const filterAccessibleShlokas = async (items, user) => {
       parent &&
       isReviewedScripture(parent) &&
       isReviewedShloka(item) &&
-      canAccessContentWithContext(parent, context) &&
-      canAccessContentWithContext(item, context)
+      canAccessContentWithContext(parent, context, 'scripture') &&
+      canAccessContentWithContext(item, context, 'shloka')
     );
   });
 };

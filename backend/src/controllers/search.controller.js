@@ -61,7 +61,7 @@ export const searchAllContent = asyncHandler(async (req, res) => {
       () => Scripture.find({}).limit(2000),
       memoryStore.scriptures,
     );
-    items = await filterAccessibleContent(items.filter(isReviewedScripture), req.user);
+    items = await filterAccessibleContent(items.filter(isReviewedScripture), req.user, { contentType: 'scripture' });
     for (const item of items) {
       if (!searchable(item, ['title', 'description', 'tradition', 'classification', 'sageCompiler', 'sourceReferences'], terms)) continue;
       results.push({ id: String(item._id || item.slug), type: 'scripture', slug: item.slug, title: item.title, subtitle: `${item.tradition} · ${item.classification}`, excerpt: excerpt(item.description) });
@@ -93,7 +93,7 @@ export const searchAllContent = asyncHandler(async (req, res) => {
 
   if (include('mantra', 'mantras')) {
     let items = await fromAuthoritativeSource(() => Mantra.find({}).limit(2000), memoryStore.mantras);
-    items = await filterAccessibleContent(items.filter(isReviewedAndPublished), req.user);
+    items = await filterAccessibleContent(items.filter(isReviewedAndPublished), req.user, { contentType: 'mantra' });
     for (const item of items) {
       if (!searchable(item, ['title', 'category', 'deity', 'tradition', 'sanskritText', 'transliteration', 'transliterationIAST', 'meaning', 'viniyoga', 'nyasa', 'japaInstructions', 'relatedPractices', 'traditionalReferences', 'rishi', 'chandas'], terms)) continue;
       results.push({ id: String(item._id || item.slug), type: 'mantra', slug: item.slug, title: item.title, subtitle: item.deity || item.tradition || item.category || '', excerpt: excerpt(item.meaning || item.sanskritText) });
@@ -102,7 +102,7 @@ export const searchAllContent = asyncHandler(async (req, res) => {
 
   if (include('puja', 'pujas')) {
     let items = await fromAuthoritativeSource(() => PujaProcedure.find({}).limit(2000), memoryStore.pujas);
-    items = await filterAccessibleContent(items.filter(isReviewedAndPublished), req.user);
+    items = await filterAccessibleContent(items.filter(isReviewedAndPublished), req.user, { contentType: 'puja' });
     for (const item of items) {
       if (!searchable(item, ['title', 'category', 'deity', 'occasion', 'difficultyLevel', 'overview', 'preparation', 'sankalpa', 'mantras', 'steps', 'relevantShlokas', 'scripturalReferences', 'vidhiNotes'], terms)) continue;
       results.push({ id: String(item._id || item.slug), type: 'puja', slug: item.slug, title: item.title, subtitle: item.deity || item.category || '', excerpt: excerpt(item.overview) });
@@ -115,7 +115,7 @@ export const searchAllContent = asyncHandler(async (req, res) => {
       memoryStore.articles.filter((item) => item.status === 'published' && Boolean(item.author) && Boolean(item.reviewedBy)),
     );
     if (articleCategory) items = items.filter((item) => item.moduleType === articleCategory);
-    items = await filterAccessibleContent(items, req.user);
+    items = await filterAccessibleContent(items, req.user, { contentType: 'article' });
     for (const item of items) {
       const initiationRestricted = item.knowledgeDetails?.practiceClassification === 'initiation_restricted';
       const publicArticleSearchFields = initiationRestricted

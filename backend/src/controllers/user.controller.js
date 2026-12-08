@@ -19,7 +19,7 @@ const findAccessibleCourse = async (slug, user) => {
   if (!article || article.moduleType !== 'yoga_meditation' || !['course', 'guided_session', 'lesson'].includes(article.knowledgeDetails?.course?.format)) {
     throw new ApiError(404, 'Published course not found.');
   }
-  if (!(await canAccessContent(article, user))) throw new ApiError(403, 'This course is not included in your current access.');
+  if (!(await canAccessContent(article, user, 'article'))) throw new ApiError(403, 'This course is not included in your current access.');
   return article;
 };
 const editableProfileFields = new Set(['fullName', 'phone', 'preferredLanguage']);
@@ -108,7 +108,7 @@ const assertBookmarkTargetAccess = async (type, target, user) => {
   if (!target || !publiclyPublished) throw new ApiError(404, 'Content not found.');
   const allowed = type === 'shlokas'
     ? await canAccessShloka(target, user)
-    : await canAccessContent(target, user);
+    : await canAccessContent(target, user, ({ scriptures: 'scripture', mantras: 'mantra', articles: 'article' })[type]);
   if (!allowed) throw new ApiError(403, 'This content is not included in your current access.');
 };
 
@@ -185,7 +185,7 @@ export const recordReadingHistory = asyncHandler(async (req, res) => {
     ? await Scripture.findOne({ slug: scriptureSlug })
     : memoryStore.scriptures.find((item) => item.slug === scriptureSlug);
   if (!scripture || !isReviewedScripture(scripture)) throw new ApiError(404, 'Scripture not found.');
-  if (!(await canAccessContent(scripture, req.user))) throw new ApiError(403, 'This scripture is not included in your current access.');
+  if (!(await canAccessContent(scripture, req.user, 'scripture'))) throw new ApiError(403, 'This scripture is not included in your current access.');
   if (!(scripture.chapters || []).some((chapter) => Number(chapter.number) === chapterNumber)) throw new ApiError(404, 'Chapter not found.');
   if (verseNumber) {
     const verse = isMongoConnected()
@@ -220,7 +220,7 @@ export const getMyReadingHistory = asyncHandler(async (req, res) => {
       const scripture = isMongoConnected()
         ? await Scripture.findOne({ slug: entry.scriptureSlug }).lean()
         : memoryStore.scriptures.find((item) => item.slug === entry.scriptureSlug);
-      if (!scripture || !isReviewedScripture(scripture) || !(await canAccessContent(scripture, req.user))) continue;
+      if (!scripture || !isReviewedScripture(scripture) || !(await canAccessContent(scripture, req.user, 'scripture'))) continue;
       if (!(scripture.chapters || []).some((chapter) => Number(chapter.number) === Number(entry.chapterNumber))) continue;
       if (entry.verseNumber) {
         const verse = isMongoConnected()

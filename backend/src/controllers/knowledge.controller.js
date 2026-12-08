@@ -171,7 +171,7 @@ export const getArticles = asyncHandler(async (req, res) => {
       ].some((value) => String(value || '').toLowerCase().includes(needle));
     });
   }
-  const accessible = await filterAccessibleContent(items, req.user);
+  const accessible = await filterAccessibleContent(items, req.user, { contentType: 'article' });
   return res.json(new ApiResponse(200, accessible.map((article) => sanitizeArticleForDelivery(article, taxonomyNodes))));
 });
 
@@ -180,7 +180,7 @@ export const getArticleBySlug = asyncHandler(async (req, res) => {
   const article = isMongoConnected()
     ? await Article.findOne({ slug, status: 'published', author: { $exists: true, $ne: null }, reviewedBy: { $exists: true, $ne: null } }).populate('author', 'fullName').populate('reviewedBy', 'fullName')
     : memoryStore.articles.find((item) => item.slug === slug && item.status === 'published' && Boolean(item.author) && Boolean(item.reviewedBy));
-  if (!article || !(await canAccessContent(article, req.user))) throw new ApiError(404, 'Article not found');
+  if (!article || !(await canAccessContent(article, req.user, 'article'))) throw new ApiError(404, 'Article not found');
   const taxonomyNodes = await listContentTaxonomyNodes();
   return res.json(new ApiResponse(200, sanitizeArticleForDelivery(article, taxonomyNodes)));
 });

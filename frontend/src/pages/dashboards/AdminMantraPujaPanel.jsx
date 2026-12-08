@@ -68,7 +68,7 @@ const blankArrayText = (kind) => Object.fromEntries(ARRAY_FIELDS[kind].map((fiel
 const recordLabel = (kind, record) => kind === 'shloka'
   ? `${record.scriptureSlug || 'Scripture'} · ${record.chapterNumber || '?'}:${record.verseNumber || '?'}`
   : (record.title?.en || record.slug || 'Untitled draft');
-const accessLabel = (record) => (record.accessPolicy?.anyOf || ['public']).map((tier) => ({ public: 'Free', premium: 'Paid', sangha: 'Sangha' }[tier] || tier)).join(' OR ');
+const accessLabel = (record) => (record.accessPolicy?.anyOf || ['public']).map((tier) => ({ public: 'Free', premium: 'Paid', sangha: 'Sangha', individual_purchase: 'Manual individual entitlement' }[tier] || tier)).join(' OR ');
 
 function Input({ label, value, onChange, type = 'text', required = false, ...props }) {
   return <label className="block text-xs font-semibold text-earth-800">{label}{required && <span aria-hidden="true"> *</span>}<input type={type} value={value ?? ''} onChange={(event) => onChange(type === 'number' ? Number(event.target.value) : event.target.value)} required={required} className={FIELD_CLASS} {...props} /></label>;
@@ -225,7 +225,7 @@ export default function AdminMantraPujaPanel() {
     <section className="sacred-manuscript-card space-y-6 rounded-2xl p-5 sm:p-6">
       <header>
         <h2 className="font-sacred text-2xl font-bold text-maroon-900">Master Admin · Mantra, Shloka & Puja CMS</h2>
-        <p className="mt-1 text-sm leading-relaxed text-earth-700">Create unlimited content records, edit every entry field, assign Free/Paid/Sangha access, and publish only after review. Editing published content returns it to private draft. Paid access still requires an active, payment-verified membership; checkout is not configured.</p>
+        <p className="mt-1 text-sm leading-relaxed text-earth-700">Create unlimited content records, edit every entry field, assign Free/Paid/Sangha/manual individual-purchase access, and publish only after review. Editing published content returns it to private draft. Paid membership still requires an active, payment-verified membership; automated checkout is not configured.</p>
       </header>
 
       <div className="flex flex-wrap gap-2" role="tablist" aria-label="Sacred content type">
@@ -319,7 +319,7 @@ export default function AdminMantraPujaPanel() {
             <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">PDF generation/storage is not configured. An existing administrator-provided PDF link may be listed; the site does not generate a document.</p>
           </>}
 
-          <fieldset className="rounded-xl border border-gold-500/30 p-3"><legend className="px-1 text-xs font-bold text-maroon-900">Access classification · any selected tier can view</legend><div className="grid gap-2 sm:grid-cols-3">{[['public', 'Free'], ['premium', 'Paid'], ['sangha', 'Sangha']].map(([tier, label]) => <label key={tier} className="flex items-center gap-2 text-sm text-earth-800"><input type="checkbox" checked={draft.accessPolicy.anyOf.includes(tier)} onChange={() => toggleTier(tier)} />{label}</label>)}</div><p className="mt-2 text-xs text-earth-600">Paid records remain inaccessible without active payment-verified membership. No checkout or payment is triggered by assigning a tier.</p></fieldset>
+          <fieldset className="rounded-xl border border-gold-500/30 p-3"><legend className="px-1 text-xs font-bold text-maroon-900">Access classification · any selected tier can view</legend><div className="grid gap-2 sm:grid-cols-2">{[['public', 'Free'], ['premium', 'Paid membership'], ['sangha', 'Sangha membership'], ['individual_purchase', 'Individual purchase (manual admin attestation)']].map(([tier, label]) => <label key={tier} className="flex items-center gap-2 text-sm text-earth-800"><input type="checkbox" checked={draft.accessPolicy.anyOf.includes(tier)} onChange={() => toggleTier(tier)} />{label}</label>)}</div><p className="mt-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs leading-relaxed text-amber-950">Paid membership remains fail-closed without an active payment-verified membership. An individual entitlement is a Master Admin’s manual record tied to one user and item, requiring an external reference and verification note; the app does not process or independently verify payment or refunds. No checkout is triggered.</p></fieldset>
 
           <div className="flex flex-wrap gap-2"><button type="submit" disabled={saving} className="flex-1 rounded-xl bg-maroon-800 px-4 py-3 text-sm font-semibold text-white hover:bg-maroon-900 disabled:opacity-50">{saving ? 'Saving…' : editingId ? 'Save changes as private draft' : 'Save private draft'}</button>{editingId && <button type="button" onClick={() => { const item = records.find((entry) => entry._id === editingId); if (item && item.status !== 'published') review(item, 'published'); }} disabled={saving || records.find((entry) => entry._id === editingId)?.status === 'published'} className="rounded-xl bg-emerald-800 px-4 py-3 text-sm font-semibold text-white disabled:opacity-50">Review & publish</button>}</div>
           <p className="text-[11px] leading-relaxed text-earth-600">A new record is saved as a draft first. Use the entry list to publish after saving; publication checks required text fields and the initiation classification.</p>

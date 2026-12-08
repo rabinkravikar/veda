@@ -38,10 +38,21 @@ import {
   updateContentTaxonomyNode,
 } from '../controllers/content-taxonomy.controller.js';
 import {
+  createManualContentEntitlement,
+  getAdminContentEntitlements,
+  getGrantableContentItems,
+  revokeManualContentEntitlement,
+  searchContentEntitlementUsers,
+} from '../controllers/content-entitlement.controller.js';
+import {
   createContentTaxonomyNodeSchema,
   reorderContentTaxonomySchema,
   updateContentTaxonomyNodeSchema,
 } from '../validators/content-taxonomy.validator.js';
+import {
+  createContentEntitlementSchema,
+  revokeContentEntitlementSchema,
+} from '../validators/content-entitlement.validator.js';
 
 const router = Router();
 
@@ -63,6 +74,11 @@ router.post('/taxonomy', authorizeRoles(...MASTER_ADMIN_ROLES), validateRequest(
 router.patch('/taxonomy/reorder', authorizeRoles(...MASTER_ADMIN_ROLES), validateRequest(reorderContentTaxonomySchema), reorderContentTaxonomySiblings);
 router.patch('/taxonomy/:id', authorizeRoles(...MASTER_ADMIN_ROLES), validateRequest(updateContentTaxonomyNodeSchema), updateContentTaxonomyNode);
 router.delete('/taxonomy/:id', authorizeRoles(...MASTER_ADMIN_ROLES), deleteContentTaxonomyNode);
+router.get('/content-entitlements', authorizeRoles(...MASTER_ADMIN_ROLES), getAdminContentEntitlements);
+router.get('/content-entitlements/users', authorizeRoles(...MASTER_ADMIN_ROLES), searchContentEntitlementUsers);
+router.get('/content-entitlements/items', authorizeRoles(...MASTER_ADMIN_ROLES), getGrantableContentItems);
+router.post('/content-entitlements', authorizeRoles(...MASTER_ADMIN_ROLES), validateRequest(createContentEntitlementSchema), createManualContentEntitlement);
+router.patch('/content-entitlements/:id/revoke', authorizeRoles(...MASTER_ADMIN_ROLES), validateRequest(revokeContentEntitlementSchema), revokeManualContentEntitlement);
 router.get('/articles', getAdminArticles);
 router.post('/articles', validateRequest(createArticleSchema), createArticle);
 router.patch('/articles/:id', validateRequest(updateArticleSchema), updateAdminArticle);

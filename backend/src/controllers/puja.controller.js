@@ -14,7 +14,7 @@ export const getPujas = asyncHandler(async (req, res) => {
     : memoryStore.pujas.filter(isReviewedAndPublished);
   if (category) items = items.filter((item) => item.category === category);
   if (difficulty) items = items.filter((item) => item.difficultyLevel === difficulty);
-  return res.json(new ApiResponse(200, await filterAccessibleContent(items, req.user)));
+  return res.json(new ApiResponse(200, await filterAccessibleContent(items, req.user, { contentType: 'puja' })));
 });
 
 export const getPujaBySlug = asyncHandler(async (req, res) => {
@@ -22,6 +22,6 @@ export const getPujaBySlug = asyncHandler(async (req, res) => {
   const item = isMongoConnected()
     ? await PujaProcedure.findOne({ slug }).lean()
     : memoryStore.pujas.find((puja) => puja.slug === slug);
-  if (!isReviewedAndPublished(item) || !(await canAccessContent(item, req.user))) throw new ApiError(404, 'Puja procedure not found');
+  if (!isReviewedAndPublished(item) || !(await canAccessContent(item, req.user, 'puja'))) throw new ApiError(404, 'Puja procedure not found');
   return res.json(new ApiResponse(200, item));
 });

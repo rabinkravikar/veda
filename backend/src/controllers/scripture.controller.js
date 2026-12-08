@@ -23,7 +23,7 @@ export const getScriptures = asyncHandler(async (req, res) => {
     if (tradition) items = items.filter((scripture) => scripture.tradition === tradition);
     if (classification) items = items.filter((scripture) => scripture.classification === classification);
   }
-  return res.json(new ApiResponse(200, await filterAccessibleContent(items, req.user)));
+  return res.json(new ApiResponse(200, await filterAccessibleContent(items, req.user, { contentType: 'scripture' })));
 });
 
 export const getScriptureBySlug = asyncHandler(async (req, res) => {
@@ -32,11 +32,11 @@ export const getScriptureBySlug = asyncHandler(async (req, res) => {
   let shlokas;
   if (isMongoConnected()) {
     scripture = (await Scripture.findOne({ slug })) || memoryStore.scriptures.find((item) => item.slug === slug);
-    if (!scripture || !isReviewedScripture(scripture) || !(await canAccessContent(scripture, req.user))) throw new ApiError(404, 'Scripture not found');
+    if (!scripture || !isReviewedScripture(scripture) || !(await canAccessContent(scripture, req.user, 'scripture'))) throw new ApiError(404, 'Scripture not found');
     shlokas = (await Shloka.find({ scriptureSlug: slug, status: 'published' }).sort({ chapterNumber: 1, verseNumber: 1 }).lean()).filter(isReviewedShloka);
   } else {
     scripture = memoryStore.scriptures.find((item) => item.slug === slug);
-    if (!scripture || !isReviewedScripture(scripture) || !(await canAccessContent(scripture, req.user))) throw new ApiError(404, 'Scripture not found');
+    if (!scripture || !isReviewedScripture(scripture) || !(await canAccessContent(scripture, req.user, 'scripture'))) throw new ApiError(404, 'Scripture not found');
     shlokas = memoryStore.shlokas.filter((item) => item.scriptureSlug === slug && isReviewedShloka(item));
   }
   return res.json(new ApiResponse(200, { scripture, shlokas: await filterAccessibleShlokas(shlokas, req.user) }));
@@ -115,5 +115,5 @@ export const getMantras = asyncHandler(async (req, res) => {
       mantra.transliteration,
     ].some((value) => String(value || '').toLowerCase().includes(needle)));
   }
-  return res.json(new ApiResponse(200, await filterAccessibleContent(items, req.user)));
+  return res.json(new ApiResponse(200, await filterAccessibleContent(items, req.user, { contentType: 'mantra' })));
 });

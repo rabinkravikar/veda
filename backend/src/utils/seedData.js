@@ -816,6 +816,7 @@ export const memoryStore = {
       amount: null, currency: 'USD', isActive: false, checkoutEnabled: false, benefits: [], accessTags: ['sangha'],
     },
   ],
+  contentEntitlements: [],
   paymentRecords: [],
   membershipAdminAuditLogs: [],
   activityLogs: [],

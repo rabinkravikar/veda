@@ -255,7 +255,7 @@ export const getPublicMantras = asyncHandler(async (req, res) => {
     items = items.filter((item) => [item.title?.en, item.title?.ne, item.meaning?.en, item.deity, item.category, item.sanskritText, item.transliterationIAST, item.transliteration]
       .some((value) => String(value || '').toLowerCase().includes(needle)));
   }
-  return res.json(new ApiResponse(200, await filterAccessibleContent(items, req.user)));
+  return res.json(new ApiResponse(200, await filterAccessibleContent(items, req.user, { contentType: 'mantra' })));
 });
 
 export const getPublicPujas = asyncHandler(async (req, res) => {
@@ -265,7 +265,7 @@ export const getPublicPujas = asyncHandler(async (req, res) => {
     : memoryStore.pujas.filter(isReviewedAndPublished);
   if (category) items = items.filter((item) => item.category === category);
   if (difficulty) items = items.filter((item) => item.difficultyLevel === difficulty);
-  return res.json(new ApiResponse(200, await filterAccessibleContent(items, req.user)));
+  return res.json(new ApiResponse(200, await filterAccessibleContent(items, req.user, { contentType: 'puja' })));
 });
 
 export const getAdminMantras = adminHandlers('mantra').list;

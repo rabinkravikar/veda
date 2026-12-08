@@ -73,7 +73,7 @@ test('SQLite legacy migration preserves every saved record regardless of legacy-
     const migrated = JSON.parse(result.payload);
     migratedDb.close();
 
-    assert.equal(migrated._localStateVersion, 10);
+    assert.equal(migrated._localStateVersion, 11);
     for (const key of ['users', 'pandits', 'memberships', 'bookings', 'consultations', 'notifications', 'calendarEvents', 'paymentRecords', 'activityLogs', 'numerologyReports', 'jyotishaReports', 'numerologyConfigs', 'articles', 'mantras', 'pujas', 'shlokas']) {
       assert.deepEqual(migrated[key], snapshot[key], `${key} records must remain unchanged`);
     }
@@ -87,6 +87,7 @@ test('SQLite legacy migration preserves every saved record regardless of legacy-
     assert.deepEqual(migrated.membershipAdminAuditLogs, []);
     assert.deepEqual(migrated.contactInquiries, []);
     assert.deepEqual(migrated.contentTaxonomyNodes, []);
+    assert.deepEqual(migrated.contentEntitlements, []);
     assert.deepEqual(migrated.activityLogs.map((record) => record._id), ['owner-log', 'legacy-looking-log']);
     assert.deepEqual(migrated.calendarEvents.map((event) => event._id), ['cal_1', 'owner-event']);
     assert.deepEqual(migrated.numerologyReports.map((report) => report._id), ['num-owner-report', 'num-demo-report']);
