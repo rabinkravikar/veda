@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { CheckCircle, Clock, MessageCircle, XCircle } from 'lucide-react';
+import NotificationList from '../../components/common/NotificationList.jsx';
+import { authService } from '../../services/authService.js';
 import { fetchMyBookings } from '../../features/booking/bookingSlice.js';
 import { bookingService } from '../../services/bookingService.js';
 import { chatService } from '../../services/chatService.js';
@@ -14,6 +16,7 @@ export default function PanditDashboardPage() {
   const navigate = useNavigate();
   const { user } = useSelector((state) => state.auth);
   const { myBookings, myConsultations } = useSelector((state) => state.booking);
+  const [notifications, setNotifications] = useState([]);
   const [noteDrafts, setNoteDrafts] = useState({});
   const [reportDrafts, setReportDrafts] = useState({});
   const [savingNoteId, setSavingNoteId] = useState('');
@@ -23,6 +26,23 @@ export default function PanditDashboardPage() {
   useEffect(() => {
     if (!isEditorialOnly) dispatch(fetchMyBookings());
   }, [dispatch, isEditorialOnly]);
+
+  useEffect(() => {
+    let active = true;
+    authService.getNotifications()
+      .then((response) => { if (active) setNotifications(response.data || []); })
+      .catch(() => { if (active) setNotifications([]); });
+    return () => { active = false; };
+  }, [user?._id]);
+
+  const markRead = async (notification) => {
+    try {
+      const response = await authService.markNotificationRead(notification._id);
+      setNotifications((items) => items.map((item) => String(item._id) === String(notification._id) ? response.data : item));
+    } catch (error) {
+      dispatch(showToast({ type: 'error', message: error.message || 'Notification could not be marked as read.' }));
+    }
+  };
 
   const handleStatusChange = async (kind, id, status) => {
     try {
@@ -77,7 +97,7 @@ export default function PanditDashboardPage() {
     }
   };
 
-  if (isEditorialOnly) return <div className="space-y-8"><div className="sacred-manuscript-card rounded-2xl p-6"><span className="rounded-full bg-maroon-800 px-3 py-0.5 text-xs font-semibold uppercase text-gold-400">Editorial workspace ({user?.role})</span><h1 className="mt-2 font-sacred text-3xl font-bold text-maroon-900">Scholar & Content Editor Desk</h1><p className="mt-1 text-sm text-earth-600">Create and maintain your own private drafts. Publication remains an administrator review decision.</p></div><EditorialDraftsPanel /></div>;
+  if (isEditorialOnly) return <div className="space-y-8"><div className="sacred-manuscript-card rounded-2xl p-6"><span className="rounded-full bg-maroon-800 px-3 py-0.5 text-xs font-semibold uppercase text-gold-400">Editorial workspace ({user?.role})</span><h1 className="mt-2 font-sacred text-3xl font-bold text-maroon-900">Scholar & Content Editor Desk</h1><p className="mt-1 text-sm text-earth-600">Create and maintain your own private drafts. Publication remains an administrator review decision.</p></div><NotificationList notifications={notifications} onMarkRead={markRead} /><EditorialDraftsPanel /></div>;
 
   return (
     <div className="space-y-8">
@@ -190,6 +210,7 @@ export default function PanditDashboardPage() {
           ))}
         </div>
       </div>
+      <NotificationList notifications={notifications} onMarkRead={markRead} />
     </div>
   );
 }

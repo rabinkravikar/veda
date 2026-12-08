@@ -24,6 +24,7 @@ const send = (path, { token, method = 'GET', body } = {}) => fetch(`${apiRoot}${
 
 test('Master Admin can suspend/reactivate accounts; active sessions are blocked while suspended', async () => {
   const previousUsers = [...memoryStore.users];
+  const previousNotifications = [...memoryStore.notifications];
   const master = { _id: 'status-test-master', email: 'master-status@example.test', fullName: 'Master', role: 'super_admin', isActive: true };
   const admin = { _id: 'status-test-admin', email: 'admin-status@example.test', fullName: 'Admin', role: 'admin', isActive: true };
   const target = {
@@ -54,11 +55,24 @@ test('Master Admin can suspend/reactivate accounts; active sessions are blocked 
     const reactivated = await send(`/admin/users/${target._id}/status`, { token: masterToken, method: 'PATCH', body: { isActive: true } });
     assert.equal(reactivated.status, 200);
     assert.equal((await reactivated.json()).data.isActive, true);
-    assert.equal((await send('/users/notifications', { token: targetToken })).status, 200);
+    const inbox = await send('/users/notifications', { token: targetToken });
+    assert.equal(inbox.status, 200);
+    const statusNotices = (await inbox.json()).data.filter((item) => String(item.recipient) === target._id);
+    assert.equal(statusNotices.length, 2);
+    assert.ok(statusNotices.every((item) => item.type === 'system'));
+    assert.match(statusNotices[0].message.en, /active/);
+    assert.match(statusNotices[1].message.en, /inactive/);
+
+    const roleChanged = await send(`/admin/users/${target._id}/role`, { token: masterToken, method: 'PATCH', body: { role: 'astrologer' } });
+    assert.equal(roleChanged.status, 200);
+    const accountNotices = memoryStore.notifications.filter((item) => String(item.recipient) === target._id);
+    assert.equal(accountNotices.length, 3);
+    assert.match(accountNotices[0].message.en, /role/);
 
     assert.equal((await send(`/admin/users/${master._id}/status`, { token: masterToken, method: 'PATCH', body: { isActive: false } })).status, 409);
     assert.equal((await send(`/admin/users/${target._id}/status`, { token: masterToken, method: 'PATCH', body: { isActive: 'false' } })).status, 400);
   } finally {
     memoryStore.users.splice(0, memoryStore.users.length, ...previousUsers);
+    memoryStore.notifications.splice(0, memoryStore.notifications.length, ...previousNotifications);
   }
 });

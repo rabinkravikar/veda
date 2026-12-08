@@ -43,6 +43,7 @@ test('consultation configuration, assignment, privacy, and provider-dependent sa
   const originalPayments = [...memoryStore.paymentRecords];
   const originalUsers = [...memoryStore.users];
   const originalProfiles = [...memoryStore.pandits];
+  const originalNotifications = [...memoryStore.notifications];
 
   const masterId = 'consultation-master-test';
   const adminId = 'consultation-admin-test';
@@ -148,6 +149,18 @@ test('consultation configuration, assignment, privacy, and provider-dependent sa
     });
     assert.equal(assignment.status, 200);
     assert.equal(paidCase.practitioner, profileId);
+    const assignmentNotifications = memoryStore.notifications.filter((item) => [seekerId, astrologerId].includes(String(item.recipient)));
+    assert.equal(assignmentNotifications.length, 2);
+    assert.equal(assignmentNotifications.some((item) => String(item.recipient) === seekerId && item.type === 'consultation_update' && /assigned to Test Jyotishi/.test(item.message.en)), true);
+    assert.equal(assignmentNotifications.some((item) => String(item.recipient) === astrologerId && item.type === 'consultation_update' && /assigned to you/.test(item.message.en)), true);
+    assert.doesNotMatch(JSON.stringify(assignmentNotifications), /1990-01-01|Kathmandu/);
+
+    const seekerInbox = await fetch(`${root}/users/notifications`, { headers: headersFor(seekerId, 'user', 'Test Seeker') });
+    assert.equal(seekerInbox.status, 200);
+    assert.deepEqual((await json(seekerInbox)).data.map((item) => String(item.recipient)), [seekerId]);
+    const astrologerInbox = await fetch(`${root}/users/notifications`, { headers: headersFor(astrologerId, 'astrologer', 'Test Jyotishi') });
+    assert.equal(astrologerInbox.status, 200);
+    assert.deepEqual((await json(astrologerInbox)).data.map((item) => String(item.recipient)), [astrologerId]);
 
     const scheduled = await fetch(`${root}/admin/queues/consultation/${consultationId}`, {
       method: 'PATCH',
@@ -156,6 +169,7 @@ test('consultation configuration, assignment, privacy, and provider-dependent sa
     });
     assert.equal(scheduled.status, 200);
     assert.equal(paidCase.status, 'scheduled');
+    assert.equal(memoryStore.notifications.filter((item) => String(item.recipient) === seekerId).length, 2);
 
     const saveNote = await fetch(`${root}/bookings/consultation/${consultationId}/status`, {
       method: 'PATCH',
@@ -164,6 +178,7 @@ test('consultation configuration, assignment, privacy, and provider-dependent sa
     });
     assert.equal(saveNote.status, 200);
     assert.equal(paidCase.privateNotes, 'Internal note — not for the customer.');
+    assert.equal(memoryStore.notifications.filter((item) => String(item.recipient) === seekerId).length, 2);
 
     const saveReport = await fetch(`${root}/bookings/consultation/${consultationId}/status`, {
       method: 'PATCH',
@@ -205,11 +220,15 @@ test('consultation configuration, assignment, privacy, and provider-dependent sa
     });
     assert.equal(completed.status, 200);
     assert.equal(paidCase.status, 'completed');
+    const customerNotices = memoryStore.notifications.filter((item) => String(item.recipient) === seekerId);
+    assert.equal(customerNotices.length, 3);
+    assert.match(customerNotices[0].message.en, /now completed/);
   } finally {
     memoryStore.consultationConfigs = originalConfigs;
     memoryStore.consultations = originalConsultations;
     memoryStore.paymentRecords = originalPayments;
     memoryStore.users = originalUsers;
     memoryStore.pandits = originalProfiles;
+    memoryStore.notifications = originalNotifications;
   }
 });

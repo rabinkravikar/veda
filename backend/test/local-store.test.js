@@ -133,3 +133,34 @@ test('SQLite startup prunes activity events outside the retention window before 
     rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test('in-app notification creation is persisted in the local SQLite snapshot', () => {
+  const directory = mkdtempSync(path.join(os.tmpdir(), 'veda-notification-persistence-'));
+  const databasePath = path.join(directory, 'notifications.sqlite');
+  try {
+    const localStoreUrl = new URL('../src/utils/localStore.js', import.meta.url).href;
+    const notificationServiceUrl = new URL('../src/services/notification.service.js', import.meta.url).href;
+    const script = `import { initializeLocalStore } from ${JSON.stringify(localStoreUrl)};
+import { createInAppNotification } from ${JSON.stringify(notificationServiceUrl)};
+initializeLocalStore();
+const notice = await createInAppNotification({ recipient: 'notification-persistence-owner', type: 'consultation_update', title: { en: 'Assignment', ne: 'जिम्मेवारी' }, message: { en: 'A specialist was assigned.', ne: 'विशेषज्ञ तोकियो।' } });
+if (!notice) throw new Error('Notification was not created');`;
+    const run = spawnSync(process.execPath, ['--input-type=module', '-e', script], {
+      cwd: backendRoot,
+      encoding: 'utf8',
+      env: { ...process.env, NODE_ENV: 'test', MONGODB_URI: '', VEDA_LOCAL_DB_PATH: databasePath },
+    });
+    assert.equal(run.status, 0, `notification persistence process failed: ${run.stderr || run.stdout}`);
+
+    const database = new DatabaseSync(databasePath);
+    const stored = JSON.parse(database.prepare('SELECT payload FROM application_state WHERE id = 1').get().payload);
+    database.close();
+    const notice = stored.notifications.find((item) => item.recipient === 'notification-persistence-owner');
+    assert.ok(notice);
+    assert.equal(notice.type, 'consultation_update');
+    assert.equal(notice.isRead, false);
+    assert.equal(notice.title.en, 'Assignment');
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});

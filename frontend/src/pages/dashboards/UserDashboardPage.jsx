@@ -2,9 +2,10 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import {
-  Bell, BookMarked, BookOpen, CalendarCheck, Check, Clock3, Compass,
+  Bell, BookMarked, BookOpen, CalendarCheck, Clock3, Compass,
   CreditCard, FileText, History, MessageCircle, Save, UserRound,
 } from 'lucide-react';
+import NotificationList from '../../components/common/NotificationList.jsx';
 import { fetchMyBookings } from '../../features/booking/bookingSlice.js';
 import { setUserState } from '../../features/auth/authSlice.js';
 import { setLanguage } from '../../features/ui/uiSlice.js';
@@ -309,17 +310,7 @@ export default function UserDashboardPage() {
         )}
       </section>
 
-      {notifications.length > 0 && (
-        <section className="sacred-manuscript-card rounded-2xl p-6">
-          <h2 className="font-sacred text-2xl font-bold text-maroon-900">{t('dashboard.reminders')}</h2>
-          <div className="mt-3 space-y-2">{notifications.map((notification) => (
-            <div key={notification._id} className="flex items-start justify-between gap-4 rounded-xl bg-ivory-200/50 p-3.5 text-sm">
-              <div><p className="font-semibold text-maroon-900">{l(notification.title)}</p><p className="text-xs text-earth-600">{l(notification.message)}</p><p className="mt-1 text-[11px] text-earth-500">{displayDate(notification.createdAt, language)} · {notification.isRead ? t('dashboard.read') : t('dashboard.unread')}</p></div>
-              {!notification.isRead && <button type="button" onClick={() => markRead(notification)} aria-label={t('dashboard.markRead')} title={t('dashboard.markRead')} className="shrink-0 rounded-lg p-2 text-maroon-800 hover:bg-ivory-100"><Check className="h-4 w-4" /></button>}
-            </div>
-          ))}</div>
-        </section>
-      )}
+      <NotificationList notifications={notifications} onMarkRead={markRead} />
     </div>
   );
 }

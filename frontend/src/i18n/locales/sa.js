@@ -63,7 +63,7 @@ export const sa = {
     profileSettings: 'प्रोफाइल्-खाताव्यवस्था', fullName: 'पूर्णनाम', phone: 'दूरवाणी', preferredLanguage: 'इष्टभाषा', dateOfBirth: 'जन्मतिथिः', birthTime: 'जन्मसमयः (२४ होरा)', birthPlace: 'जन्मस्थानम्', timezone: 'कालक्षेत्रम्', gotra: 'गोत्रम् (ऐच्छिकम्)', birthDataNote: 'जन्मविवरणं केवलं प्रोफाइल्-रूपेण रक्ष्यते। अस्मात् कुण्डली स्थानान्वेषणं वा भविष्यवाणी वा न जायते।', saveProfile: 'प्रोफाइल् व्यवस्थां रक्षतु', saving: 'रक्ष्यते…',
     pujaHeading: 'मम पूजासंस्कारयाचनाः', findPandit: '+ आचार्यं अन्वेषयतु', noPuja: 'भवतः खाते पूजायाचनालेखाः न सन्ति।', acharya: 'आचार्यः:',
     consultationHeading: 'मम ज्योतिषाङ्कशास्त्रपरामर्शाः', browseSpecialists: 'विशेषज्ञान् पश्यतु', noConsultations: 'भवतः खाते परामर्शलेखाः न लब्धाः।', slot: 'समयः:', practitionerReport: 'सेवाप्रदातृप्रतिवेदनम्',
-    reminders: 'पञ्चाङ्गस्मरणसूचनाः', read: 'पठितम्', unread: 'अपठितम्', markRead: 'पठितं चिह्नयतु',
+    reminders: 'पञ्चाङ्गस्मरणसूचनाः', notifications: 'सूचनाः', noNotifications: 'अद्यापि कापि सूचना नास्ति।', read: 'पठितम्', unread: 'अपठितम्', markRead: 'पठितं चिह्नयतु',
     unknown: 'अज्ञातम्', payment: 'भुगतानम्', chapter: 'अध्यायः', verse: 'श्लोकः', chat: 'संवादः', chatRequiresPayment: 'संवादाय प्रमाणितं भुगतानं पुष्टिश्च आवश्यके।', chatUnavailable: 'अस्य सेवायाः संवादसुविधा अद्यापि अनुपलब्धा।',
     profileSaved: 'प्रोफाइल् व्यवस्था रक्षिता।', profileSaveFailed: 'प्रोफाइल् व्यवस्था रक्षितुं न शक्यते।', notificationFailed: 'सूचना पठिता इति चिह्नयितुं न शक्यते।',
     deleteKundaliConfirm: 'रक्षितकुण्डलीम् अपनयतु', kundaliDeleted: 'रक्षितकुण्डली अपनीता।', kundaliDeleteFailed: 'रक्षितकुण्डलीम् अपनयितुं न शक्यते।', languageSaveFailed: 'अस्मिन् उपकरणे भाषा परिवर्तिता, किन्तु खाते इष्टभाषा रक्षितुं न शक्यते।',

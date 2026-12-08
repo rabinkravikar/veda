@@ -12,6 +12,7 @@ import { memoryStore } from '../utils/seedData.js';
 import { includeVerifiedConsultationPayment } from '../services/consultation-payment.service.js';
 import { assertConsultationEligibility } from '../services/consultation-eligibility.service.js';
 import { persistLocalStore } from '../utils/localStore.js';
+import { notifyQueueStatusChange } from '../services/notification.service.js';
 
 const makeCode = (prefix) => `${prefix}-${randomUUID().replaceAll('-', '').slice(0, 12).toUpperCase()}`;
 const isAdmin = (user) => ADMIN_ROLES.includes(user.role);
@@ -308,6 +309,7 @@ export const updateBookingStatus = asyncHandler(async (req, res) => {
     assertTransition(item);
     await assertPaidConsultation(item);
     await assertConsultationReadyToSchedule(item);
+    const previousStatus = item.status;
     if (status) {
       if (isBooking && status === 'confirmed' && item.paymentStatus !== 'paid') {
         throw new ApiError(409, 'A booking cannot be confirmed without a verified payment.');
@@ -316,6 +318,9 @@ export const updateBookingStatus = asyncHandler(async (req, res) => {
     }
     if (summaryReport !== undefined && isConsultation) item.summaryReport = summaryReport;
     if (privateNotes !== undefined && isConsultation) item.privateNotes = privateNotes;
+    item.updatedAt = new Date().toISOString();
+    persistLocalStore();
+    if (status && previousStatus !== status) await notifyQueueStatusChange({ kind: isBooking ? 'booking' : 'consultation', record: item, status });
     return res.json(new ApiResponse(200, item, 'Record updated'));
   }
 
@@ -336,11 +341,13 @@ export const updateBookingStatus = asyncHandler(async (req, res) => {
     assertTransition(updated);
     await assertPaidConsultation(updated);
     await assertConsultationReadyToSchedule(updated);
+    const previousStatus = updated.status;
     if (isBooking && status === 'confirmed' && updated.paymentStatus !== 'paid') {
       throw new ApiError(409, 'A booking cannot be confirmed without a verified payment.');
     }
     Object.assign(updated, update);
     await updated.save();
+    if (status && previousStatus !== status) await notifyQueueStatusChange({ kind: isBooking ? 'booking' : 'consultation', record: updated, status });
     return res.json(new ApiResponse(200, updated, 'Record updated'));
   }
 

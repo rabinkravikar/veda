@@ -11,6 +11,7 @@ import { assertConsultationEligibility } from '../services/consultation-eligibil
 import { isSupportedCurrency } from '../utils/currency.js';
 import { persistLocalStore } from '../utils/localStore.js';
 import { articlePublicationGaps } from '../services/provenance.service.js';
+import { notifyAccountRoleChanged, notifyAccountStatusChanged, notifyQueueAssignment, notifyQueueStatusChange } from '../services/notification.service.js';
 
 const withoutPrivateNotes = (record) => {
   const plain = record?.toObject ? record.toObject() : { ...record };
@@ -280,12 +281,14 @@ export const updateUserRole = asyncHandler(async (req, res) => {
     if (!/^[0-9a-fA-F]{24}$/.test(String(req.params.id))) throw new ApiError(400, 'Invalid account id.');
     const account = await User.findById(req.params.id);
     if (!account) throw new ApiError(404, 'Account not found.');
+    const previousRole = account.role;
     if (role === ROLES.SUPER_ADMIN && account.role !== ROLES.SUPER_ADMIN) {
       const existingMasters = await User.countDocuments({ role: ROLES.SUPER_ADMIN });
       if (existingMasters > 0) throw new ApiError(409, 'A Master Admin already exists; another cannot be created through this route.');
     }
     account.role = role;
     await account.save();
+    if (previousRole !== role) await notifyAccountRoleChanged({ accountId: account._id });
     const safeAccount = account.toObject();
     delete safeAccount.passwordHash;
     return res.json(new ApiResponse(200, safeAccount, 'Account role updated.'));
@@ -296,8 +299,10 @@ export const updateUserRole = asyncHandler(async (req, res) => {
   if (role === ROLES.SUPER_ADMIN && account.role !== ROLES.SUPER_ADMIN && memoryStore.users.some((item) => item.role === ROLES.SUPER_ADMIN)) {
     throw new ApiError(409, 'A Master Admin already exists; another cannot be created through this route.');
   }
+  const previousRole = account.role;
   account.role = role;
   persistLocalStore();
+  if (previousRole !== role) await notifyAccountRoleChanged({ accountId: account._id });
   const safeAccount = { ...account };
   delete safeAccount.passwordHash;
   return res.json(new ApiResponse(200, safeAccount, 'Account role updated.'));
@@ -314,6 +319,7 @@ export const updateUserStatus = asyncHandler(async (req, res) => {
     if (!validObjectId(req.params.id)) throw new ApiError(400, 'Invalid account id.');
     const account = await User.findById(req.params.id);
     if (!account) throw new ApiError(404, 'Account not found.');
+    const previousActive = account.isActive !== false;
     if (!isActive && account.role === ROLES.SUPER_ADMIN) {
       const otherActiveMasters = await User.countDocuments({
         role: ROLES.SUPER_ADMIN,
@@ -324,16 +330,19 @@ export const updateUserStatus = asyncHandler(async (req, res) => {
     }
     account.isActive = isActive;
     await account.save();
+    if (previousActive !== isActive) await notifyAccountStatusChanged({ accountId: account._id, isActive });
     return res.json(new ApiResponse(200, safeAdminUser(account), `Account ${isActive ? 'reactivated' : 'suspended'}.`));
   }
 
   const account = memoryStore.users.find((item) => String(item._id) === String(req.params.id));
   if (!account) throw new ApiError(404, 'Account not found.');
+  const previousActive = account.isActive !== false;
   if (!isActive && account.role === ROLES.SUPER_ADMIN && !memoryStore.users.some((item) =>
     String(item._id) !== String(account._id) && item.role === ROLES.SUPER_ADMIN && item.isActive !== false
   )) throw new ApiError(409, 'At least one other active Master Admin must remain.');
   account.isActive = isActive;
   persistLocalStore();
+  if (previousActive !== isActive) await notifyAccountStatusChanged({ accountId: account._id, isActive });
   return res.json(new ApiResponse(200, safeAdminUser(account), `Account ${isActive ? 'reactivated' : 'suspended'}.`));
 });
 
@@ -553,12 +562,19 @@ export const updateAdminQueueRecord = asyncHandler(async (req, res) => {
       throw new ApiError(409, `Status cannot transition from ${record.status} to ${status}.`);
     }
     if (kind === 'booking' && status === 'confirmed' && record.paymentStatus !== 'paid') throw new ApiError(409, 'A booking cannot be confirmed without a verified payment.');
+    const previousStatus = record.status;
+    const previousPractitionerId = String(kind === 'booking' ? (record.panditProfile?._id || record.panditProfile || record.panditId) : (record.practitioner?._id || record.practitioner || record.practitionerId) || '');
     if (status) record.status = status;
     if (assignment) {
       if (kind === 'booking') Object.assign(record, { panditProfile: assignment.profile._id, panditId: String(assignment.profile._id), panditName: assignment.profile.displayName });
       else Object.assign(record, { practitioner: assignment.profile._id, practitionerId: String(assignment.profile._id), practitionerName: assignment.profile.displayName });
     }
     await record.save();
+    const currentPractitionerId = String(kind === 'booking' ? (record.panditProfile?._id || record.panditProfile || record.panditId) : (record.practitioner?._id || record.practitioner || record.practitionerId) || '');
+    if (assignment && previousPractitionerId !== currentPractitionerId) {
+      await notifyQueueAssignment({ kind, record, practitionerAccount: assignment.account._id, practitionerName: assignment.profile.displayName });
+    }
+    if (status && previousStatus !== status) await notifyQueueStatusChange({ kind, record, status });
     return res.json(new ApiResponse(200, kind === 'consultation' && req.user.role !== ROLES.SUPER_ADMIN ? withoutPrivateNotes(record) : record, 'Queue record updated without changing payment state.'));
   }
   const collection = kind === 'booking' ? memoryStore.bookings : memoryStore.consultations;
@@ -570,6 +586,8 @@ export const updateAdminQueueRecord = asyncHandler(async (req, res) => {
   if (kind === 'consultation' && status === 'completed' && !(record.practitioner?._id || record.practitioner || record.practitionerId) && !assignment) throw new ApiError(409, 'An assigned specialist is required before this consultation can be completed.');
   if (status && !((kind === 'booking' ? bookingTransitions : consultationTransitions)[record.status] || []).includes(status)) throw new ApiError(409, `Status cannot transition from ${record.status} to ${status}.`);
   if (kind === 'booking' && status === 'confirmed' && record.paymentStatus !== 'paid') throw new ApiError(409, 'A booking cannot be confirmed without a verified payment.');
+  const previousStatus = record.status;
+  const previousPractitionerId = String(kind === 'booking' ? (record.panditProfile?._id || record.panditProfile || record.panditId) : (record.practitioner?._id || record.practitioner || record.practitionerId) || '');
   if (status) record.status = status;
   if (assignment) {
     if (kind === 'booking') Object.assign(record, { panditProfile: String(assignment.profile._id), panditId: String(assignment.profile._id), panditName: assignment.profile.displayName });
@@ -577,5 +595,10 @@ export const updateAdminQueueRecord = asyncHandler(async (req, res) => {
   }
   record.updatedAt = new Date().toISOString();
   persistLocalStore();
+  const currentPractitionerId = String(kind === 'booking' ? (record.panditProfile?._id || record.panditProfile || record.panditId) : (record.practitioner?._id || record.practitioner || record.practitionerId) || '');
+  if (assignment && previousPractitionerId !== currentPractitionerId) {
+    await notifyQueueAssignment({ kind, record, practitionerAccount: assignment.account._id, practitionerName: assignment.profile.displayName });
+  }
+  if (status && previousStatus !== status) await notifyQueueStatusChange({ kind, record, status });
   return res.json(new ApiResponse(200, kind === 'consultation' && req.user.role !== ROLES.SUPER_ADMIN ? withoutPrivateNotes(record) : record, 'Queue record updated without changing payment state.'));
 });
