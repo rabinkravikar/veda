@@ -73,7 +73,7 @@ const articleSchema = new mongoose.Schema(
     body: { type: createLocalizedTextSchema(), required: true },
     moduleType: {
       type: String,
-      enum: ['vedic_knowledge', 'blog', 'tantra_agama', 'yoga_meditation'],
+      enum: ['vedic_knowledge', 'blog', 'tantra_agama', 'yoga_meditation', 'astrology_knowledge'],
       default: 'blog',
       index: true,
     },

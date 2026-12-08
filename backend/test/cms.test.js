@@ -79,12 +79,23 @@ test('administrator CMS drafts, review, publication, access rules, hierarchy edi
     accessPolicy: { anyOf: ['public'] },
     seo: { title: 'CMS test article', description: 'Temporary SEO description', keywords: ['cms', 'test'] },
   };
+  const jyotishaArticle = {
+    ...baseArticle,
+    slug: 'cms-jyotisha-knowledge',
+    title: { en: 'Jyotisha editorial fixture', ne: 'ज्योतिष सम्पादकीय परीक्षण' },
+    summary: { en: 'A source-cited editorial test fixture.', ne: 'स्रोतसहितको सम्पादकीय परीक्षण सामग्री।' },
+    body: { en: 'Test-only study content; not a chart calculation or prediction.', ne: 'परीक्षणका लागि अध्ययन सामग्री; कुण्डली गणना वा भविष्यवाणी होइन।' },
+    moduleType: 'astrology_knowledge',
+    categoryLabel: 'Jyotisha study',
+    contentPath: { section: 'Jyotisha', topic: 'Editorial sources' },
+    sourceReferences: ['Test fixture reference only; not a real citation.'],
+  };
 
   t.after(async () => {
     await new Promise((resolve) => server.close(resolve));
     memoryStore.users = memoryStore.users.filter((user) => ![admin, editor, reader, sanghaReader].includes(user));
     memoryStore.memberships = memoryStore.memberships.filter((item) => item !== sanghaMembership);
-    memoryStore.articles = memoryStore.articles.filter((article) => ![baseArticle.slug, 'cms-premium-article', 'cms-sangha-course-test', 'cms-restricted-tantra-test', 'cms-unverified-assets', 'cms-cover-rights-rotation'].includes(article.slug));
+    memoryStore.articles = memoryStore.articles.filter((article) => ![baseArticle.slug, jyotishaArticle.slug, 'cms-premium-article', 'cms-sangha-course-test', 'cms-restricted-tantra-test', 'cms-unverified-assets', 'cms-cover-rights-rotation'].includes(article.slug));
     rmSync(directory, { recursive: true, force: true });
   });
 
@@ -146,6 +157,26 @@ test('administrator CMS drafts, review, publication, access rules, hierarchy edi
   };
   assert.equal(publicArticle.body.en, baseArticle.body.en);
   assertRightsMetadataHidden(publicArticle);
+
+  const jyotishaCreate = await fetch(`${base}/admin/articles`, { method: 'POST', headers: adminHeaders, body: JSON.stringify(jyotishaArticle) });
+  assert.equal(jyotishaCreate.status, 201, 'Master Admin CMS accepts the new editorial module type');
+  const jyotishaDraft = (await jyotishaCreate.json()).data;
+  assert.equal(jyotishaDraft.moduleType, 'astrology_knowledge');
+  assert.equal(jyotishaDraft.status, 'draft');
+  assert.equal((await fetch(`${base}/knowledge/articles/${jyotishaArticle.slug}`)).status, 404, 'the Jyotisha draft remains private');
+  const unpublishedJyotishaSearch = await fetch(`${base}/search?q=Jyotisha%20editorial%20fixture&type=astrology_knowledge`);
+  assert.deepEqual((await unpublishedJyotishaSearch.json()).data.results, [], 'unpublished Jyotisha drafts are not searchable');
+  const jyotishaPublish = await fetch(`${base}/admin/articles/${jyotishaDraft._id}/review`, { method: 'PATCH', headers: adminHeaders, body: JSON.stringify({ status: 'published' }) });
+  assert.equal(jyotishaPublish.status, 200);
+  const jyotishaListResponse = await fetch(`${base}/knowledge/articles?moduleType=astrology_knowledge`);
+  assert.equal(jyotishaListResponse.status, 200);
+  const jyotishaPublicEntry = (await jyotishaListResponse.json()).data.find((item) => item.slug === jyotishaArticle.slug);
+  assert.ok(jyotishaPublicEntry, 'the reviewed entry appears in its public module catalogue');
+  assert.equal(jyotishaPublicEntry.title.ne, jyotishaArticle.title.ne, 'localized Nepali article fields survive the public projection');
+  const jyotishaSearch = await fetch(`${base}/search?q=Jyotisha%20editorial%20fixture&type=astrology_knowledge`);
+  const jyotishaSearchResult = (await jyotishaSearch.json()).data.results.find((item) => item.slug === jyotishaArticle.slug);
+  assert.ok(jyotishaSearchResult, 'published Jyotisha knowledge is searchable by its module filter');
+  assert.equal(jyotishaSearchResult.category, 'astrology_knowledge');
   const publicList = await fetch(`${base}/knowledge/articles?moduleType=vedic_knowledge`);
   assert.equal(publicList.status, 200);
   const listedArticles = (await publicList.json()).data;

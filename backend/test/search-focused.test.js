@@ -17,16 +17,36 @@ test('global search filters knowledge articles by each public module category', 
   const common = { status: 'published', author: 'author-1', reviewedBy: 'reviewer-1', title: { en: 'Yoga Knowledge' }, summary: { en: 'A searchable entry' }, body: { en: 'A searchable body' }, accessPolicy: { anyOf: ['public'] } };
   memoryStore.articles = [
     { ...common, slug: 'vedic-entry', moduleType: 'vedic_knowledge', categoryLabel: 'Vedic' },
+    { ...common, slug: 'jyotisha-entry', moduleType: 'astrology_knowledge', categoryLabel: 'Jyotisha' },
     { ...common, slug: 'tantra-entry', moduleType: 'tantra_agama', categoryLabel: 'Agama' },
     { ...common, slug: 'yoga-entry', moduleType: 'yoga_meditation', categoryLabel: 'Yoga' },
   ];
   try {
-    for (const category of ['vedic_knowledge', 'tantra_agama', 'yoga_meditation']) {
+    for (const category of ['vedic_knowledge', 'astrology_knowledge', 'tantra_agama', 'yoga_meditation']) {
       const response = await request(`?q=searchable&type=${category}`);
       assert.equal(response.status, 200);
       const body = await response.json();
-      assert.deepEqual(body.data.results.map((item) => item.slug), [`${category === 'vedic_knowledge' ? 'vedic' : category === 'tantra_agama' ? 'tantra' : 'yoga'}-entry`]);
+      const expectedPrefix = { vedic_knowledge: 'vedic', astrology_knowledge: 'jyotisha', tantra_agama: 'tantra', yoga_meditation: 'yoga' }[category];
+      assert.deepEqual(body.data.results.map((item) => item.slug), [`${expectedPrefix}-entry`]);
     }
+  } finally {
+    memoryStore.articles = original;
+  }
+});
+
+test('Jyotisha Knowledge search includes only reviewed, published, accessible articles', async () => {
+  const original = memoryStore.articles;
+  const matching = { title: { en: 'safety jyotisha test' }, body: { en: 'safety jyotisha test' }, moduleType: 'astrology_knowledge' };
+  memoryStore.articles = [
+    { ...matching, slug: 'jyotisha-visible', status: 'published', author: 'author-1', reviewedBy: 'reviewer-1', accessPolicy: { anyOf: ['public'] } },
+    { ...matching, slug: 'jyotisha-draft', status: 'draft', author: 'author-1', reviewedBy: 'reviewer-1', accessPolicy: { anyOf: ['public'] } },
+    { ...matching, slug: 'jyotisha-unreviewed', status: 'published', author: 'author-1', accessPolicy: { anyOf: ['public'] } },
+    { ...matching, slug: 'jyotisha-premium', status: 'published', author: 'author-1', reviewedBy: 'reviewer-1', accessPolicy: { anyOf: ['premium'] } },
+  ];
+  try {
+    const response = await request('?q=safety&type=astrology_knowledge');
+    assert.equal(response.status, 200);
+    assert.deepEqual((await response.json()).data.results.map((item) => item.slug), ['jyotisha-visible']);
   } finally {
     memoryStore.articles = original;
   }

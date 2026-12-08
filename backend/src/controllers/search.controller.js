@@ -46,14 +46,14 @@ export const searchAllContent = asyncHandler(async (req, res) => {
   const requestedType = String(req.query.type || req.query.category || 'all').toLowerCase();
   const allowedTypes = new Set([
     'all', 'scripture', 'scriptures', 'verse', 'shloka', 'mantra', 'mantras', 'puja', 'pujas',
-    'article', 'articles', 'practitioner', 'practitioners', 'vedic_knowledge', 'tantra_agama',
+    'article', 'articles', 'practitioner', 'practitioners', 'vedic_knowledge', 'astrology_knowledge', 'tantra_agama',
     'yoga_meditation', 'blog',
   ]);
   if (q.length < 2 || q.length > 120) throw new ApiError(400, 'Search query must contain 2 to 120 characters.');
   if (!allowedTypes.has(requestedType)) throw new ApiError(400, 'Unsupported search type.');
   const terms = normalize(q).split(/\s+/).filter(Boolean);
   const include = (singular, plural) => requestedType === 'all' || requestedType === singular || requestedType === plural;
-  const articleCategory = ['vedic_knowledge', 'tantra_agama', 'yoga_meditation', 'blog'].includes(requestedType) ? requestedType : null;
+  const articleCategory = ['vedic_knowledge', 'astrology_knowledge', 'tantra_agama', 'yoga_meditation', 'blog'].includes(requestedType) ? requestedType : null;
   const results = [];
 
   if (include('scripture', 'scriptures')) {

@@ -1,6 +1,6 @@
 export const NAVIGATION_ORDER_IDS = Object.freeze({
   headerOrder: Object.freeze(['home', 'knowledge', 'calendar', 'pandits', 'services']),
-  knowledgeOrder: Object.freeze(['vedic-knowledge', 'scriptures', 'mantras', 'bhajans', 'shlokas', 'puja', 'tantra', 'yoga', 'articles']),
+  knowledgeOrder: Object.freeze(['vedic-knowledge', 'jyotisha-knowledge', 'scriptures', 'mantras', 'bhajans', 'shlokas', 'puja', 'tantra', 'yoga', 'articles']),
   servicesOrder: Object.freeze(['pandits', 'consultations', 'astrology', 'numerology', 'calendar', 'membership', 'about', 'contact']),
   sidebarOrder: Object.freeze(['user-dashboard', 'practitioner-desk', 'admin-console', 'scriptures']),
 });
@@ -24,20 +24,36 @@ const migratePreviousNavigationStructure = (value) => {
   if (!value || typeof value !== 'object' || Array.isArray(value) ||
       Object.keys(value).length !== Object.keys(NAVIGATION_ORDER_IDS).length ||
       !Object.keys(NAVIGATION_ORDER_IDS).every((key) => Object.hasOwn(value, key))) return null;
-  const migrated = {};
-  for (const [key, allowed] of Object.entries(NAVIGATION_ORDER_IDS)) {
-    const legacyAllowed = key === 'knowledgeOrder' ? allowed.filter((id) => id !== 'bhajans') : allowed;
-    const order = value[key];
-    if (!Array.isArray(order) || order.length !== legacyAllowed.length ||
-        order.some((id) => typeof id !== 'string' || !legacyAllowed.includes(id)) ||
-        new Set(order).size !== legacyAllowed.length) return null;
-    migrated[key] = [...order];
-    if (key === 'knowledgeOrder') {
-      const mantraIndex = migrated[key].indexOf('mantras');
-      migrated[key].splice(mantraIndex + 1, 0, 'bhajans');
+
+  const migrationVersions = [
+    ['jyotisha-knowledge'],
+    ['bhajans', 'jyotisha-knowledge'],
+  ];
+  for (const missingLinks of migrationVersions) {
+    const migrated = {};
+    let valid = true;
+    for (const [key, allowed] of Object.entries(NAVIGATION_ORDER_IDS)) {
+      const previousAllowed = key === 'knowledgeOrder' ? allowed.filter((id) => !missingLinks.includes(id)) : allowed;
+      const order = value[key];
+      if (!Array.isArray(order) || order.length !== previousAllowed.length ||
+          order.some((id) => typeof id !== 'string' || !previousAllowed.includes(id)) ||
+          new Set(order).size !== previousAllowed.length) {
+        valid = false;
+        break;
+      }
+      migrated[key] = [...order];
+      if (key === 'knowledgeOrder') {
+        if (missingLinks.includes('jyotisha-knowledge')) {
+          migrated[key].splice(migrated[key].indexOf('vedic-knowledge') + 1, 0, 'jyotisha-knowledge');
+        }
+        if (missingLinks.includes('bhajans')) {
+          migrated[key].splice(migrated[key].indexOf('mantras') + 1, 0, 'bhajans');
+        }
+      }
     }
+    if (valid) return migrated;
   }
-  return migrated;
+  return null;
 };
 
 export const normalizeNavigationStructure = (value) => {
@@ -45,7 +61,7 @@ export const normalizeNavigationStructure = (value) => {
     return Object.fromEntries(Object.keys(NAVIGATION_ORDER_IDS).map((key) => [key, [...value[key]]]));
   }
   return migratePreviousNavigationStructure(value) ||
-    Object.fromEntries(Object.keys(NAVIGATION_ORDER_IDS).map((key) => [key, [...DEFAULT_NAVIGATION_STRUCTURE[key]] ]));
+    Object.fromEntries(Object.keys(NAVIGATION_ORDER_IDS).map((key) => [key, [...DEFAULT_NAVIGATION_STRUCTURE[key]]]));
 };
 
 export const orderNavigationItems = (items, order) => {

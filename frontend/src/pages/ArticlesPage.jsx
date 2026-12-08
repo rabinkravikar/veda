@@ -6,7 +6,7 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from '../i18n/index.js';
 
 export default function ArticlesPage() {
-  const { l } = useTranslation();
+  const { l, t } = useTranslation();
   const [articles, setArticles] = useState([]);
   const [filter, setFilter] = useState('all');
   const [loading, setLoading] = useState(true);
@@ -30,6 +30,7 @@ export default function ArticlesPage() {
     { id: 'all', label: 'All Spiritual Essays' },
     { id: 'blog', label: 'Sacred Living & Panchanga' },
     { id: 'vedic_knowledge', label: 'Vedic Philosophy' },
+    { id: 'astrology_knowledge', label: t('nav.astrologyKnowledge') },
     { id: 'tantra_agama', label: 'Agama & Temple Lore' },
     { id: 'yoga_meditation', label: 'Yoga & Dhyana' },
   ];

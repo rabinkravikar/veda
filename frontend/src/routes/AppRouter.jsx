@@ -8,6 +8,7 @@ import HomePage from '../pages/HomePage.jsx';
 
 const AboutPage = lazy(() => import('../pages/AboutPage.jsx'));
 const VedicKnowledgePage = lazy(() => import('../pages/VedicKnowledgePage.jsx'));
+const JyotishaKnowledgePage = lazy(() => import('../pages/JyotishaKnowledgePage.jsx'));
 const ScriptureLibraryPage = lazy(() => import('../pages/ScriptureLibraryPage.jsx'));
 const MantraLibraryPage = lazy(() => import('../pages/MantraLibraryPage.jsx'));
 const BhajanLibraryPage = lazy(() => import('../pages/BhajanLibraryPage.jsx'));
@@ -54,6 +55,7 @@ export default function AppRouter() {
           <Route path="/" element={<HomePage />} />
           <Route path="/about" element={<AboutPage />} />
           <Route path="/vedic-knowledge" element={<VedicKnowledgePage />} />
+          <Route path="/jyotisha-knowledge" element={<JyotishaKnowledgePage />} />
           <Route path="/scriptures" element={<ScriptureLibraryPage />} />
           <Route path="/mantras" element={<MantraLibraryPage />} />
           <Route path="/bhajans" element={<BhajanLibraryPage />} />

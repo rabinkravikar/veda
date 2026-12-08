@@ -52,6 +52,7 @@ export default function Footer() {
               <li><Link to="/pandits" className="hover:text-gold-400">{t('nav.pandits')}</Link></li>
               <li><Link to="/consultations" className="hover:text-gold-400">{t('nav.consultations')}</Link></li>
               <li><Link to="/astrology" className="hover:text-gold-400">{t('nav.astrology')}</Link></li>
+              <li><Link to="/jyotisha-knowledge" className="hover:text-gold-400">{t('nav.astrologyKnowledge')}</Link></li>
               <li><Link to="/numerology" className="hover:text-gold-400">{t('nav.numerology')}</Link></li>
             </ul>
           </div>

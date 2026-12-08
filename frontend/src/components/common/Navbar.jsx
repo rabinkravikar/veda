@@ -47,6 +47,7 @@ export default function Navbar() {
 
   const knowledgeLinks = [
     { id: 'vedic-knowledge', to: '/vedic-knowledge', label: t('nav.knowledge') },
+    { id: 'jyotisha-knowledge', to: '/jyotisha-knowledge', label: t('nav.astrologyKnowledge') },
     { id: 'scriptures', to: '/scriptures', label: t('nav.scriptures') },
     { id: 'mantras', to: '/mantras', label: t('nav.mantras') },
     { id: 'bhajans', to: '/bhajans', label: t('nav.bhajans', 'Bhajans') },

@@ -1,0 +1,61 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { en } from '../src/i18n/locales/en.js';
+import { ne } from '../src/i18n/locales/ne.js';
+import { hi } from '../src/i18n/locales/hi.js';
+import { sa } from '../src/i18n/locales/sa.js';
+import { DEFAULT_NAVIGATION_STRUCTURE, normalizeNavigationStructure } from '../src/utils/navigationStructure.js';
+
+const locales = { en, ne, hi, sa };
+const catalogueKeys = [
+  'browseLibrary', 'browseDescription', 'searchAriaLabel', 'searchPlaceholder', 'topicFiltersLabel',
+  'allTopics', 'loadingEntries', 'unavailable', 'noPublishedTitle', 'noPublishedText', 'noMatchesTitle',
+  'noMatchesText', 'initiationRestricted', 'traditionDependent', 'scholarlyEntry', 'access', 'free', 'paid',
+  'sangha', 'individualPurchase', 'restricted', 'knowledgeEntry', 'sources', 'course', 'guidedSession',
+  'lesson', 'lessons', 'courseAvailabilityNote', 'openReviewedEntry',
+];
+const cloneDefaultNavigationStructure = () => Object.fromEntries(
+  Object.entries(DEFAULT_NAVIGATION_STRUCTURE).map(([key, ids]) => [key, [...ids]])
+);
+
+test('Jyotisha Knowledge public and search labels are localized in all supported UI languages', () => {
+  for (const [code, locale] of Object.entries(locales)) {
+    assert.ok(locale.nav.astrologyKnowledge, `${code} navigation label is present`);
+    assert.ok(locale.search.astrologyKnowledge, `${code} search filter label is present`);
+    for (const key of ['eyebrow', 'title', 'subtitle', 'notice']) {
+      assert.ok(locale.astrologyKnowledge[key]?.trim(), `${code} ${key} copy is present`);
+    }
+    for (const key of catalogueKeys) assert.ok(locale.astrologyKnowledge.catalogue[key]?.trim(), `${code} catalogue ${key} copy is present`);
+  }
+  assert.notEqual(en.astrologyKnowledge.title, ne.astrologyKnowledge.title);
+});
+
+test('saved navigation orders gain Jyotisha Knowledge without losing prior item ordering', () => {
+  const current = cloneDefaultNavigationStructure();
+  current.knowledgeOrder = current.knowledgeOrder.filter((id) => id !== 'jyotisha-knowledge').reverse();
+  const expectedCurrent = [...current.knowledgeOrder];
+  expectedCurrent.splice(expectedCurrent.indexOf('vedic-knowledge') + 1, 0, 'jyotisha-knowledge');
+  assert.deepEqual(normalizeNavigationStructure(current).knowledgeOrder, expectedCurrent);
+
+  const older = cloneDefaultNavigationStructure();
+  older.knowledgeOrder = older.knowledgeOrder.filter((id) => !['bhajans', 'jyotisha-knowledge'].includes(id)).reverse();
+  const expectedOlder = [...older.knowledgeOrder];
+  expectedOlder.splice(expectedOlder.indexOf('vedic-knowledge') + 1, 0, 'jyotisha-knowledge');
+  expectedOlder.splice(expectedOlder.indexOf('mantras') + 1, 0, 'bhajans');
+  assert.deepEqual(normalizeNavigationStructure(older).knowledgeOrder, expectedOlder);
+});
+
+test('Jyotisha Knowledge uses the editorial Article module and a direct public route', () => {
+  const page = readFileSync(new URL('../src/pages/JyotishaKnowledgePage.jsx', import.meta.url), 'utf8');
+  const router = readFileSync(new URL('../src/routes/AppRouter.jsx', import.meta.url), 'utf8');
+  const navbar = readFileSync(new URL('../src/components/common/Navbar.jsx', import.meta.url), 'utf8');
+  const catalogue = readFileSync(new URL('../src/pages/KnowledgeModulePage.jsx', import.meta.url), 'utf8');
+  assert.match(page, /moduleType="astrology_knowledge"/);
+  assert.match(page, /topics=\{\[\]\}/);
+  assert.match(page, /astrologyKnowledge\.catalogue\.\$\{key\}/);
+  assert.match(page, /KnowledgeModulePage/);
+  assert.match(catalogue, /const availableTopics = useMemo/);
+  assert.match(router, /path="\/jyotisha-knowledge"/);
+  assert.match(navbar, /id: 'jyotisha-knowledge', to: '\/jyotisha-knowledge'/);
+});

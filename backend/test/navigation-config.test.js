@@ -5,7 +5,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import app from '../src/app.js';
-import { cloneDefaultNavigationStructure, NAVIGATION_ORDER_IDS } from '../src/config/navigation-structure.js';
+import { cloneDefaultNavigationStructure, NAVIGATION_ORDER_IDS, upgradeStoredNavigationStructure } from '../src/config/navigation-structure.js';
 import { NavigationConfigRevision } from '../src/models/NavigationConfigRevision.model.js';
 import { initializeLocalStore } from '../src/utils/localStore.js';
 import { memoryStore } from '../src/utils/seedData.js';
@@ -17,7 +17,7 @@ const reverseStructure = (structure) => Object.fromEntries(
   Object.entries(structure).map(([key, ids]) => [key, [...ids].reverse()])
 );
 
-test('navigation revision schema accepts the new Bhajans allowlist entry and rejects unknown links', async () => {
+test('navigation revision schema accepts the Jyotisha Knowledge and Bhajans allowlist entries and rejects unknown links', async () => {
   const valid = new NavigationConfigRevision({
     revisionNumber: 1,
     structure: cloneDefaultNavigationStructure(),
@@ -37,6 +37,21 @@ test('navigation revision schema accepts the new Bhajans allowlist entry and rej
     createdAt: new Date(),
   });
   await assert.rejects(invalid.validate());
+});
+
+test('navigation upgrades preserve custom order when Jyotisha Knowledge or older Bhajans entries are added', () => {
+  const withoutJyotisha = cloneDefaultNavigationStructure();
+  withoutJyotisha.knowledgeOrder = withoutJyotisha.knowledgeOrder.filter((id) => id !== 'jyotisha-knowledge').reverse();
+  const expectedCurrentMigration = [...withoutJyotisha.knowledgeOrder];
+  expectedCurrentMigration.splice(expectedCurrentMigration.indexOf('vedic-knowledge') + 1, 0, 'jyotisha-knowledge');
+  assert.deepEqual(upgradeStoredNavigationStructure(withoutJyotisha).knowledgeOrder, expectedCurrentMigration);
+
+  const olderThanBhajans = cloneDefaultNavigationStructure();
+  olderThanBhajans.knowledgeOrder = olderThanBhajans.knowledgeOrder.filter((id) => !['bhajans', 'jyotisha-knowledge'].includes(id)).reverse();
+  const expectedOlderMigration = [...olderThanBhajans.knowledgeOrder];
+  expectedOlderMigration.splice(expectedOlderMigration.indexOf('vedic-knowledge') + 1, 0, 'jyotisha-knowledge');
+  expectedOlderMigration.splice(expectedOlderMigration.indexOf('mantras') + 1, 0, 'bhajans');
+  assert.deepEqual(upgradeStoredNavigationStructure(olderThanBhajans).knowledgeOrder, expectedOlderMigration);
 });
 
 test('navigation config is code-allowlisted, public-sanitized, Master-Admin-only, revisioned, and migrated without data loss', async (t) => {
@@ -167,7 +182,7 @@ test('navigation config is code-allowlisted, public-sanitized, Master-Admin-only
   assert.ok(memoryStore.articles.some((article) => article._id === preservedArticle._id), 'restart also preserves pre-existing article data');
 
   const legacyOrder = cloneDefaultNavigationStructure();
-  legacyOrder.knowledgeOrder = legacyOrder.knowledgeOrder.filter((id) => id !== 'bhajans').reverse();
+  legacyOrder.knowledgeOrder = legacyOrder.knowledgeOrder.filter((id) => !['bhajans', 'jyotisha-knowledge'].includes(id)).reverse();
   const legacyRevision = {
     revisionNumber: 2,
     structure: legacyOrder,
@@ -179,6 +194,7 @@ test('navigation config is code-allowlisted, public-sanitized, Master-Admin-only
   const migratedLegacyPublic = await fetch(`${base}/navigation/config`);
   assert.equal(migratedLegacyPublic.status, 200);
   const expectedLegacyOrder = [...legacyOrder.knowledgeOrder];
+  expectedLegacyOrder.splice(expectedLegacyOrder.indexOf('vedic-knowledge') + 1, 0, 'jyotisha-knowledge');
   expectedLegacyOrder.splice(expectedLegacyOrder.indexOf('mantras') + 1, 0, 'bhajans');
   assert.deepEqual((await migratedLegacyPublic.json()).data.structure.knowledgeOrder, expectedLegacyOrder, 'the new link is inserted after Mantras without resetting an older custom order');
   const noOpLegacySave = await fetch(`${base}/admin/navigation/config`, {
