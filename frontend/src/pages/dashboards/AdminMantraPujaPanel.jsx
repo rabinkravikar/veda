@@ -1,0 +1,328 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { apiClient } from '../../services/api.js';
+
+const FIELD_CLASS = 'mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm text-earth-900';
+const MANTRA_CATEGORIES = ['Vedic Mantras', 'Shaiva Mantras', 'Shakta Mantras', 'Vaishnava Mantras', 'Ganapatya Mantras', 'Surya Mantras', 'Navagraha Mantras', 'Stotras', 'Kavachas', 'Suktas', 'Beej Mantras'];
+const MANTRA_TRADITIONS = ['Vedic', 'Puranic', 'Stotra', 'Agamic', 'Bija', 'Shanti', 'Shaiva', 'Shakta', 'Vaishnava', 'Ganapatya', 'Surya', 'Navagraha', 'Kavacha', 'Sukta'];
+const PUJA_CATEGORIES = ['Panchopachara', 'Shodashopachara', 'Vedic Puja', 'Daily Puja', 'Devata Puja', 'Festival Puja', 'Griha Puja', 'Sanskara', 'Vrata', 'Special rituals'];
+const SCRIPTURE_TRADITIONS = ['Shruti', 'Smriti', 'Itihasa', 'Purana', 'Agama', 'Darshana'];
+const SCRIPTURE_CLASSIFICATIONS = ['Rigveda', 'Yajurveda', 'Samaveda', 'Atharvaveda', 'Upanishad', 'BhagavadGita', 'Ramayana', 'Mahabharata', 'Purana', 'DharmaShastra', 'Itihasa', 'Smriti', 'Agama', 'Darshana', 'Other'];
+const KINDS = [
+  { id: 'scripture', label: 'Scriptures' },
+  { id: 'mantra', label: 'Mantras' },
+  { id: 'shloka', label: 'Shlokas' },
+  { id: 'puja', label: 'Puja procedures' },
+];
+const LANGUAGES = [['en', 'English'], ['ne', 'Nepali'], ['hi', 'Hindi'], ['sa', 'Sanskrit']];
+const ARRAY_FIELDS = {
+  scripture: ['chapters', 'sourceReferences'],
+  mantra: ['traditionalReferences', 'relatedPractices'],
+  shloka: ['wordByWordMeaning', 'traditionalCommentaries', 'sourceReferences', 'relatedVerses', 'tags'],
+  puja: ['samagriList', 'mantras', 'steps', 'relevantShlokas', 'scripturalReferences'],
+};
+const ENDPOINTS = {
+  scripture: '/admin/sacred/scriptures',
+  mantra: '/admin/sacred/mantras',
+  shloka: '/admin/sacred/shlokas',
+  puja: '/admin/sacred/puja-procedures',
+};
+const ARRAY_GUIDANCE = {
+  chapters: '[{"number":1,"title":{"en":"Verified chapter title"},"summary":{"en":"Source-based summary"},"versesCount":0}]',
+  wordByWordMeaning: '[{"word":"verified source token","transliterationIAST":"","meaning":{"en":"Editorial gloss"},"rights":{"basis":"original","translator":"Editor name"}}]',
+  traditionalCommentaries: '[{"tradition":"","commentator":"","workTitle":"","text":{"en":""},"sourceReference":"" ,"rights":{"basis":"public_domain","sourceReference":"Edition/source","publicDomainBasis":"Documented basis"}}]',
+  samagriList: '[{"item":{"en":"Verified item"},"quantity":"As recorded","isOptional":false}]',
+  mantras: '[{"title":"","sanskritText":"","transliterationIAST":"","reference":""}]',
+  steps: '[{"stepNumber":1,"title":{"en":""},"sanskritMantra":"","instruction":{"en":""}}]',
+  relevantShlokas: '[{"title":"","sanskritDevanagari":"","transliterationIAST":"","meaning":{"en":""},"reference":""}]',
+};
+const blankLocalized = () => ({ en: '', ne: '', hi: '', sa: '' });
+const blankRights = () => ({ basis: 'unknown', translator: '', rightsHolder: '', sourceReference: '', publicDomainBasis: '', licenseName: '', licenseUrl: '', permissionReference: '' });
+const makeDraft = (kind) => {
+  if (kind === 'scripture') return {
+    slug: '', title: blankLocalized(), tradition: 'Shruti', classification: 'Other', description: blankLocalized(),
+    sageCompiler: '', totalChapters: 0, totalVerses: 0, chapters: [], sourceReferences: [], coverImage: '', isFeatured: false,
+    accessPolicy: { anyOf: ['public'] },
+  };
+  if (kind === 'mantra') return {
+    slug: '', title: blankLocalized(), category: MANTRA_CATEGORIES[0], deity: '', rishi: '', chandas: '', tradition: 'Vedic',
+    sanskritText: '', transliterationIAST: '', meaning: blankLocalized(), viniyoga: blankLocalized(), nyasa: blankLocalized(),
+    traditionalReferences: [], audioPronunciationUrl: '', audioRecitationUrl: '', japaInstructions: blankLocalized(), relatedPractices: [],
+    recommendedCount: 108, initiationStatus: 'not_reviewed', initiationNote: blankLocalized(), accessPolicy: { anyOf: ['public'] },
+  };
+  if (kind === 'shloka') return {
+    scriptureSlug: '', chapterNumber: 1, verseNumber: 1, sanskritDevanagari: '', transliterationIAST: '', padachheda: '',
+    wordByWordMeaning: [], translation: blankLocalized(), translationRights: blankRights(), bhavartha: blankLocalized(), bhavarthaRights: blankRights(),
+    commentary: blankLocalized(), commentaryRights: blankRights(), traditionalCommentaries: [], sourceReferences: [], relatedVerses: [],
+    chandas: '', audioUrl: '', tags: [], isFeaturedDaily: false,
+    accessPolicy: { anyOf: ['public'] },
+  };
+  return {
+    slug: '', title: blankLocalized(), category: PUJA_CATEGORIES[0], deity: '', occasion: '', durationMinutes: 0,
+    difficultyLevel: 'Beginner', overview: blankLocalized(), samagriList: [], preparation: blankLocalized(), sankalpa: blankLocalized(),
+    mantras: [], steps: [], relevantShlokas: [], closingProcedures: blankLocalized(), scripturalReferences: [], pdfUrl: '',
+    vidhiNotes: blankLocalized(), initiationStatus: 'not_reviewed', initiationNote: blankLocalized(),
+    accessPolicy: { anyOf: ['public'] },
+  };
+};
+const blankArrayText = (kind) => Object.fromEntries(ARRAY_FIELDS[kind].map((field) => [field, '[]']));
+const recordLabel = (kind, record) => kind === 'shloka'
+  ? `${record.scriptureSlug || 'Scripture'} · ${record.chapterNumber || '?'}:${record.verseNumber || '?'}`
+  : (record.title?.en || record.slug || 'Untitled draft');
+const accessLabel = (record) => (record.accessPolicy?.anyOf || ['public']).map((tier) => ({ public: 'Free', premium: 'Paid', sangha: 'Sangha' }[tier] || tier)).join(' OR ');
+
+function Input({ label, value, onChange, type = 'text', required = false, ...props }) {
+  return <label className="block text-xs font-semibold text-earth-800">{label}{required && <span aria-hidden="true"> *</span>}<input type={type} value={value ?? ''} onChange={(event) => onChange(type === 'number' ? Number(event.target.value) : event.target.value)} required={required} className={FIELD_CLASS} {...props} /></label>;
+}
+
+function LocalizedEditor({ label, value, onChange, rows = 2, requiredEnglish = false }) {
+  return <fieldset className="rounded-xl border border-gold-500/25 p-3"><legend className="px-1 text-xs font-bold text-maroon-900">{label}</legend><div className="grid gap-3 sm:grid-cols-2">{LANGUAGES.map(([code, language]) => <label key={`${label}-${code}`} className="block text-[11px] font-semibold text-earth-700">{language}{requiredEnglish && code === 'en' && <span aria-hidden="true"> *</span>}<textarea rows={rows} value={value?.[code] || ''} onChange={(event) => onChange(code, event.target.value)} required={requiredEnglish && code === 'en'} className={FIELD_CLASS} /></label>)}</div></fieldset>;
+}
+
+function RightsEditor({ label, value, onChange }) {
+  const rights = { ...blankRights(), ...(value || {}) };
+  const set = (key, nextValue) => onChange({ ...rights, [key]: nextValue });
+  return <fieldset className="rounded-xl border border-gold-500/25 p-3"><legend className="px-1 text-xs font-bold text-maroon-900">{label} · content rights</legend>
+    <label className="block text-xs font-semibold text-earth-800">Rights basis<select value={rights.basis} onChange={(event) => set('basis', event.target.value)} className={FIELD_CLASS}><option value="unknown">Not established — publishing blocked</option><option value="original">Original/editorial work</option><option value="public_domain">Public domain (document basis required)</option><option value="licensed">Licensed / permission granted</option></select></label>
+    <div className="mt-3 grid gap-3 sm:grid-cols-2">{[['translator', 'Translator / editor attribution'], ['rightsHolder', 'Rights holder'], ['sourceReference', 'Source / edition reference'], ['publicDomainBasis', 'Public-domain determination basis'], ['licenseName', 'License name'], ['licenseUrl', 'License URL (HTTPS)'], ['permissionReference', 'Permission record reference']].map(([key, title]) => <Input key={key} label={title} value={rights[key]} onChange={(nextValue) => set(key, nextValue)} />)}</div>
+    <p className="mt-2 text-[11px] leading-relaxed text-earth-600">Only enter content you have verified. The CMS records your rights assertion; it does not independently verify licenses or public-domain status.</p>
+  </fieldset>;
+}
+
+function ArrayEditor({ field, value, onChange }) {
+  return <label className="block text-xs font-semibold text-earth-800">{field}
+    <textarea rows={field === 'steps' || field === 'mantras' || field === 'relevantShlokas' || field === 'samagriList' ? 7 : 3} value={value} onChange={(event) => onChange(event.target.value)} spellCheck="false" className={`${FIELD_CLASS} font-mono text-[11px]`} />
+    {ARRAY_GUIDANCE[field] && <span className="mt-1 block font-normal leading-relaxed text-earth-600">JSON array. Example shape: <code>{ARRAY_GUIDANCE[field]}</code></span>}
+    {!ARRAY_GUIDANCE[field] && <span className="mt-1 block font-normal text-earth-600">JSON array of strings.</span>}
+  </label>;
+}
+
+export default function AdminMantraPujaPanel() {
+  const [kind, setKind] = useState('mantra');
+  const [records, setRecords] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [editingId, setEditingId] = useState('');
+  const [draft, setDraft] = useState(() => makeDraft('mantra'));
+  const [arrayText, setArrayText] = useState(() => blankArrayText('mantra'));
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  const load = async () => {
+    setLoading(true);
+    try {
+      const response = await apiClient.get(ENDPOINTS[kind]);
+      setRecords(Array.isArray(response?.data) ? response.data : []);
+    } catch (requestError) {
+      setError(requestError.message || 'Could not load sacred-content records.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    setEditingId('');
+    setDraft(makeDraft(kind));
+    setArrayText(blankArrayText(kind));
+    setError('');
+    setNotice('');
+    load();
+  }, [kind]);
+
+  const setField = (key, value) => setDraft((current) => ({ ...current, [key]: value }));
+  const setLocalized = (key, language, value) => setDraft((current) => ({ ...current, [key]: { ...current[key], [language]: value } }));
+  const updateArray = (key, value) => setArrayText((current) => ({ ...current, [key]: value }));
+  const resetEditor = () => { setEditingId(''); setDraft(makeDraft(kind)); setArrayText(blankArrayText(kind)); setError(''); setNotice(''); };
+
+  const editRecord = (record) => {
+    setEditingId(record._id);
+    setDraft({ ...makeDraft(kind), ...record, accessPolicy: { anyOf: record.accessPolicy?.anyOf?.length ? [...record.accessPolicy.anyOf] : ['public'] } });
+    setArrayText(Object.fromEntries(ARRAY_FIELDS[kind].map((field) => [field, JSON.stringify(record[field] || [], null, 2)])));
+    setError('');
+    setNotice('');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const toggleTier = (tier) => setDraft((current) => {
+    const selected = current.accessPolicy.anyOf || [];
+    const next = selected.includes(tier) ? selected.filter((item) => item !== tier) : [...selected, tier];
+    return { ...current, accessPolicy: { ...current.accessPolicy, anyOf: next } };
+  });
+
+  const buildPayload = () => {
+    const payload = { ...draft };
+    for (const key of ['_id', '__v', 'status', 'reviewedBy', 'publishedAt', 'createdAt', 'updatedAt', 'scripture']) delete payload[key];
+    for (const field of ARRAY_FIELDS[kind]) {
+      let parsed;
+      try { parsed = JSON.parse(arrayText[field] || '[]'); }
+      catch { throw new Error(`${field} must be valid JSON.`); }
+      if (!Array.isArray(parsed)) throw new Error(`${field} must be a JSON array.`);
+      if (kind === 'mantra' && ['traditionalReferences', 'relatedPractices'].includes(field)) {
+        payload[field] = parsed.map((entry) => String(entry).trim()).filter(Boolean);
+      } else if (kind === 'shloka' && field === 'tags') {
+        payload.tags = parsed.map((entry) => String(entry).trim()).filter(Boolean);
+      } else payload[field] = parsed;
+    }
+    if (kind === 'mantra') payload.recommendedCount = Number(payload.recommendedCount || 108);
+    if (kind === 'puja') payload.durationMinutes = Number(payload.durationMinutes || 0);
+    if (kind === 'scripture') {
+      payload.totalChapters = Number(payload.totalChapters || 0);
+      payload.totalVerses = Number(payload.totalVerses || 0);
+    }
+    if (kind === 'shloka') {
+      payload.chapterNumber = Number(payload.chapterNumber);
+      payload.verseNumber = Number(payload.verseNumber);
+    }
+    return payload;
+  };
+
+  const save = async (event) => {
+    event.preventDefault();
+    setError('');
+    setNotice('');
+    if (!draft.accessPolicy?.anyOf?.length) { setError('Choose at least one access class.'); return; }
+    setSaving(true);
+    try {
+      const payload = buildPayload();
+      const response = editingId
+        ? await apiClient.patch(`${ENDPOINTS[kind]}/${encodeURIComponent(editingId)}`, payload)
+        : await apiClient.post(ENDPOINTS[kind], payload);
+      const saved = response?.data;
+      setEditingId(saved?._id || editingId);
+      setNotice('Draft saved. It remains private until required content is complete and the Master Admin explicitly publishes it.');
+      await load();
+    } catch (requestError) {
+      setError(requestError.message || 'The record could not be saved. Check the structured fields and try again.');
+    } finally { setSaving(false); }
+  };
+
+  const review = async (record, status) => {
+    setError(''); setNotice('');
+    try {
+      await apiClient.patch(`${ENDPOINTS[kind]}/${encodeURIComponent(record._id)}/review`, { status });
+      setNotice(status === 'published' ? 'Record reviewed and published.' : `Record marked ${status}.`);
+      await load();
+      if (editingId === record._id && status !== 'published') setEditingId(record._id);
+    } catch (requestError) {
+      setError(requestError.message || 'Review action failed. A record cannot publish until required fields are complete.');
+    }
+  };
+
+  const remove = async (record) => {
+    if (record.status === 'published') { setError('Archive a published entry before deleting it.'); return; }
+    if (!window.confirm(`Delete this ${kind} entry “${recordLabel(kind, record)}”? This cannot be undone.`)) return;
+    setError(''); setNotice('');
+    try {
+      await apiClient.delete(`${ENDPOINTS[kind]}/${encodeURIComponent(record._id)}`);
+      setNotice('Draft/archived entry deleted.');
+      if (editingId === record._id) resetEditor();
+      await load();
+    } catch (requestError) { setError(requestError.message || 'The entry could not be deleted.'); }
+  };
+
+  const sortedRecords = useMemo(() => [...records].sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || ''))), [records]);
+
+  return (
+    <section className="sacred-manuscript-card space-y-6 rounded-2xl p-5 sm:p-6">
+      <header>
+        <h2 className="font-sacred text-2xl font-bold text-maroon-900">Master Admin · Mantra, Shloka & Puja CMS</h2>
+        <p className="mt-1 text-sm leading-relaxed text-earth-700">Create unlimited content records, edit every entry field, assign Free/Paid/Sangha access, and publish only after review. Editing published content returns it to private draft. Paid access still requires an active, payment-verified membership; checkout is not configured.</p>
+      </header>
+
+      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Sacred content type">
+        {KINDS.map((item) => <button key={item.id} type="button" role="tab" aria-selected={kind === item.id} onClick={() => setKind(item.id)} className={`rounded-xl px-4 py-2 text-sm font-semibold ${kind === item.id ? 'bg-maroon-800 text-white' : 'border border-gold-500/40 bg-ivory-50 text-maroon-900'}`}>{item.label}</button>)}
+      </div>
+
+      {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
+      {notice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">{notice}</p>}
+
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1.35fr)_minmax(18rem,0.85fr)]">
+        <form onSubmit={save} className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-sacred text-xl font-bold text-maroon-900">{editingId ? 'Edit entry' : 'New private draft'}</h3>{editingId && <button type="button" onClick={resetEditor} className="rounded-lg border border-gold-500/40 px-3 py-1.5 text-xs font-semibold text-maroon-900">New entry / cancel</button>}</div>
+
+          {(kind === 'mantra' || kind === 'puja') && <>
+            <div className="grid gap-3 sm:grid-cols-2"><Input label="Slug" value={draft.slug} required onChange={(value) => setField('slug', value)} placeholder="lowercase-hyphenated-slug" /><Input label="Deity" value={draft.deity} required onChange={(value) => setField('deity', value)} /></div>
+            <LocalizedEditor label="Entry title" value={draft.title} onChange={(language, value) => setLocalized('title', language, value)} requiredEnglish />
+            <label className="block text-xs font-semibold text-earth-800">Category<select required value={draft.category} onChange={(event) => setField('category', event.target.value)} className={FIELD_CLASS}>{(kind === 'mantra' ? MANTRA_CATEGORIES : PUJA_CATEGORIES).map((category) => <option key={category}>{category}</option>)}</select></label>
+          </>}
+
+          {kind === 'scripture' && <>
+            <div className="grid gap-3 sm:grid-cols-2"><Input label="Canonical slug" value={draft.slug} required onChange={(value) => setField('slug', value)} placeholder="e.g. verified-text-name" /><Input label="Attributed sage / compiler (only when established)" value={draft.sageCompiler} onChange={(value) => setField('sageCompiler', value)} /></div>
+            <LocalizedEditor label="Scripture title" value={draft.title} onChange={(language, value) => setLocalized('title', language, value)} requiredEnglish />
+            <div className="grid gap-3 sm:grid-cols-2"><label className="block text-xs font-semibold text-earth-800">Canonical grouping<select value={draft.tradition} onChange={(event) => setField('tradition', event.target.value)} className={FIELD_CLASS}>{SCRIPTURE_TRADITIONS.map((entry) => <option key={entry}>{entry}</option>)}</select></label><label className="block text-xs font-semibold text-earth-800">Classification<select value={draft.classification} onChange={(event) => setField('classification', event.target.value)} className={FIELD_CLASS}>{SCRIPTURE_CLASSIFICATIONS.map((entry) => <option key={entry}>{entry}</option>)}</select></label></div>
+            <LocalizedEditor label="Description / editorial summary" value={draft.description} onChange={(language, value) => setLocalized('description', language, value)} requiredEnglish />
+            <div className="grid gap-3 sm:grid-cols-2"><Input label="Total chapters (verified count)" type="number" min="0" value={draft.totalChapters} onChange={(value) => setField('totalChapters', value)} /><Input label="Total verses (verified count)" type="number" min="0" value={draft.totalVerses} onChange={(value) => setField('totalVerses', value)} /></div>
+            <div className="grid gap-3 md:grid-cols-2"><ArrayEditor field="chapters" value={arrayText.chapters} onChange={(value) => updateArray('chapters', value)} /><ArrayEditor field="sourceReferences" value={arrayText.sourceReferences} onChange={(value) => updateArray('sourceReferences', value)} /></div>
+            <Input label="Cover image URL (HTTPS or local path)" value={draft.coverImage} onChange={(value) => setField('coverImage', value)} />
+            <label className="flex items-center gap-2 rounded-xl bg-ivory-50 p-3 text-sm font-semibold text-earth-800"><input type="checkbox" checked={Boolean(draft.isFeatured)} onChange={(event) => setField('isFeatured', event.target.checked)} />Feature in the Scripture Library after review</label>
+            <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">Scripture records start private. Publishing requires a verified source reference and at least one chapter. Do not add unverified citations or copied text.</p>
+          </>}
+
+          {kind === 'mantra' && <>
+            <div className="grid gap-3 sm:grid-cols-3"><Input label="Rishi (leave blank if not established)" value={draft.rishi} onChange={(value) => setField('rishi', value)} /><Input label="Chandas (leave blank if not established)" value={draft.chandas} onChange={(value) => setField('chandas', value)} /><label className="block text-xs font-semibold text-earth-800">Tradition label<select value={draft.tradition} onChange={(event) => setField('tradition', event.target.value)} className={FIELD_CLASS}>{MANTRA_TRADITIONS.map((tradition) => <option key={tradition}>{tradition}</option>)}</select></label></div>
+            <label className="block text-xs font-semibold text-earth-800">Sanskrit text · Devanagari<textarea rows="4" value={draft.sanskritText} onChange={(event) => setField('sanskritText', event.target.value)} className={FIELD_CLASS} /></label>
+            <label className="block text-xs font-semibold text-earth-800">IAST transliteration<textarea rows="3" value={draft.transliterationIAST} onChange={(event) => setField('transliterationIAST', event.target.value)} className={FIELD_CLASS} /></label>
+            <LocalizedEditor label="Meaning" value={draft.meaning} onChange={(language, value) => setLocalized('meaning', language, value)} />
+            <div className="grid gap-3 md:grid-cols-2"><LocalizedEditor label="Viniyoga" value={draft.viniyoga} onChange={(language, value) => setLocalized('viniyoga', language, value)} /><LocalizedEditor label="Nyasa (where applicable)" value={draft.nyasa} onChange={(language, value) => setLocalized('nyasa', language, value)} /></div>
+            <LocalizedEditor label="Japa instructions" value={draft.japaInstructions} onChange={(language, value) => setLocalized('japaInstructions', language, value)} />
+            <div className="grid gap-3 sm:grid-cols-2"><Input label="Suggested count" type="number" min="1" value={draft.recommendedCount} onChange={(value) => setField('recommendedCount', value)} /><label className="block text-xs font-semibold text-earth-800">Guru-initiation classification<select value={draft.initiationStatus} onChange={(event) => setField('initiationStatus', event.target.value)} className={FIELD_CLASS}><option value="not_reviewed">Not reviewed — cannot publish</option><option value="required">Guru initiation required</option><option value="not_required">Reviewed: not required</option><option value="tradition_dependent">Tradition-dependent</option></select></label></div>
+            <LocalizedEditor label="Initiation guidance / note" value={draft.initiationNote} onChange={(language, value) => setLocalized('initiationNote', language, value)} />
+            <div className="grid gap-3 sm:grid-cols-2"><Input label="Pronunciation audio URL (HTTPS)" value={draft.audioPronunciationUrl} onChange={(value) => setField('audioPronunciationUrl', value)} /><Input label="Recitation audio URL (HTTPS)" value={draft.audioRecitationUrl} onChange={(value) => setField('audioRecitationUrl', value)} /></div>
+            <div className="grid gap-3 sm:grid-cols-2">{['traditionalReferences', 'relatedPractices'].map((field) => <ArrayEditor key={field} field={field} value={arrayText[field]} onChange={(value) => updateArray(field, value)} />)}</div>
+            <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">Audio uploads/hosting are not configured. These fields accept an administrator-provided HTTPS asset link only; the CMS does not create or verify audio files.</p>
+          </>}
+
+          {kind === 'shloka' && <>
+            <div className="grid gap-3 sm:grid-cols-3"><Input label="Scripture slug" value={draft.scriptureSlug} required onChange={(value) => setField('scriptureSlug', value)} placeholder="e.g. bhagavad-gita" /><Input label="Chapter" type="number" min="1" value={draft.chapterNumber} required onChange={(value) => setField('chapterNumber', value)} /><Input label="Verse" type="number" min="1" value={draft.verseNumber} required onChange={(value) => setField('verseNumber', value)} /></div>
+            <label className="block text-xs font-semibold text-earth-800">Sanskrit text · Devanagari<textarea rows="4" value={draft.sanskritDevanagari} onChange={(event) => setField('sanskritDevanagari', event.target.value)} className={FIELD_CLASS} /></label>
+            <label className="block text-xs font-semibold text-earth-800">IAST transliteration<textarea rows="3" value={draft.transliterationIAST} onChange={(event) => setField('transliterationIAST', event.target.value)} className={FIELD_CLASS} /></label>
+            <label className="block text-xs font-semibold text-earth-800">Padaccheda / word division<textarea rows="2" value={draft.padachheda} onChange={(event) => setField('padachheda', event.target.value)} className={FIELD_CLASS} /></label>
+            <ArrayEditor field="wordByWordMeaning" value={arrayText.wordByWordMeaning} onChange={(value) => updateArray('wordByWordMeaning', value)} />
+            <LocalizedEditor label="Translation (English required to publish)" value={draft.translation} onChange={(language, value) => setLocalized('translation', language, value)} />
+            <RightsEditor label="Translation" value={draft.translationRights} onChange={(value) => setField('translationRights', value)} />
+            <LocalizedEditor label="Bhavartha / interpretive sense" value={draft.bhavartha} onChange={(language, value) => setLocalized('bhavartha', language, value)} />
+            <RightsEditor label="Bhavartha" value={draft.bhavarthaRights} onChange={(value) => setField('bhavarthaRights', value)} />
+            <LocalizedEditor label="Editorial commentary" value={draft.commentary} onChange={(language, value) => setLocalized('commentary', language, value)} />
+            <RightsEditor label="Editorial commentary" value={draft.commentaryRights} onChange={(value) => setField('commentaryRights', value)} />
+            <div className="grid gap-3 md:grid-cols-2"><ArrayEditor field="traditionalCommentaries" value={arrayText.traditionalCommentaries} onChange={(value) => updateArray('traditionalCommentaries', value)} /><ArrayEditor field="sourceReferences" value={arrayText.sourceReferences} onChange={(value) => updateArray('sourceReferences', value)} /></div>
+            <ArrayEditor field="relatedVerses" value={arrayText.relatedVerses} onChange={(value) => updateArray('relatedVerses', value)} />
+            <div className="grid gap-3 sm:grid-cols-2"><Input label="Chandas" value={draft.chandas} onChange={(value) => setField('chandas', value)} /><Input label="Audio URL (HTTPS)" value={draft.audioUrl} onChange={(value) => setField('audioUrl', value)} /></div>
+            <ArrayEditor field="tags" value={arrayText.tags} onChange={(value) => updateArray('tags', value)} />
+            <label className="flex items-center gap-2 rounded-xl bg-ivory-50 p-3 text-sm font-semibold text-earth-800"><input type="checkbox" checked={Boolean(draft.isFeaturedDaily)} onChange={(event) => setField('isFeaturedDaily', event.target.checked)} />Mark as featured daily Shloka after review</label>
+            <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">A Shloka can be published only for an existing published scripture and after Sanskrit, IAST, and English meaning are reviewed.</p>
+          </>}
+
+          {kind === 'puja' && <>
+            <div className="grid gap-3 sm:grid-cols-2"><Input label="Occasion / use" value={draft.occasion} onChange={(value) => setField('occasion', value)} /><Input label="Approximate duration (minutes)" type="number" min="0" value={draft.durationMinutes} onChange={(value) => setField('durationMinutes', value)} /></div>
+            <label className="block text-xs font-semibold text-earth-800">Difficulty<select value={draft.difficultyLevel} onChange={(event) => setField('difficultyLevel', event.target.value)} className={FIELD_CLASS}><option>Beginner</option><option>Intermediate</option><option>Elaborate Vedic</option></select></label>
+            <LocalizedEditor label="Puja introduction" value={draft.overview} onChange={(language, value) => setLocalized('overview', language, value)} />
+            <LocalizedEditor label="Preparation" value={draft.preparation} onChange={(language, value) => setLocalized('preparation', language, value)} />
+            <LocalizedEditor label="Sankalpa" value={draft.sankalpa} onChange={(language, value) => setLocalized('sankalpa', language, value)} />
+            <div className="grid gap-3 md:grid-cols-2">{['samagriList', 'mantras', 'steps', 'relevantShlokas'].map((field) => <ArrayEditor key={field} field={field} value={arrayText[field]} onChange={(value) => updateArray(field, value)} />)}</div>
+            <LocalizedEditor label="Closing procedures" value={draft.closingProcedures} onChange={(language, value) => setLocalized('closingProcedures', language, value)} />
+            <LocalizedEditor label="Vidhi notes / cautions" value={draft.vidhiNotes} onChange={(language, value) => setLocalized('vidhiNotes', language, value)} />
+            <ArrayEditor field="scripturalReferences" value={arrayText.scripturalReferences} onChange={(value) => updateArray('scripturalReferences', value)} />
+            <Input label="PDF reference URL (HTTPS or local path)" value={draft.pdfUrl} onChange={(value) => setField('pdfUrl', value)} />
+            <div className="grid gap-3 sm:grid-cols-2"><label className="block text-xs font-semibold text-earth-800">Guru-initiation classification<select value={draft.initiationStatus} onChange={(event) => setField('initiationStatus', event.target.value)} className={FIELD_CLASS}><option value="not_reviewed">Not reviewed — cannot publish</option><option value="required">Guru initiation required</option><option value="not_required">Reviewed: not required</option><option value="tradition_dependent">Tradition-dependent</option></select></label><LocalizedEditor label="Initiation guidance / note" value={draft.initiationNote} onChange={(language, value) => setLocalized('initiationNote', language, value)} /></div>
+            <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">PDF generation/storage is not configured. An existing administrator-provided PDF link may be listed; the site does not generate a document.</p>
+          </>}
+
+          <fieldset className="rounded-xl border border-gold-500/30 p-3"><legend className="px-1 text-xs font-bold text-maroon-900">Access classification · any selected tier can view</legend><div className="grid gap-2 sm:grid-cols-3">{[['public', 'Free'], ['premium', 'Paid'], ['sangha', 'Sangha']].map(([tier, label]) => <label key={tier} className="flex items-center gap-2 text-sm text-earth-800"><input type="checkbox" checked={draft.accessPolicy.anyOf.includes(tier)} onChange={() => toggleTier(tier)} />{label}</label>)}</div><p className="mt-2 text-xs text-earth-600">Paid records remain inaccessible without active payment-verified membership. No checkout or payment is triggered by assigning a tier.</p></fieldset>
+
+          <div className="flex flex-wrap gap-2"><button type="submit" disabled={saving} className="flex-1 rounded-xl bg-maroon-800 px-4 py-3 text-sm font-semibold text-white hover:bg-maroon-900 disabled:opacity-50">{saving ? 'Saving…' : editingId ? 'Save changes as private draft' : 'Save private draft'}</button>{editingId && <button type="button" onClick={() => { const item = records.find((entry) => entry._id === editingId); if (item && item.status !== 'published') review(item, 'published'); }} disabled={saving || records.find((entry) => entry._id === editingId)?.status === 'published'} className="rounded-xl bg-emerald-800 px-4 py-3 text-sm font-semibold text-white disabled:opacity-50">Review & publish</button>}</div>
+          <p className="text-[11px] leading-relaxed text-earth-600">A new record is saved as a draft first. Use the entry list to publish after saving; publication checks required text fields and the initiation classification.</p>
+        </form>
+
+        <aside className="space-y-3">
+          <div className="flex items-center justify-between gap-2"><h3 className="font-sacred text-xl font-bold text-maroon-900">{KINDS.find((item) => item.id === kind)?.label} ({records.length})</h3><button type="button" onClick={load} className="rounded-lg border border-gold-500/40 px-3 py-1.5 text-xs font-semibold text-maroon-900">Refresh</button></div>
+          {loading && <p className="rounded-xl bg-ivory-100 p-4 text-sm text-earth-600">Loading records…</p>}
+          {!loading && sortedRecords.length === 0 && <p className="rounded-xl bg-ivory-100 p-4 text-sm text-earth-700">No records yet. Create the first draft; it will remain private until reviewed and published.</p>}
+          <div className="max-h-[72rem] space-y-3 overflow-y-auto pr-1">{sortedRecords.map((record) => <article key={record._id} className="rounded-xl border border-gold-500/30 bg-ivory-50 p-4">
+            <div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><h4 className="break-words text-sm font-semibold text-maroon-900">{recordLabel(kind, record)}</h4><p className="mt-1 text-xs text-earth-600">{kind === 'shloka' ? `${record.scriptureSlug} · Ch. ${record.chapterNumber}, verse ${record.verseNumber}` : record.category}</p></div><span className={`rounded-full px-2 py-1 text-[10px] font-bold uppercase ${record.status === 'published' ? 'bg-emerald-100 text-emerald-900' : record.status === 'archived' ? 'bg-slate-200 text-slate-700' : 'bg-amber-100 text-amber-900'}`}>{record.status || 'draft'}</span></div>
+            <p className="mt-2 text-[11px] text-earth-600">Access: {accessLabel(record)}{record.initiationStatus ? ` · Initiation: ${record.initiationStatus.replaceAll('_', ' ')}` : ''}</p>
+            <div className="mt-3 flex flex-wrap gap-2"><button type="button" onClick={() => editRecord(record)} className="rounded-lg border border-gold-500/50 px-3 py-1.5 text-xs font-semibold text-maroon-900">Edit all fields</button>{record.status !== 'published' && <button type="button" onClick={() => review(record, 'published')} className="rounded-lg bg-emerald-800 px-3 py-1.5 text-xs font-semibold text-white">Review & publish</button>}{record.status !== 'archived' && <button type="button" onClick={() => review(record, 'archived')} className="rounded-lg border border-red-300 px-3 py-1.5 text-xs font-semibold text-red-800">Archive</button>}{record.status !== 'published' && <button type="button" onClick={() => remove(record)} className="rounded-lg border border-red-300 px-3 py-1.5 text-xs font-semibold text-red-800">Delete</button>}</div>
+          </article>)}</div>
+        </aside>
+      </div>
+    </section>
+  );
+}

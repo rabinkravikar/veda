@@ -1,0 +1,301 @@
+import { randomUUID } from 'node:crypto';
+import { isMongoConnected } from '../config/db.js';
+import { Mantra, PujaProcedure, Scripture, Shloka } from '../models/index.js';
+import { ApiError } from '../utils/ApiError.js';
+import { ApiResponse } from '../utils/ApiResponse.js';
+import { asyncHandler } from '../utils/asyncHandler.js';
+import { memoryStore } from '../utils/seedData.js';
+import { persistLocalStore } from '../utils/localStore.js';
+import { filterAccessibleContent } from '../services/access.service.js';
+import { isReviewedScripture } from '../services/publication.service.js';
+
+const configs = {
+  mantra: { Model: Mantra, collection: 'mantras', label: 'Mantra' },
+  puja: { Model: PujaProcedure, collection: 'pujas', label: 'Puja procedure' },
+  scripture: { Model: Scripture, collection: 'scriptures', label: 'Scripture' },
+  shloka: { Model: Shloka, collection: 'shlokas', label: 'Shloka' },
+};
+const configFor = (kind) => configs[kind];
+const validObjectId = (value) => /^[0-9a-fA-F]{24}$/.test(String(value));
+const newRecordId = (kind) => `${kind}_${randomUUID()}`;
+
+const findOne = async (kind, id) => {
+  const { Model, collection, label } = configFor(kind);
+  if (isMongoConnected()) {
+    if (!validObjectId(id)) throw new ApiError(400, `Invalid ${label.toLowerCase()} id.`);
+    return Model.findById(id);
+  }
+  return memoryStore[collection].find((item) => String(item._id) === String(id)) || null;
+};
+
+const listAdminRecords = async (kind) => {
+  const { Model, collection } = configFor(kind);
+  return isMongoConnected()
+    ? Model.find({}).sort({ updatedAt: -1 }).lean()
+    : [...memoryStore[collection]].sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+};
+
+const ensureScripture = async (slug, requirePublished = false) => {
+  const scripture = isMongoConnected()
+    ? await Scripture.findOne({ slug }).lean()
+    : memoryStore.scriptures.find((item) => item.slug === slug);
+  if (!scripture || scripture.status === 'archived' || (requirePublished && !isReviewedScripture(scripture))) {
+    throw new ApiError(409, requirePublished
+      ? 'A verse can publish only under an explicitly reviewed and published Scripture.'
+      : 'Select an existing non-archived Scripture record before adding a verse.');
+  }
+  return scripture;
+};
+
+const assertChapterExists = (scripture, chapterNumber) => {
+  if (!(scripture?.chapters || []).some((chapter) => Number(chapter.number) === Number(chapterNumber))) {
+    throw new ApiError(409, `Chapter ${chapterNumber} is not defined in this Scripture record.`);
+  }
+};
+
+const duplicateRecord = async (kind, body, currentId = '') => {
+  const { Model, collection } = configFor(kind);
+  if (kind === 'shloka') {
+    const key = {
+      scriptureSlug: body.scriptureSlug,
+      chapterNumber: body.chapterNumber,
+      verseNumber: body.verseNumber,
+    };
+    if (Object.values(key).some((value) => value === undefined)) return false;
+    return isMongoConnected()
+      ? Boolean(await Model.exists({ ...key, ...(currentId ? { _id: { $ne: currentId } } : {}) }))
+      : memoryStore[collection].some((item) =>
+        item.scriptureSlug === key.scriptureSlug &&
+        Number(item.chapterNumber) === Number(key.chapterNumber) &&
+        Number(item.verseNumber) === Number(key.verseNumber) &&
+        String(item._id) !== String(currentId)
+      );
+  }
+
+  if (!body.slug) return false;
+  return isMongoConnected()
+    ? Boolean(await Model.exists({ slug: body.slug, ...(currentId ? { _id: { $ne: currentId } } : {}) }))
+    : memoryStore[collection].some((item) => item.slug === body.slug && String(item._id) !== String(currentId));
+};
+
+const assertReadyToPublish = async (kind, item) => {
+  if (kind === 'mantra') {
+    const missing = [];
+    if (!String(item.sanskritText || '').trim()) missing.push('Sanskrit Devanagari');
+    if (!String(item.transliterationIAST || item.transliteration || '').trim()) missing.push('IAST transliteration');
+    if (!String(item.meaning?.en || '').trim()) missing.push('English meaning');
+    if (!String(item.japaInstructions?.en || '').trim()) missing.push('Japa instructions');
+    if (!item.traditionalReferences?.length) missing.push('traditional references');
+    if (!item.initiationStatus || item.initiationStatus === 'not_reviewed') missing.push('Guru-initiation status');
+    if (missing.length) throw new ApiError(409, `Complete reviewed mantra content before publishing: ${missing.join(', ')}.`);
+    return;
+  }
+
+  if (kind === 'puja') {
+    const missing = [];
+    if (!String(item.overview?.en || '').trim()) missing.push('introduction');
+    if (!item.samagriList?.length || item.samagriList.some((entry) => !String(entry.item?.en || '').trim())) missing.push('samagri checklist with item names');
+    if (!String(item.preparation?.en || '').trim()) missing.push('preparation');
+    if (!String(item.sankalpa?.en || '').trim()) missing.push('Sankalpa');
+    if (!item.mantras?.length || item.mantras.some((entry) => !String(entry.sanskritText || '').trim())) missing.push('mantras with Sanskrit text');
+    if (!item.steps?.length || item.steps.some((entry) => !String(entry.instruction?.en || '').trim())) missing.push('step-by-step Vidhi instructions');
+    if (!String(item.closingProcedures?.en || '').trim()) missing.push('closing procedures');
+    if (!item.scripturalReferences?.length) missing.push('scriptural references');
+    if (!item.initiationStatus || item.initiationStatus === 'not_reviewed') missing.push('Guru-initiation status');
+    if (missing.length) throw new ApiError(409, `Complete reviewed puja content before publishing: ${missing.join(', ')}.`);
+    return;
+  }
+
+  if (kind === 'scripture') {
+    const missing = [];
+    if (!String(item.title?.en || '').trim()) missing.push('English title');
+    if (!String(item.description?.en || '').trim()) missing.push('English description');
+    if (!item.sourceReferences?.some((reference) => String(reference || '').trim())) missing.push('verified source reference(s)');
+    if (!item.chapters?.length) missing.push('at least one chapter summary with source numbering');
+    if (missing.length) throw new ApiError(409, `Complete reviewed Scripture metadata before publishing: ${missing.join(', ')}.`);
+    return;
+  }
+
+  const scripture = await ensureScripture(item.scriptureSlug, true);
+  assertChapterExists(scripture, item.chapterNumber);
+  const missing = [];
+  if (!String(item.sanskritDevanagari || '').trim()) missing.push('Sanskrit Devanagari');
+  if (!String(item.transliterationIAST || '').trim()) missing.push('IAST transliteration');
+  if (!String(item.translation?.en || '').trim()) missing.push('English translation');
+  if (!item.sourceReferences?.some((reference) => String(reference || '').trim())) missing.push('verse source reference(s)');
+  const hasText = (value) => Object.values(value || {}).some((text) => String(text || '').trim());
+  const rightsAreComplete = (rights) => {
+    if (rights?.basis === 'original') return Boolean(String(rights.translator || '').trim());
+    if (rights?.basis === 'public_domain') return Boolean(String(rights.sourceReference || '').trim() && String(rights.publicDomainBasis || '').trim());
+    if (rights?.basis === 'licensed') return Boolean(String(rights.rightsHolder || '').trim() && String(rights.licenseName || '').trim() && (String(rights.licenseUrl || '').trim() || String(rights.permissionReference || '').trim()));
+    return false;
+  };
+  if (hasText(item.translation) && !rightsAreComplete(item.translationRights)) missing.push('complete translation rights/attribution');
+  if (hasText(item.bhavartha) && !rightsAreComplete(item.bhavarthaRights)) missing.push('complete Bhavartha rights/attribution');
+  if (hasText(item.commentary) && !rightsAreComplete(item.commentaryRights)) missing.push('complete commentary rights/attribution');
+  if ((item.wordByWordMeaning || []).some((entry) => hasText(entry.meaning) && !rightsAreComplete(entry.rights))) missing.push('complete word-meaning rights/attribution');
+  if ((item.traditionalCommentaries || []).some((entry) => hasText(entry.text) && (!String(entry.sourceReference || '').trim() || !rightsAreComplete(entry.rights)))) missing.push('traditional commentary source and complete rights/attribution');
+  if (missing.length) throw new ApiError(409, `Complete reviewed Shloka content before publishing: ${missing.join(', ')}.`);
+};
+
+const createRecord = (kind) => asyncHandler(async (req, res) => {
+  const { Model, collection, label } = configFor(kind);
+  if (kind === 'shloka') {
+    const scripture = await ensureScripture(req.body.scriptureSlug);
+    assertChapterExists(scripture, req.body.chapterNumber);
+    if (await duplicateRecord(kind, req.body)) throw new ApiError(409, 'A Shloka already exists at that chapter and verse.');
+    const data = { ...req.body, scripture: scripture._id, status: 'draft', reviewedBy: null, publishedAt: null };
+    if (isMongoConnected()) {
+      const created = await Model.create(data);
+      return res.status(201).json(new ApiResponse(201, created, 'Shloka saved as a private draft.'));
+    }
+    const now = new Date().toISOString();
+    const created = { _id: newRecordId(kind), ...data, createdAt: now, updatedAt: now };
+    memoryStore[collection].unshift(created);
+    persistLocalStore();
+    return res.status(201).json(new ApiResponse(201, created, 'Shloka saved as a private draft.'));
+  }
+
+  if (await duplicateRecord(kind, req.body)) throw new ApiError(409, `A ${label.toLowerCase()} with that slug already exists.`);
+  const data = { ...req.body, status: 'draft', reviewedBy: null, publishedAt: null };
+  if (isMongoConnected()) {
+    const created = await Model.create(data);
+    return res.status(201).json(new ApiResponse(201, created, `${label} saved as a private draft.`));
+  }
+
+  const now = new Date().toISOString();
+  const created = { _id: newRecordId(kind), ...data, createdAt: now, updatedAt: now };
+  memoryStore[collection].unshift(created);
+  persistLocalStore();
+  return res.status(201).json(new ApiResponse(201, created, `${label} saved as a private draft.`));
+});
+
+const updateRecord = (kind) => asyncHandler(async (req, res) => {
+  const { collection, label } = configFor(kind);
+  const item = await findOne(kind, req.params.id);
+  if (!item) throw new ApiError(404, `${label} not found.`);
+  if (kind === 'shloka') {
+    const targetScriptureSlug = req.body.scriptureSlug || item.scriptureSlug;
+    const scripture = await ensureScripture(targetScriptureSlug);
+    assertChapterExists(scripture, req.body.chapterNumber ?? item.chapterNumber);
+    if (req.body.scriptureSlug) item.scripture = scripture._id;
+  }
+  const candidate = { ...item.toObject?.() ?? item, ...req.body };
+  if (kind === 'scripture' && Array.isArray(req.body.chapters)) {
+    const existingVerseChapters = isMongoConnected()
+      ? await Shloka.distinct('chapterNumber', { scriptureSlug: item.slug })
+      : [...new Set(memoryStore.shlokas.filter((verse) => verse.scriptureSlug === item.slug).map((verse) => Number(verse.chapterNumber)))];
+    const nextChapterNumbers = new Set(req.body.chapters.map((chapter) => Number(chapter.number)));
+    const orphaned = existingVerseChapters.filter((number) => !nextChapterNumbers.has(Number(number)));
+    if (orphaned.length) throw new ApiError(409, `Cannot remove chapter(s) ${orphaned.join(', ')} while verse records still reference them.`);
+  }
+  if (await duplicateRecord(kind, candidate, item._id)) throw new ApiError(409, kind === 'shloka' ? 'A Shloka already exists at that chapter and verse.' : `A ${label.toLowerCase()} with that slug already exists.`);
+
+  Object.assign(item, req.body);
+  if (item.status === 'published') {
+    item.status = 'draft';
+    item.reviewedBy = null;
+    item.publishedAt = null;
+  }
+  if (isMongoConnected()) {
+    await item.save();
+    return res.json(new ApiResponse(200, item, `${label} saved as a private draft; publication requires a fresh review.`));
+  }
+  item.updatedAt = new Date().toISOString();
+  persistLocalStore();
+  return res.json(new ApiResponse(200, item, `${label} saved as a private draft; publication requires a fresh review.`));
+});
+
+const reviewRecord = (kind) => asyncHandler(async (req, res) => {
+  const { label } = configFor(kind);
+  const item = await findOne(kind, req.params.id);
+  if (!item) throw new ApiError(404, `${label} not found.`);
+  if (req.body.status === 'published') await assertReadyToPublish(kind, item);
+  item.status = req.body.status;
+  item.reviewedBy = req.body.status === 'published' ? req.user.id : null;
+  item.publishedAt = req.body.status === 'published' ? new Date() : null;
+  if (isMongoConnected()) await item.save();
+  else {
+    item.updatedAt = new Date().toISOString();
+    persistLocalStore();
+  }
+  return res.json(new ApiResponse(200, item, `${label} marked ${item.status}.`));
+});
+
+const deleteRecord = (kind) => asyncHandler(async (req, res) => {
+  const { collection, label } = configFor(kind);
+  const item = await findOne(kind, req.params.id);
+  if (!item) throw new ApiError(404, `${label} not found.`);
+  if (kind === 'scripture') {
+    const hasVerses = isMongoConnected()
+      ? Boolean(await Shloka.exists({ scriptureSlug: item.slug }))
+      : memoryStore.shlokas.some((verse) => verse.scriptureSlug === item.slug);
+    if (hasVerses) throw new ApiError(409, 'This Scripture has verse records. Archive it to preserve the Scripture → Chapter → Verse hierarchy.');
+  }
+  if (item.status === 'published') throw new ApiError(409, `Archive the published ${label.toLowerCase()} before deleting it.`);
+  if (isMongoConnected()) await item.deleteOne();
+  else {
+    const index = memoryStore[collection].findIndex((record) => String(record._id) === String(item._id));
+    memoryStore[collection].splice(index, 1);
+    persistLocalStore();
+  }
+  return res.json(new ApiResponse(200, { id: String(item._id) }, `${label} deleted.`));
+});
+
+const adminHandlers = (kind) => ({
+  list: asyncHandler(async (_req, res) => res.json(new ApiResponse(200, await listAdminRecords(kind)))),
+  create: createRecord(kind),
+  update: updateRecord(kind),
+  review: reviewRecord(kind),
+  remove: deleteRecord(kind),
+});
+
+export const getPublicMantras = asyncHandler(async (req, res) => {
+  const { category, tradition, deity, q } = req.query;
+  let items = isMongoConnected()
+    ? await Mantra.find({ status: 'published' }).sort({ updatedAt: -1 }).lean()
+    : memoryStore.mantras.filter((mantra) => mantra.status === 'published');
+  if (category) items = items.filter((item) => item.category === category);
+  if (tradition) items = items.filter((item) => item.tradition === tradition);
+  if (deity) items = items.filter((item) => String(item.deity || '').toLowerCase().includes(String(deity).toLowerCase()));
+  if (q) {
+    const needle = String(q).toLowerCase();
+    items = items.filter((item) => [item.title?.en, item.title?.ne, item.meaning?.en, item.deity, item.category, item.sanskritText, item.transliterationIAST, item.transliteration]
+      .some((value) => String(value || '').toLowerCase().includes(needle)));
+  }
+  return res.json(new ApiResponse(200, await filterAccessibleContent(items, req.user)));
+});
+
+export const getPublicPujas = asyncHandler(async (req, res) => {
+  const { category, difficulty } = req.query;
+  let items = isMongoConnected()
+    ? await PujaProcedure.find({ status: 'published' }).sort({ updatedAt: -1 }).lean()
+    : memoryStore.pujas.filter((item) => item.status === 'published');
+  if (category) items = items.filter((item) => item.category === category);
+  if (difficulty) items = items.filter((item) => item.difficultyLevel === difficulty);
+  return res.json(new ApiResponse(200, await filterAccessibleContent(items, req.user)));
+});
+
+export const getAdminMantras = adminHandlers('mantra').list;
+export const createAdminMantra = adminHandlers('mantra').create;
+export const updateAdminMantra = adminHandlers('mantra').update;
+export const reviewAdminMantra = adminHandlers('mantra').review;
+export const deleteAdminMantra = adminHandlers('mantra').remove;
+
+export const getAdminPujaProcedures = adminHandlers('puja').list;
+export const createAdminPujaProcedure = adminHandlers('puja').create;
+export const updateAdminPujaProcedure = adminHandlers('puja').update;
+export const reviewAdminPujaProcedure = adminHandlers('puja').review;
+export const deleteAdminPujaProcedure = adminHandlers('puja').remove;
+
+export const getAdminShlokas = adminHandlers('shloka').list;
+export const createAdminShloka = adminHandlers('shloka').create;
+export const updateAdminShloka = adminHandlers('shloka').update;
+export const reviewAdminShloka = adminHandlers('shloka').review;
+export const deleteAdminShloka = adminHandlers('shloka').remove;
+
+export const getAdminScriptures = adminHandlers('scripture').list;
+export const createAdminScripture = adminHandlers('scripture').create;
+export const updateAdminScripture = adminHandlers('scripture').update;
+export const reviewAdminScripture = adminHandlers('scripture').review;
+export const deleteAdminScripture = adminHandlers('scripture').remove;

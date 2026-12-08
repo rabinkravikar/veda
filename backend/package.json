@@ -1,0 +1,34 @@
+{
+  "name": "veda-dharma-backend",
+  "version": "1.0.0",
+  "description": "Local-first modular Express backend for the Veda Dharma platform",
+  "type": "module",
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "seed": "node src/utils/seedRunner.js",
+    "admin:bootstrap": "node src/utils/bootstrapMasterAdmin.js",
+    "test": "NODE_ENV=test node --test"
+  },
+  "dependencies": {
+    "@sbmdkl/nepali-date-converter": "^2.0.5",
+    "astronomy-engine": "^2.1.19",
+    "bcryptjs": "^2.4.3",
+    "cloudinary": "^2.5.1",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.0.0",
+    "jsonwebtoken": "^9.0.2",
+    "luxon": "^3.7.2",
+    "mongoose": "^8.9.5",
+    "morgan": "^1.10.0",
+    "socket.io": "^4.8.1",
+    "zod": "^3.24.1"
+  }
+}

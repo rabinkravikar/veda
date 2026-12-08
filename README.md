@@ -1,138 +1,87 @@
-# VEDA DHARMA (वेद धर्म)
+# Veda Dharma
 
-**Global Vedic Knowledge, Sanatana Dharma & Sacred Services Platform**
+A local-first Vedic knowledge and services platform. This branch brings the tested Veda Dharma application into `rabinkravikar/veda` for review. It is not deployed.
 
-> *सत्यं वद । धर्मं चर । स्वाध्यायान्मा प्रमदः ॥ (तैत्तिरीयोपनिषद् १.११)*
+## What is present
 
-VEDA DHARMA is a full-stack, modular, multilingual MERN ecosystem connecting spiritual seekers, Sanskrit students, Vedic scholars, Acharyas, Pandits, Astrologers, Numerologists, and Hindu communities worldwide.
+The React application includes the home page, Scripture Library, Mantra and Shloka Kosha, Puja Paddhati, free location-aware Nepali Patro/Panchanga calculations, local Vedic Jyotisha charts, Vedic numerology calculator, approved-practitioner directories, puja request form, consultation availability notice, articles, Tantra and Agama, Yoga and Dhyana, Vedic knowledge, authentication, membership, and user/practitioner/admin dashboards. Shared navigation supports English, Nepali, Hindi, and Sanskrit labels. All AI and Veda Mitra features have been removed.
 
----
+Master Admin can manually create and edit linked pandit, acharya, astrologer, and numerologist profiles, including qualifications, education, traditional learning, experience, sampradaya, languages, biography, specialization, service fees/categories, online and in-person modes, booking availability, photographs (as references only), and country/state-or-province/city/local-area/address details. The public pandit directory supports hierarchical location search and filters for availability, mode, ritual categories, language, specialization, practitioner type, and text. Booking requests must match an active listed service and its recorded fee, and stay in a requested/unpaid state until real payment and confirmation exist. Master Admin can configure all nine consultation categories, fees, duration, availability, and verified eligible astrologers/numerologists. Since no payment provider is configured, consultation intake is closed; assignment, scheduling, reports, and private notes require a successful verified payment and eligible verified practitioner. Admin approval is not independent credential verification; identity/credential evidence collection and external verification are not implemented.
 
-## 1. Key Capabilities & 19 Core Modules
+The user dashboard reads the account's membership and expiry from the membership endpoint, shows saved references and owner-scoped reading history, supports marking personal notifications as read, and saves profile settings through the protected API. Birth dates and times are validated; partial birth-detail updates preserve fields not changed. Admin booking/consultation queues, category-eligible verified-practitioner assignment, allowed status transitions, and payment safeguards are implemented. For eligible paid consultation records, assigned practitioners can exchange text chat, save a customer-facing text report, and keep private internal notes. Private notes are hidden from customers and ordinary admins; only the assigned practitioner and Master Admin can access them. Voice/video, customer document upload, practitioner attachments, secure file delivery, and consultation notifications remain disabled without real providers.
 
-1. **Home (`/`)** — Temple-manuscript hero, live Bikram Sambat Panchanga ticker, Daily Shloka, 12-pillar ecosystem navigator, canonical scriptures, upcoming Tithis, and verified Acharyas.
-2. **About Veda Dharma (`/about`)** — Shastric fidelity charter, lineage respect, and practitioner onboarding.
-3. **Vedic Knowledge (`/vedic-knowledge`)** — Purusharthas, Shad-Darshanas, 16 Samskaras, and peer-reviewed treatises.
-4. **Scripture Library (`/scriptures`)** — Hierarchical reader for Rigveda, Upanishads, Srimad Bhagavad Gita, and Shiva Mahapurana with Devanagari, IAST transliteration, Padachheda, and commentaries.
-5. **Mantra & Shloka Library (`/mantras`)** — Searchable Mantra Kosha with Rishi, Chandas, Devata, chanting Vidhi, and an interactive **108-bead Rudraksha Mala Japa Counter**.
-6. **Puja Paddhati (`/puja-paddhati`)** — Step-by-step Nitya Panchopachara & Sri Satyanarayana Vrata guides with interactive checkable Samagri lists and Sanskrit mantras.
-7. **Vedic Astrology (`/astrology`)** — Sidereal Dwadasha Rashis, Nakshatra harmony, and Parashari/Jaimini Jyotisha foundations.
-8. **Numerology (`/numerology`)** — Live Vedic Ank Jyotish calculator computing **Mulank**, **Bhagyank**, and **Namank** with Graha mantras and sadhana advice.
-9. **Hindu Calendar / Nepali Patro (`/calendar`)** — Interactive AD-to-Bikram Sambat Panchanga inspector and filterable Ekadashi, Purnima, Amavasya, Pradosh, and Sankranti timeline.
-10. **Pandit Booking (`/pandits`)** — Discover verified Pandits & Acharyas and submit Sankalpa Puja bookings (`Gotra`, `Nakshatra`, online or in-person).
-11. **Astrology Consultation (`/consultations`)** — Schedule 1-on-1 Janma Kundali, Vivaha Melapak, Numerology, or Vastu consultations.
-12. **Spiritual Articles & Blog (`/articles`)** — Filterable multilingual essays verified by Vedic scholars.
-13. **Tantra & Agama (`/tantra-agama`)** — Responsible, scholarly exploration of Shaiva, Vaishnava Pancharatra, and Shakta Agamas (`Jnana`, `Yoga`, `Kriya`, `Charya`).
-14. **Yoga & Meditation (`/yoga-meditation`)** — Patanjali’s Ashtanga Yoga framework + interactive 10-minute silent *So’ham* Dhyana timer.
-15. **Veda Mitra AI Spiritual Assistant (`/ai-assistant`)** — Context-aware spiritual Q&A with canonical Sanskrit citations (supports live Gemini API + offline shastric engine).
-16. **User Dashboard (`/dashboard/user`)** — Track Puja bookings, consultations, bookmarks, and Panchanga reminders.
-17. **Pandit / Practitioner Dashboard (`/dashboard/practitioner`)** — Confirm or complete incoming ritual bookings and Jyotisha consultations.
-18. **Admin Dashboard (`/dashboard/admin`)** — Platform metrics, practitioner KYC verification queue, and 8-role Sangha directory.
-19. **Contact & Support (`/contact`)** — Seva helpline and temple/ashram partnership inquiries.
+Practitioner service fees accept runtime-supported ISO 4217 currency codes rather than only a few regional currencies. Weekly booking windows are checked in the practitioner's listed IANA time zone; when no weekly window is provided, requests remain subject to practitioner/admin confirmation.
 
----
+## Editorial CMS
 
-## 2. Architecture & Technology Stack
+The article CMS is available to administrator roles only. It supports private draft creation, localized English/Nepali/Hindi/Sanskrit title, subtitle, summary and body fields, content hierarchy labels, cover-image references, tags, reading-time, SEO metadata, structured knowledge details, and backend-enforced access rules. Structured details include history, philosophical foundations, sources, deity/practice topic labels, upasana, sampradaya, guru–shishya context, Sanskrit terms, instructions, benefits/limitations/precautions, references, and media references. Yoga entries can hold course, guided-session, or lesson records with lesson references. Publication is a separate admin review action and requires a linked author account; editing a published article returns it to draft for another review. Public article lists and detail pages include only published, attributed, reviewed articles, and the detail endpoint enforces Free (`public`), Paid (`premium`), and Sangha access. The Tantra library distinguishes scholarly context from initiation-restricted entries and withholds their general article body and practice instructions. Video/audio playback and media uploads remain unavailable until storage/player providers are configured. Signed-in Yoga course progress is stored per account and revalidated against the currently published course and its lesson IDs; signed-out progress is stored in the local browser. The editor does not make checkout or paid entitlements operational. With MongoDB unset, articles and course progress persist in the local SQLite state snapshot.
 
-### Frontend (`frontend/`)
-- **React 19 + Vite 6**
-- **Tailwind CSS v4** — Custom sacred theme (`Deep Maroon`, `Saffron`, `Muted Gold`, `Ivory`, `Warm White`, `Earthy Brown`) + *Cormorant Garamond*, *Plus Jakarta Sans*, and *Noto Serif Devanagari*.
-- **Redux Toolkit** — `auth`, `ui`, `knowledge`, and `booking` slices.
-- **React Router DOM v7** — Public, Auth, and RBAC-guarded Dashboard layouts.
-- **Extensible 4-Language i18n (`src/i18n/`)** — Native UI + content localization for **English (`en`)**, **Nepali (`ne`)**, **Hindi (`hi`)**, and **Sanskrit (`sa`)**.
-- **React Hook Form + Zod + Axios + Socket.IO Client**
+The Master Admin dashboard also manages Mantras, Shlokas, and Puja Paddhatis. Each record starts as a private draft; publication is a separate review action with required-content checks, and editing published material sends it back to draft. The public Mantra, Shloka, and Puja endpoints serve only explicitly published entries, and the server enforces Free, Paid (`premium`), and Sangha membership access. No sample mantra, Shloka, or ritual is loaded at runtime: empty collections show an honest empty state rather than unreviewed sacred text. The Mantra page includes a browser-persisted 108-bead Japa counter and initiation notices. Audio is limited to administrator-provided HTTPS links, and PDF generation/storage and media uploads remain unavailable until providers are configured. With MongoDB unset, CMS records persist in local SQLite.
 
-### Backend (`backend/`)
-- **Node.js + Express.js** (ES Modules)
-- **MongoDB Atlas + Mongoose** — 16 scalable schemas (`User`, `Category`, `Article`, `Scripture`, `Shloka`, `Mantra`, `PujaProcedure`, `CalendarEvent`, `PanditProfile`, `Booking`, `Consultation`, `Payment`, `Review`, `Notification`, `Conversation`, `AIInteraction`).
-  - *Resilient Hybrid Boot*: Automatically connects to MongoDB Atlas when `MONGODB_URI` is provided, and gracefully operates in **Shastric Seed Mode** out-of-the-box for instant local evaluation.
-- **JWT + bcryptjs + 8-Role RBAC** (`super_admin`, `admin`, `content_editor`, `vedic_scholar`, `pandit`, `astrologer`, `numerologist`, `user`)
-- **Zod Request Validation + Helmet + Rate Limiting + Socket.IO + Cloudinary / AI / Payment / Email Service Adapters**
+The free public Patro/Panchanga module calculates daily, monthly, and yearly calendar data for a selected location, including tithi, vara, nakshatra, yoga, karana, sunrise/sunset, Rahu Kaal, and conventional muhurta windows. It shows Gregorian dates and Bikram Sambat dates within the converter's supported range; computed tithi/solar markers are explicitly separate from editorial festival announcements. Local Jyotisha charts and Vimshottari periods are also available with disclosed calculation assumptions. Neither system is independently certified against an official regional Panchanga or ephemeris, and observance rules can differ by tradition. Consultation scheduling remains unavailable until its privacy, booking, and payment prerequisites are configured.
 
----
+## Stack and local persistence
 
-## 3. Project Structure
+- Frontend: React 19, Vite 6, Tailwind CSS 4, Redux Toolkit, React Router.
+- Backend: Node.js (22.13 or later), Express, Mongoose/MongoDB when configured, JWT authentication, Zod validation, Socket.IO.
+- With no `MONGODB_URI`, the backend persists its local application state in `backend/data/veda-dharma.sqlite` using Node's built-in `node:sqlite`. The directory and database are private and Git-ignored. Set `VEDA_LOCAL_DB_PATH` to choose another local file. MongoDB is optional; when configured and available, the MongoDB path is used.
+- Paid checkout is disabled. The app does not create mock transactions or grant paid entitlements. Puja requests can be recorded as requests but are not payment-confirmed or appointment-confirmed until a real provider is configured. Paid consultation intake is closed until payment setup is complete; admin fee and availability settings are configuration only and cannot create payments.
+- The local SQLite migration removes only the exact known demo identities and their associated demo records; unrelated saved users and business records are preserved.
 
-```text
-Rabin-dada/
-├── backend/
-│   ├── .env.example
-│   ├── package.json
-│   └── src/
-│       ├── app.js
-│       ├── server.js
-│       ├── config/        # env, db, roles, cloudinary, socket
-│       ├── controllers/   # auth, user, scripture, knowledge, puja, calendar, pandit, booking, ai, admin
-│       ├── middleware/    # auth/RBAC, zod validation, centralized error handler
-│       ├── models/        # 16 Mongoose schemas + localized text plugin
-│       ├── routes/        # Modular /api/v1 REST endpoints
-│       ├── services/      # AI assistant, Panchanga/BS calendar, Numerology, Payment, Email
-│       ├── utils/         # ApiError, ApiResponse, JWT, authentic Vedic seedData & seedRunner
-│       └── validators/    # Zod schemas
-└── frontend/
-    ├── .env.example
-    ├── package.json
-    ├── vite.config.js
-    └── src/
-        ├── app/           # Redux store
-        ├── components/    # Navbar, Footer, LanguageSwitcher, ShlokaCard, PanditCard, PanchangaWidget
-        ├── features/      # Redux slices (auth, ui, knowledge, booking)
-        ├── i18n/          # English, Nepali, Hindi & Sanskrit dictionaries
-        ├── layouts/       # MainLayout, DashboardLayout, AuthLayout
-        ├── pages/         # All 19 platform modules + Role Dashboards
-        ├── routes/        # AppRouter with ProtectedRoute RBAC
-        └── services/      # Axios API client, Socket.IO client & domain services
+## Run locally
+
+From the repository root, install the already locked dependencies:
+
+```bash
+cd backend && npm ci
+cd ../frontend && npm ci
 ```
 
----
+In one terminal, start the API:
 
-## 4. Setup & Running Locally
-
-### Prerequisites
-- **Node.js** v18+ (tested on Node v26) and **npm**
-- *(Optional)* **MongoDB Atlas** connection string & **Gemini API Key**
-
-### Step 1: Configure Environment Variables
- Both `backend/.env` and `frontend/.env` are pre-configured for immediate local execution (`PORT=5050` for Backend API and `5173` for Vite Frontend).
-- To connect a live MongoDB Atlas cluster or Gemini LLM key, update `backend/.env`:
-  ```env
-  PORT=5050
-  MONGODB_URI=mongodb+srv://<username>:<password>@cluster.mongodb.net/veda_dharma
-  JWT_SECRET=replace_with_strong_production_secret
-  AI_API_KEY=your_gemini_api_key
-  ```
-- *(Optional)* Seed your MongoDB Atlas cluster with initial scriptures, shlokas, mantras, pujas, calendar events, and pandits:
-  ```bash
-  cd backend
-  npm run seed
-  ```
-
-### Step 2: Install & Run Backend
 ```bash
 cd backend
-npm install
+cp .env.example .env
 npm run dev
 ```
-Backend API runs at `http://localhost:5050` (Health check: `http://localhost:5050/api/v1/health`).
 
-### Step 3: Install & Run Frontend
+In another terminal, start Vite:
+
 ```bash
 cd frontend
-npm install
 npm run dev
 ```
-Frontend application runs at `http://localhost:5173`.
 
----
+The frontend is served at `http://localhost:5173`; the API health endpoint is `http://localhost:5050/api/v1/health`. The backend requires a unique `JWT_SECRET` of at least 32 characters in every runtime except automated tests; it intentionally refuses to start with a built-in fallback. Review the CORS and database configuration before starting it.
 
-## 5. Demo Accounts for Role Testing
+## Local development accounts
 
-All pre-seeded demo accounts share password: **`Veda@108`** (also selectable via 1-click pills on `/login`):
+No human accounts or practitioner profiles are preloaded. Public registration creates only an ordinary user account. To create the first local Master Admin, place a real name, email, and strong one-time password in `backend/.env` as `BOOTSTRAP_ADMIN_NAME`, `BOOTSTRAP_ADMIN_EMAIL`, and `BOOTSTRAP_ADMIN_PASSWORD`, run `npm run admin:bootstrap` from `backend`, then remove those three values from `.env`. The bootstrap command refuses to run if a Master Admin already exists. Master Admin can assign other roles through the governance dashboard.
 
-| Role | Email | Dashboard Route |
-| :--- | :--- | :--- |
-| **Regular Seeker** | `seeker@vedadharma.org` | `/dashboard/user` |
-| **Pandit / Priest** | `pandit@vedadharma.org` | `/dashboard/practitioner` |
-| **Vedic Astrologer** | `astrologer@vedadharma.org` | `/dashboard/practitioner` |
-| **Admin** | `admin@vedadharma.org` | `/dashboard/admin` |
-| **Super Admin** | `superadmin@vedadharma.org` | `/dashboard/admin` |
+## Integrations not activated
+
+Provider research and the exact account, pricing, licensing, and operational constraints are recorded in [the verified provider research note](docs/verified-provider-research.md). No external account, paid service, or API credential was activated.
+
+- Local chart calculation uses Astronomy Engine plus a clearly labelled linear Lahiri approximation; it is not independently ephemeris-certified. Swiss Ephemeris was not integrated because its AGPL/commercial licensing choice remains unresolved. Advanced methods including Ashtakavarga, Shadbala, complex yoga/dosha analysis, and predictions are not configured.
+- Payment needs an eligible merchant account and gateway-specific credentials, webhooks, and settlement configuration. No gateway has been selected or onboarded.
+- Local geocoding/timezone support needs a selected dataset/refresh policy; public Nominatim is rate-limited and must not be treated as an unrestricted production API.
+- Live voice/video, email, push, and SMS need provider/server setup, credentials, network configuration, and privacy/consent controls.
+- Media uploads need configured storage credentials; uploads are not advertised as available without them.
+- Practitioner approval is currently a Master Admin status action only. Identity/credential document collection, secure evidence storage, and independent credential verification are not implemented, so approval must not be represented as an external credential check.
+
+## Vedic Numerology
+
+- Free local calculations are available through `POST /api/v1/calendar/numerology/calculate`: Gregorian-date Mulank and Bhagyank, optional Latin-transliterated Namank, and an optional arithmetic number-alignment comparison.
+- The chosen digit-reduction rules, letter-value table, and Graha-Anka mapping are returned with the result and explained in the UI. These are an explicitly selected contemporary convention, not a claim of one universal or scripturally canonical Vedic system. Results are symbolic reflection prompts, not verified predictions or professional advice.
+- Advanced analysis is served by authenticated `POST /api/v1/calendar/numerology/advanced` only when the existing access service confirms an active, payment-verified membership with the `premium` access tag. Expired, unpaid, or unentitled accounts are denied server-side.
+- No payment provider is configured, so users cannot buy this access through the site. Reports are calculated in memory and are not saved. Admin editing of numerology formulas or interpretation content is not yet implemented; the current convention is fixed in the backend.
+
+Do not deploy this project until the security review, seed-data review, provider onboarding, licensing choices, and end-to-end tests are complete.
+
+## Verification
+
+- Backend syntax checks: `find src test -name '*.js' -print0 | xargs -0 -n1 node --check` (run from `backend`).
+- Backend native test suite: `npm test` (covers the article and sacred-content CMS lifecycles, explicit-publication rules, Free/Paid/Sangha access filtering, SQLite persistence, data preservation, privacy, chat, admin queues, consultation payment/eligibility/privacy gates, practitioner profile creation/edit permissions, hierarchical filters, service/fee and local-time availability validation, Numerology formulas and entitlement enforcement, Panchanga calculations and APIs, Jyotisha calculations and feature entitlements, profile validation, and JWT-secret safeguards).
+- Frontend production build: `npm run build` (passed with Vite; run from `frontend`).
+
+The tests use isolated in-memory fixtures or a temporary SQLite database path. They do not require deployment and should not be pointed at the default local business-data database.

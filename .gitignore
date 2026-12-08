@@ -50,6 +50,7 @@ coverage/
 # Local Media Uploads & Temporary Directories
 uploads/
 backend/uploads/
+backend/data/
 tmp/
 temp/
 

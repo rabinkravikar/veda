@@ -1,0 +1,17 @@
+import { apiClient } from './api.js';
+
+export const authService = {
+  register: (payload) => apiClient.post('/auth/register', payload),
+  login: (payload) => apiClient.post('/auth/login', payload),
+  getMe: () => apiClient.get('/auth/me'),
+  updateProfile: (payload) => apiClient.patch('/users/profile', payload),
+  toggleBookmark: (payload) => apiClient.post('/users/bookmarks/toggle', payload),
+  getBookmarks: () => apiClient.get('/users/bookmarks'),
+  getNotifications: () => apiClient.get('/users/notifications'),
+  getReadingHistory: () => apiClient.get('/users/reading-history'),
+  markNotificationRead: (id) => apiClient.patch(`/users/notifications/${id}/read`, {}),
+  getMyNumerologyReports: () => apiClient.get('/users/numerology-reports'),
+  getMyJyotishaReports: () => apiClient.get('/users/jyotisha-reports'),
+  createMyJyotishaReport: (payload) => apiClient.post('/users/jyotisha-reports', payload),
+  deleteMyJyotishaReport: (id) => apiClient.delete(`/users/jyotisha-reports/${encodeURIComponent(id)}`),
+};

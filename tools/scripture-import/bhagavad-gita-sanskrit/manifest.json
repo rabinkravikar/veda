@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "snapshotTimestamp": "2025-03-24T04:47:55Z",
+  "index": {
+    "title": "भगवद्गीता",
+    "revisionId": 407843,
+    "revisionTimestamp": "2025-03-24T04:47:55Z",
+    "url": "https://sa.wikisource.org/w/index.php?oldid=407843"
+  },
+  "license": {
+    "name": "Creative Commons Attribution-ShareAlike 4.0 International",
+    "sourceLabel": "Creative Commons Attribution-Share Alike 4.0",
+    "spdxId": "CC-BY-SA-4.0",
+    "url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "additionalConditionsNotice": "Wikisource notes that other conditions may apply; item-level rights review is required before publication."
+  },
+  "attribution": "Sanskrit Wikisource contributors",
+  "chapters": [
+    {"chapterNumber": 1, "indexLinkedTitle": "भगवद्गीता/अर्जुनविषादयोगः", "titleDevanagari": "अर्जुनविषादयोगः", "sourceTitle": "भगवद्गीता/अर्जुनविषादयोगः", "revisionId": 343151, "revisionTimestamp": "2022-08-10T14:13:52Z"},
+    {"chapterNumber": 2, "indexLinkedTitle": "भगवद्गीता/साङ्ख्ययोगः", "titleDevanagari": "साङ्ख्ययोगः", "sourceTitle": "भगवद्गीता/साङ्ख्ययोगः", "revisionId": 216834, "revisionTimestamp": "2019-11-17T14:29:24Z"},
+    {"chapterNumber": 3, "indexLinkedTitle": "भगवद्गीता/कर्मयोगः", "titleDevanagari": "कर्मयोगः", "sourceTitle": "भगवद्गीता/कर्मयोगः", "revisionId": 216838, "revisionTimestamp": "2019-11-18T03:16:38Z"},
+    {"chapterNumber": 4, "indexLinkedTitle": "भगवद्गीता/ज्ञानकर्मसंन्यासयोगः", "titleDevanagari": "ज्ञानकर्मसंन्यासयोगः", "sourceTitle": "भगवद्गीता/ज्ञानकर्मसंन्यासयोगः", "revisionId": 335464, "revisionTimestamp": "2022-04-08T20:26:29Z"},
+    {"chapterNumber": 5, "indexLinkedTitle": "भगवद्गीता/कर्मसंन्यासयोगः", "titleDevanagari": "कर्मसंन्यासयोगः", "sourceTitle": "भगवद्गीता/कर्मसंन्यासयोगः", "revisionId": 334557, "revisionTimestamp": "2022-04-05T20:41:22Z"},
+    {"chapterNumber": 6, "indexLinkedTitle": "भगवद्गीता/आत्मसंयमयोगः", "titleDevanagari": "आत्मसंयमयोगः", "sourceTitle": "भगवद्गीता/आत्मसंयमयोगः", "revisionId": 216842, "revisionTimestamp": "2019-11-18T03:20:58Z"},
+    {"chapterNumber": 7, "indexLinkedTitle": "भगवद्गीता/ज्ञानविज्ञानयोगः", "titleDevanagari": "ज्ञानविज्ञानयोगः", "sourceTitle": "भगवद्गीता/ज्ञानविज्ञानयोगः", "revisionId": 334189, "revisionTimestamp": "2022-03-29T03:37:21Z"},
+    {"chapterNumber": 8, "indexLinkedTitle": "भगवद्गीता/अक्षरब्रह्मयोगः", "titleDevanagari": "अक्षरब्रह्मयोगः", "sourceTitle": "भगवद्गीता/अक्षरब्रह्मयोगः", "revisionId": 334125, "revisionTimestamp": "2022-03-25T23:37:03Z"},
+    {"chapterNumber": 9, "indexLinkedTitle": "भगवद्गीता/राजविद्याराजगुह्ययोगः", "titleDevanagari": "राजविद्याराजगुह्ययोगः", "sourceTitle": "भगवद्गीता/राजविद्याराजगुह्ययोगः", "revisionId": 334069, "revisionTimestamp": "2022-03-23T08:46:40Z"},
+    {"chapterNumber": 10, "indexLinkedTitle": "भगवद्गीता/विभूतियोगः", "titleDevanagari": "विभूतियोगः", "sourceTitle": "भगवद्गीता/विभूतियोगः", "revisionId": 333448, "revisionTimestamp": "2022-03-08T02:18:56Z"},
+    {"chapterNumber": 11, "indexLinkedTitle": "भगवद्गीता/विश्वरूपदर्शनयोगः", "titleDevanagari": "विश्वरूपदर्शनयोगः", "sourceTitle": "भगवद्गीता/विश्वरूपदर्शनयोगः", "revisionId": 333355, "revisionTimestamp": "2022-03-05T05:12:06Z"},
+    {"chapterNumber": 12, "indexLinkedTitle": "भगवद्गीता/भक्तियोगः", "titleDevanagari": "भक्तियोगः", "sourceTitle": "भगवद्गीता/भक्तियोगः", "revisionId": 333675, "revisionTimestamp": "2022-03-15T03:56:17Z"},
+    {"chapterNumber": 13, "indexLinkedTitle": "भगवद्गीता/क्षेत्रक्षेत्रज्ञविभागयोगः", "titleDevanagari": "क्षेत्रक्षेत्रज्ञविभागयोगः", "sourceTitle": "भगवद्गीता/क्षेत्रक्षेत्रज्ञविभागयोगः", "revisionId": 216831, "revisionTimestamp": "2019-11-17T13:52:45Z"},
+    {"chapterNumber": 14, "indexLinkedTitle": "भगवद्गीता/गुणत्रयविभागयोगः", "titleDevanagari": "गुणत्रयविभागयोगः", "sourceTitle": "भगवद्गीता/गुणत्रयविभागयोगः", "revisionId": 333879, "revisionTimestamp": "2022-03-18T22:26:47Z"},
+    {"chapterNumber": 15, "indexLinkedTitle": "भगवद्गीता/पुरुषोत्तमयोगः", "titleDevanagari": "पुरुषोत्तमयोगः", "sourceTitle": "भगवद्गीता/पुरुषोत्तमयोगः", "revisionId": 371660, "revisionTimestamp": "2023-05-09T07:49:35Z"},
+    {"chapterNumber": 16, "indexLinkedTitle": "भगवद्गीता/दैवासुरसंपद्विभागयोगः", "titleDevanagari": "दैवासुरसम्पद्विभागयोगः", "sourceTitle": "भगवद्गीता/दैवासुरसम्पद्विभागयोगः", "revisionId": 216848, "revisionTimestamp": "2019-11-18T03:24:56Z"},
+    {"chapterNumber": 17, "indexLinkedTitle": "भगवद्गीता/श्रद्धात्रयविभागयोगः", "titleDevanagari": "श्रद्धात्रयविभागयोगः", "sourceTitle": "भगवद्गीता/श्रद्धात्रयविभागयोगः", "revisionId": 216849, "revisionTimestamp": "2019-11-18T03:25:25Z"},
+    {"chapterNumber": 18, "indexLinkedTitle": "भगवद्गीता/मोक्षसंन्यासयोगः", "titleDevanagari": "मोक्षसंन्यासयोगः", "sourceTitle": "भगवद्गीता/मोक्षसंन्यासयोगः", "revisionId": 216850, "revisionTimestamp": "2019-11-18T03:25:59Z"}
+  ]
+}

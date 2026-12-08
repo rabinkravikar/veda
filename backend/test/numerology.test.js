@@ -1,0 +1,279 @@
+import assert from 'node:assert/strict';
+import { after, before, test } from 'node:test';
+import app from '../src/app.js';
+import {
+  calculateVedicNumerology,
+  createAdvancedNumerologyReport,
+  getDefaultNumerologyConfig,
+  normalizeLatinName,
+  reduceToSingleDigit,
+} from '../src/services/numerology.service.js';
+import { memoryStore } from '../src/utils/seedData.js';
+import { signAccessToken } from '../src/utils/jwt.js';
+
+let server;
+let baseUrl;
+let apiRoot;
+
+before(async () => {
+  const port = await new Promise((resolve, reject) => {
+    server = app.listen(0, '127.0.0.1', () => resolve(server.address().port));
+    server.once('error', reject);
+  });
+  baseUrl = `http://127.0.0.1:${port}/api/v1/calendar/numerology`;
+  apiRoot = `http://127.0.0.1:${port}/api/v1`;
+});
+
+after(async () => {
+  if (server) await new Promise((resolve) => server.close(resolve));
+});
+
+test('numerology uses stated Gregorian digit sums and the displayed Latin-letter table', () => {
+  const report = calculateVedicNumerology({
+    fullName: 'Rāma Śarmā',
+    dateOfBirth: '1996-04-14',
+    comparisonDateOfBirth: '1987-04-23',
+  });
+
+  assert.equal(report.mulank.number, 5);
+  assert.equal(report.mulank.calculation, '14 → 5');
+  assert.equal(report.bhagyank.number, 7);
+  assert.equal(report.bhagyank.calculation, '1996-04-14 → 34 → 7');
+  assert.equal(normalizeLatinName('Rāma Śarmā'), 'RAMASARMA');
+  assert.equal(report.namank.compoundNumber, 19);
+  assert.equal(report.namank.number, 1);
+  assert.equal(report.compatibility.score, 100);
+  assert.equal(report.compatibility.components.mulank.matches, true);
+  assert.equal(report.compatibility.components.bhagyank.matches, true);
+  assert.equal(report.grahaAnka['4'], 'Rahu (North Lunar Node)');
+  assert.match(report.conventions.interpretation, /not verified facts/);
+  assert.equal(report.featureAccess.advancedReportIncluded, false);
+  assert.equal(reduceToSingleDigit(0), 0);
+  const repeatedReduction = calculateVedicNumerology({ fullName: '', dateOfBirth: '2000-01-29' });
+  assert.equal(repeatedReduction.mulank.calculation, '29 → 11 → 2');
+  assert.equal(repeatedReduction.bhagyank.calculation, '2000-01-29 → 14 → 5');
+});
+
+test('Namank is omitted rather than fabricated when no Latin name is supplied', () => {
+  const report = calculateVedicNumerology({ fullName: '', dateOfBirth: '2000-01-01' });
+  assert.equal(report.namank, null);
+  assert.equal(report.mulank.number, 1);
+  assert.equal(report.bhagyank.number, 4);
+  const advanced = createAdvancedNumerologyReport(report);
+  assert.equal(advanced.nameAnalysis, null);
+  assert.equal(advanced.nameCorrectionSuggestions.available, false);
+  assert.match(advanced.nameCorrectionSuggestions.reason, /Latin-script name/);
+});
+
+test('advanced name spelling experiments are deterministic and explicitly heuristic', () => {
+  const basic = calculateVedicNumerology({ fullName: 'Rama', dateOfBirth: '2000-01-01' });
+  const advanced = createAdvancedNumerologyReport(basic);
+  assert.equal(advanced.nameAnalysis.number, 8);
+  assert.equal(advanced.nameCorrectionSuggestions.targetNumber, 4);
+  assert.ok(advanced.nameCorrectionSuggestions.candidates.length > 0);
+  assert.ok(advanced.nameCorrectionSuggestions.candidates.length <= 5);
+  assert.ok(advanced.nameCorrectionSuggestions.candidates.every((item) => item.number === 4));
+  assert.match(advanced.nameCorrectionSuggestions.caution, /not screened for pronunciation/);
+  assert.match(advanced.careerAndFinancialReflection.disclaimer, /not.*financial advice/);
+});
+
+test('admin-configured alternative letter maps change Namank and are labeled non-canonical', () => {
+  const defaultConfig = getDefaultNumerologyConfig();
+  const customConfig = {
+    ...defaultConfig,
+    conventionId: 'admin_custom_v1',
+    conventionLabel: 'Test alternative map',
+    letterValues: Object.fromEntries('ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map((letter) => [letter, letter === 'A' ? 2 : defaultConfig.letterValues[letter]])),
+    numberContent: { ...defaultConfig.numberContent, 1: { ...defaultConfig.numberContent['1'], qualities: 'Admin-edited reflection text.' } },
+  };
+  const fixed = calculateVedicNumerology({ fullName: 'A', dateOfBirth: '2000-01-01' });
+  const custom = calculateVedicNumerology({ fullName: 'A', dateOfBirth: '2000-01-01' }, customConfig);
+  assert.equal(fixed.namank.number, 1);
+  assert.equal(custom.namank.number, 2);
+  assert.equal(custom.namank.letterBreakdown[0].value, 2);
+  assert.equal(custom.conventions.letterValues.A, 2);
+  assert.match(custom.conventions.title, /admin-configured alternative.*non-canonical/i);
+  assert.match(custom.conventions.namank, /non-canonical/i);
+  assert.equal(custom.mulank.qualities, 'Admin-edited reflection text.');
+});
+
+test('Master Admin settings are validated; display price and visibility never grant premium access', async () => {
+  const previousConfigs = [...memoryStore.numerologyConfigs];
+  const tokenFor = (id, role = 'user') => signAccessToken({ _id: id, email: `${id}@example.test`, role, fullName: 'Numerology Test User' });
+  const superAdmin = tokenFor('numerology-master-admin', 'super_admin');
+  const admin = tokenFor('numerology-ordinary-admin', 'admin');
+  const freeUser = tokenFor('numerology-priced-free-user');
+  const customMap = Object.fromEntries('ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map((letter) => [letter, letter === 'A' ? 2 : 1]));
+  const patch = { isVisible: false, advancedVisible: false, displayPrice: 999, currency: 'AED', conventionId: 'admin_custom_v1', conventionLabel: 'Admin test alternative', letterValues: customMap };
+  const send = (path, { token, method = 'GET', body } = {}) => fetch(`${apiRoot}${path}`, {
+    method,
+    headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}) },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+
+  try {
+    assert.equal((await send('/admin/numerology-settings', { method: 'PATCH', body: patch })).status, 401);
+    assert.equal((await send('/admin/numerology-settings', { token: admin, method: 'PATCH', body: patch })).status, 403);
+    const invalid = await send('/admin/numerology-settings', { token: superAdmin, method: 'PATCH', body: { ...patch, letterValues: { A: 99 } } });
+    assert.equal(invalid.status, 400);
+    const saved = await send('/admin/numerology-settings', { token: superAdmin, method: 'PATCH', body: patch });
+    assert.equal(saved.status, 200);
+    assert.equal((await saved.json()).data.displayPrice, 999);
+
+    const publicSettings = await send('/calendar/numerology/settings');
+    const publicData = (await publicSettings.json()).data;
+    assert.equal(publicData.isVisible, false);
+    assert.equal(publicData.advancedVisible, false);
+    assert.equal(publicData.displayPrice, 999);
+    assert.equal(publicData.checkoutEnabled, false);
+
+    const customBasic = await send('/calendar/numerology/calculate', { method: 'POST', body: { fullName: 'A', dateOfBirth: '2000-01-01' } });
+    const customResult = (await customBasic.json()).data;
+    assert.equal(customResult.namank.number, 2);
+    assert.match(customResult.conventions.title, /admin-configured alternative.*non-canonical/i);
+
+    const membershipCount = memoryStore.memberships.length;
+    const paymentCount = memoryStore.paymentRecords.length;
+    const stillDenied = await send('/calendar/numerology/advanced', { token: freeUser, method: 'POST', body: { fullName: 'A', dateOfBirth: '2000-01-01' } });
+    assert.equal(stillDenied.status, 403);
+    assert.equal(memoryStore.memberships.length, membershipCount);
+    assert.equal(memoryStore.paymentRecords.length, paymentCount);
+  } finally {
+    memoryStore.numerologyConfigs = previousConfigs;
+  }
+});
+
+test('Numerology report persistence is authenticated, owner-scoped, and server-generated', async () => {
+  const tokenFor = (id) => signAccessToken({ _id: id, email: `${id}@example.test`, role: 'user', fullName: 'Numerology Test User' });
+  const ownerToken = tokenFor('numerology-report-owner');
+  const otherToken = tokenFor('numerology-report-other');
+  const input = { fullName: 'Rama', dateOfBirth: '1996-04-14', comparisonDateOfBirth: '1987-04-23' };
+  const send = (path, { token, method = 'GET', body } = {}) => fetch(`${apiRoot}${path}`, {
+    method,
+    headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}) },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+
+  assert.equal((await send('/users/numerology-reports', { method: 'POST', body: input })).status, 401);
+  const createdResponse = await send('/users/numerology-reports', {
+    token: ownerToken, method: 'POST',
+    body: { ...input, reportType: 'basic', user: 'numerology-report-other', owner: 'numerology-report-other', _id: 'forged-id', report: { fake: true } },
+  });
+  assert.equal(createdResponse.status, 201);
+  const created = (await createdResponse.json()).data;
+  assert.equal(created.user, 'numerology-report-owner');
+  assert.notEqual(created._id, 'forged-id');
+  assert.equal(created.basic.mulank.number, 5);
+  assert.equal(created.report, undefined);
+
+  const ownerList = await send('/users/numerology-reports', { token: ownerToken });
+  assert.deepEqual((await ownerList.json()).data.map((item) => item._id), [created._id]);
+  const otherList = await send('/users/numerology-reports', { token: otherToken });
+  assert.deepEqual((await otherList.json()).data, []);
+  assert.equal((await send(`/users/numerology-reports/${created._id}`, { token: otherToken })).status, 404);
+  assert.equal((await send(`/users/numerology-reports/${created._id}`, { token: ownerToken })).status, 200);
+  assert.equal((await send(`/users/numerology-reports/${created._id}`, { token: otherToken, method: 'DELETE' })).status, 404);
+  assert.equal((await send(`/users/numerology-reports/${created._id}`, { token: ownerToken, method: 'DELETE' })).status, 200);
+  assert.deepEqual((await (await send('/users/numerology-reports', { token: ownerToken })).json()).data, []);
+});
+
+test('numerology API keeps basic calculations free and gates advanced reports by verified premium entitlement', async () => {
+  const previousReports = [...memoryStore.numerologyReports];
+  const plan = { slug: 'numerology-test-plan', planType: 'sangha', accessTags: ['premium'] };
+  const validMembership = {
+    _id: 'numerology-valid-membership', user: 'numerology-paid-user', planSlug: plan.slug,
+    status: 'active', paymentStatus: 'paid', startedAt: new Date().toISOString(),
+    expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
+  };
+  const expiredMembership = {
+    _id: 'numerology-expired-membership', user: 'numerology-expired-user', planSlug: plan.slug,
+    status: 'active', paymentStatus: 'paid', startedAt: new Date(Date.now() - 172_800_000).toISOString(),
+    expiresAt: new Date(Date.now() - 86_400_000).toISOString(),
+  };
+  memoryStore.membershipPlans.push(plan);
+  memoryStore.memberships.push(validMembership, expiredMembership);
+
+  const tokenFor = (id, role = 'user') => signAccessToken({
+    _id: id, email: `${id}@example.test`, role, fullName: 'Numerology Test User',
+  });
+  const request = (path, { token, method = 'GET', body } = {}) => fetch(`${baseUrl}${path}`, {
+    method,
+    headers: {
+      ...(body ? { 'content-type': 'application/json' } : {}),
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+    },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+  const input = { fullName: 'Rama', dateOfBirth: '1996-04-14', comparisonDateOfBirth: '1987-04-23' };
+
+  try {
+    const access = await request('/access');
+    assert.equal(access.status, 200);
+    const accessData = (await access.json()).data;
+    assert.equal(accessData.basic.available, true);
+    assert.equal(accessData.advanced.available, false);
+    assert.equal(accessData.advanced.paymentProvider.status, 'not_configured');
+
+    const basic = await request('/calculate', { method: 'POST', body: input });
+    assert.equal(basic.status, 200);
+    const basicData = (await basic.json()).data;
+    assert.equal(basicData.mulank.number, 5);
+    assert.equal(basicData.compatibility.score, 100);
+    assert.equal(basicData.featureAccess.advancedReportIncluded, false);
+    assert.equal(basicData.advanced, undefined);
+
+    const invalidName = await request('/calculate', {
+      method: 'POST', body: { fullName: 'राम', dateOfBirth: '1996-04-14' },
+    });
+    assert.equal(invalidName.status, 400);
+
+    const anonymousAdvanced = await request('/advanced', { method: 'POST', body: input });
+    assert.equal(anonymousAdvanced.status, 401);
+
+    const freeToken = tokenFor('numerology-free-user');
+    const freeAdvanced = await request('/advanced', { method: 'POST', token: freeToken, body: input });
+    assert.equal(freeAdvanced.status, 403);
+    const freeAdvancedSave = await fetch(`${apiRoot}/users/numerology-reports`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${freeToken}` },
+      body: JSON.stringify({ ...input, reportType: 'advanced' }),
+    });
+    assert.equal(freeAdvancedSave.status, 403);
+
+    const expiredToken = tokenFor('numerology-expired-user');
+    const expiredAccess = await request('/access', { token: expiredToken });
+    assert.equal((await expiredAccess.json()).data.advanced.available, false);
+    const expiredAdvanced = await request('/advanced', { method: 'POST', token: expiredToken, body: input });
+    assert.equal(expiredAdvanced.status, 403);
+    const expiredAdvancedSave = await fetch(`${apiRoot}/users/numerology-reports`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${expiredToken}` },
+      body: JSON.stringify({ ...input, reportType: 'advanced' }),
+    });
+    assert.equal(expiredAdvancedSave.status, 403);
+
+    const paidToken = tokenFor('numerology-paid-user');
+    const paidAccess = await request('/access', { token: paidToken });
+    assert.equal((await paidAccess.json()).data.advanced.available, true);
+    const paidAdvanced = await request('/advanced', { method: 'POST', token: paidToken, body: input });
+    assert.equal(paidAdvanced.status, 200);
+    const paidData = (await paidAdvanced.json()).data;
+    assert.equal(paidData.advanced.nameAnalysis.number, paidData.basic.namank.number);
+    assert.ok(paidData.advanced.detailedNumberAnalysis.length >= 2);
+    assert.ok(paidData.advanced.careerAndFinancialReflection);
+
+    const savedPaidAdvanced = await fetch(`${apiRoot}/users/numerology-reports`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${paidToken}` },
+      body: JSON.stringify({ ...input, reportType: 'advanced' }),
+    });
+    assert.equal(savedPaidAdvanced.status, 201);
+    const savedPaidData = (await savedPaidAdvanced.json()).data;
+    assert.equal(savedPaidData.user, 'numerology-paid-user');
+    assert.ok(savedPaidData.advanced?.detailedNumberAnalysis?.length);
+  } finally {
+    memoryStore.memberships = memoryStore.memberships.filter((item) => item !== validMembership && item !== expiredMembership);
+    memoryStore.membershipPlans = memoryStore.membershipPlans.filter((item) => item !== plan);
+    memoryStore.numerologyReports = previousReports;
+  }
+});

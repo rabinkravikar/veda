@@ -1,0 +1,196 @@
+import { z } from 'zod';
+import { MANTRA_CATEGORIES } from '../models/Mantra.model.js';
+import { PUJA_CATEGORIES } from '../models/PujaProcedure.model.js';
+
+const slugSchema = z.string().trim().toLowerCase().min(3).max(160).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+const localizedSchema = z.object({
+  en: z.string().max(20000).optional().default(''),
+  ne: z.string().max(20000).optional().default(''),
+  hi: z.string().max(20000).optional().default(''),
+  sa: z.string().max(20000).optional().default(''),
+}).strict();
+const titleSchema = z.object({
+  en: z.string().trim().min(1).max(300),
+  ne: z.string().max(300).optional().default(''),
+  hi: z.string().max(300).optional().default(''),
+  sa: z.string().max(300).optional().default(''),
+}).strict();
+const optionalText = (max = 20000) => z.string().max(max).optional().default('');
+const stringList = (maxItems = 100) => z.array(z.string().trim().min(1).max(2000)).max(maxItems).optional().default([]);
+const accessPolicySchema = z.object({
+  anyOf: z.array(z.enum(['public', 'premium', 'sangha', 'individual_purchase'])).min(1).max(4).default(['public']),
+  price: z.number().min(0).nullable().optional(),
+  currency: z.enum(['AED', 'USD', 'INR', 'NPR']).nullable().optional(),
+}).strict();
+const requiredLocalizedTextSchema = localizedSchema.extend({ en: z.string().trim().min(1).max(20000) });
+const safeMediaUrl = z.string().max(2000).refine(
+  (value) => !value || (value.startsWith('/') && !value.startsWith('//')) || /^https:\/\//i.test(value),
+  'Use an HTTPS URL or a local absolute path.'
+).optional().default('');
+const rightsSchema = z.object({
+  basis: z.enum(['unknown', 'original', 'public_domain', 'licensed']).optional().default('unknown'),
+  translator: optionalText(300),
+  rightsHolder: optionalText(300),
+  sourceReference: optionalText(2000),
+  publicDomainBasis: optionalText(2000),
+  licenseName: optionalText(300),
+  licenseUrl: safeMediaUrl,
+  permissionReference: optionalText(1000),
+}).strict().superRefine((rights, context) => {
+  if (rights.basis === 'original' && !rights.translator.trim()) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ['translator'], message: 'Name the author/translator of original work.' });
+  }
+  if (rights.basis === 'public_domain' && (!rights.sourceReference.trim() || !rights.publicDomainBasis.trim())) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ['publicDomainBasis'], message: 'Record the source and the basis for the public-domain determination.' });
+  }
+  if (rights.basis === 'licensed' && (!rights.rightsHolder.trim() || !rights.licenseName.trim() || (!rights.licenseUrl.trim() && !rights.permissionReference.trim()))) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ['licenseName'], message: 'Record the rights holder, license, and a license URL or permission reference.' });
+  }
+});
+const initiationSchema = z.enum(['not_reviewed', 'required', 'not_required', 'tradition_dependent']).optional().default('not_reviewed');
+
+const mantraSchema = z.object({
+  slug: slugSchema,
+  title: titleSchema,
+  category: z.enum(MANTRA_CATEGORIES),
+  deity: z.string().trim().min(1).max(300),
+  rishi: optionalText(300),
+  chandas: optionalText(300),
+  tradition: z.enum(['Vedic', 'Puranic', 'Stotra', 'Agamic', 'Bija', 'Shanti', 'Shaiva', 'Shakta', 'Vaishnava', 'Ganapatya', 'Surya', 'Navagraha', 'Kavacha', 'Sukta']).optional().default('Vedic'),
+  sanskritText: optionalText(),
+  transliterationIAST: optionalText(),
+  meaning: localizedSchema.optional().default({}),
+  viniyoga: localizedSchema.optional().default({}),
+  nyasa: localizedSchema.optional().default({}),
+  traditionalReferences: stringList(),
+  audioPronunciationUrl: safeMediaUrl,
+  audioRecitationUrl: safeMediaUrl,
+  japaInstructions: localizedSchema.optional().default({}),
+  relatedPractices: stringList(),
+  recommendedCount: z.number().int().min(1).max(100000).optional().default(108),
+  initiationStatus: initiationSchema,
+  initiationNote: localizedSchema.optional().default({}),
+  accessPolicy: accessPolicySchema.optional().default({ anyOf: ['public'] }),
+}).strict();
+
+const samagriItemSchema = z.object({
+  item: localizedSchema.optional().default({}),
+  quantity: optionalText(200),
+  isOptional: z.boolean().optional().default(false),
+}).strict();
+const stepSchema = z.object({
+  stepNumber: z.number().int().min(1).max(1000),
+  title: localizedSchema.optional().default({}),
+  sanskritMantra: optionalText(),
+  instruction: localizedSchema.optional().default({}),
+}).strict();
+const mantraItemSchema = z.object({
+  title: optionalText(300),
+  sanskritText: optionalText(),
+  transliterationIAST: optionalText(),
+  reference: optionalText(2000),
+}).strict();
+const shlokaItemSchema = z.object({
+  title: optionalText(300),
+  sanskritDevanagari: optionalText(),
+  transliterationIAST: optionalText(),
+  meaning: localizedSchema.optional().default({}),
+  reference: optionalText(2000),
+}).strict();
+const pujaSchema = z.object({
+  slug: slugSchema,
+  title: titleSchema,
+  category: z.enum(PUJA_CATEGORIES),
+  deity: z.string().trim().min(1).max(300),
+  occasion: optionalText(500),
+  durationMinutes: z.number().int().min(0).max(10000).optional().default(0),
+  difficultyLevel: z.enum(['Beginner', 'Intermediate', 'Elaborate Vedic']).optional().default('Beginner'),
+  overview: localizedSchema.optional().default({}),
+  samagriList: z.array(samagriItemSchema).max(1000).optional().default([]),
+  preparation: localizedSchema.optional().default({}),
+  sankalpa: localizedSchema.optional().default({}),
+  mantras: z.array(mantraItemSchema).max(1000).optional().default([]),
+  steps: z.array(stepSchema).max(1000).optional().default([]),
+  relevantShlokas: z.array(shlokaItemSchema).max(1000).optional().default([]),
+  closingProcedures: localizedSchema.optional().default({}),
+  scripturalReferences: stringList(),
+  pdfUrl: safeMediaUrl,
+  vidhiNotes: localizedSchema.optional().default({}),
+  initiationStatus: initiationSchema,
+  initiationNote: localizedSchema.optional().default({}),
+  accessPolicy: accessPolicySchema.optional().default({ anyOf: ['public'] }),
+}).strict();
+
+const shlokaSchema = z.object({
+  scriptureSlug: z.string().trim().min(1).max(160).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+  chapterNumber: z.number().int().min(1).max(10000),
+  verseNumber: z.number().int().min(1).max(100000),
+  sanskritDevanagari: optionalText(),
+  transliterationIAST: optionalText(),
+  padachheda: optionalText(),
+  wordByWordMeaning: z.array(z.object({
+    word: z.string().trim().min(1).max(300),
+    transliterationIAST: optionalText(300),
+    meaning: localizedSchema.optional().default({}),
+    rights: rightsSchema.optional().default({}),
+  }).strict()).max(500).optional().default([]),
+  translation: localizedSchema.optional().default({}),
+  translationRights: rightsSchema.optional().default({}),
+  bhavartha: localizedSchema.optional().default({}),
+  bhavarthaRights: rightsSchema.optional().default({}),
+  commentary: localizedSchema.optional().default({}),
+  commentaryRights: rightsSchema.optional().default({}),
+  traditionalCommentaries: z.array(z.object({
+    tradition: optionalText(300),
+    commentator: optionalText(300),
+    workTitle: optionalText(500),
+    text: localizedSchema.optional().default({}),
+    sourceReference: optionalText(2000),
+    rights: rightsSchema.optional().default({}),
+  }).strict()).max(100).optional().default([]),
+  sourceReferences: stringList(200),
+  relatedVerses: z.array(z.string().trim().regex(/^[a-z0-9-]{1,120}:\d{1,5}:\d{1,6}$/i)).max(200).optional().default([]),
+  chandas: optionalText(300),
+  audioUrl: safeMediaUrl,
+  tags: stringList(200),
+  isFeaturedDaily: z.boolean().optional().default(false),
+  accessPolicy: accessPolicySchema.optional().default({ anyOf: ['public'] }),
+}).strict();
+
+const chapterSchema = z.object({
+  number: z.number().int().min(1).max(10000),
+  title: titleSchema,
+  summary: localizedSchema.optional().default({}),
+  versesCount: z.number().int().min(0).max(1000000).optional().default(0),
+}).strict();
+const scriptureSchema = z.object({
+  slug: slugSchema,
+  title: titleSchema,
+  tradition: z.enum(['Shruti', 'Smriti', 'Itihasa', 'Purana', 'Agama', 'Darshana']),
+  classification: z.enum(['Rigveda', 'Yajurveda', 'Samaveda', 'Atharvaveda', 'Upanishad', 'BhagavadGita', 'Ramayana', 'Mahabharata', 'Purana', 'DharmaShastra', 'Itihasa', 'Smriti', 'Agama', 'Darshana', 'Other']),
+  description: requiredLocalizedTextSchema,
+  sageCompiler: optionalText(300),
+  totalChapters: z.number().int().min(0).max(10000).optional().default(0),
+  totalVerses: z.number().int().min(0).max(10000000).optional().default(0),
+  chapters: z.array(chapterSchema).max(10000).optional().default([]).superRefine((chapters, context) => {
+    const numbers = chapters.map((chapter) => chapter.number);
+    if (new Set(numbers).size !== numbers.length) context.addIssue({ code: z.ZodIssueCode.custom, message: 'Chapter numbers must be unique.' });
+  }),
+  sourceReferences: stringList(200),
+  coverImage: safeMediaUrl,
+  isFeatured: z.boolean().optional().default(false),
+  accessPolicy: accessPolicySchema.optional().default({ anyOf: ['public'] }),
+}).strict();
+
+const makeUpdateSchema = (schema) => schema.partial().strict().refine((value) => Object.keys(value).length > 0, 'Provide at least one editable field.');
+const reviewSchema = z.object({ status: z.enum(['draft', 'published', 'archived']) }).strict();
+
+export const createMantraSchema = mantraSchema;
+export const updateMantraSchema = makeUpdateSchema(mantraSchema);
+export const createPujaProcedureSchema = pujaSchema;
+export const updatePujaProcedureSchema = makeUpdateSchema(pujaSchema);
+export const createShlokaSchema = shlokaSchema;
+export const updateShlokaSchema = makeUpdateSchema(shlokaSchema);
+export const createScriptureSchema = scriptureSchema;
+export const updateScriptureSchema = makeUpdateSchema(scriptureSchema);
+export const sacredReviewSchema = reviewSchema;

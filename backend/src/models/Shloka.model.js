@@ -1,0 +1,75 @@
+import mongoose from 'mongoose';
+import { createLocalizedTextSchema } from './plugins/localized.schema.js';
+import { createAccessPolicySchema } from './plugins/access-policy.schema.js';
+
+const rightsSchema = new mongoose.Schema(
+  {
+    basis: { type: String, enum: ['unknown', 'original', 'public_domain', 'licensed'], default: 'unknown' },
+    translator: { type: String, trim: true, default: '' },
+    rightsHolder: { type: String, trim: true, default: '' },
+    sourceReference: { type: String, trim: true, default: '' },
+    publicDomainBasis: { type: String, trim: true, default: '' },
+    licenseName: { type: String, trim: true, default: '' },
+    licenseUrl: { type: String, trim: true, default: '' },
+    permissionReference: { type: String, trim: true, default: '' },
+  },
+  { _id: false }
+);
+
+const wordMeaningSchema = new mongoose.Schema(
+  {
+    word: { type: String, trim: true, default: '' },
+    transliterationIAST: { type: String, trim: true, default: '' },
+    meaning: { type: createLocalizedTextSchema({ requiredEn: false }), default: () => ({}) },
+    rights: { type: rightsSchema, default: () => ({}) },
+  },
+  { _id: false }
+);
+
+const traditionalCommentarySchema = new mongoose.Schema(
+  {
+    tradition: { type: String, trim: true, default: '' },
+    commentator: { type: String, trim: true, default: '' },
+    workTitle: { type: String, trim: true, default: '' },
+    text: { type: createLocalizedTextSchema({ requiredEn: false }), default: () => ({}) },
+    sourceReference: { type: String, trim: true, default: '' },
+    rights: { type: rightsSchema, default: () => ({}) },
+  },
+  { _id: false }
+);
+
+const shlokaSchema = new mongoose.Schema(
+  {
+    scripture: { type: mongoose.Schema.Types.ObjectId, ref: 'Scripture', index: true },
+    scriptureSlug: { type: String, required: true, index: true },
+    chapterNumber: { type: Number, required: true },
+    verseNumber: { type: Number, required: true },
+    sanskritDevanagari: { type: String, default: '', trim: true },
+    transliterationIAST: { type: String, default: '', trim: true },
+    padachheda: { type: String, default: '' },
+    wordByWordMeaning: { type: [wordMeaningSchema], default: [] },
+    translation: { type: createLocalizedTextSchema({ requiredEn: false }), default: () => ({}) },
+    translationRights: { type: rightsSchema, default: () => ({}) },
+    bhavartha: { type: createLocalizedTextSchema({ requiredEn: false }), default: () => ({}) },
+    bhavarthaRights: { type: rightsSchema, default: () => ({}) },
+    commentary: { type: createLocalizedTextSchema({ requiredEn: false }), default: () => ({}) },
+    commentaryRights: { type: rightsSchema, default: () => ({}) },
+    traditionalCommentaries: { type: [traditionalCommentarySchema], default: [] },
+    sourceReferences: [{ type: String, trim: true }],
+    relatedVerses: [{ type: String, trim: true }],
+    chandas: { type: String, default: '' },
+    audioUrl: { type: String, default: '' },
+    tags: [{ type: String }],
+    isFeaturedDaily: { type: Boolean, default: false, index: true },
+    status: { type: String, enum: ['draft', 'published', 'archived'], default: 'draft', index: true },
+    accessPolicy: { type: createAccessPolicySchema(), default: () => ({ anyOf: ['public'] }) },
+    reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    publishedAt: { type: Date, default: null },
+  },
+  { timestamps: true }
+);
+
+shlokaSchema.index({ scriptureSlug: 1, chapterNumber: 1, verseNumber: 1 }, { unique: true });
+
+export const Shloka =
+  mongoose.models.Shloka || mongoose.model('Shloka', shlokaSchema);

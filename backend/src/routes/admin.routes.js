@@ -1,0 +1,67 @@
+import { Router } from 'express';
+import {
+  createPractitioner,
+  deleteAdminArticle,
+  getAdminArticles,
+  getAdminQueues,
+  getAdminOverview,
+  reviewArticle,
+  updateAdminArticle,
+  updateAdminQueueRecord,
+  updatePractitioner,
+  updateUserRole,
+  updateUserStatus,
+  verifyPractitioner,
+} from '../controllers/admin.controller.js';
+import { createArticle } from '../controllers/knowledge.controller.js';
+import { getAdminNumerologySettings, patchAdminNumerologySettings } from '../controllers/numerology.controller.js';
+import { getAdminJyotishaSettings, patchAdminJyotishaSettings } from '../controllers/jyotisha.controller.js';
+import { getConsultationSettings, updateConsultationSettings } from '../controllers/consultation-config.controller.js';
+import { downloadAdminAnalyticsCsv, getAdminAnalytics } from '../controllers/admin-analytics.controller.js';
+import {
+  getAdminMembershipData,
+  updateMembershipPlan,
+  updateMembershipStatus,
+} from '../controllers/membership.controller.js';
+import { authenticate, authorizeRoles } from '../middleware/auth.middleware.js';
+import { validateRequest } from '../middleware/validate.middleware.js';
+import { createArticleSchema, updateArticleSchema } from '../validators/content.validator.js';
+import { numerologyConfigUpdateSchema } from '../validators/numerology.validator.js';
+import { jyotishaConfigUpdateSchema } from '../validators/panchanga-jyotisha.validator.js';
+import sacredContentAdminRoutes from './sacred-content.routes.js';
+import { ADMIN_ROLES, MASTER_ADMIN_ROLES } from '../config/roles.js';
+
+const router = Router();
+
+router.use(authenticate, authorizeRoles(...ADMIN_ROLES));
+router.get('/overview', getAdminOverview);
+router.get('/queues', getAdminQueues);
+router.get('/bookings', (req, res, next) => { req.query.kind = 'booking'; return getAdminQueues(req, res, next); });
+router.get('/consultations', (req, res, next) => { req.query.kind = 'consultation'; return getAdminQueues(req, res, next); });
+router.patch('/queues/:kind/:id', updateAdminQueueRecord);
+router.patch('/bookings/:id', (req, res, next) => { req.params.kind = 'booking'; return updateAdminQueueRecord(req, res, next); });
+router.patch('/consultations/:id', (req, res, next) => { req.params.kind = 'consultation'; return updateAdminQueueRecord(req, res, next); });
+router.post('/pandits', authorizeRoles(...MASTER_ADMIN_ROLES), createPractitioner);
+router.patch('/pandits/:id', authorizeRoles(...MASTER_ADMIN_ROLES), updatePractitioner);
+router.patch('/pandits/:id/verify', authorizeRoles(...MASTER_ADMIN_ROLES), verifyPractitioner);
+router.patch('/users/:id/role', authorizeRoles(...MASTER_ADMIN_ROLES), updateUserRole);
+router.patch('/users/:id/status', authorizeRoles(...MASTER_ADMIN_ROLES), updateUserStatus);
+router.get('/articles', getAdminArticles);
+router.post('/articles', validateRequest(createArticleSchema), createArticle);
+router.patch('/articles/:id', validateRequest(updateArticleSchema), updateAdminArticle);
+router.delete('/articles/:id', deleteAdminArticle);
+router.patch('/articles/:id/review', reviewArticle);
+router.get('/memberships', authorizeRoles(...MASTER_ADMIN_ROLES), getAdminMembershipData);
+router.patch('/membership-plans/:slug', authorizeRoles(...MASTER_ADMIN_ROLES), updateMembershipPlan);
+router.patch('/memberships/:id', authorizeRoles(...MASTER_ADMIN_ROLES), updateMembershipStatus);
+router.get('/numerology-settings', authorizeRoles(...MASTER_ADMIN_ROLES), getAdminNumerologySettings);
+router.patch('/numerology-settings', authorizeRoles(...MASTER_ADMIN_ROLES), validateRequest(numerologyConfigUpdateSchema), patchAdminNumerologySettings);
+router.get('/jyotisha-settings', authorizeRoles(...MASTER_ADMIN_ROLES), getAdminJyotishaSettings);
+router.patch('/jyotisha-settings', authorizeRoles(...MASTER_ADMIN_ROLES), validateRequest(jyotishaConfigUpdateSchema), patchAdminJyotishaSettings);
+router.get('/consultation-settings', authorizeRoles(...MASTER_ADMIN_ROLES), getConsultationSettings);
+router.patch('/consultation-settings', authorizeRoles(...MASTER_ADMIN_ROLES), updateConsultationSettings);
+router.get('/analytics', authorizeRoles(...MASTER_ADMIN_ROLES), getAdminAnalytics);
+router.get('/analytics.csv', authorizeRoles(...MASTER_ADMIN_ROLES), downloadAdminAnalyticsCsv);
+router.use('/sacred', sacredContentAdminRoutes);
+
+export default router;

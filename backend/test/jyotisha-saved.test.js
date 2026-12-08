@@ -1,0 +1,100 @@
+import assert from 'node:assert/strict';
+import { after, before, test } from 'node:test';
+import app from '../src/app.js';
+import { signAccessToken } from '../src/utils/jwt.js';
+import { memoryStore } from '../src/utils/seedData.js';
+
+let server;
+let apiRoot;
+before(async () => {
+  const port = await new Promise((resolve, reject) => {
+    server = app.listen(0, '127.0.0.1', () => resolve(server.address().port));
+    server.once('error', reject);
+  });
+  apiRoot = `http://127.0.0.1:${port}/api/v1`;
+});
+after(async () => { if (server) await new Promise((resolve) => server.close(resolve)); });
+
+const tokenFor = (user) => signAccessToken({
+  _id: user._id,
+  email: user.email,
+  role: user.role,
+  fullName: user.fullName,
+});
+const input = {
+  name: 'Private Chart Owner',
+  dateOfBirth: '1996-04-14',
+  exactBirthTime: '07:30',
+  birthCountry: 'Nepal',
+  birthCity: 'Kathmandu',
+  latitude: 27.7172,
+  longitude: 85.324,
+  elevationMeters: 1400,
+  timeZone: 'Asia/Kathmandu',
+  chartLayout: 'north_indian',
+};
+const send = (path, { token, method = 'GET', body } = {}) => fetch(`${apiRoot}${path}`, {
+  method,
+  headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}) },
+  ...(body ? { body: JSON.stringify(body) } : {}),
+});
+
+ test('saved Kundalis are recalculated, private to their owner, deletable, and not fabricated', async () => {
+  const previousUsers = [...memoryStore.users];
+  const previousReports = [...memoryStore.jyotishaReports];
+  const previousConfigs = [...memoryStore.jyotishaConfigs];
+  const owner = { _id: 'saved-kundali-owner', email: 'chart-owner@example.test', role: 'user', fullName: 'Owner', isActive: true };
+  const other = { _id: 'saved-kundali-other', email: 'chart-other@example.test', role: 'user', fullName: 'Other', isActive: true };
+  memoryStore.users.push(owner, other);
+  memoryStore.jyotishaReports.splice(0, memoryStore.jyotishaReports.length);
+  memoryStore.jyotishaConfigs.splice(0, memoryStore.jyotishaConfigs.length);
+  try {
+    assert.equal((await send('/users/jyotisha-reports', { method: 'POST', body: input })).status, 401);
+    const createdResponse = await send('/users/jyotisha-reports', { token: tokenFor(owner), method: 'POST', body: input });
+    assert.equal(createdResponse.status, 201);
+    const created = (await createdResponse.json()).data;
+    assert.equal(created.user, owner._id);
+    assert.equal(created.title, 'Private Chart Owner · 1996-04-14');
+    assert.equal(created.chartLayout, 'north_indian');
+    assert.ok(created.featureData.birthSummary);
+    assert.ok(created.featureData.d1Chart);
+    assert.equal(created.featureData.fakeChart, undefined);
+
+    const ownerList = await send('/users/jyotisha-reports', { token: tokenFor(owner) });
+    assert.deepEqual((await ownerList.json()).data.map((item) => item._id), [created._id]);
+    const otherList = await send('/users/jyotisha-reports', { token: tokenFor(other) });
+    assert.deepEqual((await otherList.json()).data, []);
+    assert.equal((await send(`/users/jyotisha-reports/${created._id}`, { token: tokenFor(other), method: 'DELETE' })).status, 404);
+    assert.equal((await send(`/users/jyotisha-reports/${created._id}`, { token: tokenFor(owner), method: 'DELETE' })).status, 200);
+    assert.deepEqual((await (await send('/users/jyotisha-reports', { token: tokenFor(owner) })).json()).data, []);
+  } finally {
+    memoryStore.users.splice(0, memoryStore.users.length, ...previousUsers);
+    memoryStore.jyotishaReports.splice(0, memoryStore.jyotishaReports.length, ...previousReports);
+    memoryStore.jyotishaConfigs.splice(0, memoryStore.jyotishaConfigs.length, ...previousConfigs);
+  }
+});
+
+test('saved Kundali endpoint respects disabled and paid-only feature settings', async () => {
+  const previousUsers = [...memoryStore.users];
+  const previousReports = [...memoryStore.jyotishaReports];
+  const previousConfigs = [...memoryStore.jyotishaConfigs];
+  const owner = { _id: 'saved-kundali-gated-owner', email: 'chart-gated@example.test', role: 'user', fullName: 'Gated Owner', isActive: true };
+  memoryStore.users.push(owner);
+  memoryStore.jyotishaReports.splice(0, memoryStore.jyotishaReports.length);
+  try {
+    const token = tokenFor(owner);
+    memoryStore.jyotishaConfigs.splice(0, memoryStore.jyotishaConfigs.length, {
+      configKey: 'default', isVisible: true, featureAccess: { d1Chart: 'disabled' },
+    });
+    assert.equal((await send('/users/jyotisha-reports', { token, method: 'POST', body: input })).status, 403);
+    memoryStore.jyotishaConfigs[0].featureAccess.d1Chart = 'paid';
+    assert.equal((await send('/users/jyotisha-reports', { token, method: 'POST', body: input })).status, 403);
+    memoryStore.jyotishaConfigs[0].isVisible = false;
+    assert.equal((await send('/users/jyotisha-reports', { token, method: 'POST', body: input })).status, 404);
+    assert.equal(memoryStore.jyotishaReports.length, 0);
+  } finally {
+    memoryStore.users.splice(0, memoryStore.users.length, ...previousUsers);
+    memoryStore.jyotishaReports.splice(0, memoryStore.jyotishaReports.length, ...previousReports);
+    memoryStore.jyotishaConfigs.splice(0, memoryStore.jyotishaConfigs.length, ...previousConfigs);
+  }
+});

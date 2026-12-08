@@ -1,0 +1,193 @@
+import React, { useEffect, useState } from 'react';
+import { useDispatch } from 'react-redux';
+import { showToast } from '../../features/ui/uiSlice.js';
+import { contentService } from '../../services/contentService.js';
+import { apiClient } from '../../services/api.js';
+
+const LANGUAGES = [['en', 'English'], ['ne', 'Nepali'], ['hi', 'Hindi'], ['sa', 'Sanskrit']];
+const PATH_LEVELS = [['section', 'Section'], ['subsection', 'Subsection'], ['category', 'Taxonomy category'], ['subcategory', 'Subcategory'], ['topic', 'Topic']];
+const blankLocalized = () => Object.fromEntries(LANGUAGES.map(([code]) => [code, '']));
+const blankPath = () => Object.fromEntries(PATH_LEVELS.map(([key]) => [key, '']));
+const slugify = (value) => value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const emptyDraft = () => ({
+  title: blankLocalized(), subtitle: blankLocalized(), summary: blankLocalized(), body: blankLocalized(),
+  slug: '', moduleType: 'blog', categoryLabel: '', contentPath: blankPath(), tags: '',
+  readingTimeMinutes: '6', coverImage: '', knowledgeDetailsText: '{}', anyOf: ['public'], allowedUserIds: '', price: '', currency: 'USD',
+  seoTitle: '', seoDescription: '', seoKeywords: '',
+});
+const ACCESS_OPTIONS = [
+  ['public', 'Free / public'], ['sangha', 'Sangha membership'], ['premium', 'Paid membership'],
+  ['individual_purchase', 'Individual purchase (checkout unavailable)'], ['restricted', 'Special restricted access'],
+];
+const localized = (value) => {
+  const result = blankLocalized();
+  if (typeof value === 'string') result.en = value;
+  else if (value && typeof value === 'object') LANGUAGES.forEach(([code]) => { result[code] = value[code] || ''; });
+  return result;
+};
+
+export default function AdminContentPanel() {
+  const dispatch = useDispatch();
+  const [articles, setArticles] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [editingId, setEditingId] = useState('');
+  const [draft, setDraft] = useState(emptyDraft);
+  const [error, setError] = useState('');
+
+  const load = () => apiClient.get('/admin/articles')
+    .then((response) => setArticles(response.data || []))
+    .catch((requestError) => dispatch(showToast({ type: 'error', message: requestError.message || 'Could not load editorial drafts.' })))
+    .finally(() => setLoading(false));
+  useEffect(() => { load(); }, []);
+  const setField = (key, value) => setDraft((current) => ({ ...current, [key]: value }));
+  const setLocalizedField = (key, language, value) => setDraft((current) => ({ ...current, [key]: { ...current[key], [language]: value } }));
+  const setPathField = (key, value) => setDraft((current) => ({ ...current, contentPath: { ...current.contentPath, [key]: value } }));
+  const resetEditor = () => { setEditingId(''); setDraft(emptyDraft()); setError(''); };
+  const toggleAccess = (value) => setDraft((current) => {
+    if (value === 'public') return { ...current, anyOf: current.anyOf.includes('public') ? [] : ['public'] };
+    const remaining = current.anyOf.filter((item) => item !== 'public');
+    return { ...current, anyOf: remaining.includes(value) ? remaining.filter((item) => item !== value) : [...remaining, value] };
+  });
+  const editArticle = (article) => {
+    const policy = article.accessPolicy || { anyOf: ['public'] };
+    setEditingId(article._id);
+    setDraft({
+      ...emptyDraft(),
+      title: localized(article.title), subtitle: localized(article.subtitle), summary: localized(article.summary), body: localized(article.body),
+      slug: article.slug || '', moduleType: article.moduleType || 'blog', categoryLabel: article.categoryLabel || '',
+      contentPath: { ...blankPath(), ...(article.contentPath || {}) }, tags: (article.tags || []).join(', '),
+      readingTimeMinutes: String(article.readingTimeMinutes || 6), coverImage: article.coverImage || '',
+      knowledgeDetailsText: JSON.stringify(article.knowledgeDetails || {}, null, 2),
+      anyOf: policy.anyOf?.length ? [...policy.anyOf] : ['public'], allowedUserIds: (policy.allowedUserIds || []).join(', '),
+      price: policy.price ?? '', currency: policy.currency || 'USD', seoTitle: article.seo?.title || '',
+      seoDescription: article.seo?.description || '', seoKeywords: (article.seo?.keywords || []).join(', '),
+    });
+    setError('');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  const buildPayload = () => {
+    const knowledgeDetails = JSON.parse(draft.knowledgeDetailsText || '{}');
+    if (!knowledgeDetails || typeof knowledgeDetails !== 'object' || Array.isArray(knowledgeDetails)) throw new Error('Structured knowledge must be a JSON object.');
+    const contentPath = Object.fromEntries(Object.entries(draft.contentPath).map(([key, value]) => [key, value.trim()]).filter(([, value]) => value));
+    const accessPolicy = {
+      anyOf: draft.anyOf,
+      ...(draft.anyOf.includes('restricted') ? { allowedUserIds: draft.allowedUserIds.split(',').map((value) => value.trim()).filter(Boolean) } : {}),
+      ...(draft.price !== '' ? { price: Number(draft.price), currency: draft.currency } : {}),
+    };
+    const seo = {
+      ...(draft.seoTitle.trim() ? { title: draft.seoTitle.trim() } : {}),
+      ...(draft.seoDescription.trim() ? { description: draft.seoDescription.trim() } : {}),
+      ...(draft.seoKeywords.trim() ? { keywords: draft.seoKeywords.split(',').map((value) => value.trim()).filter(Boolean) } : {}),
+    };
+    return {
+      title: draft.title, slug: (draft.slug || slugify(draft.title.en)).trim(),
+      ...(draft.subtitle.en.trim() ? { subtitle: draft.subtitle } : {}), summary: draft.summary, body: draft.body,
+      moduleType: draft.moduleType, categoryLabel: draft.categoryLabel.trim() || 'Veda Dharma', contentPath,
+      knowledgeDetails,
+      tags: draft.tags.split(',').map((value) => value.trim()).filter(Boolean),
+      readingTimeMinutes: Number(draft.readingTimeMinutes), coverImage: draft.coverImage.trim(), accessPolicy,
+      ...(Object.keys(seo).length ? { seo } : {}),
+    };
+  };
+  const saveArticle = async (event) => {
+    event.preventDefault();
+    if (!draft.anyOf.length) { setError('Select at least one access rule.'); return; }
+    if (!draft.slug.trim() && !slugify(draft.title.en)) { setError('Provide a slug using English letters/numbers or enter an English title.'); return; }
+    setSaving(true); setError('');
+    try {
+      const payload = buildPayload();
+      if (editingId) {
+        await apiClient.patch(`/admin/articles/${editingId}`, payload);
+        dispatch(showToast({ type: 'success', message: 'Article saved. Changes remain private until reviewed and published.' }));
+      } else {
+        await contentService.createArticle(payload);
+        dispatch(showToast({ type: 'success', message: 'Draft saved. It remains private until reviewed and published.' }));
+      }
+      resetEditor(); await load();
+    } catch (requestError) {
+      setError(requestError.message || 'Check the structured knowledge JSON and try again.');
+      dispatch(showToast({ type: 'error', message: requestError.message || 'Article could not be saved.' }));
+    } finally { setSaving(false); }
+  };
+  const review = async (article, status) => {
+    try {
+      await apiClient.patch(`/admin/articles/${article._id}/review`, { status });
+      dispatch(showToast({ type: 'success', message: status === 'published' ? 'Article reviewed and published.' : `Article marked ${status}.` }));
+      await load();
+    } catch (requestError) { dispatch(showToast({ type: 'error', message: requestError.message || 'Review action failed.' })); }
+  };
+  const remove = async (article) => {
+    if (article.status === 'published') { dispatch(showToast({ type: 'info', message: 'Archive the published article before deletion.' })); return; }
+    if (!window.confirm(`Delete the ${article.status || 'draft'} article “${article.title?.en || article.slug}”? This cannot be undone.`)) return;
+    try {
+      await apiClient.delete(`/admin/articles/${article._id}`);
+      dispatch(showToast({ type: 'success', message: 'Article deleted.' }));
+      if (editingId === article._id) resetEditor();
+      await load();
+    } catch (requestError) { dispatch(showToast({ type: 'error', message: requestError.message || 'Article could not be deleted.' })); }
+  };
+
+  return (
+    <section className="sacred-manuscript-card space-y-6 rounded-2xl p-6">
+      <div>
+        <h2 className="font-sacred text-2xl font-bold text-maroon-900">Administrator · Editorial CMS</h2>
+        <p className="mt-1 text-sm text-earth-700">Create and edit localized article records, organize the content hierarchy, configure backend access rules, and review publication. Editing a published item returns it to private draft status. Paid checkout remains disabled.</p>
+      </div>
+      <form onSubmit={saveArticle} className="grid gap-3 md:grid-cols-2">
+        {LANGUAGES.map(([language, label]) => <label key={`title-${language}`} className="text-xs font-semibold text-earth-800">Title ({label}){language === 'en' && <span aria-hidden="true"> *</span>}
+          <input required={language === 'en'} value={draft.title[language]} onChange={(event) => setLocalizedField('title', language, event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm" />
+        </label>)}
+        <label className="text-xs font-semibold text-earth-800 md:col-span-2">Slug
+          <input value={draft.slug} onChange={(event) => setField('slug', event.target.value)} placeholder={slugify(draft.title.en) || 'generated-from-title'} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm" />
+        </label>
+        <details className="rounded-xl border border-gold-500/30 p-3 md:col-span-2"><summary className="cursor-pointer text-sm font-semibold text-maroon-900">Optional localized subtitles</summary><div className="mt-3 grid gap-3 md:grid-cols-2">{LANGUAGES.map(([language, label]) => <label key={`subtitle-${language}`} className="text-xs font-semibold text-earth-800">Subtitle ({label})
+          <input value={draft.subtitle[language]} onChange={(event) => setLocalizedField('subtitle', language, event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm" />
+        </label>)}</div></details>
+        <div className="rounded-xl border border-gold-500/30 p-3 md:col-span-2"><h3 className="text-sm font-semibold text-maroon-900">Summary by language</h3><div className="mt-3 grid gap-3 md:grid-cols-2">{LANGUAGES.map(([language, label]) => <label key={`summary-${language}`} className="text-xs font-semibold text-earth-800">Summary ({label}){language === 'en' && <span aria-hidden="true"> *</span>}
+          <textarea required={language === 'en'} rows="2" value={draft.summary[language]} onChange={(event) => setLocalizedField('summary', language, event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm" />
+        </label>)}</div></div>
+        <div className="rounded-xl border border-gold-500/30 p-3 md:col-span-2"><h3 className="text-sm font-semibold text-maroon-900">Article body by language</h3><div className="mt-3 grid gap-3 md:grid-cols-2">{LANGUAGES.map(([language, label]) => <label key={`body-${language}`} className="text-xs font-semibold text-earth-800">Body ({label}){language === 'en' && <span aria-hidden="true"> *</span>}
+          <textarea required={language === 'en'} rows="5" value={draft.body[language]} onChange={(event) => setLocalizedField('body', language, event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm" />
+        </label>)}</div></div>
+        <details className="rounded-xl border border-gold-500/30 p-3 md:col-span-2"><summary className="cursor-pointer text-sm font-semibold text-maroon-900">Structured library entry · references, practice classification, media & courses</summary><p className="mt-2 text-xs leading-relaxed text-earth-700">Enter reviewed facts only. This structured data supports historical and philosophical background; source references; deity systems, mantra/yantra/ritual topics; upasana, sampradaya and guru–shishya context; Yoga explanations, instructions, benefits, limits, precautions and Sanskrit terms; image/video/audio references; and course or guided-session lessons. Tantra entries should describe restricted practices as such, not disclose initiation-only instructions. Media is stored as a reference only; playback and uploads are not configured.</p><label className="mt-3 block text-xs font-semibold text-earth-800">Structured knowledgeDetails JSON<textarea aria-label="Structured knowledge details JSON" rows="16" value={draft.knowledgeDetailsText} onChange={(event) => setField('knowledgeDetailsText', event.target.value)} placeholder={'{\n  "historicalBackground": {"en": ""},\n  "philosophicalFoundations": {"en": ""},\n  "scripturalSources": [],\n  "introduction": {"en": ""},\n  "detailedExplanation": {"en": ""},\n  "instructions": {"en": ""},\n  "sanskritTerms": [{"term": "", "transliterationIAST": "", "meaning": {"en": ""}}],\n  "benefits": {"en": ""},\n  "limitations": {"en": ""},\n  "precautions": {"en": ""},\n  "references": [],\n  "media": {"imageUrl": "", "videoUrl": "", "audioUrl": ""},\n  "practiceClassification": "scholarly",\n  "initiationNotice": {"en": ""},\n  "course": {"title": "", "format": "none", "lessons": []}\n}'} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 font-mono text-xs" /></label></details>
+        <label className="text-xs font-semibold text-earth-800">Module
+          <select value={draft.moduleType} onChange={(event) => setField('moduleType', event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm">{['blog', 'vedic_knowledge', 'tantra_agama', 'yoga_meditation'].map((type) => <option key={type}>{type}</option>)}</select>
+        </label>
+        <label className="text-xs font-semibold text-earth-800">Display category
+          <input value={draft.categoryLabel} onChange={(event) => setField('categoryLabel', event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm" />
+        </label>
+        <fieldset className="rounded-xl border border-gold-500/30 p-3 md:col-span-2"><legend className="px-1 text-xs font-bold text-maroon-900">Content hierarchy · optional labels</legend><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{PATH_LEVELS.map(([key, label]) => <label key={key} className="text-xs font-semibold text-earth-800">{label}<input value={draft.contentPath[key]} onChange={(event) => setPathField(key, event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm" /></label>)}</div></fieldset>
+        <label className="text-xs font-semibold text-earth-800">Tags (comma-separated)
+          <input value={draft.tags} onChange={(event) => setField('tags', event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm" />
+        </label>
+        <label className="text-xs font-semibold text-earth-800">Reading time (minutes)
+          <input required type="number" min="1" max="120" value={draft.readingTimeMinutes} onChange={(event) => setField('readingTimeMinutes', event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm" />
+        </label>
+        <label className="text-xs font-semibold text-earth-800 md:col-span-2">Cover image reference (HTTPS URL or local absolute path)
+          <input value={draft.coverImage} onChange={(event) => setField('coverImage', event.target.value)} placeholder="https://… or /images/…" className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm" />
+        </label>
+        <fieldset className="rounded-xl border border-gold-500/30 p-3 md:col-span-2"><legend className="px-1 text-xs font-bold text-maroon-900">Content access · any selected rule grants access</legend>
+          <div className="grid gap-2 sm:grid-cols-2">{ACCESS_OPTIONS.map(([value, label]) => <label key={value} className="flex items-center gap-2 text-xs text-earth-800"><input type="checkbox" checked={draft.anyOf.includes(value)} onChange={() => toggleAccess(value)} />{label}</label>)}</div>
+          {draft.anyOf.includes('restricted') && <label className="mt-3 block text-xs font-semibold text-earth-800">Allowed user IDs (comma-separated)<input value={draft.allowedUserIds} onChange={(event) => setField('allowedUserIds', event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm" /></label>}
+          {draft.anyOf.includes('individual_purchase') && <p className="mt-2 text-xs text-amber-800">Individual purchase entitlement is not granted until a verified payment ledger/provider is implemented.</p>}
+          <div className="mt-3 grid grid-cols-2 gap-3"><label className="text-xs font-semibold text-earth-800">Price (optional)<input type="number" min="0" step="0.01" value={draft.price} onChange={(event) => setField('price', event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm" /></label><label className="text-xs font-semibold text-earth-800">Currency<select value={draft.currency} onChange={(event) => setField('currency', event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm">{['AED', 'USD', 'INR', 'NPR'].map((currency) => <option key={currency}>{currency}</option>)}</select></label></div>
+        </fieldset>
+        <details className="rounded-xl border border-gold-500/30 p-3 md:col-span-2"><summary className="cursor-pointer text-sm font-semibold text-maroon-900">Search metadata (SEO)</summary><div className="mt-3 grid gap-3 md:grid-cols-2"><label className="text-xs font-semibold text-earth-800">SEO title<input maxLength="160" value={draft.seoTitle} onChange={(event) => setField('seoTitle', event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm" /></label><label className="text-xs font-semibold text-earth-800">SEO keywords (comma-separated)<input value={draft.seoKeywords} onChange={(event) => setField('seoKeywords', event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm" /></label><label className="text-xs font-semibold text-earth-800 md:col-span-2">SEO description<textarea maxLength="320" rows="2" value={draft.seoDescription} onChange={(event) => setField('seoDescription', event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm" /></label></div></details>
+        {error && <p role="alert" className="text-sm text-red-800 md:col-span-2">{error}</p>}
+        <div className="flex gap-2 md:col-span-2"><button type="submit" disabled={saving} className="flex-1 rounded-xl bg-maroon-800 px-4 py-3 text-sm font-semibold text-white hover:bg-saffron-600 disabled:opacity-50">{saving ? 'Saving…' : editingId ? 'Save edit as private draft' : 'Save private draft'}</button>{editingId && <button type="button" onClick={resetEditor} className="rounded-xl border border-gold-500/40 px-4 py-3 text-sm">Cancel edit</button>}</div>
+      </form>
+      <div>
+        <h3 className="mb-3 font-sacred text-xl font-bold text-maroon-900">Articles and review status</h3>
+        {loading ? <p className="text-sm text-earth-600">Loading editorial records…</p> : articles.length === 0 ? <p className="rounded-xl bg-ivory-100 p-4 text-sm text-earth-700">No article records. Create a draft above.</p> : <div className="space-y-3">{articles.map((article) => {
+          const hasRealAuthor = Boolean(article.author);
+          return <article key={article._id || article.slug} className="rounded-xl border border-gold-500/30 bg-ivory-50 p-4">
+            <div className="flex flex-wrap items-start justify-between gap-3"><div><h4 className="font-semibold text-maroon-900">{article.title?.en || article.slug}</h4><p className="mt-1 text-xs text-earth-600">{article.author?.fullName || article.authorName || 'No linked author'} · {article.status || 'draft'}{article.reviewedBy ? ` · admin-reviewed${article.reviewedBy.fullName ? ` by ${article.reviewedBy.fullName}` : ''}` : ' · not reviewed'}</p><p className="mt-1 text-[11px] text-earth-600">Access: {(article.accessPolicy?.anyOf || ['public']).join(' OR ')}</p></div>
+              <div className="flex flex-wrap gap-2"><button type="button" onClick={() => editArticle(article)} className="rounded-lg border border-gold-500/50 px-3 py-1.5 text-xs font-semibold text-maroon-900">Edit</button>{article.status !== 'published' && <button type="button" disabled={!hasRealAuthor} title={!hasRealAuthor ? 'A real author account must be linked before publishing.' : 'Publish after review'} onClick={() => review(article, 'published')} className="rounded-lg bg-emerald-800 px-3 py-1.5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">Review & publish</button>}{article.status !== 'archived' && <button type="button" onClick={() => review(article, 'archived')} className="rounded-lg border border-red-300 px-3 py-1.5 text-xs font-semibold text-red-800">Archive</button>}{article.status !== 'published' && <button type="button" onClick={() => remove(article)} className="rounded-lg border border-red-300 px-3 py-1.5 text-xs font-semibold text-red-800">Delete</button>}</div>
+            </div>
+          </article>;
+        })}</div>}
+      </div>
+    </section>
+  );
+}

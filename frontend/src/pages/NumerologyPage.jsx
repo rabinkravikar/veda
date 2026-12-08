@@ -1,0 +1,366 @@
+import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useSelector } from 'react-redux';
+import { useForm } from 'react-hook-form';
+import { z } from 'zod';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { Hash, LockKeyhole, ShieldCheck, Sparkles, Save, FolderOpen, Trash2 } from 'lucide-react';
+import SectionHeader from '../components/common/SectionHeader.jsx';
+import { contentService } from '../services/contentService.js';
+
+const isRealGregorianDate = (value) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value || '')) return false;
+  const [year, month, day] = value.split('-').map(Number);
+  const candidate = new Date(Date.UTC(year, month - 1, day));
+  return candidate.getUTCFullYear() === year && candidate.getUTCMonth() === month - 1 && candidate.getUTCDate() === day;
+};
+
+const schema = z.object({
+  fullName: z.string().max(80, 'Name must be 80 characters or fewer').refine(
+    (value) => !value.trim() || value.normalize('NFKD').replace(/\p{M}/gu, '').toUpperCase().replace(/[^A-Z]/g, '').length > 0,
+    'Use a Latin-script spelling for Namank, or leave the name blank.'
+  ),
+  dateOfBirth: z.string().refine(isRealGregorianDate, 'Enter a real Gregorian date of birth.'),
+  comparisonDateOfBirth: z.string().refine(
+    (value) => !value || isRealGregorianDate(value),
+    'Enter a real Gregorian comparison date.'
+  ),
+});
+
+const fieldClass = 'mt-1.5 w-full rounded-xl border border-gold-500/40 bg-ivory-50 px-4 py-2.5 text-sm focus:border-maroon-800 focus:outline-none';
+const labelClass = 'block text-xs font-semibold uppercase tracking-wider text-earth-800';
+
+export default function NumerologyPage() {
+  const isAuthenticated = useSelector((state) => state.auth.isAuthenticated);
+  const [report, setReport] = useState(null);
+  const [activeReportInput, setActiveReportInput] = useState(null);
+  const [advancedReport, setAdvancedReport] = useState(null);
+  const [access, setAccess] = useState(null);
+  const [settings, setSettings] = useState(null);
+  const [savedReports, setSavedReports] = useState([]);
+  const [reportsLoading, setReportsLoading] = useState(false);
+  const [reportActionMessage, setReportActionMessage] = useState('');
+  const [accessError, setAccessError] = useState('');
+  const [error, setError] = useState('');
+  const [advancedError, setAdvancedError] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [advancedLoading, setAdvancedLoading] = useState(false);
+
+  const {
+    register,
+    handleSubmit,
+    getValues,
+    setValue,
+    formState: { errors },
+  } = useForm({
+    resolver: zodResolver(schema),
+    defaultValues: { fullName: '', dateOfBirth: '', comparisonDateOfBirth: '' },
+  });
+
+  useEffect(() => {
+    let active = true;
+    setAccess(null);
+    contentService.getNumerologyAccess()
+      .then((response) => { if (active) setAccess(response.data || null); })
+      .catch((reason) => { if (active) setAccessError(reason.message || 'Feature access could not be checked.'); });
+    contentService.getNumerologySettings()
+      .then((response) => { if (active) setSettings(response.data || null); })
+      .catch(() => { if (active) setSettings(null); });
+    if (isAuthenticated) {
+      setReportsLoading(true);
+      contentService.getMyNumerologyReports()
+        .then((response) => { if (active) setSavedReports(response.data || []); })
+        .catch((reason) => { if (active) setReportActionMessage(reason.message || 'Saved reports could not be loaded.'); })
+        .finally(() => { if (active) setReportsLoading(false); });
+    } else {
+      setSavedReports([]);
+      setReportsLoading(false);
+    }
+    return () => { active = false; };
+  }, [isAuthenticated]);
+
+  const onSubmit = async (values) => {
+    setLoading(true);
+    setError('');
+    setAdvancedError('');
+    setAdvancedReport(null);
+    try {
+      const payload = {
+        fullName: values.fullName.trim(),
+        dateOfBirth: values.dateOfBirth,
+        ...(values.comparisonDateOfBirth ? { comparisonDateOfBirth: values.comparisonDateOfBirth } : {}),
+      };
+      const response = await contentService.calculateNumerology(payload);
+      setReport(response.data || null);
+      setActiveReportInput(payload);
+    } catch (reason) {
+      setReport(null);
+      setActiveReportInput(null);
+      setError(reason.message || 'The calculation could not be completed. Check the date and try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const onAdvanced = async () => {
+    if (!report) return;
+    setAdvancedLoading(true);
+    setAdvancedError('');
+    try {
+      const payload = activeReportInput || currentInput();
+      const response = await contentService.calculateAdvancedNumerology(payload);
+      setAdvancedReport(response.data?.advanced || null);
+    } catch (reason) {
+      setAdvancedReport(null);
+      setAdvancedError(reason.message || 'The advanced report is not available for this account.');
+    } finally {
+      setAdvancedLoading(false);
+    }
+  };
+
+  const currentInput = () => {
+    const values = getValues();
+    return {
+      fullName: values.fullName.trim(),
+      dateOfBirth: values.dateOfBirth,
+      ...(values.comparisonDateOfBirth ? { comparisonDateOfBirth: values.comparisonDateOfBirth } : {}),
+    };
+  };
+
+  const saveReport = async (reportType) => {
+    if (!isAuthenticated || !activeReportInput || (reportType === 'advanced' && !advancedReport)) return;
+    setReportActionMessage('');
+    try {
+      const response = await contentService.createMyNumerologyReport({ ...activeReportInput, reportType });
+      const saved = response.data;
+      setSavedReports((items) => [saved, ...items.filter((item) => String(item._id) !== String(saved._id))]);
+      setReport(saved.basic || null);
+      setAdvancedReport(saved.advanced || null);
+      setActiveReportInput(saved.input);
+      setValue('fullName', saved.input?.fullName || '');
+      setValue('dateOfBirth', saved.input?.dateOfBirth || '');
+      setValue('comparisonDateOfBirth', saved.input?.comparisonDateOfBirth || '');
+      setReportActionMessage(`${reportType === 'advanced' ? 'Advanced' : 'Basic'} report saved to your account.`);
+    } catch (reason) {
+      setReportActionMessage(reason.message || 'The report could not be saved.');
+    }
+  };
+
+  const openSavedReport = async (id) => {
+    try {
+      const response = await contentService.getMyNumerologyReport(id);
+      const saved = response.data;
+      setValue('fullName', saved.input?.fullName || '');
+      setValue('dateOfBirth', saved.input?.dateOfBirth || '');
+      setValue('comparisonDateOfBirth', saved.input?.comparisonDateOfBirth || '');
+      setReport(saved.basic || null);
+      setActiveReportInput(saved.input || null);
+      setAdvancedReport(saved.advanced || null);
+      setError('');
+      setAdvancedError('');
+      setReportActionMessage(`Opened “${saved.title}”.`);
+    } catch (reason) {
+      setReportActionMessage(reason.message || 'The saved report could not be opened.');
+    }
+  };
+
+  const deleteSavedReport = async (item) => {
+    if (!window.confirm(`Delete saved report “${item.title}”?`)) return;
+    try {
+      await contentService.deleteMyNumerologyReport(item._id);
+      setSavedReports((items) => items.filter((reportItem) => String(reportItem._id) !== String(item._id)));
+      setReportActionMessage('Saved report deleted.');
+    } catch (reason) {
+      setReportActionMessage(reason.message || 'The saved report could not be deleted.');
+    }
+  };
+
+  const numberCards = report ? [report.mulank, report.bhagyank, report.namank].filter(Boolean) : [];
+  const advancedAccess = access?.advanced;
+  const checkoutMessage = advancedAccess?.paymentProvider?.message;
+
+  if (settings && settings.isVisible === false) {
+    return <div className="mx-auto max-w-3xl px-4 py-16"><div className="sacred-manuscript-card rounded-2xl p-8 text-center"><h1 className="font-sacred text-3xl font-bold text-maroon-900">Numerology is currently hidden</h1><p className="mt-3 text-sm text-earth-700">The Master Admin has temporarily hidden this module from display.</p></div></div>;
+  }
+
+  return (
+    <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:px-8">
+      <SectionHeader
+        eyebrow="Vedic Numerology • Transparent number conventions"
+        title="Vedic Numerology"
+        subtitle="Calculate Mulank and Bhagyank for free, optionally calculate Namank from a consistent Latin spelling, and compare two birth-number pairs. The advanced report is checked against your active membership on the server."
+      />
+
+      <div className="mb-7 rounded-2xl border border-gold-500/40 bg-ivory-100 p-5 text-sm leading-relaxed text-earth-800">
+        <p className="font-semibold text-maroon-900">How to read this module</p>
+        <p className="mt-1">This app uses a clearly labeled calculation convention—not a claim of a single universally canonical Vedic system. The associations are symbolic reflection prompts, not scientific predictions or professional advice. Reports are saved only when you sign in and choose to save them.</p>
+        {settings?.displayPrice !== null && settings?.displayPrice !== undefined && <p className="mt-2 font-semibold">Indicative display price: {settings.currency} {Number(settings.displayPrice).toFixed(2)}. This is informational only; checkout is not configured and the displayed price does not grant premium access.</p>}
+      </div>
+
+      {isAuthenticated && (
+        <section className="mb-7 sacred-manuscript-card rounded-2xl p-5" aria-labelledby="saved-numerology-heading">
+          <div className="flex items-center gap-2"><FolderOpen className="h-5 w-5 text-maroon-800" /><h2 id="saved-numerology-heading" className="font-sacred text-xl font-bold text-maroon-900">My saved Numerology reports</h2></div>
+          {reportsLoading ? <p className="mt-3 text-sm text-earth-600">Loading saved reports…</p> : savedReports.length ? (
+            <div className="mt-3 space-y-2">{savedReports.map((item) => (
+              <div key={item._id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gold-500/25 bg-ivory-50 p-3 text-sm">
+                <div><p className="font-semibold text-maroon-900">{item.title}</p><p className="text-xs text-earth-600">{item.reportType} report · {item.createdAt ? new Date(item.createdAt).toLocaleString() : 'Saved'}</p></div>
+                <div className="flex gap-2"><button type="button" onClick={() => openSavedReport(item._id)} className="inline-flex items-center gap-1 rounded-lg border border-maroon-700 px-3 py-1.5 text-xs font-semibold text-maroon-800"><FolderOpen className="h-3.5 w-3.5" />Open</button><button type="button" onClick={() => deleteSavedReport(item)} aria-label={`Delete ${item.title}`} className="inline-flex items-center gap-1 rounded-lg border border-red-300 px-3 py-1.5 text-xs font-semibold text-red-800"><Trash2 className="h-3.5 w-3.5" />Delete</button></div>
+              </div>
+            ))}</div>
+          ) : <p className="mt-3 text-sm text-earth-600">No reports saved yet. Saving is optional; only reports you choose to save are stored on your account.</p>}
+          {reportActionMessage && <p role="status" className="mt-3 text-xs text-earth-700">{reportActionMessage}</p>}
+        </section>
+      )}
+
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
+        <form
+          onSubmit={handleSubmit(onSubmit)}
+          className="sacred-manuscript-card space-y-5 rounded-2xl p-6 self-start lg:col-span-5 sm:p-7"
+        >
+          <h2 className="font-sacred text-2xl font-bold text-maroon-900">Free number calculation</h2>
+          <div>
+            <label htmlFor="numerology-name" className={labelClass}>Name for Namank <span className="font-normal normal-case tracking-normal">(optional)</span></label>
+            <input id="numerology-name" type="text" maxLength={80} autoComplete="name" {...register('fullName')} className={fieldClass} placeholder="Use the Latin spelling you normally use" />
+            <p className="mt-1 text-xs text-earth-600">Accents are normalized; spaces and punctuation are ignored. Devanagari and other scripts are not automatically transliterated.</p>
+            {errors.fullName && <p role="alert" className="mt-1 text-xs text-red-700">{errors.fullName.message}</p>}
+          </div>
+
+          <div>
+            <label htmlFor="numerology-dob" className={labelClass}>Date of birth <span className="font-normal normal-case tracking-normal">(Gregorian / AD)</span></label>
+            <input id="numerology-dob" type="date" max={new Date().toISOString().slice(0, 10)} {...register('dateOfBirth')} className={fieldClass} />
+            {errors.dateOfBirth && <p role="alert" className="mt-1 text-xs text-red-700">{errors.dateOfBirth.message}</p>}
+          </div>
+
+          <div>
+            <label htmlFor="numerology-compare-dob" className={labelClass}>Second birth date <span className="font-normal normal-case tracking-normal">(optional compatibility indicator)</span></label>
+            <input id="numerology-compare-dob" type="date" max={new Date().toISOString().slice(0, 10)} {...register('comparisonDateOfBirth')} className={fieldClass} />
+            <p className="mt-1 text-xs text-earth-600">The comparison uses only Mulank and Bhagyank matches; it does not predict relationship compatibility.</p>
+            {errors.comparisonDateOfBirth && <p role="alert" className="mt-1 text-xs text-red-700">{errors.comparisonDateOfBirth.message}</p>}
+          </div>
+
+          <button type="submit" disabled={loading} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-maroon-800 py-3 text-sm font-semibold text-ivory-50 hover:bg-maroon-900 disabled:cursor-wait disabled:opacity-60">
+            <Hash className="h-4 w-4" />
+            {loading ? 'Calculating…' : 'Calculate free numbers'}
+          </button>
+          {error && <p role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-900">{error}</p>}
+        </form>
+
+        <div className="space-y-5 lg:col-span-7">
+          {report ? (
+            <>
+              <div className="sacred-manuscript-card sacred-double-border rounded-2xl p-6">
+                <span className="text-xs font-bold uppercase tracking-wider text-saffron-700">Free basic interpretation</span>
+                <h2 className="mt-1 font-sacred text-xl font-bold text-maroon-900">{report.fullName ? `Number profile for ${report.fullName}` : 'Birth-number profile'}</h2>
+                <p className="mt-2 text-sm leading-relaxed text-earth-800">{report.harmonySummary}</p>
+                {report.compatibility && (
+                  <div className="mt-4 rounded-xl bg-ivory-200/70 p-4">
+                    <p className="text-xs font-bold uppercase tracking-wide text-maroon-800">{report.compatibility.label}</p>
+                    <p className="mt-1 font-sacred text-2xl font-bold text-maroon-900">{report.compatibility.score}/100</p>
+                    <p className="mt-1 text-sm text-earth-700">{report.compatibility.explanation}</p>
+                  </div>
+                )}
+                {isAuthenticated && <button type="button" onClick={() => saveReport('basic')} className="mt-4 inline-flex items-center gap-2 rounded-xl border border-maroon-700 px-4 py-2 text-sm font-semibold text-maroon-800 hover:bg-ivory-100"><Save className="h-4 w-4" />Save basic report</button>}
+              </div>
+
+              {numberCards.map((item) => (
+                <article key={item.label} className="sacred-manuscript-card rounded-2xl p-5 sm:p-6">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <span className="text-xs font-semibold uppercase tracking-wide text-saffron-700">{item.label}</span>
+                      <h3 className="mt-1 font-sacred text-2xl font-bold text-maroon-900">{item.graha}</h3>
+                      <p lang="sa" className="font-devanagari text-sm text-earth-600">{item.sanskritTitle} · {item.element}</p>
+                    </div>
+                    <span aria-label={`Number ${item.number}`} className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-maroon-800 font-sacred text-3xl font-bold text-gold-400">{item.number}</span>
+                  </div>
+                  <p className="mt-3 text-xs text-earth-600">Calculation: <span className="font-mono">{item.calculation}</span></p>
+                  <p className="mt-3 text-sm leading-relaxed text-earth-800">{item.qualities}</p>
+                  {item.compoundNumber !== undefined && <p className="mt-2 text-xs text-earth-600">Name-letter total: {item.compoundNumber} → {item.number}</p>}
+                </article>
+              ))}
+
+              <section className="sacred-manuscript-card rounded-2xl p-5 sm:p-6">
+                <div className="flex items-center gap-2"><ShieldCheck className="h-5 w-5 text-maroon-800" /><h3 className="font-sacred text-xl font-bold text-maroon-900">Calculation conventions</h3></div>
+                <p className="mt-2 text-xs font-semibold text-saffron-700">{report.conventions.title}</p>
+                <ul className="mt-3 space-y-2 text-sm leading-relaxed text-earth-700">
+                  <li><strong>Mulank:</strong> {report.conventions.mulank}</li>
+                  <li><strong>Bhagyank:</strong> {report.conventions.bhagyank}</li>
+                  <li><strong>Namank:</strong> {report.conventions.namank}</li>
+                  <li><strong>Graha-Anka:</strong> {report.conventions.grahaAnka}</li>
+                  <li><strong>Alignment:</strong> {report.conventions.compatibility}</li>
+                </ul>
+                <div className="mt-4 flex flex-wrap gap-2" aria-label={`${report.conventions.title} letter values`}>
+                  {Object.entries(report.conventions.letterValues).map(([letter, value]) => (
+                    <span key={letter} className="rounded-lg border border-gold-500/30 bg-ivory-50 px-2 py-1 text-xs text-earth-700">{letter}={value}</span>
+                  ))}
+                </div>
+                <p className="mt-4 text-xs leading-relaxed text-earth-600">{report.conventions.interpretation}</p>
+              </section>
+
+              {settings?.advancedVisible !== false && <section className="rounded-2xl border border-maroon-800/15 bg-ivory-100 p-5 sm:p-6">
+                <div className="flex items-center gap-2"><LockKeyhole className="h-5 w-5 text-maroon-800" /><h3 className="font-sacred text-xl font-bold text-maroon-900">Advanced report</h3></div>
+                <p className="mt-2 text-sm leading-relaxed text-earth-700">Detailed symbolic number analysis, expanded name analysis, one-letter spelling experiments, and career/financial reflection prompts are reserved for an active, payment-verified membership with the <strong>premium</strong> access tag.</p>
+                {advancedAccess?.available ? (
+                  <button type="button" onClick={onAdvanced} disabled={advancedLoading} className="mt-4 inline-flex items-center gap-2 rounded-xl bg-maroon-800 px-4 py-2.5 text-sm font-semibold text-white hover:bg-maroon-900 disabled:opacity-60">
+                    <Sparkles className="h-4 w-4" />{advancedLoading ? 'Preparing report…' : 'Generate advanced report'}
+                  </button>
+                ) : !isAuthenticated ? (
+                  <p className="mt-3 text-sm"><Link to="/login" className="font-semibold text-maroon-800 underline">Sign in</Link> to check your paid entitlement. {checkoutMessage}</p>
+                ) : (
+                  <p className="mt-3 text-sm text-earth-700">This account does not currently have the required premium entitlement. <Link to="/membership" className="font-semibold text-maroon-800 underline">View membership status</Link>. {checkoutMessage || 'Paid checkout is not configured.'}</p>
+                )}
+                {accessError && <p role="status" className="mt-3 text-xs text-amber-900">{accessError} The advanced API still verifies entitlement before returning paid analysis.</p>}
+                {advancedError && <p role="alert" className="mt-3 rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-900">{advancedError}</p>}
+              </section>}
+
+              {settings?.advancedVisible !== false && advancedReport && (
+                <section className="space-y-4 rounded-2xl border border-gold-500/50 bg-ivory-100 p-5 sm:p-6">
+                  <div><span className="text-xs font-bold uppercase tracking-wide text-saffron-700">Premium report</span><h3 className="font-sacred text-2xl font-bold text-maroon-900">Expanded symbolic analysis</h3></div>
+                  {advancedReport.detailedNumberAnalysis.map((item) => (
+                    <article key={item.label} className="rounded-xl bg-white/70 p-4">
+                      <h4 className="font-semibold text-maroon-900">{item.label}: {item.number} · {item.graha}</h4>
+                      <p className="mt-1 text-sm text-earth-700">{item.interpretation}</p>
+                      <p className="mt-2 text-xs text-earth-600">Reflection: {item.reflection}</p>
+                    </article>
+                  ))}
+                  {advancedReport.nameAnalysis && (
+                    <article className="rounded-xl bg-white/70 p-4">
+                      <h4 className="font-semibold text-maroon-900">Name analysis</h4>
+                      <p className="mt-1 text-sm text-earth-700">Name number {advancedReport.nameAnalysis.number} ({advancedReport.nameAnalysis.graha}); compound total {advancedReport.nameAnalysis.compoundNumber}.</p>
+                      <p className="mt-1 text-sm text-earth-700">{advancedReport.nameAnalysis.relationshipToBhagyank}</p>
+                      <p className="mt-2 break-words font-mono text-xs text-earth-600">{advancedReport.nameAnalysis.letterBreakdown.map((item) => `${item.letter}(${item.value})`).join(' + ')}</p>
+                    </article>
+                  )}
+                  <article className="rounded-xl bg-white/70 p-4">
+                    <h4 className="font-semibold text-maroon-900">Exploratory name-spelling exercise</h4>
+                    {advancedReport.nameCorrectionSuggestions.alreadyMatches ? (
+                      <p className="mt-1 text-sm text-earth-700">The current Namank already matches the selected target (Bhagyank) under this convention.</p>
+                    ) : advancedReport.nameCorrectionSuggestions.candidates?.length ? (
+                      <>
+                        <p className="mt-1 text-sm text-earth-700">Target number: {advancedReport.nameCorrectionSuggestions.targetNumber}. Mechanical one-letter alternatives (normalized Latin letters only):</p>
+                        <ul className="mt-2 space-y-1 text-sm text-earth-700">{advancedReport.nameCorrectionSuggestions.candidates.map((item) => <li key={`${item.variant}-${item.changedLetter.position}`}>{item.variant} → {item.number} (change {item.changedLetter.from} to {item.changedLetter.to} at letter {item.changedLetter.position})</li>)}</ul>
+                      </>
+                    ) : <p className="mt-1 text-sm text-earth-700">{advancedReport.nameCorrectionSuggestions.reason || 'No one-letter spelling experiment reached the selected target.'}</p>}
+                    {advancedReport.nameCorrectionSuggestions.caution && <p className="mt-2 text-xs text-amber-900">{advancedReport.nameCorrectionSuggestions.caution}</p>}
+                  </article>
+                  <article className="rounded-xl bg-white/70 p-4">
+                    <h4 className="font-semibold text-maroon-900">Career and financial reflection</h4>
+                    <p className="mt-2 text-sm text-earth-700"><strong>{advancedReport.careerAndFinancialReflection.career.basedOn}:</strong> {advancedReport.careerAndFinancialReflection.career.text}</p>
+                    <p className="mt-2 text-sm text-earth-700"><strong>{advancedReport.careerAndFinancialReflection.finance.basedOn}:</strong> {advancedReport.careerAndFinancialReflection.finance.text}</p>
+                    <p className="mt-3 text-xs text-earth-600">{advancedReport.careerAndFinancialReflection.disclaimer}</p>
+                  </article>
+                  {isAuthenticated && <button type="button" onClick={() => saveReport('advanced')} className="inline-flex items-center gap-2 rounded-xl bg-maroon-800 px-4 py-2 text-sm font-semibold text-white hover:bg-maroon-900"><Save className="h-4 w-4" />Save advanced report</button>}
+                </section>
+              )}
+            </>
+          ) : (
+            <div className="sacred-manuscript-card flex min-h-72 flex-col items-center justify-center rounded-2xl p-8 text-center">
+              <Hash className="h-10 w-10 text-maroon-800/60" />
+              <h2 className="mt-4 font-sacred text-2xl font-bold text-maroon-900">Your free numbers will appear here</h2>
+              <p className="mt-2 max-w-lg text-sm leading-relaxed text-earth-600">Enter a Gregorian birth date. A name is optional and used only for the Namank calculation. Nothing is saved to your account unless you explicitly save a report while signed in.</p>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

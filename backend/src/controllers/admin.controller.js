@@ -1,0 +1,567 @@
+import { isMongoConnected, getDbStatus } from '../config/db.js';
+import { randomUUID } from 'node:crypto';
+import { ALL_ROLES, ROLES } from '../config/roles.js';
+import { User, PanditProfile, Booking, Consultation, Article } from '../models/index.js';
+import { ApiError } from '../utils/ApiError.js';
+import { ApiResponse } from '../utils/ApiResponse.js';
+import { asyncHandler } from '../utils/asyncHandler.js';
+import { memoryStore } from '../utils/seedData.js';
+import { includeVerifiedConsultationPayment } from '../services/consultation-payment.service.js';
+import { assertConsultationEligibility } from '../services/consultation-eligibility.service.js';
+import { isSupportedCurrency } from '../utils/currency.js';
+
+const withoutPrivateNotes = (record) => {
+  const plain = record?.toObject ? record.toObject() : { ...record };
+  delete plain.privateNotes;
+  return plain;
+};
+
+const safeAdminUser = (record) => {
+  const user = record?.toObject ? record.toObject() : record || {};
+  return Object.fromEntries(['_id', 'fullName', 'email', 'role', 'preferredLanguage', 'isActive', 'isVerified', 'lastLoginAt', 'createdAt']
+    .filter((key) => user[key] !== undefined)
+    .map((key) => [key, user[key]]));
+};
+
+export const getAdminOverview = asyncHandler(async (req, res) => {
+  if (isMongoConnected()) {
+    const [users, usersCount, pandits, recentBookings, recentConsultations, totalBookings, totalConsultations, articlesCount] = await Promise.all([
+      User.find({}).select('fullName email role preferredLanguage isActive isVerified lastLoginAt createdAt').sort({ createdAt: -1 }).limit(500),
+      User.countDocuments({}),
+      PanditProfile.find({}),
+      Booking.find({}).sort({ createdAt: -1 }).limit(10),
+      Consultation.find({}).sort({ createdAt: -1 }).limit(10),
+      Booking.countDocuments({}),
+      Consultation.countDocuments({}),
+      Article.countDocuments({ status: 'published', author: { $exists: true, $ne: null }, reviewedBy: { $exists: true, $ne: null } }),
+    ]);
+
+    return res.json(
+      new ApiResponse(200, {
+        metrics: {
+          totalUsers: usersCount,
+          totalPractitioners: pandits.length,
+          pendingVerifications: pandits.filter((p) => p.verificationStatus === 'pending').length,
+          totalBookings,
+          totalConsultations,
+          totalArticles: articlesCount,
+        },
+        dbStatus: getDbStatus(),
+        practitioners: pandits,
+        recentBookings,
+        recentConsultations: req.user.role === ROLES.SUPER_ADMIN ? recentConsultations : recentConsultations.map(withoutPrivateNotes),
+        users: users.map(safeAdminUser),
+      })
+    );
+  }
+
+  return res.json(
+    new ApiResponse(200, {
+      metrics: {
+        totalUsers: memoryStore.users.length,
+        totalPractitioners: memoryStore.pandits.length,
+        pendingVerifications: memoryStore.pandits.filter(
+          (p) => p.verificationStatus === 'pending'
+        ).length,
+        totalBookings: memoryStore.bookings.length,
+        totalConsultations: memoryStore.consultations.length,
+          totalArticles: memoryStore.articles.filter((article) => article.status === 'published' && Boolean(article.author) && Boolean(article.reviewedBy)).length,
+      },
+      dbStatus: getDbStatus(),
+      practitioners: memoryStore.pandits,
+      recentBookings: memoryStore.bookings,
+      recentConsultations: req.user.role === ROLES.SUPER_ADMIN ? memoryStore.consultations : memoryStore.consultations.map(withoutPrivateNotes),
+      users: memoryStore.users.map(safeAdminUser),
+    })
+  );
+});
+
+export const verifyPractitioner = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+  const { verificationStatus } = req.body;
+  if (!['verified', 'rejected', 'pending'].includes(verificationStatus)) {
+    throw new ApiError(400, 'Invalid verification status');
+  }
+
+  const memItem = memoryStore.pandits.find((p) => String(p._id) === String(id));
+  if (memItem) {
+    memItem.verificationStatus = verificationStatus;
+    return res.json(new ApiResponse(200, memItem, `Practitioner marked ${verificationStatus}`));
+  }
+
+  if (isMongoConnected()) {
+    const updated = await PanditProfile.findByIdAndUpdate(
+      id,
+      { verificationStatus },
+      { new: true }
+    );
+    if (updated) {
+      return res.json(new ApiResponse(200, updated, `Practitioner marked ${verificationStatus}`));
+    }
+  }
+
+  throw new ApiError(404, 'Practitioner not found');
+});
+
+const allowedPractitionerTypes = ['pandit', 'acharya', 'astrologer', 'numerologist'];
+const localizedText = (value) =>
+  value && typeof value === 'object' && typeof value.en === 'string' && value.en.trim();
+
+const validateProfileInput = (input, partial = false) => {
+  const errors = [];
+  if (!partial || input.displayName !== undefined) {
+    if (typeof input.displayName !== 'string' || input.displayName.trim().length < 2 || input.displayName.length > 120) {
+      errors.push('displayName must be between 2 and 120 characters.');
+    }
+  }
+  if (!partial || input.practitionerType !== undefined) {
+    if (!allowedPractitionerTypes.includes(input.practitionerType)) errors.push('Unsupported practitionerType.');
+  }
+  if (!partial || input.title !== undefined) {
+    if (!localizedText(input.title)) errors.push('title.en is required.');
+  }
+  if (!partial || input.bio !== undefined) {
+    if (!localizedText(input.bio)) errors.push('bio.en is required.');
+  }
+  if ((!partial || input.experienceYears !== undefined) && (!Number.isInteger(input.experienceYears) || input.experienceYears < 0 || input.experienceYears > 80)) {
+    errors.push('experienceYears must be a whole number from 0 to 80.');
+  }
+  if (!partial || input.location !== undefined) {
+    if (!input.location || typeof input.location.city !== 'string' || !input.location.city.trim() || typeof input.location.country !== 'string' || !input.location.country.trim()) {
+      errors.push('A real city and country are required.');
+    }
+    if (!input.location?.supportsOnline && !input.location?.supportsInPerson) {
+      errors.push('At least one real service mode (online or in-person) must be selected.');
+    }
+  }
+  for (const key of ['qualification', 'educationalBackground', 'traditionalLearning', 'sampradaya', 'avatarUrl']) {
+    if (input[key] !== undefined && (typeof input[key] !== 'string' || input[key].length > 4000)) errors.push(`${key} must be text no longer than 4,000 characters.`);
+  }
+  if (input.acceptingBookings !== undefined && typeof input.acceptingBookings !== 'boolean') errors.push('acceptingBookings must be a boolean.');
+  if (input.availabilitySlots !== undefined) {
+    const weekdays = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+    const toMinutes = (value) => {
+      if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value || '')) return null;
+      const [hour, minute] = value.split(':').map(Number);
+      return hour * 60 + minute;
+    };
+    if (!Array.isArray(input.availabilitySlots) || input.availabilitySlots.some((slot) => {
+      const start = toMinutes(slot?.startTime);
+      const end = toMinutes(slot?.endTime);
+      return !slot || !weekdays.includes(String(slot.dayOfWeek || '').trim().toLowerCase()) || start === null || end === null || start >= end;
+    })) errors.push('availabilitySlots must use a full weekday and an ordered 24-hour start/end window (HH:MM).');
+  }
+  if (input.location !== undefined) {
+    for (const key of ['stateProvince', 'localArea', 'address', 'timezone']) {
+      if (input.location[key] !== undefined && (typeof input.location[key] !== 'string' || input.location[key].length > 500)) errors.push(`location.${key} must be text no longer than 500 characters.`);
+    }
+    if (input.location.timezone) {
+      try { new Intl.DateTimeFormat('en-US', { timeZone: input.location.timezone }).format(); }
+      catch { errors.push('location.timezone must be a valid IANA time-zone name.'); }
+    }
+  }
+  for (const key of ['languagesSpoken', 'specializations']) {
+    if (input[key] !== undefined && (!Array.isArray(input[key]) || input[key].some((value) => typeof value !== 'string'))) {
+      errors.push(`${key} must be a list of text values.`);
+    }
+  }
+  if ((!partial || input.servicesOffered !== undefined) && (!Array.isArray(input.servicesOffered) || input.servicesOffered.length === 0)) {
+    errors.push('At least one real service offering is required.');
+  }
+  if (input.servicesOffered !== undefined) {
+    if (!Array.isArray(input.servicesOffered)) errors.push('servicesOffered must be a list.');
+    else for (const service of input.servicesOffered) {
+      if (!localizedText(service?.name) || !Number.isFinite(Number(service.baseDakshina)) || Number(service.baseDakshina) < 0) {
+        errors.push('Each service needs an English name and a non-negative baseDakshina.');
+        break;
+      }
+      if (!isSupportedCurrency(service.currency)) {
+        errors.push('Service currency must be a supported ISO 4217 currency code.');
+        break;
+      }
+      if (service.category !== undefined && !['marriage', 'griha_pravesh', 'rudrabhishek', 'shraddha', 'sanskara', 'other'].includes(service.category)) {
+        errors.push('Service category is not supported.');
+        break;
+      }
+      if (service.active !== undefined && typeof service.active !== 'boolean') {
+        errors.push('Service active must be a boolean.');
+        break;
+      }
+      if (!Number.isInteger(Number(service.durationMinutes)) || Number(service.durationMinutes) < 1 || Number(service.durationMinutes) > 1440) {
+        errors.push('Service durationMinutes must be a whole number from 1 to 1440.');
+        break;
+      }
+    }
+  }
+  return errors;
+};
+
+const profileFields = [
+  'displayName', 'practitionerType', 'title', 'bio', 'qualification', 'educationalBackground',
+  'traditionalLearning', 'sampradaya', 'experienceYears', 'languagesSpoken', 'specializations',
+  'servicesOffered', 'location', 'availabilitySlots', 'acceptingBookings', 'avatarUrl',
+];
+
+export const createPractitioner = asyncHandler(async (req, res) => {
+  const errors = validateProfileInput(req.body);
+  if (errors.length) throw new ApiError(400, 'Practitioner profile is incomplete or invalid.', errors);
+  if ((req.body.acceptingBookings === true || req.body.availabilitySlots?.length) && !req.body.location?.timezone) {
+    throw new ApiError(400, 'Set the practitioner’s IANA time zone before enabling booking requests or weekly availability.');
+  }
+  if (!req.body.userId) throw new ApiError(400, 'A practitioner profile must be linked to a real account.');
+  const profile = Object.fromEntries(profileFields.filter((key) => req.body[key] !== undefined).map((key) => [key, req.body[key]]));
+  profile.verificationStatus = 'pending';
+  profile.ratingAverage = 0;
+  profile.reviewsCount = 0;
+
+  if (req.body.userId) {
+    const linkedUser = isMongoConnected()
+      ? await User.findById(req.body.userId)
+      : memoryStore.users.find((user) => String(user._id) === String(req.body.userId));
+    if (!linkedUser) throw new ApiError(404, 'The practitioner account to link was not found.');
+    const roleMatch =
+      (profile.practitionerType === 'astrologer' && linkedUser.role === 'astrologer') ||
+      (profile.practitionerType === 'numerologist' && linkedUser.role === 'numerologist') ||
+      (['pandit', 'acharya'].includes(profile.practitionerType) && linkedUser.role === 'pandit');
+    if (!roleMatch) throw new ApiError(400, 'The linked account role does not match the practitioner type.');
+    profile.user = linkedUser._id;
+  }
+
+  if (isMongoConnected()) {
+    const created = await PanditProfile.create(profile);
+    return res.status(201).json(new ApiResponse(201, created, 'Profile created and held for administrator review.'));
+  }
+  const created = { _id: `pan_${randomUUID()}`, ...profile, createdAt: new Date().toISOString() };
+  memoryStore.pandits.unshift(created);
+  return res.status(201).json(new ApiResponse(201, created, 'Profile created and held for administrator review.'));
+});
+
+export const updatePractitioner = asyncHandler(async (req, res) => {
+  const updates = Object.fromEntries(profileFields.filter((key) => req.body[key] !== undefined).map((key) => [key, req.body[key]]));
+  if (!Object.keys(updates).length) throw new ApiError(400, 'No editable profile fields were supplied.');
+  let profile;
+  let mongoProfile = false;
+  if (isMongoConnected() && /^[0-9a-fA-F]{24}$/.test(String(req.params.id))) {
+    profile = await PanditProfile.findById(req.params.id);
+    mongoProfile = Boolean(profile);
+  }
+  if (!profile) profile = memoryStore.pandits.find((item) => String(item._id) === String(req.params.id));
+  if (!profile) throw new ApiError(404, 'Practitioner not found.');
+  if (updates.location) {
+    const existingLocation = profile.location?.toObject?.() || profile.location || {};
+    updates.location = { ...existingLocation, ...updates.location };
+  }
+  if (((updates.acceptingBookings === true && profile.acceptingBookings !== true) || (Array.isArray(updates.availabilitySlots) && updates.availabilitySlots.length > 0)) && !(updates.location?.timezone || profile.location?.timezone)) {
+    throw new ApiError(400, 'Set the practitioner’s IANA time zone before enabling booking requests or weekly availability.');
+  }
+  const errors = validateProfileInput(updates, true);
+  if (errors.length) throw new ApiError(400, 'Practitioner profile is incomplete or invalid.', errors);
+  Object.assign(profile, updates);
+  if (mongoProfile) {
+    await profile.save();
+  }
+  return res.json(new ApiResponse(200, profile, 'Practitioner profile updated.'));
+});
+
+export const updateUserRole = asyncHandler(async (req, res) => {
+  const { role } = req.body;
+  if (!ALL_ROLES.includes(role)) throw new ApiError(400, 'Unsupported account role.');
+  if (String(req.user.id) === String(req.params.id) && role !== ROLES.SUPER_ADMIN) {
+    throw new ApiError(409, 'The active Master Admin cannot remove their own access.');
+  }
+
+  if (isMongoConnected()) {
+    if (!/^[0-9a-fA-F]{24}$/.test(String(req.params.id))) throw new ApiError(400, 'Invalid account id.');
+    const account = await User.findById(req.params.id);
+    if (!account) throw new ApiError(404, 'Account not found.');
+    if (role === ROLES.SUPER_ADMIN && account.role !== ROLES.SUPER_ADMIN) {
+      const existingMasters = await User.countDocuments({ role: ROLES.SUPER_ADMIN });
+      if (existingMasters > 0) throw new ApiError(409, 'A Master Admin already exists; another cannot be created through this route.');
+    }
+    account.role = role;
+    await account.save();
+    const safeAccount = account.toObject();
+    delete safeAccount.passwordHash;
+    return res.json(new ApiResponse(200, safeAccount, 'Account role updated.'));
+  }
+
+  const account = memoryStore.users.find((item) => String(item._id) === String(req.params.id));
+  if (!account) throw new ApiError(404, 'Account not found.');
+  if (role === ROLES.SUPER_ADMIN && account.role !== ROLES.SUPER_ADMIN && memoryStore.users.some((item) => item.role === ROLES.SUPER_ADMIN)) {
+    throw new ApiError(409, 'A Master Admin already exists; another cannot be created through this route.');
+  }
+  account.role = role;
+  const safeAccount = { ...account };
+  delete safeAccount.passwordHash;
+  return res.json(new ApiResponse(200, safeAccount, 'Account role updated.'));
+});
+
+export const updateUserStatus = asyncHandler(async (req, res) => {
+  const { isActive } = req.body || {};
+  if (typeof isActive !== 'boolean') throw new ApiError(400, 'isActive must be a boolean.');
+  if (String(req.user.id) === String(req.params.id) && isActive === false) {
+    throw new ApiError(409, 'The active Master Admin cannot suspend their own account.');
+  }
+
+  if (isMongoConnected()) {
+    if (!validObjectId(req.params.id)) throw new ApiError(400, 'Invalid account id.');
+    const account = await User.findById(req.params.id);
+    if (!account) throw new ApiError(404, 'Account not found.');
+    if (!isActive && account.role === ROLES.SUPER_ADMIN) {
+      const otherActiveMasters = await User.countDocuments({
+        role: ROLES.SUPER_ADMIN,
+        isActive: { $ne: false },
+        _id: { $ne: account._id },
+      });
+      if (otherActiveMasters === 0) throw new ApiError(409, 'At least one other active Master Admin must remain.');
+    }
+    account.isActive = isActive;
+    await account.save();
+    return res.json(new ApiResponse(200, safeAdminUser(account), `Account ${isActive ? 'reactivated' : 'suspended'}.`));
+  }
+
+  const account = memoryStore.users.find((item) => String(item._id) === String(req.params.id));
+  if (!account) throw new ApiError(404, 'Account not found.');
+  if (!isActive && account.role === ROLES.SUPER_ADMIN && !memoryStore.users.some((item) =>
+    String(item._id) !== String(account._id) && item.role === ROLES.SUPER_ADMIN && item.isActive !== false
+  )) throw new ApiError(409, 'At least one other active Master Admin must remain.');
+  account.isActive = isActive;
+  return res.json(new ApiResponse(200, safeAdminUser(account), `Account ${isActive ? 'reactivated' : 'suspended'}.`));
+});
+
+export const getAdminArticles = asyncHandler(async (_req, res) => {
+  const items = isMongoConnected()
+    ? await Article.find({}).populate('author', 'fullName email').populate('reviewedBy', 'fullName email').sort({ updatedAt: -1 }).limit(500)
+    : memoryStore.articles;
+  return res.json(new ApiResponse(200, items));
+});
+
+export const reviewArticle = asyncHandler(async (req, res) => {
+  const { status } = req.body;
+  if (!['draft', 'published', 'archived'].includes(status)) throw new ApiError(400, 'Unsupported article status.');
+  if (isMongoConnected()) {
+    if (!/^[0-9a-fA-F]{24}$/.test(String(req.params.id))) throw new ApiError(400, 'Invalid article id.');
+    const article = await Article.findById(req.params.id);
+    if (!article) throw new ApiError(404, 'Article not found.');
+    if (status === 'published' && !article.author) throw new ApiError(409, 'An article needs a linked real author account before it can be published.');
+    article.status = status;
+    article.isScholarVerified = false;
+    article.verifiedBy = undefined;
+    article.reviewedBy = status === 'published' ? req.user.id : undefined;
+    await article.save();
+    return res.json(new ApiResponse(200, article, status === 'published' ? 'Article reviewed and published.' : 'Article status updated.'));
+  }
+  const article = memoryStore.articles.find((item) => String(item._id) === String(req.params.id));
+  if (!article) throw new ApiError(404, 'Article not found.');
+  if (status === 'published' && !article.author) throw new ApiError(409, 'An article needs a linked real author account before it can be published.');
+  article.status = status;
+  article.isScholarVerified = false;
+  article.verifiedBy = '';
+  article.reviewedBy = status === 'published' ? req.user.id : '';
+  return res.json(new ApiResponse(200, article, status === 'published' ? 'Article reviewed and published.' : 'Article status updated.'));
+});
+
+
+const adminArticleFields = ['slug', 'title', 'subtitle', 'summary', 'body', 'moduleType', 'categoryLabel', 'contentPath', 'knowledgeDetails', 'tags', 'readingTimeMinutes', 'coverImage', 'accessPolicy', 'seo'];
+
+export const updateAdminArticle = asyncHandler(async (req, res) => {
+  const updates = Object.fromEntries(adminArticleFields.filter((key) => req.body[key] !== undefined).map((key) => [key, req.body[key]]));
+  if (!Object.keys(updates).length) throw new ApiError(400, 'No editable article fields were supplied.');
+  if (isMongoConnected()) {
+    if (!/^[0-9a-fA-F]{24}$/.test(String(req.params.id))) throw new ApiError(400, 'Invalid article id.');
+    const article = await Article.findById(req.params.id);
+    if (!article) throw new ApiError(404, 'Article not found.');
+    if (updates.slug && updates.slug !== article.slug && await Article.exists({ slug: updates.slug })) throw new ApiError(409, 'That article slug is already in use.');
+    if (updates.contentPath) updates.contentPath = { ...(article.contentPath?.toObject?.() || article.contentPath || {}), ...updates.contentPath };
+    Object.assign(article, updates);
+    if (article.status === 'published') {
+      article.status = 'draft';
+      article.reviewedBy = undefined;
+      article.isScholarVerified = false;
+      article.verifiedBy = undefined;
+    }
+    await article.save();
+    return res.json(new ApiResponse(200, article, 'Article saved as a private draft; a fresh review is required before publication.'));
+  }
+  const article = memoryStore.articles.find((item) => String(item._id) === String(req.params.id));
+  if (!article) throw new ApiError(404, 'Article not found.');
+  if (updates.slug && updates.slug !== article.slug && memoryStore.articles.some((item) => item.slug === updates.slug)) throw new ApiError(409, 'That article slug is already in use.');
+  if (updates.contentPath) updates.contentPath = { ...(article.contentPath || {}), ...updates.contentPath };
+  Object.assign(article, updates);
+  if (article.status === 'published') {
+    article.status = 'draft';
+    article.reviewedBy = '';
+    article.isScholarVerified = false;
+    article.verifiedBy = '';
+  }
+  article.updatedAt = new Date().toISOString();
+  return res.json(new ApiResponse(200, article, 'Article saved as a private draft; a fresh review is required before publication.'));
+});
+
+export const deleteAdminArticle = asyncHandler(async (req, res) => {
+  if (isMongoConnected()) {
+    if (!/^[0-9a-fA-F]{24}$/.test(String(req.params.id))) throw new ApiError(400, 'Invalid article id.');
+    const article = await Article.findById(req.params.id);
+    if (!article) throw new ApiError(404, 'Article not found.');
+    if (article.status === 'published') throw new ApiError(409, 'Archive a published article before deleting it.');
+    await article.deleteOne();
+    return res.json(new ApiResponse(200, { id: req.params.id }, 'Archived/draft article deleted.'));
+  }
+  const index = memoryStore.articles.findIndex((item) => String(item._id) === String(req.params.id));
+  if (index < 0) throw new ApiError(404, 'Article not found.');
+  if (memoryStore.articles[index].status === 'published') throw new ApiError(409, 'Archive a published article before deleting it.');
+  const [deleted] = memoryStore.articles.splice(index, 1);
+  return res.json(new ApiResponse(200, { id: deleted._id }, 'Archived/draft article deleted.'));
+});
+
+const QUEUE_KINDS = ['booking', 'consultation'];
+const bookingStatuses = ['requested', 'confirmed', 'in_progress', 'completed', 'cancelled'];
+const consultationStatuses = ['requested', 'scheduled', 'completed', 'cancelled'];
+const bookingTransitions = {
+  requested: ['confirmed', 'cancelled'],
+  confirmed: ['in_progress', 'cancelled'],
+  in_progress: ['completed', 'cancelled'],
+  completed: [],
+  cancelled: [],
+};
+const consultationTransitions = {
+  requested: ['scheduled', 'cancelled'],
+  scheduled: ['completed', 'cancelled'],
+  completed: [],
+  cancelled: [],
+};
+const validObjectId = (value) => /^[0-9a-fA-F]{24}$/.test(String(value));
+const queueKind = (value) => (value === 'bookings' || value === 'puja' ? 'booking' : value === 'consultations' ? 'consultation' : value);
+const queueSearch = (record, search) => {
+  if (!search) return true;
+  const needle = String(search).toLowerCase();
+  return [record.bookingCode, record.consultationCode, record.seekerName, record.seekerEmail, record.panditName, record.practitionerName, record.ritualName, record.domain]
+    .some((value) => String(value || '').toLowerCase().includes(needle));
+};
+
+const findVerifiedPractitioner = async (id, kind) => {
+  if (!id) throw new ApiError(400, 'A practitioner assignment is required.');
+  const allowedTypes = kind === 'booking' ? ['pandit', 'acharya'] : ['astrologer', 'numerologist'];
+  const allowedRoles = kind === 'booking' ? ['pandit'] : ['astrologer', 'numerologist'];
+  if (isMongoConnected()) {
+    if (!validObjectId(id)) throw new ApiError(400, 'Invalid practitioner profile id.');
+    const profile = await PanditProfile.findById(id);
+    if (!profile || profile.verificationStatus !== 'verified' || !profile.user || !allowedTypes.includes(profile.practitionerType)) {
+      throw new ApiError(409, 'Only an existing, verified practitioner account can be assigned.');
+    }
+    const account = await User.findById(profile.user).select('fullName role email');
+    if (!account || !allowedRoles.includes(account.role)) {
+      throw new ApiError(409, 'Only an existing, verified practitioner account can be assigned.');
+    }
+    return { profile, account };
+  }
+  const profile = memoryStore.pandits.find((item) => String(item._id) === String(id));
+  const account = profile && memoryStore.users.find((item) => String(item._id) === String(profile.user || profile.userId));
+  if (!profile || profile.verificationStatus !== 'verified' || !allowedTypes.includes(profile.practitionerType) || !account || !allowedRoles.includes(account.role)) {
+    throw new ApiError(409, 'Only an existing, verified practitioner account can be assigned.');
+  }
+  return { profile, account };
+};
+
+const queueQuery = (kind, req) => {
+  const { status, practitionerId, search } = req.query;
+  const statuses = kind === 'booking' ? bookingStatuses : consultationStatuses;
+  if (status && !statuses.includes(status)) return { _id: { $exists: false } };
+  const query = {};
+  if (status) query.status = status;
+  if (practitionerId) query[kind === 'booking' ? 'panditProfile' : 'practitioner'] = practitionerId;
+  if (search?.trim()) {
+    const expression = new RegExp(String(search).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+    query.$or = kind === 'booking'
+      ? [{ bookingCode: expression }, { seekerName: expression }, { seekerEmail: expression }, { panditName: expression }, { ritualName: expression }]
+      : [{ consultationCode: expression }, { seekerName: expression }, { seekerEmail: expression }, { practitionerName: expression }, { domain: expression }];
+  }
+  return query;
+};
+
+export const getAdminQueues = asyncHandler(async (req, res) => {
+  const requestedKind = queueKind(req.query.kind || 'all');
+  if (requestedKind !== 'all' && !QUEUE_KINDS.includes(requestedKind)) throw new ApiError(400, 'Unknown queue kind.');
+  if (req.query.status && ![...new Set([...bookingStatuses, ...consultationStatuses])].includes(req.query.status)) throw new ApiError(400, 'Unsupported queue status filter.');
+  const kinds = requestedKind === 'all' ? QUEUE_KINDS : [requestedKind];
+  if (isMongoConnected()) {
+    const records = await Promise.all(kinds.map(async (kind) => {
+      const Model = kind === 'booking' ? Booking : Consultation;
+      const items = await Model.find(queueQuery(kind, req)).sort({ createdAt: -1 }).populate(kind === 'booking' ? 'panditProfile' : 'practitioner');
+      return [kind === 'booking' ? 'bookings' : 'consultations', items];
+    }));
+    const result = Object.fromEntries(records);
+    if (result.consultations) {
+      result.consultations = await includeVerifiedConsultationPayment(result.consultations);
+      if (req.user.role !== ROLES.SUPER_ADMIN) result.consultations = result.consultations.map(withoutPrivateNotes);
+    }
+    return res.json(new ApiResponse(200, result));
+  }
+  const filter = (kind, item) => {
+    const status = req.query.status;
+    const practitionerId = req.query.practitionerId;
+    return (!status || item.status === status) && (!practitionerId || String(item[kind === 'booking' ? 'panditProfile' : 'practitioner']) === String(practitionerId)) && queueSearch(item, req.query.search);
+  };
+  const result = {};
+  if (kinds.includes('booking')) result.bookings = memoryStore.bookings.filter((item) => filter('booking', item));
+  if (kinds.includes('consultation')) {
+    result.consultations = await includeVerifiedConsultationPayment(
+      memoryStore.consultations.filter((item) => filter('consultation', item))
+    );
+    if (req.user.role !== ROLES.SUPER_ADMIN) result.consultations = result.consultations.map(withoutPrivateNotes);
+  }
+  return res.json(new ApiResponse(200, result));
+});
+
+export const updateAdminQueueRecord = asyncHandler(async (req, res) => {
+  const kind = queueKind(req.params.kind);
+  if (!QUEUE_KINDS.includes(kind)) throw new ApiError(400, 'Unknown queue kind.');
+  const { status, practitionerId } = req.body || {};
+  const statuses = kind === 'booking' ? bookingStatuses : consultationStatuses;
+  if (status && !statuses.includes(status)) throw new ApiError(400, 'Unsupported status value.');
+  if (!status && !practitionerId) throw new ApiError(400, 'Provide a permitted status transition or practitioner assignment.');
+  const assignment = practitionerId ? await findVerifiedPractitioner(practitionerId, kind) : null;
+  const assertConsultationPaid = async (record) => {
+    if (kind === 'consultation' && (status === 'scheduled' || status === 'completed' || assignment)) {
+      const [verified] = await includeVerifiedConsultationPayment([record]);
+      if (!verified?.paymentVerified) throw new ApiError(409, 'Consultations can only be assigned, scheduled, or completed after verified payment.');
+    }
+  };
+  if (isMongoConnected()) {
+    if (!validObjectId(req.params.id)) throw new ApiError(400, 'Invalid queue record id.');
+    const Model = kind === 'booking' ? Booking : Consultation;
+    const record = await Model.findById(req.params.id);
+    if (!record) throw new ApiError(404, 'Queue record not found.');
+    await assertConsultationPaid(record);
+    if (kind === 'consultation' && assignment) await assertConsultationEligibility(record, assignment.profile._id);
+    if (kind === 'consultation' && status === 'scheduled' && !assignment) await assertConsultationEligibility(record, record.practitioner?._id || record.practitioner || record.practitionerId);
+    if (kind === 'consultation' && status === 'completed' && !(record.practitioner?._id || record.practitioner || record.practitionerId) && !assignment) throw new ApiError(409, 'An assigned specialist is required before this consultation can be completed.');
+    if (status && !((kind === 'booking' ? bookingTransitions : consultationTransitions)[record.status] || []).includes(status)) {
+      throw new ApiError(409, `Status cannot transition from ${record.status} to ${status}.`);
+    }
+    if (kind === 'booking' && status === 'confirmed' && record.paymentStatus !== 'paid') throw new ApiError(409, 'A booking cannot be confirmed without a verified payment.');
+    if (status) record.status = status;
+    if (assignment) {
+      if (kind === 'booking') Object.assign(record, { panditProfile: assignment.profile._id, panditId: String(assignment.profile._id), panditName: assignment.profile.displayName });
+      else Object.assign(record, { practitioner: assignment.profile._id, practitionerId: String(assignment.profile._id), practitionerName: assignment.profile.displayName });
+    }
+    await record.save();
+    return res.json(new ApiResponse(200, kind === 'consultation' && req.user.role !== ROLES.SUPER_ADMIN ? withoutPrivateNotes(record) : record, 'Queue record updated without changing payment state.'));
+  }
+  const collection = kind === 'booking' ? memoryStore.bookings : memoryStore.consultations;
+  const record = collection.find((item) => String(item._id) === String(req.params.id));
+  if (!record) throw new ApiError(404, 'Queue record not found.');
+  await assertConsultationPaid(record);
+  if (kind === 'consultation' && assignment) await assertConsultationEligibility(record, assignment.profile._id);
+  if (kind === 'consultation' && status === 'scheduled' && !assignment) await assertConsultationEligibility(record, record.practitioner?._id || record.practitioner || record.practitionerId);
+  if (kind === 'consultation' && status === 'completed' && !(record.practitioner?._id || record.practitioner || record.practitionerId) && !assignment) throw new ApiError(409, 'An assigned specialist is required before this consultation can be completed.');
+  if (status && !((kind === 'booking' ? bookingTransitions : consultationTransitions)[record.status] || []).includes(status)) throw new ApiError(409, `Status cannot transition from ${record.status} to ${status}.`);
+  if (kind === 'booking' && status === 'confirmed' && record.paymentStatus !== 'paid') throw new ApiError(409, 'A booking cannot be confirmed without a verified payment.');
+  if (status) record.status = status;
+  if (assignment) {
+    if (kind === 'booking') Object.assign(record, { panditProfile: String(assignment.profile._id), panditId: String(assignment.profile._id), panditName: assignment.profile.displayName });
+    else Object.assign(record, { practitioner: String(assignment.profile._id), practitionerId: String(assignment.profile._id), practitionerName: assignment.profile.displayName });
+  }
+  record.updatedAt = new Date().toISOString();
+  return res.json(new ApiResponse(200, kind === 'consultation' && req.user.role !== ROLES.SUPER_ADMIN ? withoutPrivateNotes(record) : record, 'Queue record updated without changing payment state.'));
+});

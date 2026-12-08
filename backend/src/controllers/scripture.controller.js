@@ -1,0 +1,119 @@
+import { isMongoConnected } from '../config/db.js';
+import { Scripture, Shloka, Mantra } from '../models/index.js';
+import { ApiError } from '../utils/ApiError.js';
+import { ApiResponse } from '../utils/ApiResponse.js';
+import { asyncHandler } from '../utils/asyncHandler.js';
+import { memoryStore } from '../utils/seedData.js';
+import { canAccessContent, filterAccessibleContent, filterAccessibleShlokas } from '../services/access.service.js';
+import { isReviewedScripture, isReviewedShloka } from '../services/publication.service.js';
+
+export const getScriptures = asyncHandler(async (req, res) => {
+  const { tradition, classification } = req.query;
+  let items;
+  if (isMongoConnected()) {
+    const filter = {};
+    if (tradition) filter.tradition = tradition;
+    if (classification) filter.classification = classification;
+    const databaseItems = await Scripture.find(filter).sort({ createdAt: 1 });
+    items = databaseItems.length
+      ? databaseItems.filter(isReviewedScripture)
+      : !tradition && !classification ? memoryStore.scriptures.filter(isReviewedScripture) : [];
+  } else {
+    items = memoryStore.scriptures.filter(isReviewedScripture);
+    if (tradition) items = items.filter((scripture) => scripture.tradition === tradition);
+    if (classification) items = items.filter((scripture) => scripture.classification === classification);
+  }
+  return res.json(new ApiResponse(200, await filterAccessibleContent(items, req.user)));
+});
+
+export const getScriptureBySlug = asyncHandler(async (req, res) => {
+  const { slug } = req.params;
+  let scripture;
+  let shlokas;
+  if (isMongoConnected()) {
+    scripture = (await Scripture.findOne({ slug })) || memoryStore.scriptures.find((item) => item.slug === slug);
+    if (!scripture || !isReviewedScripture(scripture) || !(await canAccessContent(scripture, req.user))) throw new ApiError(404, 'Scripture not found');
+    shlokas = (await Shloka.find({ scriptureSlug: slug, status: 'published' }).sort({ chapterNumber: 1, verseNumber: 1 }).lean()).filter(isReviewedShloka);
+  } else {
+    scripture = memoryStore.scriptures.find((item) => item.slug === slug);
+    if (!scripture || !isReviewedScripture(scripture) || !(await canAccessContent(scripture, req.user))) throw new ApiError(404, 'Scripture not found');
+    shlokas = memoryStore.shlokas.filter((item) => item.scriptureSlug === slug && isReviewedShloka(item));
+  }
+  return res.json(new ApiResponse(200, { scripture, shlokas: await filterAccessibleShlokas(shlokas, req.user) }));
+});
+
+export const getDailyShloka = asyncHandler(async (req, res) => {
+  const databaseItems = isMongoConnected()
+    ? await Shloka.find({ status: 'published' }).sort({ isFeaturedDaily: -1, createdAt: 1 }).limit(200).lean()
+    : [];
+  const items = databaseItems.length
+    ? databaseItems.filter(isReviewedShloka)
+    : memoryStore.shlokas.filter(isReviewedShloka);
+  const accessible = await filterAccessibleShlokas(items, req.user);
+  return res.json(new ApiResponse(200, accessible.find((item) => item.isFeaturedDaily) || accessible[0] || null));
+});
+
+export const getAllShlokas = asyncHandler(async (req, res) => {
+  const { scriptureSlug, tag } = req.query;
+  const databaseItems = isMongoConnected()
+    ? await Shloka.find({ ...(scriptureSlug ? { scriptureSlug } : {}), status: 'published' }).sort({ chapterNumber: 1, verseNumber: 1 }).limit(2000).lean()
+    : [];
+  let items = databaseItems.length
+    ? databaseItems.filter(isReviewedShloka)
+    : memoryStore.shlokas.filter(isReviewedShloka);
+  if (scriptureSlug) items = items.filter((item) => item.scriptureSlug === scriptureSlug);
+  if (tag) items = items.filter((item) => item.tags?.includes(tag));
+  return res.json(new ApiResponse(200, await filterAccessibleShlokas(items, req.user)));
+});
+
+export const getRelatedShlokas = asyncHandler(async (req, res) => {
+  const slug = String(req.query.slug || '');
+  const match = slug.match(/^([a-z0-9-]{1,120}):(\d{1,5}):(\d{1,6})$/i);
+  if (!match) throw new ApiError(400, 'Provide a verse key in scripture-slug:chapter:verse format.');
+  const [, scriptureSlug, chapterText, verseText] = match;
+  const chapterNumber = Number(chapterText);
+  const verseNumber = Number(verseText);
+  const source = isMongoConnected()
+    ? await Shloka.findOne({ scriptureSlug, chapterNumber, verseNumber }).lean()
+    : memoryStore.shlokas.find((item) => item.scriptureSlug === scriptureSlug && Number(item.chapterNumber) === chapterNumber && Number(item.verseNumber) === verseNumber);
+  if (!source || !isReviewedShloka(source) || !(await filterAccessibleShlokas([source], req.user)).length) {
+    throw new ApiError(404, 'Verse not found.');
+  }
+  const references = (source.relatedVerses || []).filter((reference) => reference !== slug);
+  const related = [];
+  for (const reference of references) {
+    const [relatedSlug, relatedChapter, relatedVerse] = String(reference).split(':');
+    const item = isMongoConnected()
+      ? await Shloka.findOne({ scriptureSlug: relatedSlug, chapterNumber: Number(relatedChapter), verseNumber: Number(relatedVerse) }).lean()
+      : memoryStore.shlokas.find((verse) => verse.scriptureSlug === relatedSlug && Number(verse.chapterNumber) === Number(relatedChapter) && Number(verse.verseNumber) === Number(relatedVerse));
+    if (item) related.push(item);
+  }
+  return res.json(new ApiResponse(200, await filterAccessibleShlokas(related, req.user)));
+});
+
+const localizedValues = (value) => {
+  if (typeof value === 'string') return [value];
+  if (!value || typeof value !== 'object') return [];
+  return Object.values(value).filter((item) => typeof item === 'string');
+};
+
+export const getMantras = asyncHandler(async (req, res) => {
+  const { category, tradition, deity, q } = req.query;
+  let items = isMongoConnected()
+    ? await Mantra.find({ status: 'published' }).sort({ updatedAt: -1 }).lean()
+    : memoryStore.mantras.filter((mantra) => mantra.status === 'published');
+  if (category) items = items.filter((mantra) => mantra.category === category);
+  if (tradition) items = items.filter((mantra) => mantra.tradition === tradition);
+  if (deity) items = items.filter((mantra) => String(mantra.deity || '').toLowerCase().includes(String(deity).toLowerCase()));
+  if (q) {
+    const needle = String(q).toLowerCase();
+    items = items.filter((mantra) => [
+      ...localizedValues(mantra.title),
+      ...localizedValues(mantra.meaning),
+      mantra.deity,
+      mantra.sanskritText,
+      mantra.transliteration,
+    ].some((value) => String(value || '').toLowerCase().includes(needle)));
+  }
+  return res.json(new ApiResponse(200, await filterAccessibleContent(items, req.user)));
+});

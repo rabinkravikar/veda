@@ -1,0 +1,205 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useSelector } from 'react-redux';
+import { Activity, Compass, LockKeyhole, Sparkles } from 'lucide-react';
+import SectionHeader from '../components/common/SectionHeader.jsx';
+import MandalaDivider from '../components/common/MandalaDivider.jsx';
+import { contentService } from '../services/contentService.js';
+import { authService } from '../services/authService.js';
+
+const CITY_PRESETS = {
+  Kathmandu: { birthCity: 'Kathmandu', birthCountry: 'Nepal', latitude: 27.7172, longitude: 85.324, elevationMeters: 1400, timeZone: 'Asia/Kathmandu' },
+  Delhi: { birthCity: 'Delhi', birthCountry: 'India', latitude: 28.6139, longitude: 77.209, elevationMeters: 216, timeZone: 'Asia/Kolkata' },
+  Mumbai: { birthCity: 'Mumbai', birthCountry: 'India', latitude: 19.076, longitude: 72.8777, elevationMeters: 14, timeZone: 'Asia/Kolkata' },
+  Dubai: { birthCity: 'Dubai', birthCountry: 'United Arab Emirates', latitude: 25.2048, longitude: 55.2708, elevationMeters: 5, timeZone: 'Asia/Dubai' },
+  Singapore: { birthCity: 'Singapore', birthCountry: 'Singapore', latitude: 1.3521, longitude: 103.8198, elevationMeters: 15, timeZone: 'Asia/Singapore' },
+  London: { birthCity: 'London', birthCountry: 'United Kingdom', latitude: 51.5072, longitude: -0.1276, elevationMeters: 11, timeZone: 'Europe/London' },
+  'New York': { birthCity: 'New York', birthCountry: 'United States', latitude: 40.7128, longitude: -74.006, elevationMeters: 10, timeZone: 'America/New_York' },
+};
+const TIME_ZONES = typeof Intl !== 'undefined' && Intl.supportedValuesOf
+  ? Intl.supportedValuesOf('timeZone')
+  : ['Asia/Kathmandu', 'Asia/Kolkata', 'Asia/Dubai', 'Europe/London', 'America/New_York', 'UTC'];
+const EMPTY_BIRTH = {
+  name: '', dateOfBirth: '', exactBirthTime: '', birthCountry: 'Nepal', birthCity: 'Kathmandu',
+  latitude: 27.7172, longitude: 85.324, elevationMeters: 1400, timeZone: 'Asia/Kathmandu',
+};
+const NORTH_POSITIONS = [[1, 2], [1, 1], [2, 1], [3, 1], [4, 1], [4, 2], [4, 3], [4, 4], [3, 4], [2, 4], [1, 4], [1, 3]];
+const SOUTH_POSITIONS = [[1, 1], [1, 2], [1, 3], [1, 4], [2, 4], [3, 4], [4, 4], [4, 3], [4, 2], [4, 1], [3, 1], [2, 1]];
+const RASHIS = ['Mesha', 'Vrishabha', 'Mithuna', 'Karka', 'Simha', 'Kanya', 'Tula', 'Vrischika', 'Dhanu', 'Makara', 'Kumbha', 'Meena'];
+const planetaryOrder = ['Sun', 'Moon', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Rahu', 'Ketu'];
+const fieldClass = 'mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm text-earth-900';
+
+function ChartGrid({ chart, layout }) {
+  if (!chart) return null;
+  const positions = layout === 'south_indian' ? SOUTH_POSITIONS : NORTH_POSITIONS;
+  const houses = [...chart.houses].sort((a, b) => a.house - b.house);
+  return (
+    <div className="mx-auto grid aspect-square w-full max-w-[34rem] grid-cols-4 grid-rows-4 overflow-hidden rounded-xl border-2 border-maroon-800 bg-ivory-50">
+      {houses.map((house, index) => {
+        const [row, column] = positions[index];
+        return <div key={house.house} style={{ gridRow: row, gridColumn: column }} className="flex min-h-0 flex-col justify-between border border-maroon-800/50 p-1.5 text-[10px] sm:p-2 sm:text-xs"><span className="font-bold text-maroon-800">House {house.house}{house.isLagna ? ' · Lagna' : ''}</span><span className="text-earth-700">{house.sign}</span><span className="break-words font-semibold text-saffron-800">{house.planets.join(', ') || '—'}</span></div>;
+      })}
+      <div style={{ gridRow: '2 / 4', gridColumn: '2 / 4' }} className="flex items-center justify-center bg-gold-100/50 text-center text-xs font-semibold text-earth-700">{layout === 'north_indian' ? 'North Indian' : 'South Indian'}<br />D1 · Whole-sign</div>
+    </div>
+  );
+}
+
+function AccessBadge({ item }) {
+  if (!item) return null;
+  return <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${item.available ? 'bg-emerald-100 text-emerald-900' : item.assignment === 'disabled' ? 'bg-slate-100 text-slate-700' : 'bg-amber-100 text-amber-950'}`}>{item.available ? 'Available' : item.assignment === 'disabled' ? 'Disabled' : 'Membership required'}</span>;
+}
+
+export default function AstrologyPage() {
+  const user = useSelector((state) => state.auth.user);
+  const [birth, setBirth] = useState(EMPTY_BIRTH);
+  const [cityPreset, setCityPreset] = useState('Kathmandu');
+  const [layout, setLayout] = useState('north_indian');
+  const [access, setAccess] = useState(null);
+  const [settings, setSettings] = useState(null);
+  const [result, setResult] = useState(null);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [loadingAccess, setLoadingAccess] = useState(true);
+  const [calculationInput, setCalculationInput] = useState(null);
+  const [savingChart, setSavingChart] = useState(false);
+  const [savedChartId, setSavedChartId] = useState('');
+  const [saveMessage, setSaveMessage] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    Promise.allSettled([contentService.getJyotishaSettings(), contentService.getJyotishaAccess()]).then(([settingsResult, accessResult]) => {
+      if (!active) return;
+      if (settingsResult.status === 'fulfilled') setSettings(settingsResult.value.data);
+      if (accessResult.status === 'fulfilled') setAccess(accessResult.value.data);
+      setLoadingAccess(false);
+    });
+    return () => { active = false; };
+  }, []);
+
+  const accessItems = useMemo(() => result?.featureAccess || access?.features || {}, [result, access]);
+  const updateBirth = (key, value) => setBirth((current) => ({ ...current, [key]: value }));
+  const chooseCity = (value) => {
+    setCityPreset(value);
+    if (value !== 'Custom location') setBirth((current) => ({ ...current, ...CITY_PRESETS[value] }));
+    else setBirth((current) => ({ ...current, birthCity: '', birthCountry: '', latitude: '', longitude: '', elevationMeters: 0, timeZone: '' }));
+  };
+
+  const calculate = async (event) => {
+    event.preventDefault();
+    setLoading(true);
+    setError('');
+    setSaveMessage('');
+    setSavedChartId('');
+    setResult(null);
+    try {
+      const input = { ...birth, latitude: Number(birth.latitude), longitude: Number(birth.longitude), elevationMeters: Number(birth.elevationMeters || 0), chartLayout: layout };
+      const response = await contentService.calculateJyotisha(input);
+      setCalculationInput(input);
+      setResult(response.data);
+    } catch (requestError) {
+      setError(requestError.message || 'The local chart could not be calculated.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const saveKundali = async () => {
+    if (!calculationInput || !d1 || !user) return;
+    setSavingChart(true);
+    setSaveMessage('');
+    try {
+      const response = await authService.createMyJyotishaReport({ ...calculationInput, chartLayout: layout });
+      setSavedChartId(String(response.data?._id || ''));
+      setSaveMessage('Saved to your private account. Your date, exact time, birthplace, coordinates, and chart snapshot are stored for you.');
+    } catch (requestError) {
+      setSaveMessage(requestError.message || 'Kundali could not be saved.');
+    } finally {
+      setSavingChart(false);
+    }
+  };
+
+  const data = result?.featureData || {};
+  const featureLabels = settings?.featureLabels || {};
+  const d1 = data.d1Chart;
+  const planetaryPositions = data.planetaryPositions || [];
+  const dasha = data.vimshottariDasha;
+
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
+      <SectionHeader
+        eyebrow="Vedic Jyotisha · local calculation"
+        title="Vedic Birth Chart & Jyotisha"
+        subtitle="Enter accurate local birth details to calculate a basic sidereal Kundali. The engine, ayanamsha convention, free/paid access, and unconfigured areas are disclosed with the result."
+      />
+
+      <div className="grid gap-8 lg:grid-cols-12">
+        <section className="lg:col-span-5">
+          <form onSubmit={calculate} className="sacred-manuscript-card space-y-4 rounded-2xl p-5 sm:p-6">
+            <h2 className="flex items-center gap-2 font-sacred text-2xl font-bold text-maroon-900"><Compass className="h-5 w-5" /> Birth information</h2>
+            <p className="text-xs leading-relaxed text-earth-700">Birth data is calculated locally by this app and is not sent to an astrology API. Coordinates and timezone must match the birthplace at the time of birth.</p>
+            <label className="block text-xs font-semibold text-earth-800">Name (optional)<input maxLength="80" value={birth.name} onChange={(event) => updateBirth('name', event.target.value)} className={fieldClass} /></label>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="text-xs font-semibold text-earth-800">Gregorian date of birth<input required type="date" value={birth.dateOfBirth} onChange={(event) => updateBirth('dateOfBirth', event.target.value)} className={fieldClass} /></label>
+              <label className="text-xs font-semibold text-earth-800">Exact local birth time<input required type="time" step="60" value={birth.exactBirthTime} onChange={(event) => updateBirth('exactBirthTime', event.target.value)} className={fieldClass} /></label>
+            </div>
+            <label className="block text-xs font-semibold text-earth-800">Select a known city or enter custom coordinates
+              <select value={cityPreset} onChange={(event) => chooseCity(event.target.value)} className={fieldClass}><option value="Kathmandu">Kathmandu</option>{Object.keys(CITY_PRESETS).filter((city) => city !== 'Kathmandu').map((city) => <option key={city}>{city}</option>)}<option>Custom location</option></select>
+            </label>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="text-xs font-semibold text-earth-800">Birth city<input required maxLength="100" value={birth.birthCity} onChange={(event) => updateBirth('birthCity', event.target.value)} className={fieldClass} /></label>
+              <label className="text-xs font-semibold text-earth-800">Birth country<input required maxLength="80" value={birth.birthCountry} onChange={(event) => updateBirth('birthCountry', event.target.value)} className={fieldClass} /></label>
+              <label className="text-xs font-semibold text-earth-800">Latitude<input required type="number" step="any" min="-90" max="90" value={birth.latitude} onChange={(event) => updateBirth('latitude', event.target.value)} className={fieldClass} /></label>
+              <label className="text-xs font-semibold text-earth-800">Longitude<input required type="number" step="any" min="-180" max="180" value={birth.longitude} onChange={(event) => updateBirth('longitude', event.target.value)} className={fieldClass} /></label>
+              <label className="text-xs font-semibold text-earth-800">Elevation (metres)<input type="number" step="1" min="-500" max="9000" value={birth.elevationMeters} onChange={(event) => updateBirth('elevationMeters', event.target.value)} className={fieldClass} /></label>
+              <label className="text-xs font-semibold text-earth-800">IANA timezone<input required list="jyotisha-timezones" value={birth.timeZone} onChange={(event) => updateBirth('timeZone', event.target.value)} placeholder="Asia/Kathmandu" className={fieldClass} /><datalist id="jyotisha-timezones">{TIME_ZONES.map((zone) => <option key={zone} value={zone} />)}</datalist></label>
+            </div>
+            <label className="block text-xs font-semibold text-earth-800">Chart display
+              <select value={layout} onChange={(event) => setLayout(event.target.value)} className={fieldClass}><option value="north_indian">North Indian</option><option value="south_indian">South Indian</option></select>
+            </label>
+            <button type="submit" disabled={loading || !settings?.isVisible} className="w-full rounded-xl bg-maroon-800 px-5 py-3 text-sm font-semibold text-white hover:bg-maroon-900 disabled:opacity-60">{loading ? 'Calculating locally…' : 'Calculate Kundali'}</button>
+            {error && <p role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-900">{error}</p>}
+            {!settings?.isVisible && !loadingAccess && <p className="text-xs text-amber-900">The Jyotisha module is currently hidden by its administrator.</p>}
+          </form>
+
+          <div className="sacred-manuscript-card mt-5 rounded-2xl p-5">
+            <h3 className="font-semibold text-maroon-900">Feature access</h3>
+            <p className="mt-1 text-xs text-earth-700">The basic chart is public by default. Paid assignments need existing verified premium membership; checkout is not configured.</p>
+            <div className="mt-3 space-y-2">{Object.entries(accessItems).map(([key, item]) => <div key={key} className="flex items-start justify-between gap-2 border-b border-gold-500/15 pb-2 text-xs"><span className="text-earth-800">{featureLabels[key] || item.label || key}</span><AccessBadge item={item} /></div>)}</div>
+            {access?.checkoutEnabled === false && <p className="mt-3 text-[11px] text-earth-600">Checkout: not configured.</p>}
+          </div>
+        </section>
+
+        <section className="space-y-6 lg:col-span-7">
+          {!result && <div className="sacred-manuscript-card rounded-2xl p-6 text-sm leading-relaxed text-earth-700"><h2 className="font-sacred text-2xl font-bold text-maroon-900">What the local calculator supports</h2><p className="mt-2">Basic sidereal planetary positions, Rashi, Nakshatra/Pada, approximate Lagna, whole-sign D1 and an introductory non-predictive explanation are calculated locally. D9/D10, extended vargas, Dasha, current transit positions and whole-sign aspects are returned only when their configured assignment allows them.</p><p className="mt-3">This is not a substitute for an ephemeris-certified professional chart. The calculation documents its approximation and conventions beside every result.</p></div>}
+
+          {result && <>
+            {data.birthSummary && <section className="sacred-manuscript-card rounded-2xl p-5 sm:p-6"><div className="flex flex-wrap items-start justify-between gap-2"><div><h2 className="font-sacred text-2xl font-bold text-maroon-900">Janma Kundali summary</h2><p className="mt-1 text-xs text-earth-700">{data.birthSummary.name || 'Birth chart'} · {data.birthSummary.birthDate} {data.birthSummary.localBirthTime} · {data.birthSummary.city}, {data.birthSummary.country} ({data.birthSummary.timeZone})</p></div><span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-900">Local calculation</span></div><div className="mt-4 grid gap-3 sm:grid-cols-2"><div className="rounded-xl bg-ivory-200/50 p-3"><span className="text-xs text-earth-600">Lagna</span><p className="font-semibold text-maroon-900">{data.birthSummary.lagna.sign} · {data.birthSummary.lagna.degreeInSign}°</p><p className="text-xs text-earth-700">{data.birthSummary.lagna.nakshatra}, Pada {data.birthSummary.lagna.pada}</p></div><div className="rounded-xl bg-ivory-200/50 p-3"><span className="text-xs text-earth-600">Moon Rashi & Janma Nakshatra</span><p className="font-semibold text-maroon-900">{data.birthSummary.moonRashi || '—'}</p><p className="text-xs text-earth-700">{data.birthSummary.moonNakshatra?.name}, Pada {data.birthSummary.moonNakshatra?.pada}</p></div></div><p className="mt-3 text-xs text-earth-700">Ayanamsha: {data.birthSummary.ayanamsha.name} · {data.birthSummary.ayanamsha.degrees}°</p></section>}
+
+            {d1 && <section className="sacred-manuscript-card rounded-2xl p-5 sm:p-6"><div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-sacred text-2xl font-bold text-maroon-900">D1 Rashi chart</h2><p className="text-xs text-earth-600">{layout === 'north_indian' ? 'North Indian' : 'South Indian'} display · Whole-sign houses</p></div><select aria-label="Chart layout" value={layout} onChange={(event) => setLayout(event.target.value)} className="rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-xs"><option value="north_indian">North Indian</option><option value="south_indian">South Indian</option></select></div><div className="mt-4"><ChartGrid chart={d1} layout={layout} /></div></section>}
+
+            {planetaryPositions.length > 0 && <section className="sacred-manuscript-card overflow-hidden rounded-2xl p-5 sm:p-6"><h2 className="font-sacred text-2xl font-bold text-maroon-900">Planetary positions</h2><div className="mt-3 overflow-x-auto"><table className="w-full min-w-[34rem] text-left text-xs"><thead><tr className="border-b border-gold-500/30 text-maroon-900"><th className="py-2">Graha</th><th>Sidereal longitude</th><th>Rashi</th><th>Degree</th><th>Nakshatra / Pada</th><th>House</th></tr></thead><tbody className="divide-y divide-gold-500/15">{[...planetaryPositions].sort((a, b) => planetaryOrder.indexOf(a.name) - planetaryOrder.indexOf(b.name)).map((planet) => <tr key={planet.name}><td className="py-2 font-semibold">{planet.name}</td><td>{planet.longitude}°</td><td>{planet.sign}</td><td>{planet.degreeInSign}°</td><td>{planet.nakshatra} · {planet.pada}</td><td>{planet.house}</td></tr>)}</tbody></table></div></section>}
+
+            <div className="grid gap-4 sm:grid-cols-2">{[['d9Chart', 'D9 Navamsha'], ['d10Chart', 'D10 Dashamsha']].map(([key, title]) => <section key={key} className="sacred-manuscript-card rounded-2xl p-5"><h3 className="font-sacred text-xl font-bold text-maroon-900">{title}</h3>{data[key] ? <><p className="mt-1 text-xs text-earth-700">Ascendant: {data[key].ascendantSign}</p><div className="mt-2 flex flex-wrap gap-1">{data[key].placements.map((item) => <span key={item.planet} className="rounded-lg bg-ivory-200/60 px-2 py-1 text-[11px] text-earth-800">{item.planet}: {item.sign}</span>)}</div></> : <p className="mt-2 flex items-center gap-1 text-xs text-earth-600"><LockKeyhole className="h-3.5 w-3.5" />{accessItems[key]?.assignment === 'disabled' ? 'Disabled by administrator.' : 'Requires the configured paid assignment and verified membership.'}</p>}</section>)}</div>
+
+            {data.extendedDivisionalCharts && <section className="sacred-manuscript-card rounded-2xl p-5"><h2 className="font-sacred text-2xl font-bold text-maroon-900">Additional divisional charts</h2><div className="mt-3 grid gap-3 sm:grid-cols-2">{data.extendedDivisionalCharts.map((chart) => <div key={chart.division} className="rounded-xl bg-ivory-50 p-3"><h3 className="font-semibold text-maroon-900">{chart.division} · Lagna {chart.ascendantSign}</h3><p className="mt-1 text-xs text-earth-700">{chart.placements.map((item) => `${item.planet}: ${item.sign}`).join(' · ')}</p></div>)}</div></section>}
+
+            {dasha && <section className="sacred-manuscript-card rounded-2xl p-5"><h2 className="font-sacred text-2xl font-bold text-maroon-900">Vimshottari Dasha</h2><p className="mt-1 text-xs text-earth-700">Birth Mahadasha: {dasha.birthMahadashaLord} · balance {dasha.birthMahadashaBalanceYears} years</p>{dasha.current ? <div className="mt-3 grid gap-2 sm:grid-cols-3">{[['Maha', dasha.current.mahadasha], ['Antar', dasha.current.antardasha], ['Pratyantar', dasha.current.pratyantardasha]].map(([label, period]) => <div key={label} className="rounded-xl bg-ivory-200/50 p-3"><span className="text-xs text-earth-600">Current {label} Dasha</span><p className="font-semibold text-maroon-900">{period.lord}</p><p className="text-[10px] text-earth-600">{period.start.slice(0, 10)} – {period.end.slice(0, 10)}</p></div>)}</div> : <p className="mt-2 text-sm text-earth-700">No current period fell in the calculator’s generated date range.</p>}<p className="mt-3 text-[11px] text-earth-600">{dasha.calculationConvention}</p></section>}
+
+            {data.currentTransits && <section className="sacred-manuscript-card rounded-2xl p-5"><h2 className="flex items-center gap-2 font-sacred text-2xl font-bold text-maroon-900"><Activity className="h-5 w-5" /> Current sidereal transit positions</h2><p className="mt-1 text-xs text-earth-600">Calculated {new Date(data.currentTransits.calculatedAt).toLocaleString()}</p><div className="mt-3 flex flex-wrap gap-2">{data.currentTransits.positions.map((planet) => <span key={planet.name} className="rounded-full bg-ivory-200/60 px-3 py-1 text-xs text-earth-800">{planet.name}: {planet.sign} {planet.degreeInSign}°</span>)}</div><p className="mt-2 text-xs text-earth-600">Positions only; no transit prediction or outcome is inferred.</p></section>}
+
+            {data.bhavaAndGrahaDrishti && <section className="sacred-manuscript-card rounded-2xl p-5"><h2 className="font-sacred text-2xl font-bold text-maroon-900">Bhava & Graha Drishti</h2><p className="mt-1 text-xs text-earth-600">{data.bhavaAndGrahaDrishti.houseSystem}</p><div className="mt-3 grid gap-2 sm:grid-cols-2">{data.bhavaAndGrahaDrishti.aspects.map((aspect, index) => <p key={`${aspect.planet}-${aspect.aspect}-${index}`} className="rounded-lg bg-ivory-50 p-2 text-xs text-earth-800">{aspect.planet} {aspect.aspect} aspect → {aspect.targetSign} · House {aspect.targetHouse}</p>)}</div></section>}
+
+            {data.introductoryInterpretation && <section className="sacred-manuscript-card rounded-2xl p-5"><h2 className="flex items-center gap-2 font-sacred text-xl font-bold text-maroon-900"><Sparkles className="h-4 w-4" /> Introductory interpretation</h2><p className="mt-2 text-sm leading-relaxed text-earth-800">{data.introductoryInterpretation.text}</p><p className="mt-2 text-xs text-earth-600">Educational traditional associations, not a prediction or advice.</p></section>}
+
+            {d1 && <section className="sacred-manuscript-card rounded-2xl p-5"><h2 className="font-semibold text-maroon-900">Save this Kundali</h2><p className="mt-1 text-xs leading-relaxed text-earth-600">Saving stores the birth date, exact time, birthplace, coordinates, and this chart snapshot in your private account. Only your account can retrieve it. The local chart remains approximate as noted below.</p>{user ? <button type="button" disabled={savingChart || Boolean(savedChartId)} onClick={saveKundali} className="mt-3 rounded-xl bg-maroon-800 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{savingChart ? 'Saving…' : savedChartId ? 'Saved to account' : 'Save to my account'}</button> : <p className="mt-3 text-xs text-earth-700"><Link to="/login" className="font-semibold text-saffron-700 hover:underline">Sign in</Link> to save this chart to your account.</p>}{saveMessage && <p role="status" className="mt-2 text-xs text-earth-700">{saveMessage}</p>}</section>}
+
+            <section className="sacred-manuscript-card rounded-2xl p-5"><h2 className="font-semibold text-maroon-900">Not configured in this local build</h2><div className="mt-2 space-y-2">{result.notConfigured?.map((item) => <p key={item.feature} className="text-xs text-earth-700"><strong>{item.feature}:</strong> {item.reason}</p>)}</div><p className="mt-3 border-t border-gold-500/20 pt-3 text-xs leading-relaxed text-earth-700">Engine: {result.engine.astronomy}. {result.engine.siderealConvention} {result.engine.validation}</p></section>
+          </>}
+        </section>
+      </div>
+
+      <MandalaDivider />
+      <div className="flex flex-wrap justify-center gap-3"><Link to="/consultations" className="rounded-xl bg-maroon-800 px-5 py-3 text-sm font-semibold text-white hover:bg-maroon-900"><Sparkles className="mr-2 inline h-4 w-4" />Request practitioner consultation</Link><Link to="/numerology" className="rounded-xl border border-gold-500/50 bg-ivory-50 px-5 py-3 text-sm font-semibold text-maroon-900 hover:bg-gold-200/40">Try free Vedic numerology</Link></div>
+    </div>
+  );
+}

@@ -1,0 +1,289 @@
+import { DateTime } from 'luxon';
+import {
+  ASTRONOMY_ENGINE_VERSION,
+  getLahiriAyanamshaDegrees,
+  getLocalSiderealDegrees,
+  getSiderealLongitudes,
+  julianDate,
+  localDateTimeToUtc,
+  mod,
+  normalizeLocation,
+  roundTo,
+} from './astronomy.service.js';
+
+export const RASHIS = ['Mesha', 'Vrishabha', 'Mithuna', 'Karka', 'Simha', 'Kanya', 'Tula', 'Vrischika', 'Dhanu', 'Makara', 'Kumbha', 'Meena'];
+export const RASHI_LORDS = ['Mars', 'Venus', 'Mercury', 'Moon', 'Sun', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Saturn', 'Jupiter'];
+export const NAKSHATRAS = ['Ashwini', 'Bharani', 'Krittika', 'Rohini', 'Mrigashira', 'Ardra', 'Punarvasu', 'Pushya', 'Ashlesha', 'Magha', 'Purva Phalguni', 'Uttara Phalguni', 'Hasta', 'Chitra', 'Swati', 'Vishakha', 'Anuradha', 'Jyeshtha', 'Mula', 'Purva Ashadha', 'Uttara Ashadha', 'Shravana', 'Dhanishtha', 'Shatabhisha', 'Purva Bhadrapada', 'Uttara Bhadrapada', 'Revati'];
+const NAKSHATRA_LORDS = ['Ketu', 'Venus', 'Sun', 'Moon', 'Mars', 'Rahu', 'Jupiter', 'Saturn', 'Mercury'];
+const VIMSHOTTARI_ORDER = ['Ketu', 'Venus', 'Sun', 'Moon', 'Mars', 'Rahu', 'Jupiter', 'Saturn', 'Mercury'];
+const DASHA_YEARS = { Ketu: 7, Venus: 20, Sun: 6, Moon: 10, Mars: 7, Rahu: 18, Jupiter: 16, Saturn: 19, Mercury: 17 };
+const DAYS_PER_DASHA_YEAR = 365.2425;
+const DAY_MS = 86400000;
+const ELEMENTS = ['Fire', 'Earth', 'Air', 'Water', 'Fire', 'Earth', 'Air', 'Water', 'Fire', 'Earth', 'Air', 'Water'];
+
+const nakshatraAt = (longitude) => {
+  const span = 360 / 27;
+  const index = Math.min(26, Math.floor(mod(longitude, 360) / span));
+  const pada = Math.floor((mod(longitude, 360) - index * span) / (span / 4)) + 1;
+  return { index, name: NAKSHATRAS[index], pada, lord: NAKSHATRA_LORDS[index % 9] };
+};
+
+const meanObliquityDegrees = (instant) => {
+  const t = (julianDate(instant) - 2451545) / 36525;
+  const arcSeconds = 84381.448 - 46.8150 * t - 0.00059 * t ** 2 + 0.001813 * t ** 3;
+  return arcSeconds / 3600;
+};
+
+export const calculateAscendantTropical = (localSiderealDegrees, latitude, obliquityDegrees) => {
+  const theta = localSiderealDegrees * Math.PI / 180;
+  const phi = latitude * Math.PI / 180;
+  const epsilon = obliquityDegrees * Math.PI / 180;
+  const a = Math.cos(phi) * Math.cos(theta);
+  const b = Math.sin(phi) * Math.sin(epsilon) + Math.cos(phi) * Math.sin(theta) * Math.cos(epsilon);
+  return mod(Math.atan2(a, -b) * 180 / Math.PI, 360);
+};
+
+const vargaSign = (rashiIndex, degreeInRashi, division) => {
+  const segmentIndex = Math.min(division - 1, Math.floor(degreeInRashi / (30 / division)));
+  if (division === 1) return rashiIndex;
+  if (division === 2) {
+    const oddSign = rashiIndex % 2 === 0;
+    if (oddSign) return segmentIndex === 0 ? 4 : 3;
+    return segmentIndex === 0 ? 3 : 4;
+  }
+  if (division === 3) return mod(rashiIndex + segmentIndex * 4, 12);
+  if (division === 4) return mod(rashiIndex + segmentIndex * 3, 12);
+  if (division === 7) return mod((rashiIndex % 2 === 0 ? rashiIndex : rashiIndex + 6) + segmentIndex, 12);
+  if (division === 9) {
+    const modality = rashiIndex % 3;
+    const start = modality === 0 ? rashiIndex : modality === 1 ? rashiIndex + 8 : rashiIndex + 4;
+    return mod(start + segmentIndex, 12);
+  }
+  if (division === 10) return mod((rashiIndex % 2 === 0 ? rashiIndex : rashiIndex + 8) + segmentIndex, 12);
+  if (division === 12) return mod(rashiIndex + segmentIndex, 12);
+  throw new RangeError(`D${division} is not implemented in this local calculator.`);
+};
+
+const chartForDivision = (division, lagnaLongitude, planets) => {
+  const ascSignIndex = vargaSign(Math.floor(lagnaLongitude / 30), mod(lagnaLongitude, 30), division);
+  const placements = planets.map((planet) => {
+    const signIndex = vargaSign(Math.floor(planet.longitude / 30), mod(planet.longitude, 30), division);
+    return {
+      planet: planet.name,
+      signIndex,
+      sign: RASHIS[signIndex],
+      degree: roundTo(mod(planet.longitude, 30), 3),
+    };
+  });
+  const houses = Array.from({ length: 12 }, (_, i) => {
+    const signIndex = mod(ascSignIndex + i, 12);
+    return {
+      house: i + 1,
+      signIndex,
+      sign: RASHIS[signIndex],
+      isLagna: i === 0,
+      planets: placements.filter((placement) => placement.signIndex === signIndex).map((placement) => placement.planet),
+    };
+  });
+  return { division: `D${division}`, ascendantSignIndex: ascSignIndex, ascendantSign: RASHIS[ascSignIndex], houses, placements };
+};
+
+const buildGrahaDrishti = (planets, lagnaSignIndex) => {
+  const aspects = [];
+  const specialAspects = { Mars: [4, 7, 8], Jupiter: [5, 7, 9], Saturn: [3, 7, 10] };
+  for (const planet of planets) {
+    const houses = specialAspects[planet.name] || (['Rahu', 'Ketu'].includes(planet.name) ? [] : [7]);
+    for (const ordinal of houses) {
+      const targetSignIndex = mod(planet.signIndex + ordinal - 1, 12);
+      aspects.push({
+        planet: planet.name,
+        aspect: `${ordinal}th`,
+        targetSign: RASHIS[targetSignIndex],
+        targetHouse: mod(targetSignIndex - lagnaSignIndex, 12) + 1,
+        convention: 'Parashari graha drishti; node aspects omitted because traditions differ.',
+      });
+    }
+  }
+  return aspects;
+};
+
+const toPeriod = (lord, startMs, endMs) => ({
+  lord,
+  start: new Date(startMs).toISOString(),
+  end: new Date(endMs).toISOString(),
+});
+
+const findDashaAt = (longitude, birthInstant, targetInstant) => {
+  const span = 360 / 27;
+  const nakshatraIndex = Math.min(26, Math.floor(mod(longitude, 360) / span));
+  const nakshatraFraction = mod(longitude, span) / span;
+  const startingIndex = nakshatraIndex % VIMSHOTTARI_ORDER.length;
+  const firstLord = VIMSHOTTARI_ORDER[startingIndex];
+  const elapsedYears = DASHA_YEARS[firstLord] * nakshatraFraction;
+  const firstStart = birthInstant.getTime() - elapsedYears * DAYS_PER_DASHA_YEAR * DAY_MS;
+  let majorStart = firstStart;
+  let birthPeriod = null;
+  let currentPeriod = null;
+  const futureMajors = [];
+
+  // Three cycles allow historical births as well as forecasts in the common 120-year life horizon.
+  for (let majorIndex = 0; majorIndex < 27; majorIndex += 1) {
+    const lordIndex = mod(startingIndex + majorIndex, VIMSHOTTARI_ORDER.length);
+    const lord = VIMSHOTTARI_ORDER[lordIndex];
+    const majorEnd = majorStart + DASHA_YEARS[lord] * DAYS_PER_DASHA_YEAR * DAY_MS;
+    const antardashas = [];
+    let antarStart = majorStart;
+
+    for (let antarIndex = 0; antarIndex < 9; antarIndex += 1) {
+      const subLord = VIMSHOTTARI_ORDER[(lordIndex + antarIndex) % 9];
+      const antarEnd = antarStart + DASHA_YEARS[lord] * DASHA_YEARS[subLord] / 120 * DAYS_PER_DASHA_YEAR * DAY_MS;
+      const pratyantardashas = [];
+      let pratyantarStart = antarStart;
+      for (let subIndex = 0; subIndex < 9; subIndex += 1) {
+        const pratyantarLord = VIMSHOTTARI_ORDER[((lordIndex + antarIndex) % 9 + subIndex) % 9];
+        const pratyantarEnd = pratyantarStart + (antarEnd - antarStart) * DASHA_YEARS[pratyantarLord] / 120;
+        pratyantardashas.push({ lord: pratyantarLord, startMs: pratyantarStart, endMs: pratyantarEnd });
+        pratyantarStart = pratyantarEnd;
+      }
+      antardashas.push({ lord: subLord, startMs: antarStart, endMs: antarEnd, pratyantardashas });
+      antarStart = antarEnd;
+    }
+
+    const findAt = (instant) => {
+      const ms = instant.getTime();
+      if (ms < majorStart || ms >= majorEnd) return null;
+      const antar = antardashas.find((item) => ms >= item.startMs && ms < item.endMs);
+      const pratyantar = antar?.pratyantardashas.find((item) => ms >= item.startMs && ms < item.endMs);
+      if (!antar || !pratyantar) return null;
+      return {
+        mahadasha: toPeriod(lord, majorStart, majorEnd),
+        antardasha: toPeriod(antar.lord, antar.startMs, antar.endMs),
+        pratyantardasha: toPeriod(pratyantar.lord, pratyantar.startMs, pratyantar.endMs),
+      };
+    };
+    birthPeriod ||= findAt(birthInstant);
+    currentPeriod ||= findAt(targetInstant);
+    if (majorEnd > targetInstant.getTime() && futureMajors.length < 4) futureMajors.push(toPeriod(lord, majorStart, majorEnd));
+    majorStart = majorEnd;
+  }
+  return {
+    nakshatra: NAKSHATRAS[nakshatraIndex],
+    birthMahadashaLord: firstLord,
+    birthMahadashaBalanceYears: roundTo(DASHA_YEARS[firstLord] * (1 - nakshatraFraction), 4),
+    atBirth: birthPeriod,
+    current: currentPeriod,
+    upcomingMahadashas: futureMajors,
+    calculationConvention: `Vimshottari 120-year cycle; year = ${DAYS_PER_DASHA_YEAR} days; mean-node/Rahu-Ketu positions; periods are local calculations, not professional ephemeris-certified.`,
+  };
+};
+
+const makeInterpretation = (lagna, moonRashi, nakshatra) => ({
+  type: 'introductory_traditional_associations',
+  text: `Traditional Jyotisha associates ${lagna} Lagna with ${ELEMENTS[RASHIS.indexOf(lagna)]} qualities and the Moon in ${moonRashi} with its corresponding sign themes. Birth Moon Nakshatra: ${nakshatra}. This is a general educational association, not a prediction or advice.`,
+});
+
+const planetMetadata = (name, longitude) => {
+  const signIndex = Math.floor(mod(longitude, 360) / 30);
+  const nakshatra = nakshatraAt(longitude);
+  return {
+    name,
+    longitude: roundTo(mod(longitude, 360), 5),
+    signIndex,
+    sign: RASHIS[signIndex],
+    degreeInSign: roundTo(mod(longitude, 30), 3),
+    signLord: RASHI_LORDS[signIndex],
+    nakshatra: nakshatra.name,
+    nakshatraIndex: nakshatra.index + 1,
+    pada: nakshatra.pada,
+    nakshatraLord: nakshatra.lord,
+  };
+};
+
+export const calculateVedicKundali = (input, now = new Date()) => {
+  const birthDate = String(input.dateOfBirth || input.birthDate || '');
+  const birthTime = String(input.exactBirthTime || input.birthTime || '');
+  const location = normalizeLocation({
+    city: input.birthCity || input.city,
+    country: input.birthCountry || input.country,
+    latitude: input.latitude,
+    longitude: input.longitude,
+    elevationMeters: input.elevationMeters ?? 0,
+    timeZone: input.timeZone || input.timezone,
+  });
+  const { instant: birthInstant, offsetMinutes } = localDateTimeToUtc(birthDate, birthTime, location.timeZone);
+  if (birthInstant.getTime() > now.getTime()) throw new RangeError('Birth date and time cannot be in the future.');
+  const year = DateTime.fromJSDate(birthInstant, { zone: 'UTC' }).year;
+  if (year < 1800 || year > 2100) throw new RangeError('The local chart engine is configured for birth years 1800–2100.');
+
+  const { positions: sidereal, tropical, ayanamsha } = getSiderealLongitudes(birthInstant);
+  const localSidereal = getLocalSiderealDegrees(birthInstant, location.longitude);
+  const lagnaTropical = calculateAscendantTropical(localSidereal, location.latitude, meanObliquityDegrees(birthInstant));
+  const lagnaLongitude = mod(lagnaTropical - getLahiriAyanamshaDegrees(birthInstant), 360);
+  const planets = Object.entries(sidereal).map(([name, longitude]) => ({ ...planetMetadata(name, longitude), tropicalLongitude: roundTo(tropical[name], 5) }));
+  const moon = planets.find((planet) => planet.name === 'Moon');
+  const lagnaSignIndex = Math.floor(lagnaLongitude / 30);
+  const lagnaNakshatra = nakshatraAt(lagnaLongitude);
+  const lagna = {
+    longitude: roundTo(lagnaLongitude, 5),
+    signIndex: lagnaSignIndex,
+    sign: RASHIS[lagnaSignIndex],
+    degreeInSign: roundTo(mod(lagnaLongitude, 30), 3),
+    nakshatra: lagnaNakshatra.name,
+    pada: lagnaNakshatra.pada,
+  };
+  const chartPlanets = planets.map((planet) => ({ ...planet, house: mod(planet.signIndex - lagnaSignIndex, 12) + 1 }));
+  const d1 = chartForDivision(1, lagnaLongitude, planets);
+  const featureData = {
+    birthSummary: {
+      name: String(input.name || '').trim().slice(0, 80) || null,
+      birthDate,
+      localBirthTime: birthTime,
+      timeZone: location.timeZone,
+      utcOffsetMinutesAtBirth: offsetMinutes,
+      city: location.city,
+      country: location.country,
+      coordinates: { latitude: location.latitude, longitude: location.longitude },
+      ayanamsha: { name: 'Lahiri / Chitrapaksha approximation', degrees: roundTo(ayanamsha, 5) },
+      lagna,
+      moonRashi: moon?.sign || null,
+      moonNakshatra: moon ? { name: moon.nakshatra, pada: moon.pada, lord: moon.nakshatraLord } : null,
+    },
+    planetaryPositions: chartPlanets,
+    d1Chart: d1,
+    d9Chart: chartForDivision(9, lagnaLongitude, planets),
+    d10Chart: chartForDivision(10, lagnaLongitude, planets),
+    extendedDivisionalCharts: [2, 3, 4, 7, 12].map((division) => chartForDivision(division, lagnaLongitude, planets)),
+    bhavaAndGrahaDrishti: {
+      houseSystem: 'Whole-sign houses from sidereal Lagna',
+      houses: d1.houses.map((house) => ({ ...house, planets: chartPlanets.filter((planet) => planet.house === house.house).map((planet) => planet.name) })),
+      aspects: buildGrahaDrishti(planets.map((planet) => ({ ...planet, signIndex: planet.signIndex })), lagnaSignIndex),
+    },
+    vimshottariDasha: findDashaAt(moon.longitude, birthInstant, now),
+    currentTransits: {
+      calculatedAt: now.toISOString(),
+      positions: Object.entries(getSiderealLongitudes(now).positions).map(([name, longitude]) => planetMetadata(name, longitude)),
+      note: 'Current sidereal sky positions only. No event-specific prediction or outcome is inferred.',
+    },
+    introductoryInterpretation: makeInterpretation(lagna.sign, moon.sign, moon.nakshatra),
+  };
+
+  return {
+    success: true,
+    engine: {
+      astronomy: `Astronomy Engine ${ASTRONOMY_ENGINE_VERSION} (MIT)`,
+      siderealConvention: 'Lahiri / Chitrapaksha linear approximation anchored at J2000 (not Swiss Ephemeris).',
+      houses: 'Whole-sign Bhava from calculated sidereal Lagna.',
+      nodes: 'Mean lunar node for Rahu; Ketu exactly opposite.',
+      validation: 'Local output is computed from the stated conventions, but has not been independently certified against a professional Vedic ephemeris.',
+    },
+    featureData,
+    notConfigured: [
+      { feature: 'ashtakavarga', status: 'not_configured', reason: 'No verified local Ashtakavarga implementation is included.' },
+      { feature: 'shadbala', status: 'not_configured', reason: 'No verified Shadbala implementation is included.' },
+      { feature: 'complexYogasAndDoshas', status: 'not_configured', reason: 'Classical rules and exceptions have not been independently validated.' },
+      { feature: 'careerMarriageFinancialPredictions', status: 'not_configured', reason: 'The app does not generate personalized predictions.' },
+      { feature: 'detailedPdfReports', status: 'not_configured', reason: 'No verified report generator is configured.' },
+      { feature: 'transitPredictions', status: 'not_configured', reason: 'The module reports current transit positions only, not forecasts.' },
+    ],
+  };
+};

@@ -1,0 +1,198 @@
+import assert from 'node:assert/strict';
+import { after, before, test } from 'node:test';
+import app from '../src/app.js';
+import { computePanchangaForDate, computePanchangaRange, isValidGregorianDate } from '../src/services/calendar.service.js';
+import { calculateVedicKundali } from '../src/services/jyotisha.service.js';
+import { localDateTimeToUtc, normalizeLocation } from '../src/services/astronomy.service.js';
+import { memoryStore } from '../src/utils/seedData.js';
+import { signAccessToken } from '../src/utils/jwt.js';
+
+let server;
+let apiRoot;
+
+before(async () => {
+  const port = await new Promise((resolve, reject) => {
+    server = app.listen(0, '127.0.0.1', () => resolve(server.address().port));
+    server.once('error', reject);
+  });
+  apiRoot = `http://127.0.0.1:${port}/api/v1`;
+});
+
+after(async () => {
+  if (server) await new Promise((resolve) => server.close(resolve));
+});
+
+const send = (path, { token, method = 'GET', body } = {}) => fetch(`${apiRoot}${path}`, {
+  method,
+  headers: {
+    ...(body ? { 'content-type': 'application/json' } : {}),
+    ...(token ? { authorization: `Bearer ${token}` } : {}),
+  },
+  ...(body ? { body: JSON.stringify(body) } : {}),
+});
+
+const chartInput = {
+  name: 'Example',
+  dateOfBirth: '1996-04-14',
+  exactBirthTime: '07:30',
+  birthCountry: 'Nepal',
+  birthCity: 'Kathmandu',
+  latitude: 27.7172,
+  longitude: 85.324,
+  elevationMeters: 1400,
+  timeZone: 'Asia/Kathmandu',
+  chartLayout: 'north_indian',
+};
+
+test('calendar dates, location, sunrise timing, BS range, and observance labels are calculated honestly', () => {
+  assert.equal(isValidGregorianDate('2024-02-29'), true);
+  assert.equal(isValidGregorianDate('2025-02-29'), false);
+  assert.throws(() => normalizeLocation({ latitude: 91, longitude: 0, timeZone: 'Asia/Kathmandu' }), /Latitude/);
+  assert.throws(() => normalizeLocation({ latitude: 0, longitude: 0, timeZone: 'Mars/Olympus' }), /IANA timezone/);
+
+  const kathmandu = computePanchangaForDate('2026-12-08');
+  const dubai = computePanchangaForDate('2026-12-08', {
+    city: 'Dubai', country: 'United Arab Emirates', latitude: 25.2048, longitude: 55.2708,
+    elevationMeters: 5, timeZone: 'Asia/Dubai',
+  });
+  assert.equal(kathmandu.status, 'calculated');
+  assert.equal(kathmandu.bikramSambat.year, 2083);
+  assert.match(kathmandu.panchanga.sunrise, /AM|PM/);
+  assert.match(kathmandu.panchanga.sunset, /AM|PM/);
+  assert.ok(kathmandu.panchanga.sunriseIso);
+  assert.ok(kathmandu.panchanga.rahuKaal.start);
+  assert.equal(kathmandu.panchanga.tithi, 'Krishna Amavasya');
+  assert.ok(kathmandu.observances.some((item) => item.id === 'amavasya'));
+  assert.equal(kathmandu.editorialFestivals.length, 0);
+  assert.equal(kathmandu.panchanga.sourceType, 'calculated_astronomical_data');
+  assert.match(kathmandu.calculation.engine, /Astronomy Engine/);
+  assert.match(kathmandu.calculation.ayanamsha, /approximation/);
+  assert.equal(dubai.location.timeZone, 'Asia/Dubai');
+  assert.notEqual(dubai.panchanga.sunriseIso, kathmandu.panchanga.sunriseIso);
+
+  assert.equal(computePanchangaForDate('1920-12-31').bikramSambat, null);
+  assert.equal(computePanchangaForDate('2040-12-31').bikramSambat.year, 2097);
+  assert.equal(computePanchangaForDate('2041-01-01').bikramSambat, null);
+  assert.equal(computePanchangaRange('2026-12-08', '2026-12-10').length, 3);
+  assert.throws(() => computePanchangaRange('2026-12-10', '2026-12-08'), /between 1 and/);
+});
+
+test('birth time conversion rejects daylight-saving gaps and duplicated local clock times', () => {
+  assert.throws(() => localDateTimeToUtc('2024-03-10', '02:30', 'America/New_York'), /does not exist/);
+  assert.throws(() => localDateTimeToUtc('2024-11-03', '01:30', 'America/New_York'), /occurs twice/);
+  const resolved = localDateTimeToUtc('2024-06-01', '12:00', 'America/New_York');
+  assert.equal(resolved.offsetMinutes, -240);
+  assert.equal(resolved.instant.toISOString(), '2024-06-01T16:00:00.000Z');
+});
+
+test('local Jyotisha calculation returns documented chart foundations and nested Dasha periods', () => {
+  const result = calculateVedicKundali(chartInput, new Date('2026-12-08T00:00:00.000Z'));
+  const data = result.featureData;
+  assert.equal(result.success, true);
+  assert.equal(data.planetaryPositions.length, 9);
+  assert.equal(data.d1Chart.division, 'D1');
+  assert.equal(data.d9Chart.division, 'D9');
+  assert.equal(data.d10Chart.division, 'D10');
+  assert.equal(data.extendedDivisionalCharts.length, 5);
+  assert.ok(data.planetaryPositions.every((planet) => Number.isFinite(planet.longitude) && Number.isInteger(planet.pada)));
+  assert.ok(data.d1Chart.houses.some((house) => house.isLagna));
+  assert.ok(data.vimshottariDasha.current.mahadasha);
+  assert.ok(data.vimshottariDasha.current.antardasha);
+  assert.ok(data.vimshottariDasha.current.pratyantardasha);
+  assert.equal(data.currentTransits.positions.length, 9);
+  assert.ok(result.notConfigured.some((item) => item.feature === 'ashtakavarga'));
+  assert.match(result.engine.siderealConvention, /approximation/);
+  assert.throws(() => calculateVedicKundali({ ...chartInput, dateOfBirth: '1799-01-01' }, new Date('2026-12-08T00:00:00.000Z')), /1800–2100/);
+});
+
+test('calendar APIs are public, validate date/location/range inputs, and keep editorial records separate', async () => {
+  const dubai = await send('/calendar/today?date=2026-12-08&city=Dubai&country=UAE&latitude=25.2048&longitude=55.2708&elevationMeters=5&timeZone=Asia%2FDubai');
+  assert.equal(dubai.status, 200);
+  const panchanga = (await dubai.json()).data;
+  assert.equal(panchanga.location.city, 'Dubai');
+  assert.equal(panchanga.panchanga.sourceType, 'calculated_astronomical_data');
+  assert.equal(panchanga.editorialFestivals.length, 0);
+
+  const invalidDate = await send('/calendar/today?date=2026-02-30');
+  assert.equal(invalidDate.status, 400);
+  const invalidZone = await send('/calendar/today?date=2026-12-08&timeZone=Not%2FAZone');
+  assert.equal(invalidZone.status, 400);
+  const invalidCoordinates = await send('/calendar/today?date=2026-12-08&latitude=100&longitude=20');
+  assert.equal(invalidCoordinates.status, 400);
+  const validRange = await send('/calendar/range?startDate=2026-12-01&endDate=2026-12-03&timeZone=Asia%2FKathmandu');
+  assert.equal(validRange.status, 200);
+  assert.equal((await validRange.json()).data.days.length, 3);
+  const reversedRange = await send('/calendar/range?startDate=2026-12-10&endDate=2026-12-08');
+  assert.equal(reversedRange.status, 400);
+  const oversizedRange = await send('/calendar/range?startDate=2025-01-01&endDate=2026-01-02');
+  assert.equal(oversizedRange.status, 400);
+
+  const events = await send('/calendar/events?startDate=2026-12-01&endDate=2026-12-31');
+  assert.equal(events.status, 200);
+  assert.deepEqual((await events.json()).data, []);
+});
+
+test('Jyotisha API keeps basic fields public and never lets admin assignments manufacture paid entitlement', async () => {
+  const previousConfigs = [...memoryStore.jyotishaConfigs];
+  const previousMemberships = [...memoryStore.memberships];
+  const previousPlans = [...memoryStore.membershipPlans];
+  const previousPayments = [...memoryStore.paymentRecords];
+  const tokenFor = (id, role = 'user') => signAccessToken({ _id: id, email: `${id}@example.test`, role, fullName: 'Jyotisha Test User' });
+  const master = tokenFor('jyotisha-master', 'super_admin');
+  const ordinaryAdmin = tokenFor('jyotisha-admin', 'admin');
+  const freeUser = tokenFor('jyotisha-free-user');
+
+  try {
+    const accessResponse = await send('/jyotisha/access');
+    assert.equal(accessResponse.status, 200);
+    const access = (await accessResponse.json()).data;
+    assert.equal(access.features.basicKundali.available, true);
+    assert.equal(access.features.d1Chart.available, true);
+    assert.equal(access.features.d9Chart.available, false);
+    assert.equal(access.features.vimshottariDasha.authenticationRequired, true);
+    assert.equal(access.checkoutEnabled, false);
+
+    const basicResponse = await send('/jyotisha/calculate', { method: 'POST', body: chartInput });
+    assert.equal(basicResponse.status, 200);
+    const basic = (await basicResponse.json()).data;
+    assert.ok(basic.featureData.birthSummary);
+    assert.ok(basic.featureData.planetaryPositions);
+    assert.ok(basic.featureData.d1Chart);
+    assert.equal(basic.featureData.d9Chart, undefined);
+    assert.equal(basic.featureData.vimshottariDasha, undefined);
+    assert.ok(basic.notConfigured.some((item) => item.feature === 'shadbala'));
+
+    assert.equal((await send('/admin/jyotisha-settings', { method: 'PATCH', body: { featureAccess: { d9Chart: 'free' } } })).status, 401);
+    assert.equal((await send('/admin/jyotisha-settings', { token: ordinaryAdmin, method: 'PATCH', body: { featureAccess: { d9Chart: 'free' } } })).status, 403);
+    const invalidSetting = await send('/admin/jyotisha-settings', { token: master, method: 'PATCH', body: { featureAccess: { unknownFeature: 'free' } } });
+    assert.equal(invalidSetting.status, 400);
+
+    const membershipCount = memoryStore.memberships.length;
+    const paymentCount = memoryStore.paymentRecords.length;
+    const saved = await send('/admin/jyotisha-settings', { token: master, method: 'PATCH', body: { featureAccess: { d9Chart: 'free', vimshottariDasha: 'free' } } });
+    assert.equal(saved.status, 200);
+    assert.equal((await saved.json()).data.checkoutEnabled, false);
+    const newlyFree = await send('/jyotisha/calculate', { token: freeUser, method: 'POST', body: chartInput });
+    assert.equal(newlyFree.status, 200);
+    const newlyFreeData = (await newlyFree.json()).data;
+    assert.ok(newlyFreeData.featureData.d9Chart);
+    assert.ok(newlyFreeData.featureData.vimshottariDasha);
+    assert.equal(memoryStore.memberships.length, membershipCount);
+    assert.equal(memoryStore.paymentRecords.length, paymentCount);
+
+    const paidOnly = await send('/admin/jyotisha-settings', { token: master, method: 'PATCH', body: { featureAccess: { basicKundali: 'paid', d9Chart: 'paid', vimshottariDasha: 'paid' } } });
+    assert.equal(paidOnly.status, 200);
+    const denied = await send('/jyotisha/calculate', { token: freeUser, method: 'POST', body: chartInput });
+    assert.equal(denied.status, 403);
+    assert.equal(memoryStore.memberships.length, membershipCount);
+    assert.equal(memoryStore.paymentRecords.length, paymentCount);
+
+    const invalidBirthTime = await send('/jyotisha/calculate', { method: 'POST', body: { ...chartInput, exactBirthTime: '25:00' } });
+    assert.equal(invalidBirthTime.status, 400);
+  } finally {
+    memoryStore.jyotishaConfigs = previousConfigs;
+    memoryStore.memberships = previousMemberships;
+    memoryStore.membershipPlans = previousPlans;
+    memoryStore.paymentRecords = previousPayments;
+  }
+});

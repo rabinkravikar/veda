@@ -1,0 +1,102 @@
+import mongoose from 'mongoose';
+import { createLocalizedTextSchema } from './plugins/localized.schema.js';
+import { createAccessPolicySchema } from './plugins/access-policy.schema.js';
+
+const knowledgeLessonSchema = new mongoose.Schema({
+  id: { type: String, trim: true, maxlength: 120 },
+  title: { type: String, trim: true, maxlength: 300 },
+  summary: { type: String, maxlength: 4000, default: '' },
+  durationMinutes: { type: Number, min: 0, max: 10000, default: 0 },
+  videoUrl: { type: String, maxlength: 2000, default: '' },
+  audioUrl: { type: String, maxlength: 2000, default: '' },
+  references: [{ type: String, trim: true, maxlength: 2000 }],
+}, { _id: false });
+const knowledgeDetailsSchema = new mongoose.Schema({
+  historicalBackground: { type: createLocalizedTextSchema({ requiredEn: false }), default: () => ({}) },
+  philosophicalFoundations: { type: createLocalizedTextSchema({ requiredEn: false }), default: () => ({}) },
+  scripturalSources: [{ type: String, trim: true, maxlength: 2000 }],
+  deitySystems: [{ type: String, trim: true, maxlength: 1000 }],
+  mantras: [{ type: String, trim: true, maxlength: 1000 }],
+  yantras: [{ type: String, trim: true, maxlength: 1000 }],
+  rituals: [{ type: String, trim: true, maxlength: 1000 }],
+  upasana: { type: createLocalizedTextSchema({ requiredEn: false }), default: () => ({}) },
+  sampradaya: { type: createLocalizedTextSchema({ requiredEn: false }), default: () => ({}) },
+  guruShishya: { type: createLocalizedTextSchema({ requiredEn: false }), default: () => ({}) },
+  introduction: { type: createLocalizedTextSchema({ requiredEn: false }), default: () => ({}) },
+  detailedExplanation: { type: createLocalizedTextSchema({ requiredEn: false }), default: () => ({}) },
+  instructions: { type: createLocalizedTextSchema({ requiredEn: false }), default: () => ({}) },
+  benefits: { type: createLocalizedTextSchema({ requiredEn: false }), default: () => ({}) },
+  limitations: { type: createLocalizedTextSchema({ requiredEn: false }), default: () => ({}) },
+  precautions: { type: createLocalizedTextSchema({ requiredEn: false }), default: () => ({}) },
+  sanskritTerms: [{
+    term: { type: String, trim: true, maxlength: 300 },
+    transliterationIAST: { type: String, trim: true, maxlength: 300, default: '' },
+    meaning: { type: createLocalizedTextSchema({ requiredEn: false }), default: () => ({}) },
+  }],
+  references: [{ type: String, trim: true, maxlength: 2000 }],
+  media: {
+    imageUrl: { type: String, maxlength: 2000, default: '' },
+    videoUrl: { type: String, maxlength: 2000, default: '' },
+    audioUrl: { type: String, maxlength: 2000, default: '' },
+  },
+  practiceClassification: { type: String, enum: ['scholarly', 'initiation_restricted', 'tradition_dependent'], default: 'scholarly' },
+  initiationNotice: { type: createLocalizedTextSchema({ requiredEn: false }), default: () => ({}) },
+  course: {
+    title: { type: String, trim: true, maxlength: 300, default: '' },
+    format: { type: String, enum: ['none', 'course', 'guided_session', 'lesson'], default: 'none' },
+    lessons: { type: [knowledgeLessonSchema], default: [] },
+  },
+}, { _id: false, strict: true });
+
+const articleSchema = new mongoose.Schema(
+  {
+    slug: { type: String, required: true, unique: true, lowercase: true, trim: true },
+    title: { type: createLocalizedTextSchema(), required: true },
+    subtitle: { type: createLocalizedTextSchema({ requiredEn: false }) },
+    summary: { type: createLocalizedTextSchema({ requiredEn: false }) },
+    body: { type: createLocalizedTextSchema(), required: true },
+    moduleType: {
+      type: String,
+      enum: ['vedic_knowledge', 'blog', 'tantra_agama', 'yoga_meditation'],
+      default: 'blog',
+      index: true,
+    },
+    category: { type: mongoose.Schema.Types.ObjectId, ref: 'Category' },
+    categoryLabel: { type: String, default: 'Sanatana Dharma' },
+    contentPath: {
+      section: { type: String, trim: true, maxlength: 120, default: '' },
+      subsection: { type: String, trim: true, maxlength: 120, default: '' },
+      category: { type: String, trim: true, maxlength: 120, default: '' },
+      subcategory: { type: String, trim: true, maxlength: 120, default: '' },
+      topic: { type: String, trim: true, maxlength: 120, default: '' },
+    },
+    knowledgeDetails: { type: knowledgeDetailsSchema, default: () => ({}) },
+    author: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    authorName: { type: String, default: '' },
+    reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    verifiedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    isScholarVerified: { type: Boolean, default: false },
+    coverImage: { type: String, default: '' },
+    tags: [{ type: String, trim: true }],
+    readingTimeMinutes: { type: Number, default: 6 },
+    status: {
+      type: String,
+      enum: ['draft', 'published', 'archived'],
+      default: 'draft',
+      index: true,
+    },
+    viewsCount: { type: Number, default: 0 },
+    accessPolicy: { type: createAccessPolicySchema(), default: () => ({ anyOf: ['public'] }) },
+    seo: {
+      title: { type: String, default: '' },
+      description: { type: String, default: '' },
+      keywords: [{ type: String, trim: true }],
+    },
+  },
+  { timestamps: true }
+);
+
+articleSchema.index({ moduleType: 1, status: 1, createdAt: -1 });
+
+export const Article =
+  mongoose.models.Article || mongoose.model('Article', articleSchema);
