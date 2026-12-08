@@ -38,7 +38,7 @@ const copy = Object.freeze({
   outsideConverterRange: { en: 'Outside the supported converter range', ne: 'समर्थित मिति रूपान्तरण दायराबाहिर' },
   notReturned: { en: 'Not included in this result', ne: 'यस नतिजामा समावेश छैन' },
   sectionUnavailable: { en: 'Not configured', ne: 'सेटअप गरिएको छैन' },
-  noPositions: { en: 'Planetary positions are not included under the current server feature-access assignment.', ne: 'हालको सर्भर सुविधा-पहुँच व्यवस्थाअनुसार ग्रह स्थिति यस नतिजामा समावेश छैन।' },
+  noPositions: { en: 'Planetary positions are not present in this saved result or are not available under the current server feature-access assignment.', ne: 'यस सुरक्षित नतिजामा ग्रह स्थिति छैन वा हालको सर्भर सुविधा-पहुँच व्यवस्थाअन्तर्गत उपलब्ध छैन।' },
   disclaimer: { en: 'This preview contains only values already returned by the server. It is not an ephemeris-certified report, personalized prediction, or advice. No PDF is generated.', ne: 'यो पूर्वावलोकनमा सर्भरबाट प्राप्त मानहरू मात्र छन्। यो प्रमाणित खगोलीय प्रतिवेदन, व्यक्तिगत भविष्यवाणी वा सल्लाह होइन। PDF बनाइएको छैन।' },
 });
 

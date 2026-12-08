@@ -58,6 +58,11 @@ const send = (path, { token, method = 'GET', body } = {}) => fetch(`${apiRoot}${
     assert.equal(created.chartLayout, 'north_indian');
     assert.ok(created.featureData.birthSummary);
     assert.ok(created.featureData.d1Chart);
+    assert.ok(created.featureData.birthSummary.birthDateConversionStatus);
+    assert.match(created.featureData.birthSummary.birthDateConversionSource, /nepali-date-converter/);
+    assert.ok(Array.isArray(created.featureData.planetaryPositions));
+    assert.equal(created.featureData.planetaryPositions.length, 9);
+    assert.ok(created.featureData.planetaryPositions.every((planet) => !Object.hasOwn(planet, 'house')));
     assert.equal(created.featureData.fakeChart, undefined);
 
     const bsCreatedResponse = await send('/users/jyotisha-reports', { token: tokenFor(owner), method: 'POST', body: { ...input, dateOfBirth: '2083-08-22', birthDateCalendar: 'bs' } });
@@ -69,6 +74,7 @@ const send = (path, { token, method = 'GET', body } = {}) => fetch(`${apiRoot}${
     assert.equal(bsCreated.input.birthDateCalendar, 'bs');
     assert.equal(bsCreated.input.birthDateConversion.gregorianDate, '2026-12-08');
     assert.equal(bsCreated.featureData.birthSummary.birthDateBikramSambat, '2083-08-22');
+    assert.match(bsCreated.featureData.birthSummary.birthDateConversionSource, /nepali-date-converter/);
 
     const ownerList = await send('/users/jyotisha-reports', { token: tokenFor(owner) });
     assert.deepEqual((await ownerList.json()).data.map((item) => item._id), [bsCreated._id, created._id]);
@@ -78,6 +84,40 @@ const send = (path, { token, method = 'GET', body } = {}) => fetch(`${apiRoot}${
     assert.equal((await send(`/users/jyotisha-reports/${created._id}`, { token: tokenFor(owner), method: 'DELETE' })).status, 200);
     assert.equal((await send(`/users/jyotisha-reports/${bsCreated._id}`, { token: tokenFor(owner), method: 'DELETE' })).status, 200);
     assert.deepEqual((await (await send('/users/jyotisha-reports', { token: tokenFor(owner) })).json()).data, []);
+  } finally {
+    memoryStore.users.splice(0, memoryStore.users.length, ...previousUsers);
+    memoryStore.jyotishaReports.splice(0, memoryStore.jyotishaReports.length, ...previousReports);
+    memoryStore.jyotishaConfigs.splice(0, memoryStore.jyotishaConfigs.length, ...previousConfigs);
+  }
+});
+
+test('saved planetary positions and house fields are re-filtered against current server feature access', async () => {
+  const previousUsers = [...memoryStore.users];
+  const previousReports = [...memoryStore.jyotishaReports];
+  const previousConfigs = [...memoryStore.jyotishaConfigs];
+  const owner = { _id: 'saved-kundali-access-owner', email: 'chart-access@example.test', role: 'user', fullName: 'Access Owner', isActive: true };
+  memoryStore.users.push(owner);
+  memoryStore.jyotishaReports.splice(0, memoryStore.jyotishaReports.length);
+  memoryStore.jyotishaConfigs.splice(0, memoryStore.jyotishaConfigs.length, {
+    configKey: 'default', isVisible: true,
+    featureAccess: { basicPlanetaryPositions: 'free', bhavaAndGrahaDrishti: 'free' },
+  });
+  try {
+    const token = tokenFor(owner);
+    const createdResponse = await send('/users/jyotisha-reports', { token, method: 'POST', body: input });
+    assert.equal(createdResponse.status, 201);
+    const created = (await createdResponse.json()).data;
+    assert.equal(created.featureData.planetaryPositions.length, 9);
+    assert.ok(created.featureData.planetaryPositions.every((planet) => Number.isInteger(planet.house)));
+
+    memoryStore.jyotishaConfigs[0].featureAccess.bhavaAndGrahaDrishti = 'paid';
+    const withoutHouseAccess = (await (await send('/users/jyotisha-reports', { token })).json()).data[0];
+    assert.equal(withoutHouseAccess.featureData.planetaryPositions.length, 9);
+    assert.ok(withoutHouseAccess.featureData.planetaryPositions.every((planet) => !Object.hasOwn(planet, 'house')));
+
+    memoryStore.jyotishaConfigs[0].featureAccess.basicPlanetaryPositions = 'paid';
+    const withoutPositionAccess = (await (await send('/users/jyotisha-reports', { token })).json()).data[0];
+    assert.equal(withoutPositionAccess.featureData.planetaryPositions, undefined);
   } finally {
     memoryStore.users.splice(0, memoryStore.users.length, ...previousUsers);
     memoryStore.jyotishaReports.splice(0, memoryStore.jyotishaReports.length, ...previousReports);

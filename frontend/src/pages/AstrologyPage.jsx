@@ -147,6 +147,7 @@ export default function AstrologyPage() {
   const [savedChartId, setSavedChartId] = useState('');
   const [saveMessage, setSaveMessage] = useState('');
   const [reportLanguage, setReportLanguage] = useState('en_ne');
+  const [savedReport, setSavedReport] = useState(null);
 
   useEffect(() => {
     let active = true;
@@ -193,6 +194,7 @@ export default function AstrologyPage() {
     setError('');
     setSaveMessage('');
     setSavedChartId('');
+    setSavedReport(null);
     setResult(null);
     try {
       const input = { ...birth, latitude: Number(birth.latitude), longitude: Number(birth.longitude), elevationMeters: Number(birth.elevationMeters || 0), chartLayout: layout };
@@ -213,6 +215,7 @@ export default function AstrologyPage() {
     try {
       const response = await authService.createMyJyotishaReport({ ...calculationInput, chartLayout: layout });
       setSavedChartId(String(response.data?._id || ''));
+      setSavedReport(response.data || null);
       setSaveMessage('Saved to your private account. Your date, exact time, birthplace, coordinates, and chart snapshot are stored for you.');
     } catch (requestError) {
       setSaveMessage(requestError.message || 'Kundali could not be saved.');
@@ -222,8 +225,9 @@ export default function AstrologyPage() {
   };
 
   const data = result?.featureData || {};
+  const reportData = savedReport ? (savedReport.featureData || {}) : data;
   const featureLabels = settings?.featureLabels || {};
-  const reportPreview = useMemo(() => result ? buildJyotishaReportPreview(data, result.engine, result.reportGeneratedAt) : null, [data, result]);
+  const reportPreview = useMemo(() => result ? buildJyotishaReportPreview(reportData, savedReport?.engine || result.engine, savedReport?.createdAt || result.reportGeneratedAt) : null, [reportData, result, savedReport]);
   const d1 = data.d1Chart;
   const chartOptions = [
     { key: 'd1Chart', title: VARGA_LABELS.D1, chart: data.d1Chart },
@@ -293,7 +297,7 @@ export default function AstrologyPage() {
 
             {planetaryPositions.length > 0 && <section className="sacred-manuscript-card overflow-hidden rounded-2xl p-5 sm:p-6"><h2 className="font-sacred text-2xl font-bold text-maroon-900">Planetary positions</h2><div className="mt-3 overflow-x-auto"><table className="w-full min-w-[34rem] text-left text-xs"><thead><tr className="border-b border-gold-500/30 text-maroon-900"><th className="py-2">Graha</th><th>Sidereal longitude</th><th>Rashi</th><th>Degree</th><th>Nakshatra / Pada</th><th>House</th></tr></thead><tbody className="divide-y divide-gold-500/15">{[...planetaryPositions].sort((a, b) => planetaryOrder.indexOf(a.name) - planetaryOrder.indexOf(b.name)).map((planet) => <tr key={planet.name}><td className="py-2 font-semibold">{planet.name}</td><td>{planet.longitude}°</td><td>{planet.sign}</td><td>{planet.degreeInSign}°</td><td>{planet.nakshatra} · {planet.pada}</td><td>{planet.house}</td></tr>)}</tbody></table></div></section>}
 
-            {data.birthSummary && reportPreview && <JyotishaReportPreview report={reportPreview} language={reportLanguage} onLanguageChange={setReportLanguage} />}
+            {reportPreview && (reportData.birthSummary || savedReport) && <JyotishaReportPreview report={reportPreview} language={reportLanguage} onLanguageChange={setReportLanguage} />}
 
             {dasha && <section className="sacred-manuscript-card rounded-2xl p-5"><h2 className="font-sacred text-2xl font-bold text-maroon-900">Vimshottari Dasha</h2><p className="mt-1 text-xs text-earth-700">Birth Mahadasha: {dasha.birthMahadashaLord} · balance {dasha.birthMahadashaBalanceYears} years</p>{dasha.current ? <div className="mt-3 grid gap-2 sm:grid-cols-3">{[['Maha', dasha.current.mahadasha], ['Antar', dasha.current.antardasha], ['Pratyantar', dasha.current.pratyantardasha]].map(([label, period]) => <div key={label} className="rounded-xl bg-ivory-200/50 p-3"><span className="text-xs text-earth-600">Current {label} Dasha</span><p className="font-semibold text-maroon-900">{period.lord}</p><p className="text-[10px] text-earth-600">{period.start.slice(0, 10)} – {period.end.slice(0, 10)}</p></div>)}</div> : <p className="mt-2 text-sm text-earth-700">No current period fell in the calculator’s generated date range.</p>}<p className="mt-3 text-[11px] text-earth-600">{dasha.calculationConvention}</p></section>}
 

@@ -30,6 +30,11 @@ const reportView = (record, available) => {
   const plain = reportDocument(record);
   const featureData = {};
   if (available('basicKundali') && plain.featureData?.birthSummary) featureData.birthSummary = plain.featureData.birthSummary;
+  if (available('basicPlanetaryPositions') && Array.isArray(plain.featureData?.planetaryPositions)) {
+    featureData.planetaryPositions = available('bhavaAndGrahaDrishti')
+      ? plain.featureData.planetaryPositions
+      : plain.featureData.planetaryPositions.map(({ house, ...planet }) => planet);
+  }
   if (available('d1Chart') && plain.featureData?.d1Chart) featureData.d1Chart = plain.featureData.d1Chart;
   return {
     _id: plain._id,
@@ -65,15 +70,22 @@ export const createMyJyotishaReport = asyncHandler(async (req, res) => {
   const chartDateLabel = req.body.birthDateCalendar === 'bs'
     ? `${req.body.birthDateOriginal} BS`
     : req.body.dateOfBirth;
+  const savedFeatureData = {
+    birthSummary: calculated.featureData.birthSummary,
+    d1Chart: calculated.featureData.d1Chart,
+  };
+  if (available('basicPlanetaryPositions')) {
+    savedFeatureData.planetaryPositions = available('bhavaAndGrahaDrishti')
+      ? calculated.featureData.planetaryPositions
+      : calculated.featureData.planetaryPositions.map(({ house, ...planet }) => planet);
+  }
+
   const saved = {
     title: `${req.body.name?.trim() ? `${req.body.name.trim()} · ` : 'Kundali · '}${chartDateLabel}`.slice(0, 160),
     input: { ...req.body },
     chartLayout: req.body.chartLayout || 'north_indian',
     engine: calculated.engine,
-    featureData: {
-      birthSummary: calculated.featureData.birthSummary,
-      d1Chart: calculated.featureData.d1Chart,
-    },
+    featureData: savedFeatureData,
   };
 
   if (isMongoConnected()) {
