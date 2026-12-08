@@ -51,12 +51,13 @@ const send = (path, { token, method = 'GET', body } = {}) => fetch(`${apiRoot}${
   memoryStore.jyotishaConfigs.splice(0, memoryStore.jyotishaConfigs.length);
   try {
     assert.equal((await send('/users/jyotisha-reports', { method: 'POST', body: input })).status, 401);
-    const createdResponse = await send('/users/jyotisha-reports', { token: tokenFor(owner), method: 'POST', body: input });
+    const createdResponse = await send('/users/jyotisha-reports', { token: tokenFor(owner), method: 'POST', body: { ...input, gender: 'prefer_not_to_say' } });
     assert.equal(createdResponse.status, 201);
     const created = (await createdResponse.json()).data;
     assert.equal(created.user, owner._id);
     assert.equal(created.title, 'Private Chart Owner · 1996-04-14');
     assert.equal(created.chartLayout, 'north_indian');
+    assert.equal(created.input.gender, 'prefer_not_to_say', 'the optional gender label is stored with the private input only');
     assert.ok(created.featureData.birthSummary);
     assert.ok(created.featureData.d1Chart);
     assert.equal(created.featureData.d9Chart, undefined, 'D9 is not saved without current feature access');
@@ -71,13 +72,14 @@ const send = (path, { token, method = 'GET', body } = {}) => fetch(`${apiRoot}${
     assert.ok(created.featureData.planetaryPositions.every((planet) => !Object.hasOwn(planet, 'house')));
     assert.equal(created.featureData.fakeChart, undefined);
 
-    const bsCreatedResponse = await send('/users/jyotisha-reports', { token: tokenFor(owner), method: 'POST', body: { ...input, dateOfBirth: '2083-08-22', birthDateCalendar: 'bs' } });
+    const bsCreatedResponse = await send('/users/jyotisha-reports', { token: tokenFor(owner), method: 'POST', body: { ...input, gender: '', dateOfBirth: '2083-08-22', birthDateCalendar: 'bs' } });
     assert.equal(bsCreatedResponse.status, 201);
     const bsCreated = (await bsCreatedResponse.json()).data;
     assert.equal(bsCreated.title, 'Private Chart Owner · 2083-08-22 BS');
     assert.equal(bsCreated.input.dateOfBirth, '2026-12-08');
     assert.equal(bsCreated.input.birthDateOriginal, '2083-08-22');
     assert.equal(bsCreated.input.birthDateCalendar, 'bs');
+    assert.equal(bsCreated.input.gender, undefined, 'a blank gender selection is not persisted as a value');
     assert.equal(bsCreated.input.birthDateConversion.gregorianDate, '2026-12-08');
     assert.equal(bsCreated.featureData.birthSummary.birthDateBikramSambat, '2083-08-22');
     assert.match(bsCreated.featureData.birthSummary.birthDateConversionSource, /nepali-date-converter/);
@@ -89,6 +91,7 @@ const send = (path, { token, method = 'GET', body } = {}) => fetch(`${apiRoot}${
     const opened = (await openedResponse.json()).data;
     assert.equal(opened._id, created._id);
     assert.equal(opened.input.dateOfBirth, '1996-04-14');
+    assert.equal(opened.input.gender, 'prefer_not_to_say', 'the owner can restore the saved private gender selection');
     assert.deepEqual(opened.featureData.d1Chart, created.featureData.d1Chart);
     const otherList = await send('/users/jyotisha-reports', { token: tokenFor(other) });
     assert.deepEqual((await otherList.json()).data, []);

@@ -54,6 +54,8 @@ export const calendarEventsQuerySchema = z.object({
 
 export const jyotishaCalculateSchema = z.object({
   name: z.string().trim().max(80).optional().default(''),
+  gender: z.preprocess((value) => value === '' || value === undefined ? undefined : value,
+    z.enum(['female', 'male', 'non_binary', 'another_identity', 'prefer_not_to_say']).optional()),
   dateOfBirth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter the selected birth date in YYYY-MM-DD format'),
   birthDateCalendar: z.enum(['ad', 'bs']).optional().default('ad'),
   exactBirthTime: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/, 'Enter local birth time as HH:mm or HH:mm:ss'),

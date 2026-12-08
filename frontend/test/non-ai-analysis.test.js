@@ -5,6 +5,10 @@ import { test } from 'node:test';
 const astrologyPage = new URL('../src/pages/AstrologyPage.jsx', import.meta.url);
 const pdfRenderer = new URL('../src/utils/jyotisha-pdf.js', import.meta.url);
 const explorer = new URL('../src/components/domain/JyotishaInteractiveExplorer.jsx', import.meta.url);
+const relationshipView = new URL('../src/components/domain/JyotishaRelationshipEvidence.jsx', import.meta.url);
+const relationshipBuilder = new URL('../src/utils/jyotisha-relationship-evidence.js', import.meta.url);
+const matchingView = new URL('../src/components/domain/JyotishaKundaliMatching.jsx', import.meta.url);
+const matchingBuilder = new URL('../src/utils/jyotisha-kundali-matching.js', import.meta.url);
 
 test('public Jyotisha summary and PDF are deterministic chart facts, not AI interpretation', async () => {
   const [page, pdf, explorerSource] = await Promise.all([
@@ -22,4 +26,40 @@ test('public Jyotisha summary and PDF are deterministic chart facts, not AI inte
   assert.match(explorerSource, /Select its lord to inspect only the chart placements returned by the server/);
   assert.match(explorerSource, /ageStartYears\.toFixed\(2\)/);
   assert.match(explorerSource, /second: '2-digit'/);
+});
+
+test('relationship evidence is integrated as non-AI returned facts with unsupported claims marked unavailable', async () => {
+  const [explorerSource, view, builder] = await Promise.all([
+    readFile(explorer, 'utf8'),
+    readFile(relationshipView, 'utf8'),
+    readFile(relationshipBuilder, 'utf8'),
+  ]);
+  assert.match(explorerSource, /JyotishaRelationshipEvidence/);
+  assert.match(builder, /RELATIONSHIP_EVIDENCE_HOUSES = Object\.freeze\(\[2, 5, 7, 8, 11\]\)/);
+  assert.match(builder, /Upapada Lagna is not returned or calculated/);
+  assert.match(builder, /No relationship-specific timing or marriage-event window is calculated/);
+  assert.match(builder, /Not calculated: classical yoga rules/);
+  assert.match(view, /no yoga is reported as present or absent/i);
+  assert.match(view, /does not generate AI analysis/i);
+  assert.doesNotMatch(`${view}\n${builder}`, /openai|gemini/i);
+});
+
+test('Kundali matching uses returned facts only, keeps partner charts ephemeral, and treats gender as metadata', async () => {
+  const [page, view, builder] = await Promise.all([
+    readFile(astrologyPage, 'utf8'),
+    readFile(matchingView, 'utf8'),
+    readFile(matchingBuilder, 'utf8'),
+  ]);
+  assert.match(page, /Gender \(optional; not used in chart calculation or interpretation\)/);
+  assert.match(page, /const \{ gender: _gender, \.\.\.calculationRequest \} = input/);
+  assert.match(page, /createMyJyotishaReport\(\{ \.\.\.calculationInput, gender: birth\.gender/);
+  assert.match(view, /contentService\.calculateJyotisha\(payload\)/);
+  assert.match(view, /not saved as a Kundali/);
+  assert.match(view, /not used in calculation or comparison/);
+  assert.doesNotMatch(view, /createMyJyotishaReport|saveMyJyotishaReport/);
+  assert.match(builder, /returned_chart_fact_comparison/);
+  assert.match(builder, /compatibilityScore: null/);
+  assert.match(builder, /compatibilityConclusion: null/);
+  assert.match(view, /Ashtakoota \/ 36-guna scoring and traditional koota/);
+  assert.doesNotMatch(`${view}\n${builder}`, /openai|gemini/i);
 });

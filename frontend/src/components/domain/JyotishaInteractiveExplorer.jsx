@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { getNorthIndianChartCells, getSouthIndianChartCells } from '../../utils/kundali-chart-layout.js';
 import JyotishaCareerEvidence from './JyotishaCareerEvidence.jsx';
+import JyotishaRelationshipEvidence from './JyotishaRelationshipEvidence.jsx';
 import { buildJyotishaCareerEvidence } from '../../utils/jyotisha-career-evidence.js';
+import { buildJyotishaRelationshipEvidence } from '../../utils/jyotisha-relationship-evidence.js';
 import {
   getLinkedHouseData,
   getLinkedPlanetData,
@@ -193,6 +195,7 @@ export default function JyotishaInteractiveExplorer({ featureData, engine, chart
   const transit = featureData?.currentTransits;
   const dashaTimeline = useMemo(() => getAgeIndexedDashaTimeline(featureData), [featureData]);
   const careerEvidence = useMemo(() => buildJyotishaCareerEvidence(featureData), [featureData]);
+  const relationshipEvidence = useMemo(() => buildJyotishaRelationshipEvidence(featureData), [featureData]);
   const displayOrder = useMemo(() => Array.isArray(featureData?.planetaryPositions)
     ? [...featureData.planetaryPositions].sort((left, right) => PLANET_ORDER.indexOf(left.name) - PLANET_ORDER.indexOf(right.name))
     : [], [featureData]);
@@ -213,7 +216,7 @@ export default function JyotishaInteractiveExplorer({ featureData, engine, chart
     setSelection({ type: 'house', house: 1, division: targetDivision });
   };
 
-  if (!charts.length) return <div className="space-y-4"><section className="sacred-manuscript-card rounded-2xl p-5"><h2 className="font-sacred text-xl font-bold text-maroon-900">Interactive chart exploration</h2><p className="mt-2 text-xs text-earth-700">No divisional chart layout was returned under the current server-side feature access. No chart has been inferred.</p></section><JyotishaCareerEvidence evidence={careerEvidence} selection={selection} onOpenHouse={openHouseInExplorer} onOpenPlanet={openPlanetInExplorer} onOpenNakshatra={(nakshatra) => setSelection({ type: 'nakshatra', nakshatra })} onOpenDivision={openDivisionInExplorer} savedSnapshot={savedSnapshot} language={language} /></div>;
+  if (!charts.length) return <div className="space-y-4"><section className="sacred-manuscript-card rounded-2xl p-5"><h2 className="font-sacred text-xl font-bold text-maroon-900">Interactive chart exploration</h2><p className="mt-2 text-xs text-earth-700">No divisional chart layout was returned under the current server-side feature access. No chart has been inferred.</p></section><JyotishaCareerEvidence evidence={careerEvidence} selection={selection} onOpenHouse={openHouseInExplorer} onOpenPlanet={openPlanetInExplorer} onOpenNakshatra={(nakshatra) => setSelection({ type: 'nakshatra', nakshatra })} onOpenDivision={openDivisionInExplorer} savedSnapshot={savedSnapshot} language={language} /><JyotishaRelationshipEvidence evidence={relationshipEvidence} selection={selection} onOpenHouse={openHouseInExplorer} onOpenPlanet={openPlanetInExplorer} onOpenDivision={openDivisionInExplorer} savedSnapshot={savedSnapshot} language={language} /></div>;
 
   return <section className="sacred-manuscript-card space-y-5 rounded-2xl p-5 sm:p-6" aria-label="Interactive Jyotisha chart exploration">
     <div><h2 className="font-sacred text-2xl font-bold text-maroon-900">Interactive chart exploration</h2><p className="mt-1 text-xs leading-relaxed text-earth-700">Select a house, sign, planet or Nakshatra to follow its returned links across available divisional charts and the current or saved transit snapshot. This is a separate exploration view, not a report or prediction.</p></div>
@@ -239,6 +242,7 @@ export default function JyotishaInteractiveExplorer({ featureData, engine, chart
     </div>
 
     <JyotishaCareerEvidence evidence={careerEvidence} selection={selection} onOpenHouse={openHouseInExplorer} onOpenPlanet={openPlanetInExplorer} onOpenNakshatra={(nakshatra) => setSelection({ type: 'nakshatra', nakshatra })} onOpenDivision={openDivisionInExplorer} savedSnapshot={savedSnapshot} language={language} />
+    <JyotishaRelationshipEvidence evidence={relationshipEvidence} selection={selection} onOpenHouse={openHouseInExplorer} onOpenPlanet={openPlanetInExplorer} onOpenDivision={openDivisionInExplorer} savedSnapshot={savedSnapshot} language={language} />
 
     {displayOrder.length > 0 && <div><h3 className="font-semibold text-maroon-900">Returned natal planets · select a planet or Nakshatra</h3><div className="mt-2 overflow-x-auto rounded-lg border border-gold-500/20"><table className="w-full min-w-[42rem] text-left text-xs"><thead className="bg-ivory-100"><tr><th className="p-2">Graha</th><th className="p-2">Rashi / degree</th><th className="p-2">House</th><th className="p-2">Nakshatra</th><th className="p-2">Pada</th></tr></thead><tbody className="divide-y divide-gold-500/15">{displayOrder.map((planet) => <tr key={planet.name}><td className="p-2"><SelectableLabel label={`Explore ${planet.name}`} selected={selection?.type === 'planet' && selection.planet === planet.name} onClick={() => selectPlanet(planet.name)}>{planet.name}</SelectableLabel></td><td className="p-2">{displayValue(planet.sign)} · {degrees(planet.degreeInSign, 3)}</td><td className="p-2">{displayValue(planet.house)}</td><td className="p-2"><SelectableLabel label={`Explore ${planet.nakshatra || 'unavailable Nakshatra'}`} onClick={() => planet.nakshatra && setSelection({ type: 'nakshatra', nakshatra: planet.nakshatra })}>{displayValue(planet.nakshatra)}</SelectableLabel></td><td className="p-2">{displayValue(planet.pada)}</td></tr>)}</tbody></table></div></div>}
 
