@@ -8,6 +8,7 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 import { memoryStore } from '../utils/seedData.js';
 import { getPaymentAvailability } from '../services/payment.service.js';
 import { isCurrentMembershipActive } from '../services/access.service.js';
+import { persistLocalStore } from '../utils/localStore.js';
 
 const ALLOWED_CURRENCIES = ['AED', 'USD', 'INR', 'NPR'];
 const PLAN_FIELDS = ['slug', 'name', 'planType', 'description', 'billingInterval', 'amount', 'currency', 'isActive', 'checkoutEnabled', 'benefits', 'accessTags'];
@@ -30,6 +31,7 @@ const writeMembershipAudit = async ({ req, action, targetType, targetId, before,
   memoryStore.membershipAdminAuditLogs ||= [];
   memoryStore.membershipAdminAuditLogs.unshift({ _id: `maa_${randomUUID()}`, ...entry });
   memoryStore.membershipAdminAuditLogs.splice(500);
+  persistLocalStore();
 };
 const effectiveAdminMembership = (record) => {
   const plain = toPlain(record);
@@ -122,6 +124,7 @@ const ensureFreeMembership = async (user) => {
   for (const record of activeRecords) {
     if (!isCurrentMembershipActive(record)) record.status = 'expired';
   }
+  persistLocalStore();
   if (!current) {
     const freeMembership = {
       _id: `mem_${randomUUID()}`,
@@ -139,6 +142,7 @@ const ensureFreeMembership = async (user) => {
       expiresAt: null,
     };
     memoryStore.memberships.push(freeMembership);
+    persistLocalStore();
     return freeMembership;
   }
   return current;

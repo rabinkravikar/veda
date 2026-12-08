@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import app from '../src/app.js';
 import { memoryStore } from '../src/utils/seedData.js';
-import { signAccessToken } from '../src/utils/jwt.js';
+import { signAccessToken } from './helpers/auth.js';
 
 
 test('puja requests require an accepting verified practitioner, listed service, and configured local availability', async (t) => {
@@ -56,6 +56,10 @@ test('puja requests require an accepting verified practitioner, listed service, 
     assert.equal(wrongService.status, 409);
     assert.equal(memoryStore.bookings.length, beforeBookings);
 
+    const serviceDoesNotFit = await fetch(base, { method: 'POST', headers, body: JSON.stringify(makeBody({ timeSlot: '16:00' })) });
+    assert.equal(serviceDoesNotFit.status, 409);
+    assert.equal(memoryStore.bookings.length, beforeBookings);
+
     profile.acceptingBookings = false;
     const unavailable = await fetch(base, { method: 'POST', headers, body: JSON.stringify(makeBody()) });
     assert.equal(unavailable.status, 409);
@@ -72,10 +76,15 @@ test('puja requests require an accepting verified practitioner, listed service, 
     assert.equal(response.booking.amount, 500);
     assert.equal(response.booking.currency, 'AED');
     assert.equal(response.booking.timezone, 'Asia/Dubai');
+    assert.equal(response.booking.durationMinutes, 120);
     assert.equal(response.booking.status, 'requested');
     assert.equal(response.booking.paymentStatus, 'not_configured');
     assert.equal(response.confirmed, false);
     assert.equal(memoryStore.paymentRecords.length, beforePayments);
+
+    const overlap = await fetch(base, { method: 'POST', headers, body: JSON.stringify(makeBody({ timeSlot: '11:00' })) });
+    assert.equal(overlap.status, 409);
+    assert.equal(memoryStore.bookings.length, beforeBookings + 1);
   } finally {
     memoryStore.bookings = originalBookings;
     memoryStore.paymentRecords = originalPayments;

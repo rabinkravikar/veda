@@ -11,10 +11,24 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 import { memoryStore } from '../utils/seedData.js';
 import { includeVerifiedConsultationPayment } from '../services/consultation-payment.service.js';
 import { assertConsultationEligibility } from '../services/consultation-eligibility.service.js';
+import { persistLocalStore } from '../utils/localStore.js';
 
 const makeCode = (prefix) => `${prefix}-${randomUUID().replaceAll('-', '').slice(0, 12).toUpperCase()}`;
 const isAdmin = (user) => ADMIN_ROLES.includes(user.role);
 const isPractitioner = (user) => PRACTITIONER_ROLES.includes(user.role);
+const bookingLocks = new Map();
+
+const acquireBookingSlotLock = async (key) => {
+  const previous = bookingLocks.get(key) || Promise.resolve();
+  let release;
+  const current = new Promise((resolve) => { release = resolve; });
+  bookingLocks.set(key, current);
+  await previous;
+  return () => {
+    release();
+    if (bookingLocks.get(key) === current) bookingLocks.delete(key);
+  };
+};
 
 const getLocalProfileIds = (userId) =>
   memoryStore.pandits
@@ -89,6 +103,46 @@ export const createPujaBooking = asyncHandler(async (req, res) => {
   if (!offer || !Number.isFinite(Number(offer.baseDakshina)) || !offer.currency) {
     throw new ApiError(409, 'The selected service is no longer offered with a complete price; this request cannot be recorded.');
   }
+  const durationMinutes = Number(offer.durationMinutes);
+  if (!Number.isInteger(durationMinutes) || durationMinutes < 1 || durationMinutes > 1440) {
+    throw new ApiError(409, 'The selected service does not have a valid duration; this request cannot be scheduled.');
+  }
+
+  const releaseSlotLock = await acquireBookingSlotLock(`${pandit._id}:${scheduledDate}`);
+  try {
+    if (Array.isArray(pandit.availabilitySlots) && pandit.availabilitySlots.length) {
+      const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+      const [year, month, day] = scheduledDate.split('-').map(Number);
+      const weekday = weekdays[new Date(Date.UTC(year, month - 1, day)).getUTCDay()];
+      const [hour, minute] = timeSlot.split(':').map(Number);
+      const requestedStart = hour * 60 + minute;
+      const requestedEnd = requestedStart + durationMinutes;
+      const fitsService = pandit.availabilitySlots.some((slot) => {
+        const toMinutes = (value) => {
+          const [slotHour, slotMinute] = String(value || '').split(':').map(Number);
+          return slotHour * 60 + slotMinute;
+        };
+        return String(slot.dayOfWeek || '').toLowerCase() === weekday.toLowerCase() &&
+          requestedStart >= toMinutes(slot.startTime) && requestedEnd <= toMinutes(slot.endTime);
+      });
+      if (!fitsService) throw new ApiError(409, `The full ${durationMinutes}-minute service does not fit within this practitioner's listed availability in ${timezone}.`);
+    }
+
+    const existingBookings = isMongoConnected()
+      ? await Booking.find({ panditProfile: pandit._id, scheduledDate, status: { $nin: ['cancelled', 'completed'] } }).select('scheduledDate timeSlot durationMinutes timezone status').lean()
+      : memoryStore.bookings.filter((item) => String(item.panditProfile || item.panditId) === String(pandit._id) && item.scheduledDate === scheduledDate && !['cancelled', 'completed'].includes(item.status));
+    const requestedStartMs = requestedDateTime.toMillis();
+    const requestedEndMs = requestedStartMs + durationMinutes * 60_000;
+    const overlaps = existingBookings.some((booking) => {
+      const existingStart = DateTime.fromISO(`${booking.scheduledDate}T${booking.timeSlot}`, { zone: booking.timezone || timezone });
+      const existingDuration = Number(booking.durationMinutes);
+      if (!existingStart.isValid || !Number.isInteger(existingDuration) || existingDuration < 1) return true;
+      const existingStartMs = existingStart.toMillis();
+      const existingEndMs = existingStartMs + existingDuration * 60_000;
+      return requestedStartMs < existingEndMs && requestedEndMs > existingStartMs;
+    });
+    if (overlaps) throw new ApiError(409, 'This practitioner already has an active request overlapping that time. Choose another available slot.');
+
   const record = {
     bookingCode: makeCode('VD-PUJA'),
     seekerName: req.user.fullName,
@@ -100,6 +154,7 @@ export const createPujaBooking = asyncHandler(async (req, res) => {
     ritualName,
     scheduledDate,
     timeSlot,
+    durationMinutes,
     mode,
     venueAddress: venueAddress || '',
     sankalpaDetails: sankalpaDetails || {},
@@ -118,7 +173,7 @@ export const createPujaBooking = asyncHandler(async (req, res) => {
       seeker: req.user.id,
       panditProfile: pandit._id,
     });
-  } else {
+    } else {
     saved = {
       _id: `bkg_${randomUUID()}`,
       seeker: req.user.id,
@@ -127,6 +182,7 @@ export const createPujaBooking = asyncHandler(async (req, res) => {
       createdAt: new Date().toISOString(),
     };
     memoryStore.bookings.unshift(saved);
+    persistLocalStore();
   }
 
   emitToUser(req.user.id, 'booking:created', saved);
@@ -141,6 +197,9 @@ export const createPujaBooking = asyncHandler(async (req, res) => {
       'Request recorded. It is not paid or confirmed; payment setup is required before the booking can be confirmed.'
     )
   );
+  } finally {
+    releaseSlotLock();
+  }
 });
 
 export const createAstrologyConsultation = asyncHandler(async (_req, _res) => {

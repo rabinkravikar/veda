@@ -34,7 +34,7 @@ export const authenticate = async (req, _res, next) => {
 
   try {
     const account = await accountForToken(payload.sub);
-    if (isMongoConnected() && !account) {
+    if (!account) {
       return next(new ApiError(401, 'The account for this authentication token no longer exists.', [], 'INVALID_ACCOUNT'));
     }
     if (account?.isActive === false) {
@@ -59,7 +59,7 @@ export const optionalAuthenticate = async (req, _res, next) => {
     if (payload) {
       try {
         const account = await accountForToken(payload.sub);
-        if (account?.isActive !== false && (!isMongoConnected() || account)) {
+        if (account && account.isActive !== false) {
           req.user = applyTokenUser(payload, account);
         }
       } catch {

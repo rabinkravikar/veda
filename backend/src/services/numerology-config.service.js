@@ -2,6 +2,7 @@ import { isMongoConnected } from '../config/db.js';
 import { NumerologyConfig } from '../models/index.js';
 import { getDefaultNumerologyConfig } from './numerology.service.js';
 import { memoryStore } from '../utils/seedData.js';
+import { persistLocalStore } from '../utils/localStore.js';
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 const CONTENT_FIELDS = ['qualities', 'sadhanaAdvice', 'careerReflection', 'financialReflection'];
@@ -83,6 +84,7 @@ export const updateNumerologyConfig = async (patch, updatedBy) => {
   const saved = { ...next, configKey: 'default', updatedBy: String(updatedBy), updatedAt: timestamp };
   if (existingIndex >= 0) memoryStore.numerologyConfigs[existingIndex] = saved;
   else memoryStore.numerologyConfigs.push(saved);
+  persistLocalStore();
   return normalizeNumerologyConfig(saved);
 };
 

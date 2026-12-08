@@ -6,6 +6,7 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 import { memoryStore } from '../utils/seedData.js';
 import { canAccessContent, canAccessShloka } from '../services/access.service.js';
 import { isExplicitlyPublished, isPubliclyPublished, isReviewedScripture, isReviewedShloka } from '../services/publication.service.js';
+import { persistLocalStore } from '../utils/localStore.js';
 
 const userById = (id) => memoryStore.users.find((user) => String(user._id) === String(id));
 const findAccessibleCourse = async (slug, user) => {
@@ -70,6 +71,7 @@ export const updateProfile = asyncHandler(async (req, res) => {
       ...(updates.birthDetails || {}),
     },
   };
+  persistLocalStore();
   return res.json(new ApiResponse(200, sanitizeProfile(memoryStore.users[idx]), 'Profile updated successfully'));
 });
 
@@ -146,6 +148,7 @@ export const toggleBookmark = asyncHandler(async (req, res) => {
   } else {
     user.bookmarks[type] = list.filter((item) => item !== slug);
   }
+  persistLocalStore();
   return res.json(new ApiResponse(200, user.bookmarks, 'Bookmarks updated'));
 });
 
@@ -206,6 +209,7 @@ export const recordReadingHistory = asyncHandler(async (req, res) => {
   if (!user) throw new ApiError(404, 'User not found');
   const history = user.readingHistory || [];
   user.readingHistory = [entry, ...history.filter((item) => !(item.scriptureSlug === scriptureSlug && item.chapterNumber === chapterNumber && Number(item.verseNumber || 0) === Number(verseNumber || 0)))].slice(0, 100);
+  persistLocalStore();
   return res.json(new ApiResponse(200, user.readingHistory, 'Reading history updated'));
 });
 
@@ -265,6 +269,7 @@ export const updateMyCourseProgress = asyncHandler(async (req, res) => {
   else progress.unshift(record);
   user.courseProgress = progress.slice(0, 100);
   if (isMongoConnected()) await user.save();
+  else persistLocalStore();
   return res.json(new ApiResponse(200, record, 'Course progress saved to your account.'));
 });
 
@@ -294,5 +299,6 @@ export const markNotificationRead = asyncHandler(async (req, res) => {
   if (!notification) throw new ApiError(404, 'Notification not found.');
   notification.isRead = true;
   notification.readAt = new Date().toISOString();
+  persistLocalStore();
   return res.json(new ApiResponse(200, notification, 'Notification marked as read.'));
 });

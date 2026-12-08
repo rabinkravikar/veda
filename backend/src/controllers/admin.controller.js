@@ -9,6 +9,7 @@ import { memoryStore } from '../utils/seedData.js';
 import { includeVerifiedConsultationPayment } from '../services/consultation-payment.service.js';
 import { assertConsultationEligibility } from '../services/consultation-eligibility.service.js';
 import { isSupportedCurrency } from '../utils/currency.js';
+import { persistLocalStore } from '../utils/localStore.js';
 
 const withoutPrivateNotes = (record) => {
   const plain = record?.toObject ? record.toObject() : { ...record };
@@ -86,6 +87,7 @@ export const verifyPractitioner = asyncHandler(async (req, res) => {
   const memItem = memoryStore.pandits.find((p) => String(p._id) === String(id));
   if (memItem) {
     memItem.verificationStatus = verificationStatus;
+    persistLocalStore();
     return res.json(new ApiResponse(200, memItem, `Practitioner marked ${verificationStatus}`));
   }
 
@@ -233,6 +235,7 @@ export const createPractitioner = asyncHandler(async (req, res) => {
   }
   const created = { _id: `pan_${randomUUID()}`, ...profile, createdAt: new Date().toISOString() };
   memoryStore.pandits.unshift(created);
+  persistLocalStore();
   return res.status(201).json(new ApiResponse(201, created, 'Profile created and held for administrator review.'));
 });
 
@@ -259,6 +262,8 @@ export const updatePractitioner = asyncHandler(async (req, res) => {
   Object.assign(profile, updates);
   if (mongoProfile) {
     await profile.save();
+  } else {
+    persistLocalStore();
   }
   return res.json(new ApiResponse(200, profile, 'Practitioner profile updated.'));
 });
@@ -291,6 +296,7 @@ export const updateUserRole = asyncHandler(async (req, res) => {
     throw new ApiError(409, 'A Master Admin already exists; another cannot be created through this route.');
   }
   account.role = role;
+  persistLocalStore();
   const safeAccount = { ...account };
   delete safeAccount.passwordHash;
   return res.json(new ApiResponse(200, safeAccount, 'Account role updated.'));
@@ -326,6 +332,7 @@ export const updateUserStatus = asyncHandler(async (req, res) => {
     String(item._id) !== String(account._id) && item.role === ROLES.SUPER_ADMIN && item.isActive !== false
   )) throw new ApiError(409, 'At least one other active Master Admin must remain.');
   account.isActive = isActive;
+  persistLocalStore();
   return res.json(new ApiResponse(200, safeAdminUser(account), `Account ${isActive ? 'reactivated' : 'suspended'}.`));
 });
 
@@ -358,6 +365,7 @@ export const reviewArticle = asyncHandler(async (req, res) => {
   article.isScholarVerified = false;
   article.verifiedBy = '';
   article.reviewedBy = status === 'published' ? req.user.id : '';
+  persistLocalStore();
   return res.json(new ApiResponse(200, article, status === 'published' ? 'Article reviewed and published.' : 'Article status updated.'));
 });
 
@@ -395,6 +403,7 @@ export const updateAdminArticle = asyncHandler(async (req, res) => {
     article.verifiedBy = '';
   }
   article.updatedAt = new Date().toISOString();
+  persistLocalStore();
   return res.json(new ApiResponse(200, article, 'Article saved as a private draft; a fresh review is required before publication.'));
 });
 
@@ -411,6 +420,7 @@ export const deleteAdminArticle = asyncHandler(async (req, res) => {
   if (index < 0) throw new ApiError(404, 'Article not found.');
   if (memoryStore.articles[index].status === 'published') throw new ApiError(409, 'Archive a published article before deleting it.');
   const [deleted] = memoryStore.articles.splice(index, 1);
+  persistLocalStore();
   return res.json(new ApiResponse(200, { id: deleted._id }, 'Archived/draft article deleted.'));
 });
 
@@ -563,5 +573,6 @@ export const updateAdminQueueRecord = asyncHandler(async (req, res) => {
     else Object.assign(record, { practitioner: String(assignment.profile._id), practitionerId: String(assignment.profile._id), practitionerName: assignment.profile.displayName });
   }
   record.updatedAt = new Date().toISOString();
+  persistLocalStore();
   return res.json(new ApiResponse(200, kind === 'consultation' && req.user.role !== ROLES.SUPER_ADMIN ? withoutPrivateNotes(record) : record, 'Queue record updated without changing payment state.'));
 });

@@ -5,7 +5,7 @@ import { computePanchangaForDate, computePanchangaRange, isValidGregorianDate } 
 import { calculateVedicKundali } from '../src/services/jyotisha.service.js';
 import { localDateTimeToUtc, normalizeLocation } from '../src/services/astronomy.service.js';
 import { memoryStore } from '../src/utils/seedData.js';
-import { signAccessToken } from '../src/utils/jwt.js';
+import { signAccessToken } from './helpers/auth.js';
 
 let server;
 let apiRoot;

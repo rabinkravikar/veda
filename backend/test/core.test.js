@@ -12,7 +12,7 @@ import {
   isValidGregorianDate,
 } from '../src/services/calendar.service.js';
 import { memoryStore } from '../src/utils/seedData.js';
-import { signAccessToken } from '../src/utils/jwt.js';
+import { signAccessToken } from './helpers/auth.js';
 
 const emptyContext = { userId: 'reader-1', role: 'user', memberships: [], plans: [] };
 

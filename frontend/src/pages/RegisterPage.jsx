@@ -10,8 +10,7 @@ import { getDashboardPathForRole } from '../components/common/Navbar.jsx';
 const schema = z.object({
   fullName: z.string().min(2, 'Full name must be at least 2 characters'),
   email: z.string().email('Enter a valid email address'),
-  password: z.string().min(6, 'Password must be at least 6 characters'),
-  role: z.enum(['user', 'pandit', 'astrologer', 'numerologist', 'vedic_scholar']),
+  password: z.string().min(12, 'Password must be at least 12 characters'),
   preferredLanguage: z.enum(['en', 'ne', 'hi', 'sa']),
 });
 
@@ -30,7 +29,6 @@ export default function RegisterPage() {
       fullName: '',
       email: '',
       password: '',
-      role: 'user',
       preferredLanguage: 'en',
     },
   });
@@ -46,10 +44,10 @@ export default function RegisterPage() {
     <div className="sacred-manuscript-card sacred-double-border rounded-3xl p-8">
       <div className="text-center">
         <h1 className="font-sacred text-3xl font-bold text-maroon-900">
-          Join the Veda Dharma Sangha
+          Create a Free Seeker Account
         </h1>
         <p className="mt-1 text-xs text-earth-600">
-          Register as a spiritual seeker or apply as a Pandit, Scholar, or Jyotishi
+          Practitioner profiles are created separately by the Master Admin after review.
         </p>
       </div>
 
@@ -96,7 +94,7 @@ export default function RegisterPage() {
           </label>
           <input
             type="password"
-            placeholder="Minimum 6 characters"
+            placeholder="Minimum 12 characters"
             {...register('password')}
             className="mt-1 w-full rounded-xl border border-gold-500/40 bg-ivory-50 px-3.5 py-2.5 text-sm"
           />
@@ -105,22 +103,7 @@ export default function RegisterPage() {
           )}
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="block text-xs font-semibold uppercase text-earth-800">
-              Role
-            </label>
-            <select
-              {...register('role')}
-              className="mt-1 w-full rounded-xl border border-gold-500/40 bg-ivory-50 px-3 py-2.5 text-sm"
-            >
-              <option value="user">Regular Seeker</option>
-              <option value="pandit">Pandit / Priest</option>
-              <option value="astrologer">Vedic Astrologer</option>
-              <option value="numerologist">Numerologist</option>
-              <option value="vedic_scholar">Vedic Scholar</option>
-            </select>
-          </div>
+        <div>
           <div>
             <label className="block text-xs font-semibold uppercase text-earth-800">
               Language

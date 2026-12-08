@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import app from '../src/app.js';
 import { CONSULTATION_CATEGORIES } from '../src/models/ConsultationConfig.model.js';
 import { memoryStore } from '../src/utils/seedData.js';
-import { signAccessToken } from '../src/utils/jwt.js';
+import { signAccessToken } from './helpers/auth.js';
 
 const signed = (id, role, fullName = id) => signAccessToken({
   _id: id,

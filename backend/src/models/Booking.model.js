@@ -15,6 +15,7 @@ const bookingSchema = new mongoose.Schema(
     ritualName: { type: String, required: true },
     scheduledDate: { type: String, required: true },
     timeSlot: { type: String, required: true, trim: true },
+    durationMinutes: { type: Number, min: 1, max: 1440 },
     timezone: { type: String, default: '' },
     mode: { type: String, enum: ['online', 'in_person'], required: true },
     venueAddress: { type: String, default: '' },

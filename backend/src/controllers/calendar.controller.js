@@ -74,18 +74,22 @@ export const getCalendarEvents = asyncHandler(async (req, res) => {
 });
 
 export const postCalculateNumerology = asyncHandler(async (req, res) => {
-  const result = calculateVedicNumerology(req.body, await getNumerologyConfig());
+  const config = await getNumerologyConfig();
+  if (!config.isVisible) throw new ApiError(404, 'Numerology is currently unavailable.', [], 'FEATURE_UNAVAILABLE');
+  const result = calculateVedicNumerology(req.body, config);
   return res.json(new ApiResponse(200, result, 'Vedic numerology calculated'));
 });
 
 export const getNumerologyAccess = asyncHandler(async (req, res) => {
+  const config = await getNumerologyConfig();
   const advancedEntitled = req.user
     ? await canAccessContent({ accessPolicy: { anyOf: ['premium'] } }, req.user)
     : false;
   return res.json(new ApiResponse(200, {
-    basic: { available: true, authenticationRequired: false },
+    basic: { available: config.isVisible, authenticationRequired: false },
     advanced: {
-      available: advancedEntitled,
+      available: config.isVisible && config.advancedVisible && advancedEntitled,
+      featureEnabled: config.advancedVisible,
       entitlement: 'premium',
       authenticationRequired: !req.user,
       paymentProvider: getPaymentAvailability(),
@@ -94,6 +98,8 @@ export const getNumerologyAccess = asyncHandler(async (req, res) => {
 });
 
 export const postAdvancedNumerology = asyncHandler(async (req, res) => {
+  const config = await getNumerologyConfig();
+  if (!config.isVisible || !config.advancedVisible) throw new ApiError(404, 'Advanced numerology is currently unavailable.', [], 'FEATURE_UNAVAILABLE');
   const entitled = await canAccessContent({ accessPolicy: { anyOf: ['premium'] } }, req.user);
   if (!entitled) {
     throw new ApiError(
@@ -103,7 +109,7 @@ export const postAdvancedNumerology = asyncHandler(async (req, res) => {
       'ENTITLEMENT_REQUIRED'
     );
   }
-  const basic = calculateVedicNumerology(req.body, await getNumerologyConfig());
+  const basic = calculateVedicNumerology(req.body, config);
   return res.json(new ApiResponse(200, {
     basic,
     advanced: createAdvancedNumerologyReport(basic),

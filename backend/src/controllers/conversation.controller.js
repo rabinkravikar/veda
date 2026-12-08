@@ -7,6 +7,7 @@ import { ApiError } from '../utils/ApiError.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { memoryStore } from '../utils/seedData.js';
+import { persistLocalStore } from '../utils/localStore.js';
 
 const idOf = (value) => String(value?._id ?? value?.id ?? value ?? '');
 const isMongoId = (value) => /^[0-9a-fA-F]{24}$/.test(String(value || ''));
@@ -153,6 +154,7 @@ const openServiceConversation = (kind) => asyncHandler(async (req, res) => {
       updatedAt: new Date().toISOString(),
     };
     memoryStore.conversations.unshift(conversation);
+    persistLocalStore();
   }
   return res.status(201).json(new ApiResponse(201, { conversation: toConversationSummary(conversation) }, 'Service conversation opened.'));
 });
@@ -177,6 +179,7 @@ export const getConversationMessages = asyncHandler(async (req, res) => {
       }
     }
     if (changed && isMongoConnected()) await conversation.save();
+    else if (changed) persistLocalStore();
   }
   const messages = [...(conversation.messages || [])]
     .sort((a, b) => dateValue(a.sentAt) - dateValue(b.sentAt))
@@ -216,6 +219,7 @@ export const createConversationMessage = asyncHandler(async (req, res) => {
     conversation.messages.push(message);
     conversation.lastMessageAt = message.sentAt;
     conversation.updatedAt = message.sentAt;
+    persistLocalStore();
   }
 
   const output = toMessage(message);

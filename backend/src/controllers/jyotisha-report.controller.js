@@ -9,6 +9,7 @@ import { ApiError } from '../utils/ApiError.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { memoryStore } from '../utils/seedData.js';
+import { persistLocalStore } from '../utils/localStore.js';
 
 const premiumPolicy = { accessPolicy: { anyOf: ['premium'] } };
 const reportDocument = (record) => record?.toObject ? record.toObject() : record;
@@ -87,6 +88,7 @@ export const createMyJyotishaReport = asyncHandler(async (req, res) => {
     updatedAt: timestamp,
   };
   memoryStore.jyotishaReports.unshift(created);
+  persistLocalStore();
   return res.status(201).json(new ApiResponse(201, reportView(created, available), 'Kundali recalculated and saved to your account.'));
 });
 
@@ -119,5 +121,6 @@ export const deleteMyJyotishaReport = asyncHandler(async (req, res) => {
   );
   if (index < 0) throw new ApiError(404, 'Saved Kundali not found.');
   const [removed] = memoryStore.jyotishaReports.splice(index, 1);
+  persistLocalStore();
   return res.json(new ApiResponse(200, { id: removed._id }, 'Saved Kundali deleted.'));
 });

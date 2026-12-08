@@ -7,6 +7,7 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 import { memoryStore } from '../utils/seedData.js';
 import { canAccessContent, filterAccessibleContent } from '../services/access.service.js';
 import { ADMIN_ROLES } from '../config/roles.js';
+import { persistLocalStore } from '../utils/localStore.js';
 
 const textValues = (value) => {
   if (typeof value === 'string') return [value];
@@ -102,5 +103,6 @@ export const createArticle = asyncHandler(async (req, res) => {
     createdAt: new Date().toISOString(),
   };
   memoryStore.articles.unshift(created);
+  persistLocalStore();
   return res.status(201).json(new ApiResponse(201, created, 'Draft saved for review; not published.'));
 });

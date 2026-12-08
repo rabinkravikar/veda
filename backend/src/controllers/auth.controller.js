@@ -8,6 +8,7 @@ import { ApiResponse } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { signAccessToken } from '../utils/jwt.js';
 import { memoryStore } from '../utils/seedData.js';
+import { persistLocalStore } from '../utils/localStore.js';
 
 const sanitizeUser = (user) => {
   if (!user) return null;
@@ -97,6 +98,7 @@ export const register = asyncHandler(async (req, res) => {
     startedAt: startedAt.toISOString(),
     expiresAt: null,
   });
+  persistLocalStore();
 
   const token = signAccessToken(newUser);
   return res.status(201).json(
@@ -131,6 +133,8 @@ export const login = asyncHandler(async (req, res) => {
   if (!user.isActive) {
     throw new ApiError(403, 'This account has been deactivated.', [], 'ACCOUNT_DISABLED');
   }
+  user.lastLoginAt = new Date().toISOString();
+  persistLocalStore();
   const token = signAccessToken(user);
   return res.status(200).json(
     new ApiResponse(200, { user: sanitizeUser(user), accessToken: token }, 'Signed in successfully')

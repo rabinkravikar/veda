@@ -4,6 +4,7 @@ import { memoryStore } from '../utils/seedData.js';
 import { ApiError } from '../utils/ApiError.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
+import { persistLocalStore } from '../utils/localStore.js';
 
 const blankConfig = () => ({
   configKey: 'default',
@@ -84,5 +85,6 @@ export const updateConsultationSettings = asyncHandler(async (req, res) => {
   const index = memoryStore.consultationConfigs.findIndex((item) => item.configKey === 'default');
   if (index >= 0) memoryStore.consultationConfigs[index] = { ...memoryStore.consultationConfigs[index], ...saved };
   else memoryStore.consultationConfigs.push(saved);
+  persistLocalStore();
   return res.json(new ApiResponse(200, { ...saved, checkoutEnabled: false }, 'Consultation service settings saved. Checkout remains disabled until a payment provider is verified.'));
 });

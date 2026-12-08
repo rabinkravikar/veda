@@ -1,6 +1,7 @@
 import { isMongoConnected } from '../config/db.js';
 import { JyotishaConfig } from '../models/index.js';
 import { memoryStore } from '../utils/seedData.js';
+import { persistLocalStore } from '../utils/localStore.js';
 
 export const JYOTISHA_FEATURES = Object.freeze({
   basicKundali: 'free',
@@ -76,6 +77,7 @@ export const updateJyotishaConfig = async (patch, updatedBy) => {
   const index = memoryStore.jyotishaConfigs.findIndex((item) => item.configKey === 'default');
   if (index >= 0) memoryStore.jyotishaConfigs[index] = saved;
   else memoryStore.jyotishaConfigs.push(saved);
+  persistLocalStore();
   return normalizeJyotishaConfig(saved);
 };
 

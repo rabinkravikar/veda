@@ -5,13 +5,13 @@ import { ApiResponse } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { memoryStore } from '../utils/seedData.js';
 import { canAccessContent, filterAccessibleContent } from '../services/access.service.js';
-import { isPubliclyPublished } from '../services/publication.service.js';
+import { isReviewedAndPublished } from '../services/publication.service.js';
 
 export const getPujas = asyncHandler(async (req, res) => {
   const { category, difficulty } = req.query;
   let items = isMongoConnected()
-    ? await PujaProcedure.find({ status: 'published' }).sort({ updatedAt: -1 }).lean()
-    : memoryStore.pujas.filter((puja) => puja.status === 'published');
+    ? (await PujaProcedure.find({ status: 'published' }).sort({ updatedAt: -1 }).lean()).filter(isReviewedAndPublished)
+    : memoryStore.pujas.filter(isReviewedAndPublished);
   if (category) items = items.filter((item) => item.category === category);
   if (difficulty) items = items.filter((item) => item.difficultyLevel === difficulty);
   return res.json(new ApiResponse(200, await filterAccessibleContent(items, req.user)));
@@ -22,6 +22,6 @@ export const getPujaBySlug = asyncHandler(async (req, res) => {
   const item = isMongoConnected()
     ? await PujaProcedure.findOne({ slug }).lean()
     : memoryStore.pujas.find((puja) => puja.slug === slug);
-  if (!item || item.status !== 'published' || !(await canAccessContent(item, req.user))) throw new ApiError(404, 'Puja procedure not found');
+  if (!isReviewedAndPublished(item) || !(await canAccessContent(item, req.user))) throw new ApiError(404, 'Puja procedure not found');
   return res.json(new ApiResponse(200, item));
 });

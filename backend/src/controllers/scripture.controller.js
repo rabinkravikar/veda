@@ -5,7 +5,7 @@ import { ApiResponse } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { memoryStore } from '../utils/seedData.js';
 import { canAccessContent, filterAccessibleContent, filterAccessibleShlokas } from '../services/access.service.js';
-import { isReviewedScripture, isReviewedShloka } from '../services/publication.service.js';
+import { isReviewedAndPublished, isReviewedScripture, isReviewedShloka } from '../services/publication.service.js';
 
 export const getScriptures = asyncHandler(async (req, res) => {
   const { tradition, classification } = req.query;
@@ -100,8 +100,8 @@ const localizedValues = (value) => {
 export const getMantras = asyncHandler(async (req, res) => {
   const { category, tradition, deity, q } = req.query;
   let items = isMongoConnected()
-    ? await Mantra.find({ status: 'published' }).sort({ updatedAt: -1 }).lean()
-    : memoryStore.mantras.filter((mantra) => mantra.status === 'published');
+    ? (await Mantra.find({ status: 'published' }).sort({ updatedAt: -1 }).lean()).filter(isReviewedAndPublished)
+    : memoryStore.mantras.filter(isReviewedAndPublished);
   if (category) items = items.filter((mantra) => mantra.category === category);
   if (tradition) items = items.filter((mantra) => mantra.tradition === tradition);
   if (deity) items = items.filter((mantra) => String(mantra.deity || '').toLowerCase().includes(String(deity).toLowerCase()));

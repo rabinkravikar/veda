@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import app from '../src/app.js';
 import { memoryStore } from '../src/utils/seedData.js';
-import { signAccessToken } from '../src/utils/jwt.js';
+import { signAccessToken } from './helpers/auth.js';
 
-test('admin analytics is Master Admin-only and reports empty metrics safely', async (t) => {
+test('admin analytics is Master Admin-only and reports fixture account metrics safely', async (t) => {
   const server = app.listen(0, '127.0.0.1');
   await new Promise((resolve, reject) => { server.once('listening', resolve); server.once('error', reject); });
   t.after(() => new Promise((resolve) => server.close(resolve)));
@@ -18,7 +18,7 @@ test('admin analytics is Master Admin-only and reports empty metrics safely', as
   const response = await fetch(`${base}/analytics`, { headers: masterHeaders });
   assert.equal(response.status, 200);
   const payload = await response.json();
-  assert.equal(payload.data.users.total, 0);
+  assert.equal(payload.data.users.total, 2);
   assert.equal(payload.data.bookings.total, 0);
   assert.deepEqual(payload.data.revenue.byCurrency, {});
   assert.equal(payload.data.users.freePaidBreakdown.unavailable, true);

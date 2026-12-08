@@ -1,5 +1,6 @@
 import { v2 as cloudinary } from 'cloudinary';
 import { env } from './env.js';
+import { ApiError } from '../utils/ApiError.js';
 
 const isConfigured = Boolean(
   env.cloudinary.cloudName && env.cloudinary.apiKey && env.cloudinary.apiSecret
@@ -16,11 +17,7 @@ if (isConfigured) {
 
 export const uploadMediaAsset = async (fileSource, folder = 'veda-dharma') => {
   if (!isConfigured) {
-    return {
-      url: fileSource,
-      publicId: `local-${Date.now()}`,
-      provider: 'placeholder',
-    };
+    throw new ApiError(503, 'Media uploads are unavailable until secure storage is configured. No file was uploaded.', [], 'MEDIA_NOT_CONFIGURED');
   }
   const result = await cloudinary.uploader.upload(fileSource, { folder });
   return {

@@ -7,7 +7,7 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 import { memoryStore } from '../utils/seedData.js';
 import { persistLocalStore } from '../utils/localStore.js';
 import { filterAccessibleContent } from '../services/access.service.js';
-import { isReviewedScripture } from '../services/publication.service.js';
+import { isReviewedAndPublished, isReviewedScripture } from '../services/publication.service.js';
 
 const configs = {
   mantra: { Model: Mantra, collection: 'mantras', label: 'Mantra' },
@@ -253,8 +253,8 @@ const adminHandlers = (kind) => ({
 export const getPublicMantras = asyncHandler(async (req, res) => {
   const { category, tradition, deity, q } = req.query;
   let items = isMongoConnected()
-    ? await Mantra.find({ status: 'published' }).sort({ updatedAt: -1 }).lean()
-    : memoryStore.mantras.filter((mantra) => mantra.status === 'published');
+    ? (await Mantra.find({ status: 'published' }).sort({ updatedAt: -1 }).lean()).filter(isReviewedAndPublished)
+    : memoryStore.mantras.filter(isReviewedAndPublished);
   if (category) items = items.filter((item) => item.category === category);
   if (tradition) items = items.filter((item) => item.tradition === tradition);
   if (deity) items = items.filter((item) => String(item.deity || '').toLowerCase().includes(String(deity).toLowerCase()));
@@ -269,8 +269,8 @@ export const getPublicMantras = asyncHandler(async (req, res) => {
 export const getPublicPujas = asyncHandler(async (req, res) => {
   const { category, difficulty } = req.query;
   let items = isMongoConnected()
-    ? await PujaProcedure.find({ status: 'published' }).sort({ updatedAt: -1 }).lean()
-    : memoryStore.pujas.filter((item) => item.status === 'published');
+    ? (await PujaProcedure.find({ status: 'published' }).sort({ updatedAt: -1 }).lean()).filter(isReviewedAndPublished)
+    : memoryStore.pujas.filter(isReviewedAndPublished);
   if (category) items = items.filter((item) => item.category === category);
   if (difficulty) items = items.filter((item) => item.difficultyLevel === difficulty);
   return res.json(new ApiResponse(200, await filterAccessibleContent(items, req.user)));

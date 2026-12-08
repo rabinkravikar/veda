@@ -9,7 +9,7 @@ import {
   reduceToSingleDigit,
 } from '../src/services/numerology.service.js';
 import { memoryStore } from '../src/utils/seedData.js';
-import { signAccessToken } from '../src/utils/jwt.js';
+import { signAccessToken } from './helpers/auth.js';
 
 let server;
 let baseUrl;
@@ -127,6 +127,18 @@ test('Master Admin settings are validated; display price and visibility never gr
     assert.equal(publicData.displayPrice, 999);
     assert.equal(publicData.checkoutEnabled, false);
 
+    const hiddenSavedList = await send('/users/numerology-reports', { token: freeUser });
+    assert.equal(hiddenSavedList.status, 404);
+    const hiddenSavedCreate = await send('/users/numerology-reports', { token: freeUser, method: 'POST', body: { reportType: 'basic', fullName: 'A', dateOfBirth: '2000-01-01' } });
+    assert.equal(hiddenSavedCreate.status, 404);
+
+    const hiddenBasic = await send('/calendar/numerology/calculate', { method: 'POST', body: { fullName: 'A', dateOfBirth: '2000-01-01' } });
+    assert.equal(hiddenBasic.status, 404);
+    const hiddenAdvanced = await send('/calendar/numerology/advanced', { token: freeUser, method: 'POST', body: { fullName: 'A', dateOfBirth: '2000-01-01' } });
+    assert.equal(hiddenAdvanced.status, 404);
+
+    const enabled = await send('/admin/numerology-settings', { token: superAdmin, method: 'PATCH', body: { ...patch, isVisible: true, advancedVisible: true } });
+    assert.equal(enabled.status, 200);
     const customBasic = await send('/calendar/numerology/calculate', { method: 'POST', body: { fullName: 'A', dateOfBirth: '2000-01-01' } });
     const customResult = (await customBasic.json()).data;
     assert.equal(customResult.namank.number, 2);

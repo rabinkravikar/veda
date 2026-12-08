@@ -9,6 +9,7 @@ import { ApiError } from '../utils/ApiError.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { memoryStore } from '../utils/seedData.js';
+import { persistLocalStore } from '../utils/localStore.js';
 
 export const getNumerologySettings = asyncHandler(async (_req, res) => {
   return res.json(new ApiResponse(200, await getPublicNumerologySettings()));
@@ -39,6 +40,10 @@ const reportDocument = (document) => document?.toObject ? document.toObject() : 
 
 export const createMyNumerologyReport = asyncHandler(async (req, res) => {
   const { reportType = 'basic', fullName = '', dateOfBirth, comparisonDateOfBirth = '' } = req.body;
+  const config = await getNumerologyConfig();
+  if (!config.isVisible || (reportType === 'advanced' && !config.advancedVisible)) {
+    throw new ApiError(404, 'The requested numerology feature is currently unavailable.', [], 'FEATURE_UNAVAILABLE');
+  }
   if (reportType === 'advanced') {
     const entitled = await canAccessContent({ accessPolicy: { anyOf: ['premium'] } }, req.user);
     if (!entitled) {
@@ -46,7 +51,6 @@ export const createMyNumerologyReport = asyncHandler(async (req, res) => {
     }
   }
 
-  const config = await getNumerologyConfig();
   const input = { fullName, dateOfBirth, comparisonDateOfBirth };
   const basic = calculateVedicNumerology(input, config);
   const advanced = reportType === 'advanced' ? createAdvancedNumerologyReport(basic) : null;
@@ -75,32 +79,39 @@ export const createMyNumerologyReport = asyncHandler(async (req, res) => {
     updatedAt: timestamp,
   };
   memoryStore.numerologyReports.unshift(created);
+  persistLocalStore();
   return res.status(201).json(new ApiResponse(201, created, 'Numerology report saved to your account.'));
 });
 
 export const getMyNumerologyReports = asyncHandler(async (req, res) => {
+  const config = await getNumerologyConfig();
+  if (!config.isVisible) throw new ApiError(404, 'Numerology is currently unavailable.', [], 'FEATURE_UNAVAILABLE');
   if (isMongoConnected()) {
     requireMongoUserId(req.user.id);
-    const items = await NumerologyReport.find({ user: req.user.id }).sort({ createdAt: -1 }).limit(100);
+    const query = { user: req.user.id, ...(!config.advancedVisible ? { reportType: { $ne: 'advanced' } } : {}) };
+    const items = await NumerologyReport.find(query).sort({ createdAt: -1 }).limit(100);
     return res.json(new ApiResponse(200, items));
   }
   const items = memoryStore.numerologyReports
     .filter((item) => String(item.user) === String(req.user.id))
+    .filter((item) => item.reportType !== 'advanced' || config.advancedVisible)
     .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
     .slice(0, 100);
   return res.json(new ApiResponse(200, items));
 });
 
 export const getMyNumerologyReport = asyncHandler(async (req, res) => {
+  const config = await getNumerologyConfig();
+  if (!config.isVisible) throw new ApiError(404, 'Numerology is currently unavailable.', [], 'FEATURE_UNAVAILABLE');
   if (isMongoConnected()) {
     if (!mongoose.isValidObjectId(req.params.id)) throw new ApiError(404, 'Numerology report not found.');
     requireMongoUserId(req.user.id);
     const item = await NumerologyReport.findOne({ _id: req.params.id, user: req.user.id });
-    if (!item) throw new ApiError(404, 'Numerology report not found.');
+    if (!item || (item.reportType === 'advanced' && !config.advancedVisible)) throw new ApiError(404, 'Numerology report not found.');
     return res.json(new ApiResponse(200, item));
   }
   const item = memoryStore.numerologyReports.find((record) => String(record._id) === String(req.params.id) && String(record.user) === String(req.user.id));
-  if (!item) throw new ApiError(404, 'Numerology report not found.');
+  if (!item || (item.reportType === 'advanced' && !config.advancedVisible)) throw new ApiError(404, 'Numerology report not found.');
   return res.json(new ApiResponse(200, item));
 });
 
@@ -115,5 +126,6 @@ export const deleteMyNumerologyReport = asyncHandler(async (req, res) => {
   const index = memoryStore.numerologyReports.findIndex((record) => String(record._id) === String(req.params.id) && String(record.user) === String(req.user.id));
   if (index === -1) throw new ApiError(404, 'Numerology report not found.');
   const [removed] = memoryStore.numerologyReports.splice(index, 1);
+  persistLocalStore();
   return res.json(new ApiResponse(200, { id: removed._id }, 'Numerology report deleted.'));
 });

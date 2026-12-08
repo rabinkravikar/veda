@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import app from '../src/app.js';
 import { memoryStore } from '../src/utils/seedData.js';
-import { signAccessToken } from '../src/utils/jwt.js';
+import { signAccessToken } from './helpers/auth.js';
 
 const headersFor = (id, role) => ({
   authorization: `Bearer ${signAccessToken({ _id: id, email: `${id}@example.test`, role, fullName: id })}`,

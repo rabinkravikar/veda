@@ -5,7 +5,7 @@ import { ApiResponse } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { memoryStore } from '../utils/seedData.js';
 import { filterAccessibleContent, filterAccessibleShlokas } from '../services/access.service.js';
-import { isExplicitlyPublished, isReviewedScripture, isReviewedShloka } from '../services/publication.service.js';
+import { isReviewedAndPublished, isReviewedScripture, isReviewedShloka } from '../services/publication.service.js';
 
 const readText = (value) => {
   if (typeof value === 'string' || typeof value === 'number') return String(value);
@@ -93,7 +93,7 @@ export const searchAllContent = asyncHandler(async (req, res) => {
 
   if (include('mantra', 'mantras')) {
     let items = await fromAuthoritativeSource(() => Mantra.find({}).limit(2000), memoryStore.mantras);
-    items = await filterAccessibleContent(items.filter(isExplicitlyPublished), req.user);
+    items = await filterAccessibleContent(items.filter(isReviewedAndPublished), req.user);
     for (const item of items) {
       if (!searchable(item, ['title', 'category', 'deity', 'tradition', 'sanskritText', 'transliteration', 'transliterationIAST', 'meaning', 'viniyoga', 'nyasa', 'japaInstructions', 'relatedPractices', 'traditionalReferences', 'rishi', 'chandas'], terms)) continue;
       results.push({ id: String(item._id || item.slug), type: 'mantra', slug: item.slug, title: item.title, subtitle: item.deity || item.tradition || item.category || '', excerpt: excerpt(item.meaning || item.sanskritText) });
@@ -102,7 +102,7 @@ export const searchAllContent = asyncHandler(async (req, res) => {
 
   if (include('puja', 'pujas')) {
     let items = await fromAuthoritativeSource(() => PujaProcedure.find({}).limit(2000), memoryStore.pujas);
-    items = await filterAccessibleContent(items.filter(isExplicitlyPublished), req.user);
+    items = await filterAccessibleContent(items.filter(isReviewedAndPublished), req.user);
     for (const item of items) {
       if (!searchable(item, ['title', 'category', 'deity', 'occasion', 'difficultyLevel', 'overview', 'preparation', 'sankalpa', 'mantras', 'steps', 'relevantShlokas', 'scripturalReferences', 'vidhiNotes'], terms)) continue;
       results.push({ id: String(item._id || item.slug), type: 'puja', slug: item.slug, title: item.title, subtitle: item.deity || item.category || '', excerpt: excerpt(item.overview) });

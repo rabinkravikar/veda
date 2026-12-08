@@ -18,10 +18,18 @@ const titleSchema = z.object({
 const optionalText = (max = 20000) => z.string().max(max).optional().default('');
 const stringList = (maxItems = 100) => z.array(z.string().trim().min(1).max(2000)).max(maxItems).optional().default([]);
 const accessPolicySchema = z.object({
-  anyOf: z.array(z.enum(['public', 'premium', 'sangha', 'individual_purchase'])).min(1).max(4).default(['public']),
+  anyOf: z.array(z.enum(['public', 'premium', 'sangha', 'individual_purchase', 'restricted'])).min(1).max(5).default(['public']),
+  allowedUserIds: z.array(z.string().trim().min(1).max(128)).max(1000).optional().default([]),
   price: z.number().min(0).nullable().optional(),
   currency: z.enum(['AED', 'USD', 'INR', 'NPR']).nullable().optional(),
-}).strict();
+}).strict().superRefine((policy, context) => {
+  if (policy.anyOf.includes('restricted') && (policy.anyOf.length !== 1 || !policy.allowedUserIds.length)) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ['allowedUserIds'], message: 'Restricted content must use only the restricted policy and name at least one allowed account.' });
+  }
+  if (!policy.anyOf.includes('restricted') && policy.allowedUserIds.length) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ['allowedUserIds'], message: 'allowedUserIds can be used only with the restricted policy.' });
+  }
+});
 const requiredLocalizedTextSchema = localizedSchema.extend({ en: z.string().trim().min(1).max(20000) });
 const safeMediaUrl = z.string().max(2000).refine(
   (value) => !value || (value.startsWith('/') && !value.startsWith('//')) || /^https:\/\//i.test(value),

@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import app from '../src/app.js';
 import { memoryStore } from '../src/utils/seedData.js';
 import { initializeLocalStore, persistLocalStore } from '../src/utils/localStore.js';
-import { signAccessToken } from '../src/utils/jwt.js';
+import { signAccessToken } from './helpers/auth.js';
 
 const api = '/api/v1';
 const sacredAdmin = '/admin/sacred';
@@ -151,6 +151,20 @@ test('sacred-content CMS gates drafts, enforces Master Admin and paid tiers, and
     assert.equal(review.status, 200);
     createdMantras.push(record);
   }
+  const missingRestrictedAllowlist = await request(`${sacredAdmin}/mantras`, 'POST', masterHeaders, completeMantra('restricted-without-allowlist', 'restricted'));
+  assert.equal(missingRestrictedAllowlist.status, 400);
+  const mixedRestrictedPolicy = await request(`${sacredAdmin}/mantras`, 'POST', masterHeaders, {
+    ...completeMantra('mixed-restricted-policy'), accessPolicy: { anyOf: ['public', 'restricted'], allowedUserIds: [reader._id] },
+  });
+  assert.equal(mixedRestrictedPolicy.status, 400);
+  const restrictedMantraResponse = await request(`${sacredAdmin}/mantras`, 'POST', masterHeaders, {
+    ...completeMantra('allowlisted-mantra'), accessPolicy: { anyOf: ['restricted'], allowedUserIds: [reader._id] },
+  });
+  assert.equal(restrictedMantraResponse.status, 201);
+  const restrictedMantra = (await restrictedMantraResponse.json()).data;
+  assert.equal((await request(`${sacredAdmin}/mantras/${restrictedMantra._id}/review`, 'PATCH', masterHeaders, { status: 'published' })).status, 200);
+  assert.equal((await mantraList()).some((item) => item.slug === restrictedMantra.slug), false);
+  assert.equal((await mantraList(readerHeaders)).some((item) => item.slug === restrictedMantra.slug), true);
   const editPublished = await request(`${sacredAdmin}/mantras/${createdMantras[0]._id}`, 'PATCH', masterHeaders, { meaning: { en: 'Reviewed edit for regression testing.' } });
   assert.equal(editPublished.status, 200);
   assert.equal((await editPublished.json()).data.status, 'draft', 'editing a published Mantra must return it to a private draft');
@@ -158,7 +172,7 @@ test('sacred-content CMS gates drafts, enforces Master Admin and paid tiers, and
   const republishEdited = await request(`${sacredAdmin}/mantras/${createdMantras[0]._id}/review`, 'PATCH', masterHeaders, { status: 'published' });
   assert.equal(republishEdited.status, 200);
   assert.deepEqual((await mantraList()).map((item) => item.slug).sort(), ['private-sacred-draft', 'tier-free'].sort());
-  assert.deepEqual((await mantraList(readerHeaders)).map((item) => item.slug).sort(), ['private-sacred-draft', 'tier-free'].sort());
+  assert.deepEqual((await mantraList(readerHeaders)).map((item) => item.slug).sort(), ['allowlisted-mantra', 'private-sacred-draft', 'tier-free'].sort());
   assert.deepEqual((await mantraList(premiumHeaders)).map((item) => item.slug).sort(), ['private-sacred-draft', 'tier-free', 'tier-paid'].sort());
   assert.deepEqual((await mantraList(sanghaHeaders)).map((item) => item.slug).sort(), ['private-sacred-draft', 'tier-free', 'tier-sangha'].sort());
 
