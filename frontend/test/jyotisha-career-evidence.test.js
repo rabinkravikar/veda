@@ -1,0 +1,170 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { buildJyotishaCareerEvidence, CAREER_EVIDENCE_HOUSES } from '../src/utils/jyotisha-career-evidence.js';
+
+const RASHIS = ['Mesha', 'Vrishabha', 'Mithuna', 'Karka', 'Simha', 'Kanya', 'Tula', 'Vrischika', 'Dhanu', 'Makara', 'Kumbha', 'Meena'];
+const RASHI_LORDS = ['Mars', 'Venus', 'Mercury', 'Moon', 'Sun', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Saturn', 'Jupiter'];
+const PLANETS = ['Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn', 'Rahu', 'Ketu'];
+const NAKSHATRAS = [
+  'Ashwini', 'Bharani', 'Krittika', 'Rohini', 'Mrigashira', 'Ardra', 'Punarvasu', 'Pushya', 'Ashlesha',
+  'Magha', 'Purva Phalguni', 'Uttara Phalguni', 'Hasta', 'Chitra', 'Swati', 'Vishakha', 'Anuradha',
+  'Jyeshtha', 'Mula', 'Purva Ashadha', 'Uttara Ashadha', 'Shravana', 'Dhanishtha', 'Shatabhisha',
+  'Purva Bhadrapada', 'Uttara Bhadrapada', 'Revati',
+];
+const degrees = [29.125, 12.5, 8.75, 17.25, 2.5, 21.125, 4.75, 28.9, 1.1];
+const longitudeFor = (signIndex, degree) => signIndex * 30 + degree;
+const nakshatraFor = (longitude) => {
+  const span = 360 / 27;
+  const index = Math.min(26, Math.floor(longitude / span));
+  return {
+    name: NAKSHATRAS[index],
+    pada: Math.floor((longitude - index * span) / (span / 4)) + 1,
+  };
+};
+
+const planetaryPositions = () => PLANETS.map((name, index) => {
+  const signIndex = index;
+  const longitude = longitudeFor(signIndex, degrees[index]);
+  const nakshatra = nakshatraFor(longitude);
+  return {
+    name,
+    longitude,
+    signIndex,
+    sign: RASHIS[signIndex],
+    degreeInSign: degrees[index],
+    signLord: RASHI_LORDS[signIndex],
+    nakshatra: nakshatra.name,
+    pada: nakshatra.pada,
+    house: signIndex + 1,
+  };
+});
+
+const chartFor = (division, offset = 0) => {
+  const planetSigns = new Map(PLANETS.map((planet, index) => [planet, (index + offset) % 12]));
+  return {
+    division,
+    ascendantSignIndex: 0,
+    ascendantSign: RASHIS[0],
+    houses: RASHIS.map((sign, index) => ({
+      house: index + 1,
+      signIndex: index,
+      sign,
+      isLagna: index === 0,
+      planets: PLANETS.filter((planet) => planetSigns.get(planet) === index),
+    })),
+    placements: PLANETS.map((planet) => ({ planet, sign: RASHIS[planetSigns.get(planet)] })),
+  };
+};
+
+const period = (lord, start, end) => ({ lord, start, end });
+const stack = (maha, mahaStart, mahaEnd, antar, antarStart, antarEnd, sub, subStart, subEnd) => ({
+  mahadasha: period(maha, mahaStart, mahaEnd),
+  antardasha: period(antar, antarStart, antarEnd),
+  pratyantardasha: period(sub, subStart, subEnd),
+});
+
+const validTransits = () => ({
+  calculatedAt: '2026-12-08T12:00:00.000Z',
+  positions: PLANETS.map((name, index) => {
+    const longitude = 1.25 + index * 41.25;
+    const signIndex = Math.floor(longitude / 30);
+    return {
+      name,
+      longitude,
+      signIndex,
+      sign: RASHIS[signIndex],
+      degreeInSign: Math.round((longitude - signIndex * 30) * 1000) / 1000,
+    };
+  }),
+});
+
+const validData = () => ({
+  birthSummary: { birthDate: '2000-01-01', timeZone: 'UTC' },
+  planetaryPositions: planetaryPositions(),
+  d1Chart: chartFor('D1'),
+  d9Chart: chartFor('D9', 3),
+  d10Chart: chartFor('D10', 5),
+  extendedDivisionalCharts: [chartFor('D2', 2)],
+  vimshottariDasha: {
+    birthMahadashaLord: 'Venus',
+    birthMahadashaBalanceYears: 5.5,
+    atBirth: stack('Venus', '2000-01-01T00:00:00.000Z', '2020-01-01T00:00:00.000Z', 'Sun', '2000-01-01T00:00:00.000Z', '2002-01-01T00:00:00.000Z', 'Mars', '2000-01-01T00:00:00.000Z', '2001-01-01T00:00:00.000Z'),
+    current: stack('Jupiter', '2024-01-01T00:00:00.000Z', '2040-01-01T00:00:00.000Z', 'Mars', '2026-01-01T00:00:00.000Z', '2027-01-01T00:00:00.000Z', 'Venus', '2026-05-01T00:00:00.000Z', '2026-07-01T00:00:00.000Z'),
+    upcomingMahadashas: [
+      period('Jupiter', '2024-01-01T00:00:00.000Z', '2040-01-01T00:00:00.000Z'),
+      period('Saturn', '2040-01-01T00:00:00.000Z', '2059-01-01T00:00:00.000Z'),
+    ],
+  },
+  currentTransits: validTransits(),
+});
+
+test('career evidence maps the requested D1 houses to returned signs, house lords, and actual planets', () => {
+  const evidence = buildJyotishaCareerEvidence(validData());
+  assert.deepEqual(CAREER_EVIDENCE_HOUSES, [1, 2, 3, 6, 9, 10, 11]);
+  assert.deepEqual(evidence.houses.map(({ house }) => house), CAREER_EVIDENCE_HOUSES);
+  assert.deepEqual(evidence.houses.map(({ house, sign, lord }) => [house, sign, lord]), [
+    [1, 'Mesha', 'Mars'],
+    [2, 'Vrishabha', 'Venus'],
+    [3, 'Mithuna', 'Mercury'],
+    [6, 'Kanya', 'Mercury'],
+    [9, 'Dhanu', 'Jupiter'],
+    [10, 'Makara', 'Saturn'],
+    [11, 'Kumbha', 'Saturn'],
+  ]);
+  assert.equal(evidence.houses[0].planets[0], 'Sun');
+  assert.equal(evidence.d1Available, true);
+  assert.equal(evidence.d9Available, true);
+  assert.equal(evidence.d10Available, true);
+  assert.deepEqual(evidence.otherCharts, ['D2']);
+  assert.deepEqual(evidence.planets.find((item) => item.planet === 'Saturn').placements.map(({ division }) => division), ['D1', 'D2', 'D9', 'D10']);
+});
+
+test('career evidence uses the validated seven-graha roles and exposes only returned timing/transit facts', () => {
+  const evidence = buildJyotishaCareerEvidence(validData());
+  assert.deepEqual(evidence.charaKarakas.map(({ role, planet }) => [role, planet]), [
+    ['Atmakaraka', 'Sun'],
+    ['Amatyakaraka', 'Venus'],
+  ]);
+  assert.equal(evidence.dasha.current.mahadasha.lord, 'Jupiter');
+  assert.deepEqual(evidence.dasha.upcomingMahadashas.map(({ lord }) => lord), ['Saturn']);
+  assert.equal(evidence.dasha.upcomingMahadashas[0].ageStartYears, null, 'age range is omitted when no valid age-indexed timeline is returned');
+  assert.equal(evidence.currentTransitSnapshot.calculatedAt, '2026-12-08T12:00:00.000Z');
+  assert.ok(evidence.currentTransitSnapshot.positions.some((item) => item.name === 'Saturn'));
+  assert.equal(evidence.yogaStatus, 'Not calculated: classical yoga rules and exceptions have not been independently validated.');
+});
+
+test('malformed natal data fails closed while independently validated D1 house facts remain available', () => {
+  const data = validData();
+  data.planetaryPositions[0].nakshatra = 'Invented';
+  const evidence = buildJyotishaCareerEvidence(data);
+  assert.equal(evidence.d1Available, true);
+  assert.equal(evidence.houses.length, 7);
+  assert.equal(evidence.planetaryPositionsAvailable, false);
+  assert.equal(evidence.planets.find((item) => item.planet === 'Sun').natal, null);
+  assert.ok(evidence.planets.find((item) => item.planet === 'Sun').d1Placement);
+});
+
+test('unreturned or malformed optional charts, Dasha, and transit stay unavailable rather than being inferred', () => {
+  const data = validData();
+  delete data.d9Chart;
+  data.d10Chart.houses[0].signIndex = 7;
+  delete data.vimshottariDasha;
+  data.currentTransits.positions.pop();
+  const evidence = buildJyotishaCareerEvidence(data);
+  assert.equal(evidence.d1Available, true);
+  assert.equal(evidence.d9Available, false);
+  assert.equal(evidence.d10Available, false);
+  assert.equal(evidence.dasha, null);
+  assert.equal(evidence.currentTransitSnapshot, null);
+  assert.equal(evidence.yogaStatus.startsWith('Not calculated'), true);
+});
+
+test('malformed D1 layout hides career houses and lords without fabricating replacement data', () => {
+  const data = validData();
+  data.d1Chart.houses[0].signIndex = 4;
+  const evidence = buildJyotishaCareerEvidence(data);
+  assert.equal(evidence.d1Available, false);
+  assert.deepEqual(evidence.houses, []);
+  assert.equal(evidence.d9Available, true);
+  assert.equal(evidence.d10Available, true);
+});
