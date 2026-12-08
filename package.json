@@ -5,6 +5,11 @@
   "type": "module",
   "main": "src/server.js",
   "scripts": {
+    "test:backend": "npm test --prefix backend",
+    "test:frontend": "npm test --prefix frontend",
+    "test:importer": "python3 -m unittest discover -s tools/scripture-import/bhagavad-gita-sanskrit -p 'test_*.py' -v",
+    "test:responsive": "node tools/e2e/mobile-smoke.mjs",
+    "test:system": "npm run test:backend && npm run test:frontend && npm run test:importer && npm run build --prefix frontend && npm run test:responsive",
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "seed": "node src/utils/seedRunner.js"

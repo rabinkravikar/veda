@@ -10,11 +10,11 @@ export default function AuthLayout() {
           <span className="flex h-9 w-9 items-center justify-center rounded-full border border-gold-500 bg-maroon-800 font-devanagari text-base font-bold text-gold-400">
             ॐ
           </span>
-          <span className="font-sacred text-2xl font-bold text-maroon-900">
+          <span className="font-sacred text-xl font-bold text-maroon-900 sm:text-2xl">
             VEDA DHARMA
           </span>
         </Link>
-        <LanguageSwitcher />
+        <LanguageSwitcher compact />
       </div>
 
       <div className="mx-auto my-10 w-full max-w-md">

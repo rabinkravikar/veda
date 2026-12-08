@@ -30,6 +30,8 @@ build/
 .parcel-cache/
 .turbo/
 *.tsbuildinfo
+__pycache__/
+*.py[cod]
 
 # Logs & Diagnostic Reports
 logs/

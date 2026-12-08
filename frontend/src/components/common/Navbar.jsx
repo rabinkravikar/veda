@@ -70,14 +70,14 @@ export default function Navbar() {
 
   return (
     <header onKeyDown={(event) => { if (event.key === 'Escape') setOpenDropdown(null); }} className="sticky top-0 z-40 border-b border-gold-500/35 bg-ivory-50/95 backdrop-blur-md">
-      <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6 lg:px-8">
+      <div className="mx-auto flex max-w-7xl items-center justify-between px-3 py-3.5 sm:px-6 lg:px-8">
         {/* Brand */}
-        <Link to="/" className="flex items-center gap-3">
+        <Link to="/" className="flex items-center gap-2 sm:gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-full border border-gold-500 bg-maroon-800 font-devanagari text-lg font-bold text-gold-400 shadow-xs">
             ॐ
           </div>
           <div>
-            <span className="block font-sacred text-xl font-bold tracking-wide text-maroon-900 sm:text-2xl leading-none">
+            <span className="block font-sacred text-lg font-bold tracking-wide text-maroon-900 sm:text-2xl leading-none">
               {t('brand.name')}
             </span>
             <span className="hidden text-[11px] text-earth-600 xl:block">
