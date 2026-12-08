@@ -14,6 +14,7 @@ import {
   verifyPractitioner,
 } from '../controllers/admin.controller.js';
 import { createArticle } from '../controllers/knowledge.controller.js';
+import { getAdminArticleRevisionHistory } from '../controllers/article-revision.controller.js';
 import { getAdminNumerologySettings, patchAdminNumerologySettings } from '../controllers/numerology.controller.js';
 import { getAdminJyotishaSettings, patchAdminJyotishaSettings } from '../controllers/jyotisha.controller.js';
 import { getConsultationSettings, updateConsultationSettings } from '../controllers/consultation-config.controller.js';
@@ -85,6 +86,7 @@ router.get('/content-entitlements/items', authorizeRoles(...MASTER_ADMIN_ROLES),
 router.post('/content-entitlements', authorizeRoles(...MASTER_ADMIN_ROLES), validateRequest(createContentEntitlementSchema), createManualContentEntitlement);
 router.patch('/content-entitlements/:id/revoke', authorizeRoles(...MASTER_ADMIN_ROLES), validateRequest(revokeContentEntitlementSchema), revokeManualContentEntitlement);
 router.get('/articles', getAdminArticles);
+router.get('/articles/:id/revisions', authorizeRoles(...MASTER_ADMIN_ROLES), getAdminArticleRevisionHistory);
 router.post('/articles', validateRequest(createArticleSchema), createArticle);
 router.patch('/articles/:id', validateRequest(updateArticleSchema), updateAdminArticle);
 router.delete('/articles/:id', deleteAdminArticle);

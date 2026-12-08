@@ -14,6 +14,7 @@ import { isSupportedCurrency } from '../utils/currency.js';
 import { persistLocalStore } from '../utils/localStore.js';
 import { articlePublicationGaps } from '../services/provenance.service.js';
 import { getActiveTaxonomyTopic } from '../services/content-taxonomy.service.js';
+import { ensureArticleRevisionBaseline, recordArticleRevision } from '../services/article-revision.service.js';
 import { notifyAccountRoleChanged, notifyAccountStatusChanged, notifyQueueAssignment, notifyQueueStatusChange } from '../services/notification.service.js';
 
 const withoutPrivateNotes = (record) => {
@@ -373,22 +374,25 @@ export const reviewArticle = asyncHandler(async (req, res) => {
     if (!article) throw new ApiError(404, 'Article not found.');
     if (status === 'published' && !article.author) throw new ApiError(409, 'An article needs a linked real author account before it can be published.');
     if (status === 'published') { const gaps = articlePublicationGaps(article); if (gaps.length) throw new ApiError(409, `Article publication is blocked until you record ${gaps.join(' and ')}.`); }
+    await ensureArticleRevisionBaseline(article, req.user);
     article.status = status;
     article.isScholarVerified = false;
     article.verifiedBy = undefined;
     article.reviewedBy = status === 'published' ? req.user.id : undefined;
     await article.save();
+    await recordArticleRevision({ article, actor: req.user, action: status === 'published' ? 'published' : status === 'archived' ? 'archived' : 'drafted' });
     return res.json(new ApiResponse(200, article, status === 'published' ? 'Article reviewed and published.' : 'Article status updated.'));
   }
   const article = memoryStore.articles.find((item) => String(item._id) === String(req.params.id));
   if (!article) throw new ApiError(404, 'Article not found.');
   if (status === 'published' && !article.author) throw new ApiError(409, 'An article needs a linked real author account before it can be published.');
   if (status === 'published') { const gaps = articlePublicationGaps(article); if (gaps.length) throw new ApiError(409, `Article publication is blocked until you record ${gaps.join(' and ')}.`); }
+  await ensureArticleRevisionBaseline(article, req.user);
   article.status = status;
   article.isScholarVerified = false;
   article.verifiedBy = '';
   article.reviewedBy = status === 'published' ? req.user.id : '';
-  persistLocalStore();
+  await recordArticleRevision({ article, actor: req.user, action: status === 'published' ? 'published' : status === 'archived' ? 'archived' : 'drafted' });
   return res.json(new ApiResponse(200, article, status === 'published' ? 'Article reviewed and published.' : 'Article status updated.'));
 });
 
@@ -421,6 +425,7 @@ export const updateAdminArticle = asyncHandler(async (req, res) => {
     await validateArticleTaxonomyAssignment(updates, article);
     if (updates.slug && updates.slug !== article.slug && await Article.exists({ slug: updates.slug })) throw new ApiError(409, 'That article slug is already in use.');
     if (updates.contentPath) updates.contentPath = { ...(article.contentPath?.toObject?.() || article.contentPath || {}), ...updates.contentPath };
+    await ensureArticleRevisionBaseline(article, req.user);
     Object.assign(article, updates);
     if (article.status === 'published') {
       article.status = 'draft';
@@ -429,6 +434,7 @@ export const updateAdminArticle = asyncHandler(async (req, res) => {
       article.verifiedBy = undefined;
     }
     await article.save();
+    await recordArticleRevision({ article, actor: req.user, action: 'edited' });
     return res.json(new ApiResponse(200, article, 'Article saved as a private draft; a fresh review is required before publication.'));
   }
   const article = memoryStore.articles.find((item) => String(item._id) === String(req.params.id));
@@ -436,6 +442,7 @@ export const updateAdminArticle = asyncHandler(async (req, res) => {
   await validateArticleTaxonomyAssignment(updates, article);
   if (updates.slug && updates.slug !== article.slug && memoryStore.articles.some((item) => item.slug === updates.slug)) throw new ApiError(409, 'That article slug is already in use.');
   if (updates.contentPath) updates.contentPath = { ...(article.contentPath || {}), ...updates.contentPath };
+  await ensureArticleRevisionBaseline(article, req.user);
   Object.assign(article, updates);
   if (article.status === 'published') {
     article.status = 'draft';
@@ -444,7 +451,7 @@ export const updateAdminArticle = asyncHandler(async (req, res) => {
     article.verifiedBy = '';
   }
   article.updatedAt = new Date().toISOString();
-  persistLocalStore();
+  await recordArticleRevision({ article, actor: req.user, action: 'edited' });
   return res.json(new ApiResponse(200, article, 'Article saved as a private draft; a fresh review is required before publication.'));
 });
 
@@ -454,14 +461,23 @@ export const deleteAdminArticle = asyncHandler(async (req, res) => {
     const article = await Article.findById(req.params.id);
     if (!article) throw new ApiError(404, 'Article not found.');
     if (article.status === 'published') throw new ApiError(409, 'Archive a published article before deleting it.');
+    await ensureArticleRevisionBaseline(article, req.user);
+    await recordArticleRevision({ article, actor: req.user, action: 'deleted' });
     await article.deleteOne();
     return res.json(new ApiResponse(200, { id: req.params.id }, 'Archived/draft article deleted.'));
   }
   const index = memoryStore.articles.findIndex((item) => String(item._id) === String(req.params.id));
   if (index < 0) throw new ApiError(404, 'Article not found.');
-  if (memoryStore.articles[index].status === 'published') throw new ApiError(409, 'Archive a published article before deleting it.');
+  const article = memoryStore.articles[index];
+  if (article.status === 'published') throw new ApiError(409, 'Archive the published article before deleting it.');
+  await ensureArticleRevisionBaseline(article, req.user);
   const [deleted] = memoryStore.articles.splice(index, 1);
-  persistLocalStore();
+  try {
+    await recordArticleRevision({ article: deleted, actor: req.user, action: 'deleted' });
+  } catch (error) {
+    memoryStore.articles.splice(index, 0, deleted);
+    throw error;
+  }
   return res.json(new ApiResponse(200, { id: deleted._id }, 'Archived/draft article deleted.'));
 });
 

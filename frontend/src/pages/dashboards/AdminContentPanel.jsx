@@ -50,6 +50,10 @@ export default function AdminContentPanel() {
   const [editingId, setEditingId] = useState('');
   const [draft, setDraft] = useState(emptyDraft);
   const [error, setError] = useState('');
+  const [historyFor, setHistoryFor] = useState('');
+  const [revisionHistory, setRevisionHistory] = useState([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState('');
 
   const load = () => apiClient.get('/admin/articles')
     .then((response) => setArticles(response.data || []))
@@ -153,12 +157,29 @@ export default function AdminContentPanel() {
       await load();
     } catch (requestError) { dispatch(showToast({ type: 'error', message: requestError.message || 'Article could not be deleted.' })); }
   };
+  const toggleRevisionHistory = async (article) => {
+    const articleId = String(article._id || '');
+    if (!articleId) return;
+    if (historyFor === articleId) {
+      setHistoryFor(''); setRevisionHistory([]); setHistoryError('');
+      return;
+    }
+    setHistoryFor(articleId); setRevisionHistory([]); setHistoryError(''); setHistoryLoading(true);
+    try {
+      const response = await apiClient.get(`/admin/articles/${encodeURIComponent(articleId)}/revisions`);
+      setRevisionHistory(Array.isArray(response.data) ? response.data : []);
+    } catch (requestError) {
+      setHistoryError(requestError.message || 'Revision history could not be loaded.');
+    } finally {
+      setHistoryLoading(false);
+    }
+  };
 
   return (
     <section className="sacred-manuscript-card space-y-6 rounded-2xl p-6">
       <div>
         <h2 className="font-sacred text-2xl font-bold text-maroon-900">Administrator · Editorial CMS</h2>
-        <p className="mt-1 text-sm text-earth-700">Create and edit localized article records, organize the content hierarchy, configure backend access rules, and review publication. Editing a published item returns it to private draft status. Paid checkout remains disabled.</p>
+        <p className="mt-1 text-sm text-earth-700">Create and edit localized article records, organize the content hierarchy, configure backend access rules, and review publication. Editing a published item returns it to private draft status. Master Admin can inspect read-only revision snapshots; restoring a revision is not available. Paid checkout remains disabled.</p>
       </div>
       <form onSubmit={saveArticle} className="grid gap-3 md:grid-cols-2">
         {LANGUAGES.map(([language, label]) => <label key={`title-${language}`} className="text-xs font-semibold text-earth-800">Title ({label}){language === 'en' && <span aria-hidden="true"> *</span>}
@@ -211,8 +232,9 @@ export default function AdminContentPanel() {
           const hasRealAuthor = Boolean(article.author);
           return <article key={article._id || article.slug} className="rounded-xl border border-gold-500/30 bg-ivory-50 p-4">
             <div className="flex flex-wrap items-start justify-between gap-3"><div><h4 className="font-semibold text-maroon-900">{article.title?.en || article.slug}</h4><p className="mt-1 text-xs text-earth-600">{article.author?.fullName || article.authorName || 'No linked author'} · {article.status || 'draft'}{article.reviewedBy ? ` · admin-reviewed${article.reviewedBy.fullName ? ` by ${article.reviewedBy.fullName}` : ''}` : ' · not reviewed'}</p><p className="mt-1 text-[11px] text-earth-600">Access: {(article.accessPolicy?.anyOf || ['public']).join(' OR ')}</p></div>
-              <div className="flex flex-wrap gap-2"><button type="button" onClick={() => editArticle(article)} className="rounded-lg border border-gold-500/50 px-3 py-1.5 text-xs font-semibold text-maroon-900">Edit</button>{article.status !== 'published' && <button type="button" disabled={!hasRealAuthor} title={!hasRealAuthor ? 'A real author account must be linked before publishing.' : 'Publish after review'} onClick={() => review(article, 'published')} className="rounded-lg bg-emerald-800 px-3 py-1.5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">Review & publish</button>}{article.status !== 'archived' && <button type="button" onClick={() => review(article, 'archived')} className="rounded-lg border border-red-300 px-3 py-1.5 text-xs font-semibold text-red-800">Archive</button>}{article.status !== 'published' && <button type="button" onClick={() => remove(article)} className="rounded-lg border border-red-300 px-3 py-1.5 text-xs font-semibold text-red-800">Delete</button>}</div>
+              <div className="flex flex-wrap gap-2"><button type="button" onClick={() => editArticle(article)} className="rounded-lg border border-gold-500/50 px-3 py-1.5 text-xs font-semibold text-maroon-900">Edit</button>{user?.role === 'super_admin' && <button type="button" onClick={() => toggleRevisionHistory(article)} className="rounded-lg border border-saffron-600/50 px-3 py-1.5 text-xs font-semibold text-saffron-800">{historyFor === String(article._id) ? 'Hide history' : 'Revision history'}</button>}{article.status !== 'published' && <button type="button" disabled={!hasRealAuthor} title={!hasRealAuthor ? 'A real author account must be linked before publishing.' : 'Publish after review'} onClick={() => review(article, 'published')} className="rounded-lg bg-emerald-800 px-3 py-1.5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">Review & publish</button>}{article.status !== 'archived' && <button type="button" onClick={() => review(article, 'archived')} className="rounded-lg border border-red-300 px-3 py-1.5 text-xs font-semibold text-red-800">Archive</button>}{article.status !== 'published' && <button type="button" onClick={() => remove(article)} className="rounded-lg border border-red-300 px-3 py-1.5 text-xs font-semibold text-red-800">Delete</button>}</div>
             </div>
+            {user?.role === 'super_admin' && historyFor === String(article._id) && <div className="mt-4 rounded-xl border border-saffron-600/30 bg-white p-3"><h5 className="font-semibold text-maroon-900">Read-only revision history</h5><p className="mt-1 text-xs leading-relaxed text-earth-600">Snapshots preserve the article state and authenticated editor role at each recorded change. This panel does not restore or publish versions.</p>{historyLoading ? <p className="mt-3 text-sm text-earth-600">Loading revisions…</p> : historyError ? <p role="alert" className="mt-3 text-sm text-red-800">{historyError}</p> : revisionHistory.length === 0 ? <p className="mt-3 text-sm text-earth-600">No saved revisions are available for this article yet.</p> : <div className="mt-3 space-y-2">{[...revisionHistory].reverse().map((revision) => <details key={`${revision.articleId}-${revision.revisionNumber}`} className="rounded-lg border border-gold-500/25 bg-ivory-50 p-3"><summary className="cursor-pointer text-sm font-semibold text-maroon-900">Revision {revision.revisionNumber} · {revision.action} · {new Date(revision.createdAt).toLocaleString()}</summary><p className="mt-2 text-[11px] text-earth-600">Recorded by role: {revision.actorRole} · account ID: {revision.actorId}</p><pre className="mt-2 max-h-96 overflow-auto rounded-lg bg-white p-3 text-[11px] leading-relaxed text-earth-800">{JSON.stringify(revision.snapshot, null, 2)}</pre></details>)}</div>}</div>}
           </article>;
         })}</div>}
       </div>

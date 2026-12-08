@@ -9,6 +9,7 @@ import { memoryStore } from '../utils/seedData.js';
 import { canAccessContent, filterAccessibleContent } from '../services/access.service.js';
 import { EDITORIAL_ROLES } from '../config/roles.js';
 import { persistLocalStore } from '../utils/localStore.js';
+import { ensureArticleRevisionBaseline, recordArticleRevision } from '../services/article-revision.service.js';
 import {
   buildTaxonomyPath,
   contentPathFromTaxonomy,
@@ -209,6 +210,7 @@ export const createArticle = asyncHandler(async (req, res) => {
   };
   if (isMongoConnected()) {
     const created = await Article.create({ ...payload, author: author._id });
+    await recordArticleRevision({ article: created, actor: req.user, action: 'created' });
     return res.status(201).json(new ApiResponse(201, created, 'Draft saved for review; not published.'));
   }
   const created = {
@@ -219,7 +221,7 @@ export const createArticle = asyncHandler(async (req, res) => {
     createdAt: new Date().toISOString(),
   };
   memoryStore.articles.unshift(created);
-  persistLocalStore();
+  await recordArticleRevision({ article: created, actor: req.user, action: 'created' });
   return res.status(201).json(new ApiResponse(201, created, 'Draft saved for review; not published.'));
 });
 
@@ -258,11 +260,13 @@ export const updateMyArticleDraft = asyncHandler(async (req, res) => {
     : memoryStore.articles.some((item) => item.slug === nextSlug && String(item._id) !== String(article._id));
   if (duplicate) throw new ApiError(409, 'That article slug is already in use.');
   if (updates.contentPath) updates.contentPath = { ...(article.contentPath?.toObject?.() || article.contentPath || {}), ...updates.contentPath };
+  await ensureArticleRevisionBaseline(article, req.user);
   Object.assign(article, updates);
   article.reviewedBy = null;
   article.isScholarVerified = false;
   article.verifiedBy = null;
   if (isMongoConnected()) await article.save();
-  else { article.updatedAt = new Date().toISOString(); persistLocalStore(); }
+  else article.updatedAt = new Date().toISOString();
+  await recordArticleRevision({ article, actor: req.user, action: 'edited' });
   return res.json(new ApiResponse(200, article, 'Draft updated. It remains private until administrator review and publication.'));
 });
