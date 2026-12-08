@@ -295,6 +295,21 @@ test('sacred-content CMS gates drafts, enforces Master Admin and paid tiers, and
   assert.equal((await (await request('/pujas', 'GET')).json()).data.some((item) => item.slug === puja.slug), false);
   assert.equal((await (await request('/pujas', 'GET', premiumHeaders)).json()).data.some((item) => item.slug === puja.slug), true);
 
+  const editedSamagri = [{ item: { en: 'Verified test lamp oil', ne: 'परीक्षण बत्तीको तेल', hi: 'परीक्षण दीपक का तेल', sa: 'परीक्षणतैलम्' }, quantity: '2 spoons', isOptional: true }];
+  const pujaSamagriEdit = await request(`${sacredAdmin}/puja-procedures/${puja._id}`, 'PATCH', masterHeaders, { samagriList: editedSamagri });
+  assert.equal(pujaSamagriEdit.status, 200);
+  const editedPuja = (await pujaSamagriEdit.json()).data;
+  assert.deepEqual(editedPuja.samagriList, editedSamagri, 'Samagri edits must retain the strict localized item/quantity/optional API shape');
+  assert.equal(editedPuja.rightsReview.status, 'pending', 'a material edit must invalidate the former rights assertion');
+  assert.equal(editedPuja.rightsReview.history.at(-1).eventType, 'reset');
+  assert.equal(editedPuja.status, 'draft');
+  assert.equal((await (await request('/pujas', 'GET', premiumHeaders)).json()).data.some((item) => item._id === puja._id), false, 'edited paid Puja must stay private pending review');
+  assert.equal((await request(`${sacredAdmin}/puja-procedures/${puja._id}/review`, 'PATCH', masterHeaders, { status: 'published' })).status, 409, 'publication remains blocked until the fresh rights check passes');
+  await approveRights('puja', editedPuja);
+  assert.equal((await request(`${sacredAdmin}/puja-procedures/${puja._id}/review`, 'PATCH', masterHeaders, { status: 'published' })).status, 200);
+  const republishedPuja = (await (await request('/pujas', 'GET', premiumHeaders)).json()).data.find((item) => item._id === puja._id);
+  assert.deepEqual(republishedPuja.samagriList, editedSamagri);
+
   const undocumentedPujaPdf = await request(`${sacredAdmin}/puja-procedures`, 'POST', masterHeaders, {
     ...completePuja('rights-unknown-puja-pdf'), pdfUrl: 'https://example.test/unverified-puja.pdf', pdfRights: { basis: 'unknown' },
   });

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { apiClient } from '../../services/api.js';
+import { appendSamagriListItem, MAX_SAMAGRI_ITEMS, moveSamagriListItem, parseSamagriListText, patchSamagriListItem, removeSamagriListItem, serializeSamagriList } from '../../utils/samagriListEditor.js';
 
 const FIELD_CLASS = 'mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm text-earth-900';
 const MANTRA_CATEGORIES = ['Vedic Mantras', 'Shaiva Mantras', 'Shakta Mantras', 'Vaishnava Mantras', 'Ganapatya Mantras', 'Surya Mantras', 'Navagraha Mantras', 'Stotras', 'Kavachas', 'Suktas', 'Beej Mantras'];
@@ -94,6 +95,40 @@ function ArrayEditor({ field, value, onChange }) {
     {ARRAY_GUIDANCE[field] && <span className="mt-1 block font-normal leading-relaxed text-earth-600">JSON array. Example shape: <code>{ARRAY_GUIDANCE[field]}</code></span>}
     {!ARRAY_GUIDANCE[field] && <span className="mt-1 block font-normal text-earth-600">JSON array of strings.</span>}
   </label>;
+}
+
+function SamagriListEditor({ value, onChange }) {
+  const parsed = useMemo(() => parseSamagriListText(value), [value]);
+  const updateItems = (items) => onChange(serializeSamagriList(items));
+  const updateItem = (index, patch) => updateItems(patchSamagriListItem(parsed.items, index, patch));
+
+  return <section className="space-y-3 rounded-xl border border-gold-500/25 bg-white/60 p-3">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <div><h4 className="text-xs font-bold text-maroon-900">Puja materials / samagri</h4><p className="mt-1 text-[11px] font-normal text-earth-600">Edit structured material names, quantities, optional status, and list order. Entries remain drafts until the existing review checks pass.</p></div>
+      <button type="button" onClick={() => updateItems(appendSamagriListItem(parsed.items))} disabled={!parsed.ok || parsed.items.length >= MAX_SAMAGRI_ITEMS} className="rounded-lg border border-gold-500/50 px-3 py-1.5 text-xs font-semibold text-maroon-900 disabled:opacity-50">Add material</button>
+    </div>
+    {!parsed.ok && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs text-red-800">{parsed.error} The raw text remains unchanged.</p>}
+    {parsed.ok && parsed.items.length === 0 && <p className="rounded-lg bg-ivory-100 p-3 text-xs text-earth-700">No materials entered yet. Add only items verified against the selected source or tradition.</p>}
+    {parsed.ok && parsed.items.map((entry, index) => {
+      const localizedItem = entry.item && typeof entry.item === 'object' && !Array.isArray(entry.item) ? entry.item : {};
+      return <div key={index} role="group" aria-label={`Samagri item ${index + 1}`} className="space-y-3 rounded-lg border border-gold-500/20 bg-ivory-50 p-3">
+        <div className="flex items-center justify-between gap-3"><h5 className="text-xs font-bold text-maroon-900">Material {index + 1} of {parsed.items.length}</h5><div className="flex gap-1.5">
+          <button type="button" aria-label={`Move samagri item ${index + 1} up`} onClick={() => updateItems(moveSamagriListItem(parsed.items, index, -1))} disabled={index === 0} className="rounded border border-gold-500/40 px-2.5 py-1 text-xs disabled:opacity-40">↑</button>
+          <button type="button" aria-label={`Move samagri item ${index + 1} down`} onClick={() => updateItems(moveSamagriListItem(parsed.items, index, 1))} disabled={index === parsed.items.length - 1} className="rounded border border-gold-500/40 px-2.5 py-1 text-xs disabled:opacity-40">↓</button>
+          <button type="button" aria-label={`Remove samagri item ${index + 1}`} onClick={() => updateItems(removeSamagriListItem(parsed.items, index))} className="rounded border border-red-300 px-2.5 py-1 text-xs text-red-800">Remove</button>
+        </div></div>
+        <LocalizedEditor label={`Material name ${index + 1}`} value={localizedItem} onChange={(language, text) => updateItem(index, { item: { ...localizedItem, [language]: text } })} />
+        <div className="grid gap-3 sm:grid-cols-2"><Input label="Quantity / measure as recorded" value={entry.quantity ?? ''} maxLength={200} onChange={(quantity) => updateItem(index, { quantity })} />
+          <label className="flex items-center gap-2 self-end rounded-lg bg-white p-3 text-xs font-semibold text-earth-800"><input type="checkbox" checked={Boolean(entry.isOptional)} onChange={(event) => updateItem(index, { isOptional: event.target.checked })} />Optional material</label>
+        </div>
+      </div>;
+    })}
+    <details className="rounded-lg border border-gold-500/25 bg-white p-3">
+      <summary className="cursor-pointer text-xs font-semibold text-maroon-900">Advanced JSON fallback · samagriList</summary>
+      <p className="mt-2 text-[11px] font-normal leading-relaxed text-earth-600">The structured editor and this JSON array share the same value. If existing data is malformed or uses an unsupported shape, it is preserved here for manual correction rather than silently discarded.</p>
+      <div className="mt-2"><ArrayEditor field="samagriList" value={value} onChange={onChange} /></div>
+    </details>
+  </section>;
 }
 
 export default function AdminMantraPujaPanel() {
@@ -356,7 +391,7 @@ export default function AdminMantraPujaPanel() {
             <LocalizedEditor label="Puja introduction" value={draft.overview} onChange={(language, value) => setLocalized('overview', language, value)} />
             <LocalizedEditor label="Preparation" value={draft.preparation} onChange={(language, value) => setLocalized('preparation', language, value)} />
             <LocalizedEditor label="Sankalpa" value={draft.sankalpa} onChange={(language, value) => setLocalized('sankalpa', language, value)} />
-            <div className="grid gap-3 md:grid-cols-2">{['samagriList', 'mantras', 'steps', 'relevantShlokas'].map((field) => <ArrayEditor key={field} field={field} value={arrayText[field]} onChange={(value) => updateArray(field, value)} />)}</div>
+            <div className="grid gap-3 md:grid-cols-2"><SamagriListEditor value={arrayText.samagriList} onChange={(value) => updateArray('samagriList', value)} /><div className="space-y-3">{['mantras', 'steps', 'relevantShlokas'].map((field) => <ArrayEditor key={field} field={field} value={arrayText[field]} onChange={(value) => updateArray(field, value)} />)}</div></div>
             <LocalizedEditor label="Closing procedures" value={draft.closingProcedures} onChange={(language, value) => setLocalized('closingProcedures', language, value)} />
             <LocalizedEditor label="Vidhi notes / cautions" value={draft.vidhiNotes} onChange={(language, value) => setLocalized('vidhiNotes', language, value)} />
             <ArrayEditor field="scripturalReferences" value={arrayText.scripturalReferences} onChange={(value) => updateArray('scripturalReferences', value)} />
