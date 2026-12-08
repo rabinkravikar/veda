@@ -216,6 +216,9 @@ const updateRecord = (kind) => asyncHandler(async (req, res) => {
   const candidate = { ...item.toObject?.() ?? item, ...req.body };
   const priorRightsReview = item.rightsReview?.toObject?.() ?? item.rightsReview;
   const nextFingerprint = materialContentFingerprint(candidate);
+  const isNotesOnlyBhajanEdit = kind === 'bhajan' &&
+    Object.prototype.hasOwnProperty.call(req.body, 'internalNotes') &&
+    nextFingerprint === materialContentFingerprint(item);
   if (!priorRightsReview) {
     item.rightsReview = createPendingRightsReview({
       actorId: req.user.id,
@@ -241,12 +244,12 @@ const updateRecord = (kind) => asyncHandler(async (req, res) => {
   const previousStatus = item.status;
   await ensureContentRevisionBaseline({ contentType: kind, item, actor: req.user });
   Object.assign(item, req.body);
-  if (item.status === 'published') {
+  if (item.status === 'published' && !isNotesOnlyBhajanEdit) {
     item.status = 'draft';
     item.reviewedBy = null;
     item.publishedAt = null;
   }
-  const action = previousStatus === 'published' ? 'drafted' : 'edited';
+  const action = previousStatus === 'published' && !isNotesOnlyBhajanEdit ? 'drafted' : 'edited';
   if (isMongoConnected()) {
     await item.save();
     await recordContentRevision({ contentType: kind, item, actor: req.user, action });

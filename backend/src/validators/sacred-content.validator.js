@@ -151,6 +151,7 @@ const bhajanSchema = z.object({
   bhajanType: z.string().trim().min(1).max(120),
   occasion: optionalText(500),
   composer: optionalText(300),
+  internalNotes: z.string().trim().max(4000).optional().default(''),
   lyrics: optionalText(),
   lyricsRights: rightsSchema.optional().default({}),
   transliterationIAST: optionalText(),

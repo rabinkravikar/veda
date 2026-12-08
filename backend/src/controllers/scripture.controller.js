@@ -97,6 +97,14 @@ const localizedValues = (value) => {
   return Object.values(value).filter((item) => typeof item === 'string');
 };
 
+const publicBhajanProjection = (item) => {
+  const publicItem = typeof item?.toObject === 'function'
+    ? item.toObject({ depopulate: true, getters: false, virtuals: false })
+    : { ...item };
+  delete publicItem.internalNotes;
+  return publicItem;
+};
+
 export const getMantras = asyncHandler(async (req, res) => {
   const { category, tradition, deity, q } = req.query;
   let items = isMongoConnected()
@@ -121,8 +129,8 @@ export const getMantras = asyncHandler(async (req, res) => {
 export const getBhajans = asyncHandler(async (req, res) => {
   const { bhajanType, deity, q } = req.query;
   let items = isMongoConnected()
-    ? (await Bhajan.find({ status: 'published' }).sort({ updatedAt: -1 }).limit(2000).lean()).filter(isReviewedBhajan)
-    : memoryStore.bhajans.filter(isReviewedBhajan);
+    ? (await Bhajan.find({ status: 'published' }).sort({ updatedAt: -1 }).limit(2000).lean()).filter(isReviewedBhajan).map(publicBhajanProjection)
+    : memoryStore.bhajans.filter(isReviewedBhajan).map(publicBhajanProjection);
   if (bhajanType) items = items.filter((item) => String(item.bhajanType || '').toLowerCase() === String(bhajanType).toLowerCase());
   if (deity) items = items.filter((item) => String(item.deity || '').toLowerCase().includes(String(deity).toLowerCase()));
   if (q) {

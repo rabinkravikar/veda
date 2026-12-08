@@ -22,6 +22,7 @@ const bhajanSchema = new mongoose.Schema({
   bhajanType: { type: String, required: true, trim: true, index: true, maxlength: 120 },
   occasion: { type: String, trim: true, default: '', maxlength: 500 },
   composer: { type: String, trim: true, default: '', maxlength: 300 },
+  internalNotes: { type: String, trim: true, default: '', maxlength: 4000 },
   lyrics: { type: String, default: '' },
   lyricsRights: { type: contentRightsSchema, default: () => ({}) },
   transliterationIAST: { type: String, default: '' },

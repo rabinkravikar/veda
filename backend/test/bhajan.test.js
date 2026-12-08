@@ -19,6 +19,7 @@ const completeBhajan = (slug, accessTier = 'public') => ({
   bhajanType: 'Test devotional form',
   occasion: 'API fixture only',
   composer: 'Test fixture editor',
+  internalNotes: '',
   lyrics: 'Fixture lyrics only; not devotional or scriptural text.',
   lyricsRights: { basis: 'original', translator: 'Test fixture editor' },
   transliterationIAST: 'parīkṣā pāṭha',
@@ -105,6 +106,7 @@ test('Bhajan CMS requires reviewed provenance and enforces the existing publicat
   assert.equal((await request(`${sacredAdmin}/bhajans`, 'POST', masterHeaders, { ...completeBhajan('invalid-form'), bhajanType: '' })).status, 400);
   assert.equal((await request(`${sacredAdmin}/bhajans`, 'POST', masterHeaders, { ...completeBhajan('invalid-rights'), lyricsRights: { basis: 'public_domain' } })).status, 400, 'a public-domain assertion needs a source and documented basis');
   assert.equal((await request(`${sacredAdmin}/bhajans`, 'POST', masterHeaders, { ...completeBhajan('invalid-media'), audioUrl: 'javascript:alert(1)' })).status, 400, 'unsafe media URLs are rejected');
+  assert.equal((await request(`${sacredAdmin}/bhajans`, 'POST', masterHeaders, { ...completeBhajan('invalid-internal-notes'), internalNotes: 'n'.repeat(4001) })).status, 400, 'internal notes are length-bounded');
 
   const incomplete = await create({
     slug: 'incomplete-bhajan', title: { en: 'Incomplete fixture' }, deity: 'Fixture deity', bhajanType: 'Aarti',
@@ -132,9 +134,29 @@ test('Bhajan CMS requires reviewed provenance and enforces the existing publicat
   assert.equal((await publicList(freeHeaders)).some((item) => item._id === premiumBhajan._id), false, 'premium Bhajan must be hidden from free accounts');
   assert.equal((await publicList(premiumHeaders)).some((item) => item._id === premiumBhajan._id), true, 'active payment-verified premium membership may access the Bhajan');
 
-  const publicBhajan = await create(completeBhajan('public-fixture'));
+  const publicBhajan = await create({ ...completeBhajan('public-fixture'), internalNotes: 'Private editorial context before publication.' });
   assert.equal((await rightsReview(publicBhajan)).status, 200);
   assert.equal((await publish(publicBhajan)).status, 200);
+  const publicEntry = (await publicList()).find((item) => item._id === publicBhajan._id);
+  assert.ok(publicEntry, 'reviewed public Bhajan is visible');
+  assert.equal(publicEntry.internalNotes, undefined, 'private notes are excluded from public responses');
+  const originalFingerprint = publicEntry.rightsReview.contentFingerprint;
+  const notesEdit = await request(`${sacredAdmin}/bhajans/${publicBhajan._id}`, 'PATCH', masterHeaders, {
+    ...completeBhajan('public-fixture'),
+    internalNotes: 'Updated private editorial context.',
+  });
+  assert.equal(notesEdit.status, 200, await notesEdit.clone().text());
+  const notesEditedRecord = (await notesEdit.json()).data;
+  assert.equal(notesEditedRecord.internalNotes, 'Updated private editorial context.');
+  assert.equal(notesEditedRecord.status, 'published', 'notes-only edits preserve publication');
+  assert.equal(notesEditedRecord.rightsReview.status, 'reviewed', 'notes-only edits preserve current rights review');
+  assert.equal(notesEditedRecord.rightsReview.contentFingerprint, originalFingerprint, 'internal notes are excluded from material-content fingerprints');
+  const publicAfterNotesEdit = (await publicList()).find((item) => item._id === publicBhajan._id);
+  assert.ok(publicAfterNotesEdit, 'notes-only edit does not remove the published Bhajan');
+  assert.equal(publicAfterNotesEdit.internalNotes, undefined);
+  const adminList = await request(`${sacredAdmin}/bhajans`, 'GET', masterHeaders);
+  assert.equal(adminList.status, 200);
+  assert.equal((await adminList.json()).data.find((item) => item._id === publicBhajan._id).internalNotes, 'Updated private editorial context.', 'Master Admin can retrieve internal notes');
   const filtered = await publicList(undefined, '?bhajanType=Test%20devotional%20form&deity=Fixture&q=public-fixture');
   assert.deepEqual(filtered.map((item) => item.slug), ['public-fixture'], 'type, deity and text search should compose');
 

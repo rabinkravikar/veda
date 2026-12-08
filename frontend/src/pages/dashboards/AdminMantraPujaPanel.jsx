@@ -55,6 +55,7 @@ const makeDraft = (kind) => {
   };
   if (kind === 'bhajan') return {
     slug: '', title: blankLocalized(), deity: '', bhajanType: '', occasion: '', composer: '',
+    internalNotes: '',
     lyrics: '', lyricsRights: blankRights(), transliterationIAST: '', transliterationRights: blankRights(),
     meaning: blankLocalized(), meaningRights: blankRights(), sourceReferences: [], audioUrl: '', audioRights: blankRights(),
     pdfUrl: '', pdfRights: blankRights(), tags: [], accessPolicy: { anyOf: ['public'] },
@@ -245,7 +246,9 @@ export default function AdminMantraPujaPanel() {
         : await apiClient.post(ENDPOINTS[kind], payload);
       const saved = response?.data;
       setEditingId(saved?._id || editingId);
-      setNotice('Draft saved. Material text/source edits require a fresh rights review, then a separate publication action.');
+      setNotice(saved?.status === 'published'
+        ? 'Internal notes saved; published content and its current rights review are unchanged.'
+        : 'Draft saved. Material text/source edits require a fresh rights review, then a separate publication action.');
       await load();
     } catch (requestError) {
       setError(requestError.message || 'The record could not be saved. Check the structured fields and try again.');
@@ -356,7 +359,7 @@ export default function AdminMantraPujaPanel() {
           {(kind === 'mantra' || kind === 'puja' || kind === 'bhajan') && <>
             <div className="grid gap-3 sm:grid-cols-2"><Input label="Slug" value={draft.slug} required onChange={(value) => setField('slug', value)} placeholder="lowercase-hyphenated-slug" /><Input label="Deity" value={draft.deity} required onChange={(value) => setField('deity', value)} /></div>
             <LocalizedEditor label="Entry title" value={draft.title} onChange={(language, value) => setLocalized('title', language, value)} requiredEnglish />
-            {kind === 'bhajan' ? <div className="grid gap-3 sm:grid-cols-2"><Input label="Bhajan type (admin-defined)" value={draft.bhajanType} required maxLength={120} onChange={(value) => setField('bhajanType', value)} placeholder="e.g. Aarti, Chalisa, Kirtan" /><Input label="Occasion / use" value={draft.occasion} onChange={(value) => setField('occasion', value)} /><Input label="Composer / author (if established)" value={draft.composer} onChange={(value) => setField('composer', value)} /></div> : <label className="block text-xs font-semibold text-earth-800">Category<select required value={draft.category} onChange={(event) => setField('category', event.target.value)} className={FIELD_CLASS}>{(kind === 'mantra' ? MANTRA_CATEGORIES : PUJA_CATEGORIES).map((category) => <option key={category}>{category}</option>)}</select></label>}
+            {kind === 'bhajan' ? <div className="grid gap-3 sm:grid-cols-2"><Input label="Bhajan category / type (shown in public filters)" value={draft.bhajanType} required maxLength={120} onChange={(value) => setField('bhajanType', value)} placeholder="e.g. Aarti, Chalisa, Kirtan" /><Input label="Occasion / use" value={draft.occasion} onChange={(value) => setField('occasion', value)} /><Input label="Composer / author (if established)" value={draft.composer} onChange={(value) => setField('composer', value)} /></div> : <label className="block text-xs font-semibold text-earth-800">Category<select required value={draft.category} onChange={(event) => setField('category', event.target.value)} className={FIELD_CLASS}>{(kind === 'mantra' ? MANTRA_CATEGORIES : PUJA_CATEGORIES).map((category) => <option key={category}>{category}</option>)}</select></label>}
           </>}
 
           {kind === 'scripture' && <>
@@ -393,6 +396,7 @@ export default function AdminMantraPujaPanel() {
           </>}
 
           {kind === 'bhajan' && <>
+            <label className="block text-xs font-semibold text-earth-800">Internal notes · Master Admin only<textarea rows={4} maxLength={4000} value={draft.internalNotes} onChange={(event) => setField('internalNotes', event.target.value)} className={FIELD_CLASS} /><span className="mt-1 block font-normal text-earth-600">Private editorial context only; never shown in the public Bhajan library and separate from rights-review notes.</span></label>
             <label className="block text-xs font-semibold text-earth-800">Bhajan lyrics<textarea rows="8" value={draft.lyrics} onChange={(event) => setField('lyrics', event.target.value)} className={FIELD_CLASS} /></label>
             <RightsEditor label="Lyrics / original text" value={draft.lyricsRights} onChange={(value) => setField('lyricsRights', value)} />
             <label className="block text-xs font-semibold text-earth-800">IAST transliteration<textarea rows="4" value={draft.transliterationIAST} onChange={(event) => setField('transliterationIAST', event.target.value)} className={FIELD_CLASS} /></label>
@@ -449,7 +453,7 @@ export default function AdminMantraPujaPanel() {
           <fieldset className="rounded-xl border border-gold-500/30 p-3"><legend className="px-1 text-xs font-bold text-maroon-900">Access classification · any selected tier can view</legend><div className="grid gap-2 sm:grid-cols-2">{[['public', 'Free'], ['premium', 'Paid membership'], ['sangha', 'Sangha membership'], ['individual_purchase', 'Individual purchase (manual admin attestation)']].map(([tier, label]) => <label key={tier} className="flex items-center gap-2 text-sm text-earth-800"><input type="checkbox" checked={draft.accessPolicy.anyOf.includes(tier)} onChange={() => toggleTier(tier)} />{label}</label>)}</div><p className="mt-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs leading-relaxed text-amber-950">Paid membership remains fail-closed without an active payment-verified membership. An individual entitlement is a Master Admin’s manual record tied to one user and item, requiring an external reference and verification note; the app does not process or independently verify payment or refunds. No checkout is triggered.</p></fieldset>
 
           <div className="flex flex-wrap gap-2">
-            <button type="submit" disabled={saving} className="flex-1 rounded-xl bg-maroon-800 px-4 py-3 text-sm font-semibold text-white hover:bg-maroon-900 disabled:opacity-50">{saving ? 'Saving…' : editingId ? 'Save changes as private draft' : 'Save private draft'}</button>
+            <button type="submit" disabled={saving} className="flex-1 rounded-xl bg-maroon-800 px-4 py-3 text-sm font-semibold text-white hover:bg-maroon-900 disabled:opacity-50">{saving ? 'Saving…' : editingId ? 'Save changes' : 'Save private draft'}</button>
             {editingId && records.find((entry) => entry._id === editingId)?.rightsReview?.status !== 'reviewed' && <span className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-950">Current rights review required before publication</span>}
             {editingId && records.find((entry) => entry._id === editingId)?.rightsReview?.status === 'reviewed' && <button type="button" onClick={() => { const item = records.find((entry) => entry._id === editingId); if (item && item.status !== 'published') review(item, 'published'); }} disabled={saving || records.find((entry) => entry._id === editingId)?.status === 'published'} className="rounded-xl bg-emerald-800 px-4 py-3 text-sm font-semibold text-white disabled:opacity-50">Review & publish</button>}
           </div>
