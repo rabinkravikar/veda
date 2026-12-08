@@ -8,6 +8,7 @@ import { contentService } from '../services/contentService.js';
 import { authService } from '../services/authService.js';
 import { hasVerifiedJyotishaSettings } from '../services/configurationGuards.js';
 import { getNorthIndianChartCells, getSouthIndianChartCells } from '../utils/kundali-chart-layout.js';
+import { buildJyotishaReportPreview, getJyotishaReportCopy, JYOTISHA_REPORT_LANGUAGES, localizeReportText } from '../utils/jyotisha-report-preview.js';
 
 const CITY_PRESETS = {
   Kathmandu: { birthCity: 'Kathmandu', birthCountry: 'Nepal', latitude: 27.7172, longitude: 85.324, elevationMeters: 1400, timeZone: 'Asia/Kathmandu' },
@@ -64,6 +65,67 @@ function AccessBadge({ item }) {
   return <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${item.available ? 'bg-emerald-100 text-emerald-900' : item.assignment === 'disabled' ? 'bg-slate-100 text-slate-700' : 'bg-amber-100 text-amber-950'}`}>{item.available ? 'Available' : item.assignment === 'disabled' ? 'Disabled' : 'Membership required'}</span>;
 }
 
+function JyotishaReportPreview({ report, language, onLanguageChange }) {
+  const copy = getJyotishaReportCopy(language);
+  const t = (value) => localizeReportText(value, language);
+  const birth = report.birth;
+  const dateValue = (value) => value || copy.notProvided;
+  const coordinates = birth.coordinates ? `${birth.coordinates.latitude}, ${birth.coordinates.longitude}` : copy.notReturned;
+  const ayanamsha = birth.ayanamsha
+    ? `${birth.ayanamsha.name || copy.notReturned}${birth.ayanamsha.degrees == null ? '' : ` · ${birth.ayanamsha.degrees}°`}`
+    : copy.notReturned;
+  const lagna = birth.lagna
+    ? `${birth.lagna.sign || copy.notReturned}${birth.lagna.degreeInSign == null ? '' : ` · ${birth.lagna.degreeInSign}°`} · ${birth.lagna.nakshatra || copy.notReturned}${birth.lagna.pada == null ? '' : `, Pada ${birth.lagna.pada}`}`
+    : copy.notReturned;
+  const moonNakshatra = birth.moonNakshatra
+    ? `${birth.moonNakshatra.name || copy.notReturned}${birth.moonNakshatra.pada == null ? '' : ` · Pada ${birth.moonNakshatra.pada}`}`
+    : copy.notReturned;
+  const generatedDate = Number.isNaN(new Date(report.generatedAt).getTime())
+    ? copy.notReturned
+    : new Date(report.generatedAt).toLocaleDateString(language === 'ne' ? 'ne-NP' : 'en-GB');
+  const rows = [
+    [copy.name, dateValue(birth.name)],
+    [copy.selectedBirthDate, birth.originalDate ? `${birth.originalDate} (${birth.calendar?.toUpperCase() || 'AD'})` : copy.notProvided],
+    [copy.adDate, dateValue(birth.gregorianDate)],
+    [copy.bsDate, birth.bikramSambatDate || (birth.conversionStatus ? copy.outsideConverterRange : copy.notReturned)],
+    [copy.dateConversion, [birth.conversionStatus, birth.conversionSource].filter(Boolean).join(' · ') || copy.notReturned],
+    [copy.birthTime, dateValue(birth.localBirthTime)],
+    [copy.birthplace, [birth.city, birth.country].filter(Boolean).join(', ') || copy.notProvided],
+    [copy.coordinates, coordinates],
+    [copy.timezone, dateValue(birth.timeZone)],
+    [copy.method, report.calculationMethod || copy.notReturned],
+    [copy.ayanamsha, ayanamsha],
+    [copy.reportDate, generatedDate],
+    [copy.lagna, lagna],
+    [copy.moonSign, dateValue(birth.moonRashi)],
+    [copy.nakshatra, moonNakshatra],
+    [copy.d1Chart, report.hasD1Chart ? copy.includedInChartPreview : copy.notReturned],
+  ];
+
+  return (
+    <section className="sacred-manuscript-card space-y-5 rounded-2xl p-5 sm:p-6" aria-label={copy.title}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div><h2 className="font-sacred text-2xl font-bold text-maroon-900">{copy.title}</h2><p className="mt-1 text-xs font-semibold text-amber-900">{copy.partial}</p></div>
+        <label className="text-xs font-semibold text-earth-800">{copy.reportLanguage}<select aria-label={copy.reportLanguage} value={language} onChange={(event) => onLanguageChange(event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm">{JYOTISHA_REPORT_LANGUAGES.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
+      </div>
+      <div>
+        <h3 className="font-semibold text-maroon-900">{copy.section1}</h3>
+        <dl className="mt-3 grid gap-2 sm:grid-cols-2">{rows.map(([label, value]) => <div key={label} className="rounded-lg bg-ivory-200/50 p-3"><dt className="text-[11px] font-medium text-earth-600">{label}</dt><dd className="mt-1 break-words text-sm font-semibold text-earth-900">{value}</dd></div>)}</dl>
+      </div>
+      <div>
+        <h3 className="font-semibold text-maroon-900">{copy.planetaryPositions}</h3>
+        {report.planetaryPositions.length ? <div className="mt-2 overflow-x-auto"><table className="w-full min-w-[35rem] text-left text-xs"><thead><tr className="border-b border-gold-500/30 text-maroon-900"><th className="py-2">{copy.graha}</th><th>{copy.longitude}</th><th>{copy.rashi}</th><th>{copy.degree}</th><th>{copy.nakshatra}</th><th>{copy.house}</th></tr></thead><tbody className="divide-y divide-gold-500/15">{[...report.planetaryPositions].sort((a, b) => planetaryOrder.indexOf(a.name) - planetaryOrder.indexOf(b.name)).map((planet, index) => <tr key={`${planet.name || 'graha'}-${index}`}><td className="py-2 font-semibold">{planet.name || copy.notReturned}</td><td>{planet.longitude == null ? copy.notReturned : `${planet.longitude}°`}</td><td>{planet.sign || copy.notReturned}</td><td>{planet.degreeInSign == null ? copy.notReturned : `${planet.degreeInSign}°`}</td><td>{planet.nakshatra || copy.notReturned}{planet.pada == null ? '' : ` · ${planet.pada}`}</td><td>{planet.house == null ? copy.notReturned : planet.house}</td></tr>)}</tbody></table></div> : <p className="mt-2 rounded-lg bg-amber-50 p-3 text-xs text-amber-950">{copy.noPositions}</p>}
+      </div>
+      <div className="rounded-xl border border-amber-300 bg-amber-50 p-4"><h3 className="text-sm font-semibold text-amber-950">{copy.unavailableFields}</h3><p className="mt-1 text-xs leading-relaxed text-amber-950">{t(report.unavailableFields)}</p></div>
+      <div>
+        <h3 className="font-semibold text-maroon-900">{copy.unavailableSections}</h3>
+        <div className="mt-2 space-y-2">{report.unavailableSections.map((section) => <article key={section.number} className="rounded-lg border border-gold-500/20 bg-white/70 p-3"><h4 className="text-xs font-semibold text-earth-900">{t({ en: `Section ${section.number} · ${section.title.en}`, ne: `खण्ड ${section.number} · ${section.title.ne}` })} <span className="font-normal text-amber-800">— {copy.sectionUnavailable}</span></h4><p className="mt-1 text-xs leading-relaxed text-earth-700">{t(section.reason)}</p></article>)}</div>
+      </div>
+      <p className="border-t border-gold-500/20 pt-3 text-[11px] leading-relaxed text-earth-600">{copy.disclaimer}</p>
+    </section>
+  );
+}
+
 export default function AstrologyPage() {
   const user = useSelector((state) => state.auth.user);
   const [birth, setBirth] = useState(EMPTY_BIRTH);
@@ -84,6 +146,7 @@ export default function AstrologyPage() {
   const [savingChart, setSavingChart] = useState(false);
   const [savedChartId, setSavedChartId] = useState('');
   const [saveMessage, setSaveMessage] = useState('');
+  const [reportLanguage, setReportLanguage] = useState('en_ne');
 
   useEffect(() => {
     let active = true;
@@ -135,7 +198,7 @@ export default function AstrologyPage() {
       const input = { ...birth, latitude: Number(birth.latitude), longitude: Number(birth.longitude), elevationMeters: Number(birth.elevationMeters || 0), chartLayout: layout };
       const response = await contentService.calculateJyotisha(input);
       setCalculationInput(input);
-      setResult(response.data);
+      setResult({ ...response.data, reportGeneratedAt: new Date().toISOString() });
     } catch (requestError) {
       setError(requestError.message || 'The local chart could not be calculated.');
     } finally {
@@ -160,6 +223,7 @@ export default function AstrologyPage() {
 
   const data = result?.featureData || {};
   const featureLabels = settings?.featureLabels || {};
+  const reportPreview = useMemo(() => result ? buildJyotishaReportPreview(data, result.engine, result.reportGeneratedAt) : null, [data, result]);
   const d1 = data.d1Chart;
   const chartOptions = [
     { key: 'd1Chart', title: VARGA_LABELS.D1, chart: data.d1Chart },
@@ -205,7 +269,6 @@ export default function AstrologyPage() {
             <p className="text-[11px] leading-relaxed text-earth-600">AD↔BS conversion uses @sbmdkl/nepali-date-converter 2.0.5 (MIT): AD conversion table 1921-04-13–2040-12-31; BS input 1978-01-01–2099-12-31. AD dates outside the BS table can still be calculated, but no BS equivalent is shown.</p>
             <p className="text-[11px] leading-relaxed text-earth-600">Calculation method: Drik-style local astronomical approximation only. Surya Siddhanta is not implemented or selectable; this engine is not independently ephemeris-certified.</p>
             <button type="submit" disabled={loading || loadingAccess || !settingsLoaded || settings?.isVisible === false} className="w-full rounded-xl bg-maroon-800 px-5 py-3 text-sm font-semibold text-white hover:bg-maroon-900 disabled:opacity-60">{loading ? 'Calculating locally…' : 'Calculate Kundali'}</button>
-            <button type="submit" disabled={loading || loadingAccess || !settingsLoaded || settings?.isVisible === false} className="w-full rounded-xl bg-maroon-800 px-5 py-3 text-sm font-semibold text-white hover:bg-maroon-900 disabled:opacity-60">{loading ? 'Calculating locally…' : 'Calculate Kundali'}</button>
             {error && <p role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-900">{error}</p>}
             {settingsError && <div role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-900"><p>{settingsError} Calculation remains disabled until the visibility setting can be verified.</p><button type="button" onClick={() => setConfigurationAttempt((attempt) => attempt + 1)} className="mt-2 font-semibold underline">Retry connection</button></div>}
             {settingsLoaded && settings?.isVisible === false && <p role="status" className="text-xs text-amber-900">The Jyotisha module is currently hidden by its administrator.</p>}
@@ -229,6 +292,8 @@ export default function AstrologyPage() {
             {d1 && <section className="sacred-manuscript-card rounded-2xl p-5 sm:p-6"><div className="flex flex-wrap items-end justify-between gap-3"><div><h2 className="font-sacred text-2xl font-bold text-maroon-900">Kundali chart preview</h2><p className="text-xs text-earth-600">{selectedChartOption?.title || 'D1 Rashi'} · {layout === 'north_indian' ? 'North Indian diamond' : 'South Indian fixed-rashi'} layout</p></div><div className="grid gap-2 sm:grid-cols-2"><label className="text-xs font-semibold text-earth-800">Calculated chart<select aria-label="Calculated chart preview" value={selectedChartOption?.key || 'd1Chart'} onChange={(event) => setSelectedChartKey(event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm">{chartOptions.map((option) => <option key={option.key} value={option.key}>{option.title}</option>)}</select></label><label className="text-xs font-semibold text-earth-800">Display style<select aria-label="Chart display style" value={layout} onChange={(event) => setLayout(event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm"><option value="north_indian">North Indian</option><option value="south_indian">South Indian</option></select></label></div></div><p className="mt-3 text-[11px] text-earth-600">Changing the layout only changes chart presentation, not calculated planetary positions. The selector lists only charts returned by current server-side feature access.</p><div className="mt-4"><ChartGrid chart={selectedChartOption?.chart || d1} layout={layout} /></div></section>}
 
             {planetaryPositions.length > 0 && <section className="sacred-manuscript-card overflow-hidden rounded-2xl p-5 sm:p-6"><h2 className="font-sacred text-2xl font-bold text-maroon-900">Planetary positions</h2><div className="mt-3 overflow-x-auto"><table className="w-full min-w-[34rem] text-left text-xs"><thead><tr className="border-b border-gold-500/30 text-maroon-900"><th className="py-2">Graha</th><th>Sidereal longitude</th><th>Rashi</th><th>Degree</th><th>Nakshatra / Pada</th><th>House</th></tr></thead><tbody className="divide-y divide-gold-500/15">{[...planetaryPositions].sort((a, b) => planetaryOrder.indexOf(a.name) - planetaryOrder.indexOf(b.name)).map((planet) => <tr key={planet.name}><td className="py-2 font-semibold">{planet.name}</td><td>{planet.longitude}°</td><td>{planet.sign}</td><td>{planet.degreeInSign}°</td><td>{planet.nakshatra} · {planet.pada}</td><td>{planet.house}</td></tr>)}</tbody></table></div></section>}
+
+            {data.birthSummary && reportPreview && <JyotishaReportPreview report={reportPreview} language={reportLanguage} onLanguageChange={setReportLanguage} />}
 
             {dasha && <section className="sacred-manuscript-card rounded-2xl p-5"><h2 className="font-sacred text-2xl font-bold text-maroon-900">Vimshottari Dasha</h2><p className="mt-1 text-xs text-earth-700">Birth Mahadasha: {dasha.birthMahadashaLord} · balance {dasha.birthMahadashaBalanceYears} years</p>{dasha.current ? <div className="mt-3 grid gap-2 sm:grid-cols-3">{[['Maha', dasha.current.mahadasha], ['Antar', dasha.current.antardasha], ['Pratyantar', dasha.current.pratyantardasha]].map(([label, period]) => <div key={label} className="rounded-xl bg-ivory-200/50 p-3"><span className="text-xs text-earth-600">Current {label} Dasha</span><p className="font-semibold text-maroon-900">{period.lord}</p><p className="text-[10px] text-earth-600">{period.start.slice(0, 10)} – {period.end.slice(0, 10)}</p></div>)}</div> : <p className="mt-2 text-sm text-earth-700">No current period fell in the calculator’s generated date range.</p>}<p className="mt-3 text-[11px] text-earth-600">{dasha.calculationConvention}</p></section>}
 
