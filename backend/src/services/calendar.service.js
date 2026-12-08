@@ -1,4 +1,4 @@
-import { adToBs } from '@sbmdkl/nepali-date-converter';
+import { adToBs, bsToAd } from '@sbmdkl/nepali-date-converter';
 import { DateTime } from 'luxon';
 import {
   ASTRONOMY_ENGINE_VERSION,
@@ -25,6 +25,50 @@ const CACHE = new Map();
 const CACHE_LIMIT = 3500;
 
 export const isValidGregorianDate = isValidLocalDate;
+export const BS_DATE_CONVERTER = Object.freeze({
+  source: '@sbmdkl/nepali-date-converter 2.0.5 (MIT)',
+  ranges: Object.freeze({
+    ad: Object.freeze({ start: '1921-04-13', end: '2040-12-31' }),
+    bs: Object.freeze({ start: '1978-01-01', end: '2099-12-31' }),
+  }),
+});
+
+export const resolveKundaliBirthDate = (selectedDate, calendar = 'ad') => {
+  if (typeof selectedDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(selectedDate)) {
+    throw new RangeError('Enter the selected birth date in YYYY-MM-DD format.');
+  }
+  if (calendar === 'ad') {
+    if (!isValidGregorianDate(selectedDate)) throw new RangeError('Enter a real Gregorian / AD date in YYYY-MM-DD format.');
+    let bikramSambatDate = null;
+    try { bikramSambatDate = adToBs(selectedDate); } catch { /* AD date is still calculable when outside the BS conversion table. */ }
+    return {
+      originalDate: selectedDate,
+      originalCalendar: 'ad',
+      gregorianDate: selectedDate,
+      bikramSambatDate,
+      conversionStatus: bikramSambatDate ? 'converted' : 'bs_conversion_out_of_supported_range',
+      converter: BS_DATE_CONVERTER.source,
+      ranges: BS_DATE_CONVERTER.ranges,
+    };
+  }
+  if (calendar === 'bs') {
+    let gregorianDate;
+    try { gregorianDate = bsToAd(selectedDate); }
+    catch (error) {
+      throw new RangeError(`Enter a real Bikram Sambat date within ${BS_DATE_CONVERTER.ranges.bs.start}–${BS_DATE_CONVERTER.ranges.bs.end}. ${error.message}`);
+    }
+    return {
+      originalDate: selectedDate,
+      originalCalendar: 'bs',
+      gregorianDate,
+      bikramSambatDate: selectedDate,
+      conversionStatus: 'converted',
+      converter: BS_DATE_CONVERTER.source,
+      ranges: BS_DATE_CONVERTER.ranges,
+    };
+  }
+  throw new RangeError('Choose Gregorian / AD or Bikram Sambat / BS as the birth-date calendar.');
+};
 
 const cacheSet = (key, value) => {
   if (CACHE.size >= CACHE_LIMIT) CACHE.delete(CACHE.keys().next().value);

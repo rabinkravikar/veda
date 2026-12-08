@@ -60,12 +60,23 @@ const send = (path, { token, method = 'GET', body } = {}) => fetch(`${apiRoot}${
     assert.ok(created.featureData.d1Chart);
     assert.equal(created.featureData.fakeChart, undefined);
 
+    const bsCreatedResponse = await send('/users/jyotisha-reports', { token: tokenFor(owner), method: 'POST', body: { ...input, dateOfBirth: '2083-08-22', birthDateCalendar: 'bs' } });
+    assert.equal(bsCreatedResponse.status, 201);
+    const bsCreated = (await bsCreatedResponse.json()).data;
+    assert.equal(bsCreated.title, 'Private Chart Owner · 2083-08-22 BS');
+    assert.equal(bsCreated.input.dateOfBirth, '2026-12-08');
+    assert.equal(bsCreated.input.birthDateOriginal, '2083-08-22');
+    assert.equal(bsCreated.input.birthDateCalendar, 'bs');
+    assert.equal(bsCreated.input.birthDateConversion.gregorianDate, '2026-12-08');
+    assert.equal(bsCreated.featureData.birthSummary.birthDateBikramSambat, '2083-08-22');
+
     const ownerList = await send('/users/jyotisha-reports', { token: tokenFor(owner) });
-    assert.deepEqual((await ownerList.json()).data.map((item) => item._id), [created._id]);
+    assert.deepEqual((await ownerList.json()).data.map((item) => item._id), [bsCreated._id, created._id]);
     const otherList = await send('/users/jyotisha-reports', { token: tokenFor(other) });
     assert.deepEqual((await otherList.json()).data, []);
     assert.equal((await send(`/users/jyotisha-reports/${created._id}`, { token: tokenFor(other), method: 'DELETE' })).status, 404);
     assert.equal((await send(`/users/jyotisha-reports/${created._id}`, { token: tokenFor(owner), method: 'DELETE' })).status, 200);
+    assert.equal((await send(`/users/jyotisha-reports/${bsCreated._id}`, { token: tokenFor(owner), method: 'DELETE' })).status, 200);
     assert.deepEqual((await (await send('/users/jyotisha-reports', { token: tokenFor(owner) })).json()).data, []);
   } finally {
     memoryStore.users.splice(0, memoryStore.users.length, ...previousUsers);

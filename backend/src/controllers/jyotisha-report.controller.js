@@ -62,8 +62,11 @@ export const createMyJyotishaReport = asyncHandler(async (req, res) => {
     : memoryStore.jyotishaReports.filter((record) => String(record.user) === String(req.user.id)).length;
   if (existingCount >= 100) throw new ApiError(409, 'You have reached the limit of 100 saved Kundalis. Delete an older chart before saving another.');
 
+  const chartDateLabel = req.body.birthDateCalendar === 'bs'
+    ? `${req.body.birthDateOriginal} BS`
+    : req.body.dateOfBirth;
   const saved = {
-    title: `${req.body.name?.trim() ? `${req.body.name.trim()} · ` : 'Kundali · '}${req.body.dateOfBirth}`.slice(0, 160),
+    title: `${req.body.name?.trim() ? `${req.body.name.trim()} · ` : 'Kundali · '}${chartDateLabel}`.slice(0, 160),
     input: { ...req.body },
     chartLayout: req.body.chartLayout || 'north_indian',
     engine: calculated.engine,

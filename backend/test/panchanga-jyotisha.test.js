@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import app from '../src/app.js';
-import { computePanchangaForDate, computePanchangaRange, isValidGregorianDate } from '../src/services/calendar.service.js';
+import { BS_DATE_CONVERTER, computePanchangaForDate, computePanchangaRange, isValidGregorianDate, resolveKundaliBirthDate } from '../src/services/calendar.service.js';
 import { calculateVedicKundali } from '../src/services/jyotisha.service.js';
 import { localDateTimeToUtc, normalizeLocation } from '../src/services/astronomy.service.js';
 import { memoryStore } from '../src/utils/seedData.js';
@@ -43,6 +43,35 @@ const chartInput = {
   timeZone: 'Asia/Kathmandu',
   chartLayout: 'north_indian',
 };
+
+test('Kundali birth-date conversion preserves the selected calendar and reports exact supported ranges', () => {
+  const ad = resolveKundaliBirthDate('2026-12-08', 'ad');
+  assert.equal(ad.originalDate, '2026-12-08');
+  assert.equal(ad.originalCalendar, 'ad');
+  assert.equal(ad.gregorianDate, '2026-12-08');
+  assert.equal(ad.bikramSambatDate, '2083-08-22');
+  assert.equal(ad.conversionStatus, 'converted');
+
+  const bs = resolveKundaliBirthDate('2083-08-22', 'bs');
+  assert.equal(bs.originalDate, '2083-08-22');
+  assert.equal(bs.originalCalendar, 'bs');
+  assert.equal(bs.gregorianDate, '2026-12-08');
+  assert.equal(bs.bikramSambatDate, '2083-08-22');
+  assert.equal(bs.converter, BS_DATE_CONVERTER.source);
+  assert.deepEqual(bs.ranges, { ad: { start: '1921-04-13', end: '2040-12-31' }, bs: { start: '1978-01-01', end: '2099-12-31' } });
+  assert.equal(resolveKundaliBirthDate('1978-01-01', 'bs').gregorianDate, '1921-04-13');
+  assert.equal(resolveKundaliBirthDate('2099-12-31', 'bs').gregorianDate, '2043-04-14');
+  assert.equal(resolveKundaliBirthDate('1921-04-13', 'ad').bikramSambatDate, '1978-01-01');
+  assert.ok(resolveKundaliBirthDate('2040-12-31', 'ad').bikramSambatDate);
+
+  const outsideAdConversionRange = resolveKundaliBirthDate('1800-01-01', 'ad');
+  assert.equal(outsideAdConversionRange.gregorianDate, '1800-01-01');
+  assert.equal(outsideAdConversionRange.bikramSambatDate, null);
+  assert.equal(outsideAdConversionRange.conversionStatus, 'bs_conversion_out_of_supported_range');
+  assert.throws(() => resolveKundaliBirthDate('1977-12-31', 'bs'), /within 1978-01-01–2099-12-31/);
+  assert.throws(() => resolveKundaliBirthDate('2083-08-32', 'bs'), /real Bikram Sambat date/);
+  assert.throws(() => resolveKundaliBirthDate('2083-08-22', 'unsupported'), /Choose Gregorian/);
+});
 
 test('calendar dates, location, sunrise timing, BS range, and observance labels are calculated honestly', () => {
   assert.equal(isValidGregorianDate('2024-02-29'), true);
@@ -100,8 +129,13 @@ test('local Jyotisha calculation returns documented chart foundations and nested
   assert.ok(data.vimshottariDasha.current.antardasha);
   assert.ok(data.vimshottariDasha.current.pratyantardasha);
   assert.equal(data.currentTransits.positions.length, 9);
+  assert.equal(data.birthSummary.birthDateCalendar, 'ad');
+  assert.equal(data.birthSummary.birthDateGregorian, '1996-04-14');
+  assert.ok(data.birthSummary.birthDateBikramSambat);
   assert.ok(result.notConfigured.some((item) => item.feature === 'ashtakavarga'));
   assert.match(result.engine.siderealConvention, /approximation/);
+  assert.match(result.engine.calculationMethod, /Drik-style/);
+  assert.match(result.engine.calculationMethod, /Surya Siddhanta is not configured/);
   assert.throws(() => calculateVedicKundali({ ...chartInput, dateOfBirth: '1799-01-01' }, new Date('2026-12-08T00:00:00.000Z')), /1800–2100/);
 });
 
@@ -161,6 +195,18 @@ test('Jyotisha API keeps basic fields public and never lets admin assignments ma
     assert.equal(basic.featureData.d9Chart, undefined);
     assert.equal(basic.featureData.vimshottariDasha, undefined);
     assert.ok(basic.notConfigured.some((item) => item.feature === 'shadbala'));
+
+    const bsBirth = await send('/jyotisha/calculate', { method: 'POST', body: { ...chartInput, dateOfBirth: '2083-08-22', birthDateCalendar: 'bs' } });
+    assert.equal(bsBirth.status, 200);
+    const bsResult = (await bsBirth.json()).data.featureData.birthSummary;
+    assert.equal(bsResult.birthDate, '2026-12-08', 'the engine receives the server-converted Gregorian date');
+    assert.equal(bsResult.birthDateOriginal, '2083-08-22');
+    assert.equal(bsResult.birthDateCalendar, 'bs');
+    assert.equal(bsResult.birthDateBikramSambat, '2083-08-22');
+    const invalidBsBirth = await send('/jyotisha/calculate', { method: 'POST', body: { ...chartInput, dateOfBirth: '2083-08-32', birthDateCalendar: 'bs' } });
+    assert.equal(invalidBsBirth.status, 400);
+    const forgedConversion = await send('/jyotisha/calculate', { method: 'POST', body: { ...chartInput, birthDateConversion: { gregorianDate: '1990-01-01' } } });
+    assert.equal(forgedConversion.status, 400, 'clients cannot supply server-derived date conversion metadata');
 
     assert.equal((await send('/admin/jyotisha-settings', { method: 'PATCH', body: { featureAccess: { d9Chart: 'free' } } })).status, 401);
     assert.equal((await send('/admin/jyotisha-settings', { token: ordinaryAdmin, method: 'PATCH', body: { featureAccess: { d9Chart: 'free' } } })).status, 403);

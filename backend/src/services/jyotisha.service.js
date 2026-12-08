@@ -1,4 +1,5 @@
 import { DateTime } from 'luxon';
+import { resolveKundaliBirthDate } from './calendar.service.js';
 import {
   ASTRONOMY_ENGINE_VERSION,
   getLahiriAyanamshaDegrees,
@@ -202,6 +203,9 @@ const planetMetadata = (name, longitude) => {
 export const calculateVedicKundali = (input, now = new Date()) => {
   const birthDate = String(input.dateOfBirth || input.birthDate || '');
   const birthTime = String(input.exactBirthTime || input.birthTime || '');
+  const birthDateConversion = input.birthDateConversion?.gregorianDate === birthDate
+    ? input.birthDateConversion
+    : resolveKundaliBirthDate(birthDate, 'ad');
   const location = normalizeLocation({
     city: input.birthCity || input.city,
     country: input.birthCountry || input.country,
@@ -237,6 +241,12 @@ export const calculateVedicKundali = (input, now = new Date()) => {
     birthSummary: {
       name: String(input.name || '').trim().slice(0, 80) || null,
       birthDate,
+      birthDateOriginal: String(input.birthDateOriginal || birthDateConversion.originalDate),
+      birthDateCalendar: input.birthDateCalendar || birthDateConversion.originalCalendar,
+      birthDateGregorian: birthDateConversion.gregorianDate,
+      birthDateBikramSambat: birthDateConversion.bikramSambatDate,
+      birthDateConversionStatus: birthDateConversion.conversionStatus,
+      birthDateConversionSource: birthDateConversion.converter,
       localBirthTime: birthTime,
       timeZone: location.timeZone,
       utcOffsetMinutesAtBirth: offsetMinutes,
@@ -244,6 +254,7 @@ export const calculateVedicKundali = (input, now = new Date()) => {
       country: location.country,
       coordinates: { latitude: location.latitude, longitude: location.longitude },
       ayanamsha: { name: 'Lahiri / Chitrapaksha approximation', degrees: roundTo(ayanamsha, 5) },
+      calculationMethod: 'drik_local_approximation',
       lagna,
       moonRashi: moon?.sign || null,
       moonNakshatra: moon ? { name: moon.nakshatra, pada: moon.pada, lord: moon.nakshatraLord } : null,
@@ -271,6 +282,7 @@ export const calculateVedicKundali = (input, now = new Date()) => {
     success: true,
     engine: {
       astronomy: `Astronomy Engine ${ASTRONOMY_ENGINE_VERSION} (MIT)`,
+      calculationMethod: 'Drik-style local astronomical approximation; Surya Siddhanta is not configured.',
       siderealConvention: 'Lahiri / Chitrapaksha linear approximation anchored at J2000 (not Swiss Ephemeris).',
       houses: 'Whole-sign Bhava from calculated sidereal Lagna.',
       nodes: 'Mean lunar node for Rahu; Ketu exactly opposite.',

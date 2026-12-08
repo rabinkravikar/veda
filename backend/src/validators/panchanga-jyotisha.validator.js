@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isValidGregorianDate } from '../services/calendar.service.js';
+import { isValidGregorianDate, resolveKundaliBirthDate } from '../services/calendar.service.js';
 import { validateTimeZone } from '../services/astronomy.service.js';
 import { JYOTISHA_FEATURES } from '../services/jyotisha-config.service.js';
 
@@ -54,7 +54,8 @@ export const calendarEventsQuerySchema = z.object({
 
 export const jyotishaCalculateSchema = z.object({
   name: z.string().trim().max(80).optional().default(''),
-  dateOfBirth: validDate,
+  dateOfBirth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter the selected birth date in YYYY-MM-DD format'),
+  birthDateCalendar: z.enum(['ad', 'bs']).optional().default('ad'),
   exactBirthTime: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/, 'Enter local birth time as HH:mm or HH:mm:ss'),
   birthCountry: z.string().trim().min(1).max(80),
   birthCity: z.string().trim().min(1).max(100),
@@ -63,7 +64,22 @@ export const jyotishaCalculateSchema = z.object({
   elevationMeters: z.number().finite().min(-500).max(9000).optional().default(0),
   timeZone: z.string().trim().min(1).max(100).refine(validateTimeZone, 'Choose a valid IANA timezone'),
   chartLayout: z.enum(['north_indian', 'south_indian']).optional().default('north_indian'),
-}).strict();
+}).strict().superRefine((value, context) => {
+  if (!['ad', 'bs'].includes(value.birthDateCalendar)) return;
+  try { resolveKundaliBirthDate(value.dateOfBirth, value.birthDateCalendar); }
+  catch (error) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ['dateOfBirth'], message: error.message });
+  }
+}).transform((value) => {
+  const birthDateConversion = resolveKundaliBirthDate(value.dateOfBirth, value.birthDateCalendar);
+  return {
+    ...value,
+    dateOfBirth: birthDateConversion.gregorianDate,
+    birthDateOriginal: birthDateConversion.originalDate,
+    birthDateCalendar: birthDateConversion.originalCalendar,
+    birthDateConversion,
+  };
+});
 
 export const jyotishaConfigUpdateSchema = z.object({
   isVisible: z.boolean().optional(),
