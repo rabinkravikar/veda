@@ -62,6 +62,7 @@ const send = (path, { token, method = 'GET', body } = {}) => fetch(`${apiRoot}${
     assert.match(created.featureData.birthSummary.birthDateConversionSource, /nepali-date-converter/);
     assert.ok(Array.isArray(created.featureData.planetaryPositions));
     assert.equal(created.featureData.planetaryPositions.length, 9);
+    assert.equal(created.featureData.ashtakavarga, undefined, 'advanced BAV/SAV is not saved without current feature entitlement');
     assert.ok(created.featureData.planetaryPositions.every((planet) => !Object.hasOwn(planet, 'house')));
     assert.equal(created.featureData.fakeChart, undefined);
 
@@ -100,7 +101,7 @@ test('saved planetary positions and house fields are re-filtered against current
   memoryStore.jyotishaReports.splice(0, memoryStore.jyotishaReports.length);
   memoryStore.jyotishaConfigs.splice(0, memoryStore.jyotishaConfigs.length, {
     configKey: 'default', isVisible: true,
-    featureAccess: { basicPlanetaryPositions: 'free', bhavaAndGrahaDrishti: 'free' },
+    featureAccess: { basicPlanetaryPositions: 'free', bhavaAndGrahaDrishti: 'free', ashtakavarga: 'free' },
   });
   try {
     const token = tokenFor(owner);
@@ -109,6 +110,11 @@ test('saved planetary positions and house fields are re-filtered against current
     const created = (await createdResponse.json()).data;
     assert.equal(created.featureData.planetaryPositions.length, 9);
     assert.ok(created.featureData.planetaryPositions.every((planet) => Number.isInteger(planet.house)));
+    assert.equal(created.featureData.ashtakavarga.sarvashtakavarga.total, 337);
+
+    memoryStore.jyotishaConfigs[0].featureAccess.ashtakavarga = 'paid';
+    const withoutAshtakavarga = (await (await send('/users/jyotisha-reports', { token })).json()).data[0];
+    assert.equal(withoutAshtakavarga.featureData.ashtakavarga, undefined, 'saved BAV/SAV is re-filtered if entitlement changes');
 
     memoryStore.jyotishaConfigs[0].featureAccess.bhavaAndGrahaDrishti = 'paid';
     const withoutHouseAccess = (await (await send('/users/jyotisha-reports', { token })).json()).data[0];

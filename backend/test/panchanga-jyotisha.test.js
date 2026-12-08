@@ -170,7 +170,8 @@ test('local Jyotisha calculation returns documented chart foundations and nested
   assert.equal(data.birthSummary.birthDateCalendar, 'ad');
   assert.equal(data.birthSummary.birthDateGregorian, '1996-04-14');
   assert.ok(data.birthSummary.birthDateBikramSambat);
-  assert.ok(result.notConfigured.some((item) => item.feature === 'ashtakavarga'));
+  assert.equal(data.ashtakavarga.sarvashtakavarga.total, 337);
+  assert.equal(result.notConfigured.some((item) => item.feature === 'ashtakavarga'), false);
   assert.match(result.engine.siderealConvention, /approximation/);
   assert.match(result.engine.calculationMethod, /Drik-style/);
   assert.match(result.engine.calculationMethod, /Surya Siddhanta is not configured/);
@@ -222,6 +223,8 @@ test('Jyotisha API keeps basic fields public and never lets admin assignments ma
     assert.equal(access.features.d1Chart.available, true);
     assert.equal(access.features.d9Chart.available, false);
     assert.equal(access.features.extendedVargas.available, false);
+    assert.equal(access.features.ashtakavarga.available, false);
+    assert.equal(access.features.ashtakavarga.authenticationRequired, true);
     assert.equal(access.features.vimshottariDasha.authenticationRequired, true);
     assert.equal(access.checkoutEnabled, false);
 
@@ -233,6 +236,7 @@ test('Jyotisha API keeps basic fields public and never lets admin assignments ma
     assert.ok(basic.featureData.d1Chart);
     assert.equal(basic.featureData.d9Chart, undefined);
     assert.equal(basic.featureData.extendedDivisionalCharts, undefined);
+    assert.equal(basic.featureData.ashtakavarga, undefined);
     assert.equal(basic.featureData.vimshottariDasha, undefined);
     assert.ok(basic.notConfigured.some((item) => item.feature === 'shadbala'));
 
@@ -255,7 +259,7 @@ test('Jyotisha API keeps basic fields public and never lets admin assignments ma
 
     const membershipCount = memoryStore.memberships.length;
     const paymentCount = memoryStore.paymentRecords.length;
-    const saved = await send('/admin/jyotisha-settings', { token: master, method: 'PATCH', body: { featureAccess: { d9Chart: 'free', extendedVargas: 'free', vimshottariDasha: 'free' } } });
+    const saved = await send('/admin/jyotisha-settings', { token: master, method: 'PATCH', body: { featureAccess: { d9Chart: 'free', extendedVargas: 'free', ashtakavarga: 'free', vimshottariDasha: 'free' } } });
     assert.equal(saved.status, 200);
     assert.equal((await saved.json()).data.checkoutEnabled, false);
     const newlyFree = await send('/jyotisha/calculate', { token: freeUser, method: 'POST', body: chartInput });
@@ -264,6 +268,7 @@ test('Jyotisha API keeps basic fields public and never lets admin assignments ma
     assert.ok(newlyFreeData.featureData.d9Chart);
     assert.equal(newlyFreeData.featureData.extendedDivisionalCharts.length, 13);
     assert.deepEqual(newlyFreeData.featureData.extendedDivisionalCharts.map((chart) => chart.division), ['D2', 'D3', 'D4', 'D7', 'D12', 'D16', 'D20', 'D24', 'D27', 'D30', 'D40', 'D45', 'D60']);
+    assert.equal(newlyFreeData.featureData.ashtakavarga.sarvashtakavarga.total, 337);
     assert.ok(newlyFreeData.featureData.vimshottariDasha);
     assert.equal(memoryStore.memberships.length, membershipCount);
     assert.equal(memoryStore.paymentRecords.length, paymentCount);
@@ -273,6 +278,18 @@ test('Jyotisha API keeps basic fields public and never lets admin assignments ma
     const noExtendedEntitlement = await send('/jyotisha/calculate', { token: freeUser, method: 'POST', body: chartInput });
     assert.equal(noExtendedEntitlement.status, 200);
     assert.equal((await noExtendedEntitlement.json()).data.featureData.extendedDivisionalCharts, undefined);
+
+    const ashtakavargaPaid = await send('/admin/jyotisha-settings', { token: master, method: 'PATCH', body: { featureAccess: { ashtakavarga: 'paid' } } });
+    assert.equal(ashtakavargaPaid.status, 200);
+    const paidAshtakavarga = await send('/jyotisha/calculate', { token: freeUser, method: 'POST', body: chartInput });
+    assert.equal(paidAshtakavarga.status, 200);
+    assert.equal((await paidAshtakavarga.json()).data.featureData.ashtakavarga, undefined);
+
+    const ashtakavargaDisabled = await send('/admin/jyotisha-settings', { token: master, method: 'PATCH', body: { featureAccess: { ashtakavarga: 'disabled' } } });
+    assert.equal(ashtakavargaDisabled.status, 200);
+    const disabledAshtakavarga = await send('/jyotisha/calculate', { token: freeUser, method: 'POST', body: chartInput });
+    assert.equal(disabledAshtakavarga.status, 200);
+    assert.equal((await disabledAshtakavarga.json()).data.featureData.ashtakavarga, undefined);
 
     const paidOnly = await send('/admin/jyotisha-settings', { token: master, method: 'PATCH', body: { featureAccess: { basicKundali: 'paid', d9Chart: 'paid', extendedVargas: 'paid', vimshottariDasha: 'paid' } } });
     assert.equal(paidOnly.status, 200);

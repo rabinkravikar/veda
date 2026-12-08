@@ -65,7 +65,7 @@ export default function AdminJyotishaPanel() {
             </label>
           ))}
         </div>
-        <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs leading-relaxed text-amber-950">The local chart engine uses a labelled Lahiri approximation and is not independently ephemeris-certified. Ashtakavarga, Shadbala, complex yogas/doshas, personalized predictions, and detailed PDFs remain unconfigured regardless of access assignment.</p>
+        <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs leading-relaxed text-amber-950">The local chart engine uses a labelled Lahiri approximation and is not independently ephemeris-certified. Ashtakavarga currently provides numeric BAV/SAV only; it uses the Mars-to-Venus house-4 variant, while some published tables use house 5. No strength interpretation or prediction is generated from bindus. Shadbala, complex yogas/doshas, personalized predictions, and detailed PDFs remain unconfigured regardless of access assignment.</p>
         <button type="submit" disabled={saving} className="rounded-xl bg-maroon-800 px-5 py-2.5 text-sm font-semibold text-white hover:bg-maroon-900 disabled:opacity-60">{saving ? 'Saving…' : 'Save Jyotisha settings'}</button>
       </form>
     </section>

@@ -11,6 +11,7 @@ import {
   normalizeLocation,
   roundTo,
 } from './astronomy.service.js';
+import { ASHTAKAVARGA_PLANETS, calculateAshtakavargaFromSignIndices } from './ashtakavarga.service.js';
 
 export const RASHIS = ['Mesha', 'Vrishabha', 'Mithuna', 'Karka', 'Simha', 'Kanya', 'Tula', 'Vrischika', 'Dhanu', 'Makara', 'Kumbha', 'Meena'];
 export const RASHI_LORDS = ['Mars', 'Venus', 'Mercury', 'Moon', 'Sun', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Saturn', 'Jupiter'];
@@ -306,6 +307,10 @@ export const calculateVedicKundali = (input, now = new Date()) => {
     pada: lagnaNakshatra.pada,
   };
   const chartPlanets = planets.map((planet) => ({ ...planet, house: mod(planet.signIndex - lagnaSignIndex, 12) + 1 }));
+  const ashtakavarga = calculateAshtakavargaFromSignIndices({
+    ...Object.fromEntries(planets.filter(({ name }) => ASHTAKAVARGA_PLANETS.includes(name)).map(({ name, signIndex }) => [name, signIndex])),
+    Lagna: lagnaSignIndex,
+  });
   const d1 = chartForDivision(1, lagnaLongitude, planets);
   const featureData = {
     birthSummary: {
@@ -330,6 +335,7 @@ export const calculateVedicKundali = (input, now = new Date()) => {
       moonNakshatra: moon ? { name: moon.nakshatra, pada: moon.pada, lord: moon.nakshatraLord } : null,
     },
     planetaryPositions: chartPlanets,
+    ashtakavarga: { ...ashtakavarga, signOrder: RASHIS },
     d1Chart: d1,
     d9Chart: chartForDivision(9, lagnaLongitude, planets),
     d10Chart: chartForDivision(10, lagnaLongitude, planets),
@@ -361,7 +367,6 @@ export const calculateVedicKundali = (input, now = new Date()) => {
     },
     featureData,
     notConfigured: [
-      { feature: 'ashtakavarga', status: 'not_configured', reason: 'No verified local Ashtakavarga implementation is included.' },
       { feature: 'shadbala', status: 'not_configured', reason: 'No verified Shadbala implementation is included.' },
       { feature: 'complexYogasAndDoshas', status: 'not_configured', reason: 'Classical rules and exceptions have not been independently validated.' },
       { feature: 'careerMarriageFinancialPredictions', status: 'not_configured', reason: 'The app does not generate personalized predictions.' },

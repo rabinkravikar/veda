@@ -15,6 +15,7 @@ const jyotishaConfigSchema = new mongoose.Schema(
         d9Chart: 'paid',
         d10Chart: 'paid',
         extendedVargas: 'paid',
+        ashtakavarga: 'paid',
         vimshottariDasha: 'paid',
         currentTransits: 'paid',
         bhavaAndGrahaDrishti: 'paid',

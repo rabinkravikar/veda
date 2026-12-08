@@ -36,6 +36,7 @@ const reportView = (record, available) => {
       : plain.featureData.planetaryPositions.map(({ house, ...planet }) => planet);
   }
   if (available('d1Chart') && plain.featureData?.d1Chart) featureData.d1Chart = plain.featureData.d1Chart;
+  if (available('ashtakavarga') && plain.featureData?.ashtakavarga) featureData.ashtakavarga = plain.featureData.ashtakavarga;
   return {
     _id: plain._id,
     user: String(plain.user),
@@ -79,6 +80,7 @@ export const createMyJyotishaReport = asyncHandler(async (req, res) => {
       ? calculated.featureData.planetaryPositions
       : calculated.featureData.planetaryPositions.map(({ house, ...planet }) => planet);
   }
+  if (available('ashtakavarga')) savedFeatureData.ashtakavarga = calculated.featureData.ashtakavarga;
 
   const saved = {
     title: `${req.body.name?.trim() ? `${req.body.name.trim()} · ` : 'Kundali · '}${chartDateLabel}`.slice(0, 160),
