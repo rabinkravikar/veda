@@ -18,14 +18,20 @@ const isRealGregorianDate = (value) => {
 
 const schema = z.object({
   fullName: z.string().max(80, 'Name must be 80 characters or fewer').refine(
-    (value) => !value.trim() || value.normalize('NFKD').replace(/\p{M}/gu, '').toUpperCase().replace(/[^A-Z]/g, '').length > 0,
-    'Use a Latin-script spelling for Namank, or leave the name blank.'
+    (value) => {
+      if (!value.trim()) return true;
+      const normalized = value.normalize('NFKD').replace(/\p{M}/gu, '').toUpperCase();
+      const letters = [...normalized].filter((character) => /\p{L}/u.test(character));
+      return letters.length > 0 && letters.every((character) => /^[A-Z]$/.test(character));
+    },
+    'Use one consistent Latin-script spelling for Namank; mixed or non-Latin letters are not transliterated automatically, or leave the name blank.'
   ),
   dateOfBirth: z.string().refine(isRealGregorianDate, 'Enter a real Gregorian date of birth.'),
   comparisonDateOfBirth: z.string().refine(
     (value) => !value || isRealGregorianDate(value),
     'Enter a real Gregorian comparison date.'
   ),
+  methodId: z.enum(['site_default', 'fixed_chaldean_v1', 'pythagorean_v1']),
 });
 
 const fieldClass = 'mt-1.5 w-full rounded-xl border border-gold-500/40 bg-ivory-50 px-4 py-2.5 text-sm focus:border-maroon-800 focus:outline-none';
@@ -58,7 +64,7 @@ export default function NumerologyPage() {
     formState: { errors },
   } = useForm({
     resolver: zodResolver(schema),
-    defaultValues: { fullName: '', dateOfBirth: '', comparisonDateOfBirth: '' },
+    defaultValues: { fullName: '', dateOfBirth: '', comparisonDateOfBirth: '', methodId: 'site_default' },
   });
 
   useEffect(() => {
@@ -112,6 +118,7 @@ export default function NumerologyPage() {
       const payload = {
         fullName: values.fullName.trim(),
         dateOfBirth: values.dateOfBirth,
+        methodId: values.methodId,
         ...(values.comparisonDateOfBirth ? { comparisonDateOfBirth: values.comparisonDateOfBirth } : {}),
       };
       const response = await contentService.calculateNumerology(payload);
@@ -147,6 +154,7 @@ export default function NumerologyPage() {
     return {
       fullName: values.fullName.trim(),
       dateOfBirth: values.dateOfBirth,
+      methodId: values.methodId,
       ...(values.comparisonDateOfBirth ? { comparisonDateOfBirth: values.comparisonDateOfBirth } : {}),
     };
   };
@@ -164,6 +172,7 @@ export default function NumerologyPage() {
       setValue('fullName', saved.input?.fullName || '');
       setValue('dateOfBirth', saved.input?.dateOfBirth || '');
       setValue('comparisonDateOfBirth', saved.input?.comparisonDateOfBirth || '');
+      setValue('methodId', saved.input?.methodId || 'site_default');
       setReportActionMessage(`${reportType === 'advanced' ? 'Advanced' : 'Basic'} report saved to your account.`);
     } catch (reason) {
       setReportActionMessage(reason.message || 'The report could not be saved.');
@@ -177,6 +186,7 @@ export default function NumerologyPage() {
       setValue('fullName', saved.input?.fullName || '');
       setValue('dateOfBirth', saved.input?.dateOfBirth || '');
       setValue('comparisonDateOfBirth', saved.input?.comparisonDateOfBirth || '');
+      setValue('methodId', saved.input?.methodId || 'site_default');
       setReport(saved.basic || null);
       setActiveReportInput(saved.input || null);
       setAdvancedReport(saved.advanced || null);
@@ -212,7 +222,7 @@ export default function NumerologyPage() {
       <SectionHeader
         eyebrow="Vedic Numerology • Transparent number conventions"
         title="Vedic Numerology"
-        subtitle="Calculate Mulank and Bhagyank for free, optionally calculate Namank from a consistent Latin spelling, and compare two birth-number pairs. The advanced report is checked against your active membership on the server."
+        subtitle="Choose a clearly labeled calculation convention, calculate Mulank and Destiny / Life Path, optionally explore name-based numbers, and compare birth-number pairs. The advanced report is checked against your active membership on the server."
       />
 
       <div className="mb-7 rounded-2xl border border-gold-500/40 bg-ivory-100 p-5 text-sm leading-relaxed text-earth-800">
@@ -248,8 +258,18 @@ export default function NumerologyPage() {
           <div>
             <label htmlFor="numerology-name" className={labelClass}>Name for Namank <span className="font-normal normal-case tracking-normal">(optional)</span></label>
             <input id="numerology-name" type="text" maxLength={80} autoComplete="name" {...register('fullName')} className={fieldClass} placeholder="Use the Latin spelling you normally use" />
-            <p className="mt-1 text-xs text-earth-600">Accents are normalized; spaces and punctuation are ignored. Devanagari and other scripts are not automatically transliterated.</p>
+            <p className="mt-1 text-xs text-earth-600">Accents are normalized; spaces, punctuation, and digits are ignored. Mixed-script letters are rejected rather than silently discarded. Devanagari and other scripts are not automatically transliterated.</p>
             {errors.fullName && <p role="alert" className="mt-1 text-xs text-red-700">{errors.fullName.message}</p>}
+          </div>
+
+          <div>
+            <label htmlFor="numerology-method" className={labelClass}>Calculation method</label>
+            <select id="numerology-method" {...register('methodId')} className={fieldClass}>
+              <option value="site_default">Site default (uses the Master Admin selection)</option>
+              <option value="fixed_chaldean_v1">Fixed Chaldean-style letter map</option>
+              <option value="pythagorean_v1">Pythagorean-style repeating 1–9 map</option>
+            </select>
+            <p className="mt-1 text-xs leading-relaxed text-earth-600">The chosen method applies to both dates and name totals. Pythagorean-style calculations preserve 11, 22, or 33 when the final reduction reaches one; that is this app’s stated convention, not a universal rule.</p>
           </div>
 
           <div>
@@ -294,7 +314,7 @@ export default function NumerologyPage() {
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <span className="text-xs font-semibold uppercase tracking-wide text-saffron-700">{item.label}</span>
-                      <h3 className="mt-1 font-sacred text-2xl font-bold text-maroon-900">{item.graha}</h3>
+                      <h3 className="mt-1 font-sacred text-2xl font-bold text-maroon-900">{item.graha || 'App-defined preserved master number'}</h3>
                       <p lang="sa" className="font-devanagari text-sm text-earth-600">{item.sanskritTitle} · {item.element}</p>
                     </div>
                     <span aria-label={`Number ${item.number}`} className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-maroon-800 font-sacred text-3xl font-bold text-gold-400">{item.number}</span>
@@ -302,6 +322,9 @@ export default function NumerologyPage() {
                   <p className="mt-3 text-xs text-earth-600">Calculation: <span className="font-mono">{item.calculation}</span></p>
                   <p className="mt-3 text-sm leading-relaxed text-earth-800">{item.qualities}</p>
                   {item.compoundNumber !== undefined && <p className="mt-2 text-xs text-earth-600">Name-letter total: {item.compoundNumber} → {item.number}</p>}
+                  {item.soulUrge && <div className="mt-3 rounded-xl bg-ivory-100 p-3"><p className="text-sm font-semibold text-maroon-900">Soul Urge: {item.soulUrge.number} {item.soulUrge.graha ? `· ${item.soulUrge.graha}` : ''}</p><p className="mt-1 text-xs text-earth-600">{item.soulUrge.calculation}</p></div>}
+                  {item.personality && <div className="mt-2 rounded-xl bg-ivory-100 p-3"><p className="text-sm font-semibold text-maroon-900">Personality: {item.personality.number} {item.personality.graha ? `· ${item.personality.graha}` : ''}</p><p className="mt-1 text-xs text-earth-600">{item.personality.calculation}</p></div>}
+                  {item.isMasterNumber && <p className="mt-2 text-xs font-semibold text-saffron-800">Preserved master number under the selected method; the app does not assign it a Graha profile.</p>}
                 </article>
               ))}
 
@@ -312,6 +335,8 @@ export default function NumerologyPage() {
                   <li><strong>Mulank:</strong> {report.conventions.mulank}</li>
                   <li><strong>Bhagyank:</strong> {report.conventions.bhagyank}</li>
                   <li><strong>Namank:</strong> {report.conventions.namank}</li>
+                  <li><strong>Name components:</strong> {report.conventions.nameComponents || 'Unavailable in this older saved report snapshot.'}</li>
+                  <li><strong>Master numbers:</strong> {report.conventions.masterNumbers || 'Unavailable in this older saved report snapshot.'}</li>
                   <li><strong>Graha-Anka:</strong> {report.conventions.grahaAnka}</li>
                   <li><strong>Alignment:</strong> {report.conventions.compatibility}</li>
                 </ul>

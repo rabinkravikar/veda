@@ -9,6 +9,38 @@ const CHALDEAN_VEDIC_MAP = Object.freeze({
   F: 8, P: 8,
 });
 
+const PYTHAGOREAN_MAP = Object.freeze(Object.fromEntries(
+  'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map((letter, index) => [letter, (index % 9) + 1])
+));
+const MASTER_NUMBERS = new Set([11, 22, 33]);
+const VOWELS = new Set(['A', 'E', 'I', 'O', 'U']);
+
+const resolveMethod = (requestedMethodId = 'site_default', config = {}) => {
+  if (!['site_default', 'fixed_chaldean_v1', 'pythagorean_v1'].includes(requestedMethodId)) {
+    throw new TypeError('Choose one of the supported numerology methods.');
+  }
+  const methodId = requestedMethodId === 'site_default'
+    ? config?.conventionId === 'admin_custom_v1' ? 'admin_custom_v1' : 'fixed_chaldean_v1'
+    : requestedMethodId;
+  if (methodId === 'admin_custom_v1' && (!config?.letterValues || Object.keys(config.letterValues).length !== 26)) {
+    throw new TypeError('The administrator-configured letter map is unavailable.');
+  }
+  const label = methodId === 'pythagorean_v1'
+    ? 'Pythagorean-style repeating 1–9 Latin letter map; Gregorian digit-sum dates; app-defined preservation of 11, 22, and 33'
+    : methodId === 'admin_custom_v1'
+      ? `Admin-configured alternative: ${config.conventionLabel} (non-canonical)`
+      : 'Fixed app-selected Chaldean-style Latin letter map; Gregorian digit-sum dates; all results reduce to 1–9';
+  return {
+    methodId,
+    requestedMethodId,
+    label,
+    preserveMasterNumbers: methodId === 'pythagorean_v1',
+    letterValues: methodId === 'pythagorean_v1'
+      ? PYTHAGOREAN_MAP
+      : methodId === 'admin_custom_v1' ? config.letterValues : CHALDEAN_VEDIC_MAP,
+  };
+};
+
 const GRAHA_PROFILES = Object.freeze({
   1: {
     graha: 'Surya (Sun)', sanskritTitle: 'सूर्य अङ्क', element: 'Agni (Fire)',
@@ -85,10 +117,12 @@ const GRAHA_PROFILES = Object.freeze({
 });
 
 export const NUMEROLOGY_CONVENTION = Object.freeze({
-  title: 'Fixed app-selected Chaldean-style Latin letter table with Gregorian birth-number sums',
-  mulank: 'Use the Gregorian day of birth and repeatedly add its digits until the result is 1–9. Master-number exceptions are not used.',
-  bhagyank: 'Add every digit in the Gregorian YYYY-MM-DD birth date, then repeatedly add digits until the result is 1–9.',
-  namank: 'Use the app’s displayed Chaldean-style A–Z table. Normalize accented Latin letters, ignore spaces/punctuation, sum letter values, then reduce to 1–9. A consistent Latin transliteration is required; non-Latin scripts are not transliterated automatically.',
+  title: 'Selected app-documented Latin-letter mapping with Gregorian birth-number sums',
+  mulank: 'Use the Gregorian day of birth and reduce its digits under the selected method; the Pythagorean-style option preserves 11, 22, and 33 under the app-defined rule.',
+  bhagyank: 'Add every digit in the Gregorian YYYY-MM-DD birth date, then reduce under the selected method; this is also labeled Destiny / Life Path for discoverability.',
+  namank: 'Use the selected A–Z letter map. Accented Latin letters are normalized; spaces, punctuation, and digits are ignored. Mixed-script letters are rejected, and non-Latin scripts are not transliterated automatically.',
+  nameComponents: 'Expression / Name number sums all normalized Latin letters. Soul Urge sums A, E, I, O, U; Y is treated as a consonant. Personality sums the remaining consonants. A component with no applicable letters is unavailable, not zero.',
+  masterNumbers: 'The Pythagorean-style option preserves 11, 22, or 33 when the final digit-sum reduction reaches one of them. This is an explicitly app-defined convention; the fixed Chaldean-style and admin custom maps reduce all results to 1–9.',
   grahaAnka: 'The app maps 1 Surya, 2 Chandra, 3 Brihaspati, 4 Rahu, 5 Budha, 6 Shukra, 7 Ketu, 8 Shani, and 9 Mangala. This contemporary mapping is not asserted as a single universal or scripturally canonical Vedic standard; associations differ among traditions.',
   compatibility: 'The 0–100 number-alignment indicator gives 50 points for matching Mulank and 50 for matching Bhagyank. It is a transparent arithmetic comparison, not a relationship prediction.',
   advancedNameSuggestions: 'For an exploratory spelling exercise only, the report tests one-letter A–Z substitutions against the chosen target of matching Namank to Bhagyank. It does not assess language, pronunciation, culture, legal identity, or tradition and is not a recommendation to change a name.',
@@ -113,11 +147,15 @@ export const getDefaultNumerologyConfig = () => JSON.parse(JSON.stringify({
   }])),
 }));
 
-export const normalizeLatinName = (name = '') => String(name)
-  .normalize('NFKD')
-  .replace(/\p{M}/gu, '')
-  .toUpperCase()
-  .replace(/[^A-Z]/g, '');
+export const normalizeLatinName = (name = '') => {
+  const original = String(name ?? '');
+  const source = original.normalize('NFKD').replace(/\p{M}/gu, '').toUpperCase();
+  const unsupportedLetters = [...source].filter((character) => /\p{L}/u.test(character) && !/^[A-Z]$/.test(character));
+  if (unsupportedLetters.length) throw new TypeError('Use one consistent Latin-script spelling; mixed or non-Latin letters are not transliterated automatically.');
+  const normalized = source.replace(/[^A-Z]/g, '');
+  if (original.trim() && !normalized) throw new TypeError('A nonempty name must include at least one Latin letter.');
+  return normalized;
+};
 
 export const reduceToSingleDigit = (number) => {
   let current = Math.trunc(Number(number));
@@ -130,23 +168,46 @@ export const reduceToSingleDigit = (number) => {
 
 const digitsTotal = (value) => String(value).split('').reduce((sum, digit) => sum + Number(digit), 0);
 
-const reductionTrace = (value) => {
+const reduceForMethod = (value, method) => {
+  let current = Math.trunc(Number(value));
+  if (!Number.isFinite(current) || current <= 0) return 0;
+  while (current > 9 && !(method.preserveMasterNumbers && MASTER_NUMBERS.has(current))) current = digitsTotal(current);
+  return current;
+};
+
+const reductionTrace = (value, method) => {
   let current = Math.trunc(Number(value));
   const trace = [current];
-  while (current > 9) {
+  while (current > 9 && !(method.preserveMasterNumbers && MASTER_NUMBERS.has(current))) {
     current = digitsTotal(current);
     trace.push(current);
   }
   return trace.join(' → ');
 };
 
-const numberDetails = (number, label, calculation, numberContent = {}) => ({
-  number,
-  label,
-  calculation,
-  ...GRAHA_PROFILES[number],
-  ...numberContent,
-});
+const numberDetails = (number, label, calculation, method, numberContent = {}) => {
+  const isMasterNumber = method.preserveMasterNumbers && MASTER_NUMBERS.has(number);
+  const profile = GRAHA_PROFILES[number] || (isMasterNumber ? {
+    graha: null,
+    sanskritTitle: `Master number ${number}`,
+    element: 'No Graha or element mapping configured',
+    deity: null,
+    mantra: null,
+    qualities: `${number} is preserved under the selected app-defined rule; no Graha interpretation for master numbers is configured in this build.`,
+    sadhanaAdvice: 'No method-specific practice interpretation is configured for this preserved master number.',
+    careerReflection: 'No career interpretation is configured for this preserved master number.',
+    financialReflection: 'No financial interpretation is configured for this preserved master number.',
+  } : {});
+  return {
+    number,
+    reducedNumber: reduceToSingleDigit(number),
+    isMasterNumber,
+    label,
+    calculation,
+    ...profile,
+    ...numberContent,
+  };
+};
 
 const isValidGregorianBirthDate = (value) => {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -158,35 +219,53 @@ const isValidGregorianBirthDate = (value) => {
   return value <= new Date().toISOString().slice(0, 10);
 };
 
-const birthNumbers = (dateOfBirth) => {
+const birthNumbers = (dateOfBirth, method) => {
   const [year, month, day] = dateOfBirth.split('-');
   const dayValue = Number(day);
   const birthDigitsTotal = digitsTotal(`${year}${month}${day}`);
   return {
-    mulank: reduceToSingleDigit(dayValue),
-    bhagyank: reduceToSingleDigit(birthDigitsTotal),
-    mulankCalculation: reductionTrace(dayValue),
-    bhagyankCalculation: `${year}-${month}-${day} → ${reductionTrace(birthDigitsTotal)}`,
+    mulank: reduceForMethod(dayValue, method),
+    bhagyank: reduceForMethod(birthDigitsTotal, method),
+    mulankCalculation: reductionTrace(dayValue, method),
+    bhagyankCalculation: `${year}-${month}-${day} → ${reductionTrace(birthDigitsTotal, method)}`,
+    mulankTotal: dayValue,
+    bhagyankTotal: birthDigitsTotal,
   };
 };
 
-const nameNumber = (fullName, letterValues = CHALDEAN_VEDIC_MAP) => {
+const aggregateLetters = (items, method) => {
+  if (!items.length) return null;
+  const compoundNumber = items.reduce((sum, item) => sum + item.value, 0);
+  const number = reduceForMethod(compoundNumber, method);
+  return {
+    number,
+    reducedNumber: reduceToSingleDigit(compoundNumber),
+    isMasterNumber: method.preserveMasterNumbers && MASTER_NUMBERS.has(number),
+    compoundNumber,
+    letterBreakdown: items,
+    calculation: `${items.map((item) => `${item.letter}(${item.value})`).join(' + ')} = ${reductionTrace(compoundNumber, method)}`,
+  };
+};
+
+const nameNumber = (fullName, method) => {
   const normalizedName = normalizeLatinName(fullName);
   if (!normalizedName) return null;
-  const letterBreakdown = [...normalizedName].map((letter) => ({ letter, value: letterValues[letter] }));
-  const compoundNumber = letterBreakdown.reduce((sum, item) => sum + item.value, 0);
+  const letterBreakdown = [...normalizedName].map((letter) => ({ letter, value: method.letterValues[letter] }));
+  const expression = aggregateLetters(letterBreakdown, method);
+  const vowels = letterBreakdown.filter((item) => VOWELS.has(item.letter));
+  const consonants = letterBreakdown.filter((item) => !VOWELS.has(item.letter));
   return {
-    number: reduceToSingleDigit(compoundNumber),
-    compoundNumber,
+    ...expression,
     normalizedName,
-    letterBreakdown,
-    calculation: `${letterBreakdown.map((item) => `${item.letter}(${item.value})`).join(' + ')} = ${reductionTrace(compoundNumber)}`,
+    soulUrge: aggregateLetters(vowels, method),
+    personality: aggregateLetters(consonants, method),
+    vowelRule: 'A, E, I, O, U are vowels; Y is treated as a consonant in this app convention.',
   };
 };
 
-const compatibilityFor = (primaryDate, comparisonDate) => {
-  const primary = birthNumbers(primaryDate);
-  const comparison = birthNumbers(comparisonDate);
+const compatibilityFor = (primaryDate, comparisonDate, method) => {
+  const primary = birthNumbers(primaryDate, method);
+  const comparison = birthNumbers(comparisonDate, method);
   const mulankMatch = primary.mulank === comparison.mulank;
   const bhagyankMatch = primary.bhagyank === comparison.bhagyank;
   const score = (mulankMatch ? 50 : 0) + (bhagyankMatch ? 50 : 0);
@@ -201,31 +280,33 @@ const compatibilityFor = (primaryDate, comparisonDate) => {
   };
 };
 
-export const calculateVedicNumerology = ({ fullName = '', dateOfBirth, comparisonDateOfBirth = '' }, config = getDefaultNumerologyConfig()) => {
+export const calculateVedicNumerology = ({ fullName = '', dateOfBirth, comparisonDateOfBirth = '', methodId = 'site_default' }, config = getDefaultNumerologyConfig()) => {
   if (!isValidGregorianBirthDate(dateOfBirth)) throw new TypeError('A real Gregorian date of birth on or before today is required.');
   if (comparisonDateOfBirth && !isValidGregorianBirthDate(comparisonDateOfBirth)) {
     throw new TypeError('A real Gregorian comparison date of birth on or before today is required.');
   }
-  const letterValues = config?.conventionId === 'admin_custom_v1'
-    ? config.letterValues
-    : CHALDEAN_VEDIC_MAP;
+  const method = resolveMethod(methodId, config);
+  const letterValues = method.letterValues;
   const numberContent = config?.numberContent || {};
-  const profileFor = (number) => ({ ...GRAHA_PROFILES[number], ...(numberContent[number] || {}) });
-  const values = birthNumbers(dateOfBirth);
-  const name = nameNumber(fullName, letterValues);
-  const mulank = numberDetails(values.mulank, 'Mulank (birth-day number)', values.mulankCalculation, numberContent[values.mulank]);
-  const bhagyank = numberDetails(values.bhagyank, 'Bhagyank (birth-date digit sum)', values.bhagyankCalculation, numberContent[values.bhagyank]);
+  const profileLabelFor = (number) => GRAHA_PROFILES[number]?.graha || (
+    method.preserveMasterNumbers && MASTER_NUMBERS.has(number)
+      ? 'preserved master number; no Graha mapping configured'
+      : 'no Graha mapping configured'
+  );
+  const values = birthNumbers(dateOfBirth, method);
+  const name = nameNumber(fullName, method);
+  const mulank = numberDetails(values.mulank, 'Mulank (birth-day number)', values.mulankCalculation, method, numberContent[values.mulank]);
+  const bhagyank = numberDetails(values.bhagyank, 'Bhagyank (Destiny / Life Path number)', values.bhagyankCalculation, method, numberContent[values.bhagyank]);
   const namank = name
-    ? numberDetails(name.number, 'Namank (Latin name-letter number)', name.calculation, numberContent[name.number])
+    ? numberDetails(name.number, 'Expression / Name number (Namank)', name.calculation, method, numberContent[name.number])
     : null;
-  const conventionId = config?.conventionId || 'fixed_chaldean_v1';
-  const conventionLabel = conventionId === 'admin_custom_v1'
-    ? `Admin-configured alternative: ${config.conventionLabel} (non-canonical)`
-    : getDefaultNumerologyConfig().conventionLabel;
+  const conventionId = method.methodId;
+  const conventionLabel = method.label;
   const conventions = {
     ...NUMEROLOGY_CONVENTION,
     title: conventionLabel,
     conventionId,
+    requestedMethodId: method.requestedMethodId,
     namank: conventionId === 'admin_custom_v1'
       ? `Admin-configured custom Latin letter map: ${config.conventionLabel} (non-canonical); every A–Z value is shown below.`
       : NUMEROLOGY_CONVENTION.namank,
@@ -235,14 +316,25 @@ export const calculateVedicNumerology = ({ fullName = '', dateOfBirth, compariso
   return {
     fullName: String(fullName || '').trim(),
     dateOfBirth,
+    methodId: method.methodId,
+    methodLabel: method.label,
     mulank,
     bhagyank,
-    namank: namank ? { ...namank, compoundNumber: name.compoundNumber, letterBreakdown: name.letterBreakdown } : null,
+    namank: namank ? {
+      ...namank,
+      compoundNumber: name.compoundNumber,
+      letterBreakdown: name.letterBreakdown,
+      soulUrge: name.soulUrge ? numberDetails(name.soulUrge.number, 'Soul Urge (vowel total)', name.soulUrge.calculation, method) : null,
+      personality: name.personality ? numberDetails(name.personality.number, 'Personality (consonant total)', name.personality.calculation, method) : null,
+      soulUrgeDetails: name.soulUrge,
+      personalityDetails: name.personality,
+      vowelRule: name.vowelRule,
+    } : null,
     grahaAnka: Object.fromEntries(Object.entries(GRAHA_PROFILES).map(([number, profile]) => [number, profile.graha])),
     harmonySummary: values.mulank === values.bhagyank
-      ? `Both birth numbers reduce to ${values.mulank} (${profileFor(values.mulank).graha}) under this convention.`
-      : `The birth-day number is ${values.mulank} (${profileFor(values.mulank).graha}) and the full-date number is ${values.bhagyank} (${profileFor(values.bhagyank).graha}); this is a symbolic comparison, not a prediction.`,
-    compatibility: comparisonDateOfBirth ? compatibilityFor(dateOfBirth, comparisonDateOfBirth) : null,
+      ? `Both birth numbers resolve to ${values.mulank} (${profileLabelFor(values.mulank)}) under this convention.`
+      : `The birth-day number is ${values.mulank} (${profileLabelFor(values.mulank)}) and the full-date number is ${values.bhagyank} (${profileLabelFor(values.bhagyank)}); this is a symbolic comparison, not a prediction.`,
+    compatibility: comparisonDateOfBirth ? compatibilityFor(dateOfBirth, comparisonDateOfBirth, method) : null,
     conventions,
     featureAccess: {
       basicCalculations: 'free',
@@ -258,6 +350,7 @@ const nameCorrectionSuggestions = (report) => {
   const name = report.namank;
   if (!name) return { available: false, reason: 'Enter a Latin-script name to generate an exploratory spelling exercise.', targetNumber: report.bhagyank.number, candidates: [] };
   const letterValues = report.conventions?.letterValues || CHALDEAN_VEDIC_MAP;
+  const method = { preserveMasterNumbers: report.methodId === 'pythagorean_v1' };
   const targetNumber = report.bhagyank.number;
   if (name.number === targetNumber) return { available: true, targetNumber, alreadyMatches: true, candidates: [] };
 
@@ -268,7 +361,7 @@ const nameCorrectionSuggestions = (report) => {
     for (const [replacement, replacementValue] of Object.entries(letterValues)) {
       if (replacement === currentLetter) continue;
       const compoundNumber = name.compoundNumber - letterValues[currentLetter] + replacementValue;
-      const resultNumber = reduceToSingleDigit(compoundNumber);
+      const resultNumber = reduceForMethod(compoundNumber, method);
       if (resultNumber !== targetNumber) continue;
       const variantLetters = [...letters];
       variantLetters[index] = replacement;
@@ -293,7 +386,11 @@ const nameCorrectionSuggestions = (report) => {
 };
 
 export const createAdvancedNumerologyReport = (report) => ({
-  detailedNumberAnalysis: [report.mulank, report.bhagyank, ...(report.namank ? [report.namank] : [])].map((item) => ({
+  detailedNumberAnalysis: [
+    report.mulank,
+    report.bhagyank,
+    ...(report.namank ? [report.namank, report.namank.soulUrge, report.namank.personality].filter(Boolean) : []),
+  ].map((item) => ({
     label: item.label,
     number: item.number,
     graha: item.graha,
@@ -305,6 +402,9 @@ export const createAdvancedNumerologyReport = (report) => ({
     graha: report.namank.graha,
     compoundNumber: report.namank.compoundNumber,
     letterBreakdown: report.namank.letterBreakdown,
+    soulUrge: report.namank.soulUrge,
+    personality: report.namank.personality,
+    vowelRule: report.namank.vowelRule,
     relationshipToBhagyank: report.namank.number === report.bhagyank.number
       ? 'The name number and Bhagyank reduce to the same number under this convention.'
       : 'The name number and Bhagyank reduce to different numbers under this convention.',

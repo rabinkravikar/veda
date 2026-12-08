@@ -73,6 +73,53 @@ test('numerology rejects impossible, year-zero, and future birth dates at the se
   );
 });
 
+test('Pythagorean-style method applies its map, date reduction, components, and explicit master-number rule', () => {
+  const methodId = 'pythagorean_v1';
+  const pythagorean = calculateVedicNumerology({ fullName: 'Rāma Śarmā', dateOfBirth: '1996-04-14', methodId });
+  assert.equal(pythagorean.methodId, methodId);
+  assert.match(pythagorean.methodLabel, /Pythagorean-style/);
+  assert.equal(pythagorean.mulank.number, 5);
+  assert.equal(pythagorean.bhagyank.number, 7);
+  assert.equal(pythagorean.namank.compoundNumber, 31);
+  assert.equal(pythagorean.namank.number, 4);
+  assert.equal(pythagorean.namank.soulUrge.number, 4);
+  assert.equal(pythagorean.namank.personality.number, 9);
+  assert.equal(pythagorean.namank.vowelRule.includes('Y is treated as a consonant'), true);
+
+  const masterMulank = calculateVedicNumerology({ fullName: '', dateOfBirth: '2000-01-29', methodId });
+  assert.equal(masterMulank.mulank.number, 11);
+  assert.equal(masterMulank.mulank.isMasterNumber, true);
+  assert.equal(masterMulank.mulank.calculation, '29 → 11');
+  assert.equal(masterMulank.mulank.graha, null);
+  const masterLifePaths = [
+    ['2000-01-08', 11],
+    ['1990-01-02', 22],
+    ['1999-12-20', 33],
+  ];
+  for (const [dateOfBirth, expected] of masterLifePaths) {
+    const result = calculateVedicNumerology({ fullName: '', dateOfBirth, methodId });
+    assert.equal(result.bhagyank.number, expected);
+    assert.equal(result.bhagyank.isMasterNumber, true);
+  }
+
+  const masterName = calculateVedicNumerology({ fullName: 'KI', dateOfBirth: '2000-01-01', methodId });
+  assert.equal(masterName.namank.number, 11);
+  assert.equal(masterName.namank.isMasterNumber, true);
+  assert.equal(masterName.namank.soulUrge.number, 9);
+  assert.equal(masterName.namank.personality.number, 2);
+  assert.equal(createAdvancedNumerologyReport(masterName).detailedNumberAnalysis.length, 5);
+});
+
+test('fixed Chaldean-style calculation remains legacy-compatible and mixed-script names are rejected', () => {
+  const legacy = calculateVedicNumerology({ fullName: 'Rama', dateOfBirth: '2000-01-29' });
+  assert.equal(legacy.methodId, 'fixed_chaldean_v1');
+  assert.equal(legacy.mulank.number, 2);
+  assert.equal(legacy.mulank.calculation, '29 → 11 → 2');
+  assert.equal(legacy.namank.number, 8);
+  assert.throws(() => normalizeLatinName('Rāma शर्मा'), /consistent Latin-script/);
+  assert.throws(() => normalizeLatinName('12345'), /at least one Latin letter/);
+});
+
 test('Namank is omitted rather than fabricated when no Latin name is supplied', () => {
   const report = calculateVedicNumerology({ fullName: '', dateOfBirth: '2000-01-01' });
   assert.equal(report.namank, null);
@@ -178,7 +225,7 @@ test('Numerology report persistence is authenticated, owner-scoped, and server-g
   const tokenFor = (id) => signAccessToken({ _id: id, email: `${id}@example.test`, role: 'user', fullName: 'Numerology Test User' });
   const ownerToken = tokenFor('numerology-report-owner');
   const otherToken = tokenFor('numerology-report-other');
-  const input = { fullName: 'Rama', dateOfBirth: '1996-04-14', comparisonDateOfBirth: '1987-04-23' };
+  const input = { fullName: 'Rama', dateOfBirth: '1996-04-14', comparisonDateOfBirth: '1987-04-23', methodId: 'pythagorean_v1' };
   const send = (path, { token, method = 'GET', body } = {}) => fetch(`${apiRoot}${path}`, {
     method,
     headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}) },
@@ -194,6 +241,8 @@ test('Numerology report persistence is authenticated, owner-scoped, and server-g
   const created = (await createdResponse.json()).data;
   assert.equal(created.user, 'numerology-report-owner');
   assert.notEqual(created._id, 'forged-id');
+  assert.equal(created.input.methodId, 'pythagorean_v1');
+  assert.equal(created.basic.methodId, 'pythagorean_v1');
   assert.equal(created.basic.mulank.number, 5);
   assert.equal(created.report, undefined);
 
@@ -253,10 +302,24 @@ test('numerology API keeps basic calculations free and gates advanced reports by
     assert.equal(basicData.featureAccess.advancedReportIncluded, false);
     assert.equal(basicData.advanced, undefined);
 
+    const pythagorean = await request('/calculate', {
+      method: 'POST', body: { ...input, methodId: 'pythagorean_v1' },
+    });
+    assert.equal(pythagorean.status, 200);
+    assert.equal((await pythagorean.json()).data.methodId, 'pythagorean_v1');
+    const unsupportedMethod = await request('/calculate', {
+      method: 'POST', body: { ...input, methodId: 'unknown_method' },
+    });
+    assert.equal(unsupportedMethod.status, 400);
+
     const invalidName = await request('/calculate', {
       method: 'POST', body: { fullName: 'राम', dateOfBirth: '1996-04-14' },
     });
     assert.equal(invalidName.status, 400);
+    const mixedScriptName = await request('/calculate', {
+      method: 'POST', body: { fullName: 'Rama शर्मा', dateOfBirth: '1996-04-14' },
+    });
+    assert.equal(mixedScriptName.status, 400);
 
     const anonymousAdvanced = await request('/advanced', { method: 'POST', body: input });
     assert.equal(anonymousAdvanced.status, 401);

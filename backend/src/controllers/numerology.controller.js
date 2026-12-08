@@ -39,7 +39,7 @@ const requireMongoUserId = (userId) => {
 const reportDocument = (document) => document?.toObject ? document.toObject() : document;
 
 export const createMyNumerologyReport = asyncHandler(async (req, res) => {
-  const { reportType = 'basic', fullName = '', dateOfBirth, comparisonDateOfBirth = '' } = req.body;
+  const { reportType = 'basic', fullName = '', dateOfBirth, comparisonDateOfBirth = '', methodId = 'site_default' } = req.body;
   const config = await getNumerologyConfig();
   if (!config.isVisible || (reportType === 'advanced' && !config.advancedVisible)) {
     throw new ApiError(404, 'The requested numerology feature is currently unavailable.', [], 'FEATURE_UNAVAILABLE');
@@ -51,7 +51,7 @@ export const createMyNumerologyReport = asyncHandler(async (req, res) => {
     }
   }
 
-  const input = { fullName, dateOfBirth, comparisonDateOfBirth };
+  const input = { fullName, dateOfBirth, comparisonDateOfBirth, methodId };
   const basic = calculateVedicNumerology(input, config);
   const advanced = reportType === 'advanced' ? createAdvancedNumerologyReport(basic) : null;
   const report = {

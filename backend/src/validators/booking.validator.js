@@ -44,10 +44,12 @@ export const createConsultationSchema = z.object({
   durationMinutes: z.number().int().positive().optional().default(45),
 });
 
-const optionalLatinName = z.string().trim().max(80, 'Name must be 80 characters or fewer').optional().default('').refine(
-  (value) => !value || value.normalize('NFKD').replace(/\p{M}/gu, '').toUpperCase().replace(/[^A-Z]/g, '').length > 0,
-  'Use a Latin-script spelling for Namank, or leave the name blank for birth-number calculations.'
-);
+const optionalLatinName = z.string().trim().max(80, 'Name must be 80 characters or fewer').optional().default('').refine((value) => {
+  if (!value) return true;
+  const normalized = value.normalize('NFKD').replace(/\p{M}/gu, '').toUpperCase();
+  const letters = [...normalized].filter((character) => /\p{L}/u.test(character));
+  return letters.length > 0 && letters.every((character) => /^[A-Z]$/.test(character));
+}, 'Use one consistent Latin-script spelling for Namank; mixed or non-Latin letters are not transliterated automatically, or leave the name blank.');
 
 export const numerologyCalcSchema = z.object({
   fullName: optionalLatinName,
@@ -56,4 +58,5 @@ export const numerologyCalcSchema = z.object({
     (value) => !value || isValidGregorianDate(value),
     'Use a real Gregorian comparison date in YYYY-MM-DD format'
   ),
+  methodId: z.enum(['site_default', 'fixed_chaldean_v1', 'pythagorean_v1']).optional().default('site_default'),
 });
