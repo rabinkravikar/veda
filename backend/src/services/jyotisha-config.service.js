@@ -20,7 +20,7 @@ export const JYOTISHA_FEATURES = Object.freeze({
 export const JYOTISHA_FEATURE_LABELS = Object.freeze({
   basicKundali: 'Basic Kundali summary',
   basicPlanetaryPositions: 'Basic planetary positions, Rashi, Nakshatra, and local daily-motion estimate',
-  introductoryInterpretation: 'Introductory interpretation',
+  introductoryInterpretation: 'Calculated chart facts summary (non-AI)',
   d1Chart: 'D1 Rashi chart',
   d9Chart: 'D9 Navamsha chart',
   d10Chart: 'D10 Dashamsha chart',
@@ -55,7 +55,7 @@ export const JYOTISHA_PDF_CONTENT_LABELS = Object.freeze({
   planetaryHouse: 'Whole-sign house (when returned)', planetaryNakshatra: 'Nakshatra', planetaryPada: 'Pada',
   planetaryMotionDirection: 'Motion direction estimate', planetaryDailyMotion: 'Daily motion estimate',
   vimshottariDasha: 'Returned Vimshottari periods', ashtakavarga: 'Numeric Ashtakavarga (BAV / SAV)',
-  currentTransits: 'Returned transit snapshot', introductoryInterpretation: 'Introductory educational association',
+  currentTransits: 'Returned transit snapshot', introductoryInterpretation: 'Calculated chart facts summary (non-AI)',
 });
 
 export const JYOTISHA_PUBLIC_VISIBILITY_DEFAULTS = Object.freeze({

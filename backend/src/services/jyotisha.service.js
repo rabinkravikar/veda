@@ -250,9 +250,9 @@ const findDashaAt = (longitude, birthInstant, targetInstant) => {
   };
 };
 
-const makeInterpretation = (lagna, moonRashi, nakshatra) => ({
-  type: 'introductory_traditional_associations',
-  text: `Traditional Jyotisha associates ${lagna} Lagna with ${ELEMENTS[RASHIS.indexOf(lagna)]} qualities and the Moon in ${moonRashi} with its corresponding sign themes. Birth Moon Nakshatra: ${nakshatra}. This is a general educational association, not a prediction or advice.`,
+const makeChartFactsSummary = (lagna, moonRashi, nakshatra) => ({
+  type: 'deterministic_chart_facts',
+  text: `Server-calculated chart facts: Lagna ${lagna}; Moon Rashi ${moonRashi}; Birth Moon Nakshatra ${nakshatra}.`,
 });
 
 const planetMetadata = (name, longitude) => {
@@ -375,7 +375,7 @@ export const calculateVedicKundali = (input, now = new Date()) => {
       }),
       note: 'Current sidereal sky positions only. No event-specific prediction or outcome is inferred.',
     },
-    introductoryInterpretation: makeInterpretation(lagna.sign, moon.sign, moon.nakshatra),
+    introductoryInterpretation: makeChartFactsSummary(lagna.sign, moon.sign, moon.nakshatra),
   };
 
   return {

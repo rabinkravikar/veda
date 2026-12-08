@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import { Compass, FolderOpen, Sparkles } from 'lucide-react';
+import { Compass, FolderOpen, Info, Sparkles } from 'lucide-react';
 import SectionHeader from '../components/common/SectionHeader.jsx';
 import MandalaDivider from '../components/common/MandalaDivider.jsx';
 import JyotishaInteractiveExplorer from '../components/domain/JyotishaInteractiveExplorer.jsx';
@@ -408,7 +408,7 @@ export default function AstrologyPage() {
 
             {data.bhavaAndGrahaDrishti && <section className="sacred-manuscript-card rounded-2xl p-5"><h2 className="font-sacred text-2xl font-bold text-maroon-900">Bhava & Graha Drishti</h2><p className="mt-1 text-xs text-earth-600">{data.bhavaAndGrahaDrishti.houseSystem}</p><div className="mt-3 grid gap-2 sm:grid-cols-2">{data.bhavaAndGrahaDrishti.aspects.map((aspect, index) => <p key={`${aspect.planet}-${aspect.aspect}-${index}`} className="rounded-lg bg-ivory-50 p-2 text-xs text-earth-800">{aspect.planet} {aspect.aspect} aspect → {aspect.targetSign} · House {aspect.targetHouse}</p>)}</div></section>}
 
-            {data.introductoryInterpretation && <section className="sacred-manuscript-card rounded-2xl p-5"><h2 className="flex items-center gap-2 font-sacred text-xl font-bold text-maroon-900"><Sparkles className="h-4 w-4" /> Introductory interpretation</h2><p className="mt-2 text-sm leading-relaxed text-earth-800">{data.introductoryInterpretation.text}</p><p className="mt-2 text-xs text-earth-600">Educational traditional associations, not a prediction or advice.</p></section>}
+            {data.introductoryInterpretation && <section className="sacred-manuscript-card rounded-2xl p-5"><h2 className="flex items-center gap-2 font-sacred text-xl font-bold text-maroon-900"><Info className="h-4 w-4" /> Calculated chart facts · non-AI</h2><p className="mt-2 text-sm leading-relaxed text-earth-800">{data.introductoryInterpretation.text}</p><p className="mt-2 text-xs text-earth-600">Server-returned chart labels only; no AI-generated interpretation, prediction, or advice.</p></section>}
 
             {d1 && <section className="sacred-manuscript-card rounded-2xl p-5"><h2 className="font-semibold text-maroon-900">Save this Kundali</h2><p className="mt-1 text-xs leading-relaxed text-earth-600">Saving stores the birth date, exact time, birthplace, coordinates, and this chart snapshot in your private account. Only your account can retrieve it. The local chart remains approximate as noted below.</p>{user ? <button type="button" disabled={savingChart || Boolean(savedChartId)} onClick={saveKundali} className="mt-3 rounded-xl bg-maroon-800 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{savingChart ? 'Saving…' : savedChartId ? 'Saved to account' : 'Save to my account'}</button> : <p className="mt-3 text-xs text-earth-700"><Link to="/login" className="font-semibold text-saffron-700 hover:underline">Sign in</Link> to save this chart to your account.</p>}{saveMessage && <p role="status" className="mt-2 text-xs text-earth-700">{saveMessage}</p>}</section>}
 

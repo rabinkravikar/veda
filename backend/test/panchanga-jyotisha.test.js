@@ -275,6 +275,10 @@ test('Jyotisha API keeps basic fields public and never lets admin assignments ma
     assert.equal(basicResponse.status, 200);
     const basic = (await basicResponse.json()).data;
     assert.ok(basic.featureData.birthSummary);
+    const chartFacts = basic.featureData.introductoryInterpretation;
+    assert.equal(chartFacts.type, 'deterministic_chart_facts');
+    assert.equal(chartFacts.text, `Server-calculated chart facts: Lagna ${basic.featureData.birthSummary.lagna.sign}; Moon Rashi ${basic.featureData.birthSummary.moonRashi}; Birth Moon Nakshatra ${basic.featureData.birthSummary.moonNakshatra.name}.`);
+    assert.doesNotMatch(chartFacts.text, /associates|qualities|themes|prediction|advice/i);
     assert.ok(basic.featureData.planetaryPositions);
     assert.ok(basic.featureData.planetaryPositions.every((planet) => Number.isFinite(planet.dailyMotionDegPerDay)
       && ['direct', 'retrograde'].includes(planet.motionDirection)));
