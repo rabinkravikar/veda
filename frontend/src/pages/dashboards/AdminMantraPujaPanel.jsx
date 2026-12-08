@@ -153,6 +153,10 @@ export default function AdminMantraPujaPanel() {
   const [notice, setNotice] = useState('');
   const [rightsForms, setRightsForms] = useState({});
   const [selectedRightsId, setSelectedRightsId] = useState('');
+  const [historyFor, setHistoryFor] = useState('');
+  const [revisionHistory, setRevisionHistory] = useState([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState('');
 
   const load = async () => {
     setLoading(true);
@@ -169,6 +173,9 @@ export default function AdminMantraPujaPanel() {
   useEffect(() => {
     setEditingId('');
     setSelectedRightsId('');
+    setHistoryFor('');
+    setRevisionHistory([]);
+    setHistoryError('');
     setDraft(makeDraft(kind));
     setArrayText(blankArrayText(kind));
     setError('');
@@ -307,6 +314,19 @@ export default function AdminMantraPujaPanel() {
       if (editingId === record._id) resetEditor();
       await load();
     } catch (requestError) { setError(requestError.message || 'The entry could not be deleted.'); }
+  };
+
+  const toggleRevisionHistory = async (record) => {
+    const contentId = String(record._id || '');
+    if (!contentId) return;
+    if (historyFor === contentId) { setHistoryFor(''); setRevisionHistory([]); setHistoryError(''); return; }
+    setHistoryFor(contentId); setRevisionHistory([]); setHistoryError(''); setHistoryLoading(true);
+    try {
+      const response = await apiClient.get(`${ENDPOINTS[kind]}/${encodeURIComponent(contentId)}/revisions`);
+      setRevisionHistory(Array.isArray(response?.data) ? response.data : []);
+    } catch (requestError) {
+      setHistoryError(requestError.message || 'Revision history could not be loaded.');
+    } finally { setHistoryLoading(false); }
   };
 
   const sortedRecords = useMemo(() => [...records].sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || ''))), [records]);
@@ -455,7 +475,8 @@ export default function AdminMantraPujaPanel() {
             <p className="mt-2 text-[11px] text-earth-600">Access: {accessLabel(record)}{record.initiationStatus ? ` · Initiation: ${record.initiationStatus.replaceAll('_', ' ')}` : ''}</p>
             {kind === 'scripture' && record.importProvenance && <div className="mt-3 rounded-lg border border-gold-500/30 bg-white p-3 text-[11px] leading-relaxed text-earth-700"><strong className="text-maroon-900">Read-only import provenance</strong><p>Package: {record.importProvenance.importerId} · SHA-256: <code className="break-all">{record.importProvenance.packageSha256}</code></p><p>Attribution: {record.importProvenance.attribution} · License: {record.importProvenance.license?.spdxId || 'not recorded'}</p><p>Source index revision: {record.importProvenance.sourceIndex?.revisionId} · Review: {record.importProvenance.packageReviewStatus?.replaceAll('_', ' ')}</p>{record.importProvenance.license?.additionalConditionsNotice && <p>{record.importProvenance.license.additionalConditionsNotice}</p>}{(record.chapters || []).filter((chapter) => chapter.sourceProvenance).map((chapter) => <p key={chapter.number}>Chapter {chapter.number}: {chapter.sourceProvenance.site}, revision {chapter.sourceProvenance.sourceRevisionId} · <a className="underline" href={chapter.sourceProvenance.sourceUrl} target="_blank" rel="noreferrer">source revision</a></p>)}</div>}
             {kind === 'shloka' && record.sourceProvenance && <div className="mt-3 rounded-lg border border-gold-500/30 bg-white p-3 text-[11px] leading-relaxed text-earth-700"><strong className="text-maroon-900">Read-only verse provenance</strong><p>{record.sourceProvenance.attribution} · {record.sourceProvenance.licenseSpdxId} · revision {record.sourceProvenance.sourceRevisionId} · package {record.sourceProvenance.importerId}</p><p><a className="underline" href={record.sourceProvenance.sourceUrl} target="_blank" rel="noreferrer">Wikisource source revision</a> · index revision {record.sourceProvenance.indexRevisionId}</p><p>{record.sourceProvenance.licenseAdditionalConditionsNotice}</p></div>}
-            <div className="mt-3 flex flex-wrap gap-2"><span className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-[11px] font-semibold text-amber-950">Rights: {record.rightsReview?.status || 'pending'}</span><button type="button" onClick={() => { setSelectedRightsId(record._id); window.setTimeout(() => document.getElementById('sacred-rights-review')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 0); }} className="rounded-lg border border-gold-500/50 px-3 py-1.5 text-xs font-semibold text-maroon-900">Review rights</button><button type="button" onClick={() => editRecord(record)} className="rounded-lg border border-gold-500/50 px-3 py-1.5 text-xs font-semibold text-maroon-900">Edit all fields</button>{record.status !== 'published' && record.rightsReview?.status === 'reviewed' && <button type="button" onClick={() => review(record, 'published')} className="rounded-lg bg-emerald-800 px-3 py-1.5 text-xs font-semibold text-white">Review & publish</button>}{record.rightsReview?.status !== 'reviewed' && <span className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-[11px] font-semibold text-amber-950">Publication blocked until rights are reviewed</span>}{record.status !== 'archived' && <button type="button" onClick={() => review(record, 'archived')} className="rounded-lg border border-red-300 px-3 py-1.5 text-xs font-semibold text-red-800">Archive</button>}{record.status !== 'published' && <button type="button" onClick={() => remove(record)} className="rounded-lg border border-red-300 px-3 py-1.5 text-xs font-semibold text-red-800">Delete</button>}</div>
+            <div className="mt-3 flex flex-wrap gap-2"><span className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-[11px] font-semibold text-amber-950">Rights: {record.rightsReview?.status || 'pending'}</span><button type="button" onClick={() => { setSelectedRightsId(record._id); window.setTimeout(() => document.getElementById('sacred-rights-review')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 0); }} className="rounded-lg border border-gold-500/50 px-3 py-1.5 text-xs font-semibold text-maroon-900">Review rights</button><button type="button" onClick={() => editRecord(record)} className="rounded-lg border border-gold-500/50 px-3 py-1.5 text-xs font-semibold text-maroon-900">Edit all fields</button><button type="button" onClick={() => toggleRevisionHistory(record)} className="rounded-lg border border-saffron-600/50 px-3 py-1.5 text-xs font-semibold text-saffron-800">{historyFor === String(record._id) ? 'Hide history' : 'Revision history'}</button>{record.status !== 'published' && record.rightsReview?.status === 'reviewed' && <button type="button" onClick={() => review(record, 'published')} className="rounded-lg bg-emerald-800 px-3 py-1.5 text-xs font-semibold text-white">Review & publish</button>}{record.rightsReview?.status !== 'reviewed' && <span className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-[11px] font-semibold text-amber-950">Publication blocked until rights are reviewed</span>}{record.status !== 'archived' && <button type="button" onClick={() => review(record, 'archived')} className="rounded-lg border border-red-300 px-3 py-1.5 text-xs font-semibold text-red-800">Archive</button>}{record.status !== 'published' && <button type="button" onClick={() => remove(record)} className="rounded-lg border border-red-300 px-3 py-1.5 text-xs font-semibold text-red-800">Delete</button>}</div>
+            {historyFor === String(record._id) && <div className="mt-3 rounded-xl border border-saffron-600/30 bg-white p-3"><h5 className="text-sm font-semibold text-maroon-900">Read-only revision history</h5><p className="mt-1 text-[11px] leading-relaxed text-earth-600">Snapshots record the saved content state, action, authenticated editor role, and server time. Restoring a version is not available.</p>{historyLoading ? <p className="mt-3 text-xs text-earth-600">Loading revisions…</p> : historyError ? <p role="alert" className="mt-3 text-xs text-red-800">{historyError}</p> : revisionHistory.length === 0 ? <p className="mt-3 text-xs text-earth-600">No saved revisions are available yet.</p> : <div className="mt-3 space-y-2">{[...revisionHistory].reverse().map((revision) => <details key={`${revision.contentType}-${revision.contentId}-${revision.revisionNumber}`} className="rounded-lg border border-gold-500/25 bg-ivory-50 p-3"><summary className="cursor-pointer text-xs font-semibold text-maroon-900">Revision {revision.revisionNumber} · {revision.action} · {new Date(revision.createdAt).toLocaleString()}</summary><p className="mt-2 text-[11px] text-earth-600">Recorded by {revision.actorRole} · account ID {revision.actorId}</p><pre className="mt-2 max-h-80 overflow-auto rounded-lg bg-white p-3 text-[10px] leading-relaxed text-earth-800">{JSON.stringify(revision.snapshot, null, 2)}</pre></details>)}</div>}</div>}
           </article>)}</div>
         </aside>
       </div>

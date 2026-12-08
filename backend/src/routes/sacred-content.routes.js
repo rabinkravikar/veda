@@ -31,6 +31,7 @@ import {
   updateAdminShloka,
   updateAdminScripture,
 } from '../controllers/sacred-content.controller.js';
+import { getAdminContentRevisionHistory } from '../controllers/content-revision.controller.js';
 import { authenticate, authorizeRoles } from '../middleware/auth.middleware.js';
 import { validateRequest } from '../middleware/validate.middleware.js';
 import {
@@ -50,6 +51,7 @@ import {
 
 const router = Router();
 router.use(authenticate, authorizeRoles('super_admin'));
+router.get('/:collection/:id/revisions', getAdminContentRevisionHistory);
 router.get('/scriptures', getAdminScriptures);
 router.post('/scriptures', validateRequest(createScriptureSchema), createAdminScripture);
 router.patch('/scriptures/:id', validateRequest(updateScriptureSchema), updateAdminScripture);

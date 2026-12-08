@@ -791,6 +791,7 @@ export const memoryStore = {
   pandits: [...SEED_PANDITS],
   articles: [...SEED_ARTICLES],
   articleRevisions: [],
+  contentRevisions: [],
   homepageModuleOrderRevisions: [],
   navigationConfigRevisions: [],
   contentTaxonomyNodes: [],

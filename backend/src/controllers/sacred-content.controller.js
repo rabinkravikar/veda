@@ -7,6 +7,7 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 import { memoryStore } from '../utils/seedData.js';
 import { persistLocalStore } from '../utils/localStore.js';
 import { filterAccessibleContent } from '../services/access.service.js';
+import { ensureContentRevisionBaseline, recordContentRevision } from '../services/content-revision.service.js';
 import { isReviewedAndPublished, isReviewedScripture } from '../services/publication.service.js';
 import { bhajanPublicationGaps, mantraPublicationGaps, pujaPublicationGaps, shlokaPublicationGaps } from '../services/provenance.service.js';
 import {
@@ -169,12 +170,14 @@ const createRecord = (kind) => asyncHandler(async (req, res) => {
     };
     if (isMongoConnected()) {
       const created = await Model.create(data);
+      await recordContentRevision({ contentType: kind, item: created, actor: req.user, action: 'created' });
       return res.status(201).json(new ApiResponse(201, created, 'Shloka saved as a private draft.'));
     }
     const now = new Date().toISOString();
     const created = { _id: newRecordId(kind), ...data, createdAt: now, updatedAt: now };
     memoryStore[collection].unshift(created);
     persistLocalStore();
+    await recordContentRevision({ contentType: kind, item: created, actor: req.user, action: 'created' });
     return res.status(201).json(new ApiResponse(201, created, 'Shloka saved as a private draft.'));
   }
 
@@ -188,6 +191,7 @@ const createRecord = (kind) => asyncHandler(async (req, res) => {
   };
   if (isMongoConnected()) {
     const created = await Model.create(data);
+    await recordContentRevision({ contentType: kind, item: created, actor: req.user, action: 'created' });
     return res.status(201).json(new ApiResponse(201, created, `${label} saved as a private draft.`));
   }
 
@@ -195,6 +199,7 @@ const createRecord = (kind) => asyncHandler(async (req, res) => {
   const created = { _id: newRecordId(kind), ...data, createdAt: now, updatedAt: now };
   memoryStore[collection].unshift(created);
   persistLocalStore();
+  await recordContentRevision({ contentType: kind, item: created, actor: req.user, action: 'created' });
   return res.status(201).json(new ApiResponse(201, created, `${label} saved as a private draft.`));
 });
 
@@ -233,18 +238,23 @@ const updateRecord = (kind) => asyncHandler(async (req, res) => {
   }
   if (await duplicateRecord(kind, candidate, item._id)) throw new ApiError(409, kind === 'shloka' ? 'A Shloka already exists at that chapter and verse.' : `A ${label.toLowerCase()} with that slug already exists.`);
 
+  const previousStatus = item.status;
+  await ensureContentRevisionBaseline({ contentType: kind, item, actor: req.user });
   Object.assign(item, req.body);
   if (item.status === 'published') {
     item.status = 'draft';
     item.reviewedBy = null;
     item.publishedAt = null;
   }
+  const action = previousStatus === 'published' ? 'drafted' : 'edited';
   if (isMongoConnected()) {
     await item.save();
+    await recordContentRevision({ contentType: kind, item, actor: req.user, action });
     return res.json(new ApiResponse(200, item, `${label} saved as a private draft; publication requires a fresh review.`));
   }
   item.updatedAt = new Date().toISOString();
   persistLocalStore();
+  await recordContentRevision({ contentType: kind, item, actor: req.user, action });
   return res.json(new ApiResponse(200, item, `${label} saved as a private draft; publication requires a fresh review.`));
 });
 
@@ -253,6 +263,8 @@ const reviewRecord = (kind) => asyncHandler(async (req, res) => {
   const item = await findOne(kind, req.params.id);
   if (!item) throw new ApiError(404, `${label} not found.`);
   if (req.body.status === 'published') await assertReadyToPublish(kind, item);
+  const previousStatus = item.status;
+  await ensureContentRevisionBaseline({ contentType: kind, item, actor: req.user });
   item.status = req.body.status;
   item.reviewedBy = req.body.status === 'published' ? req.user.id : null;
   item.publishedAt = req.body.status === 'published' ? new Date() : null;
@@ -260,6 +272,10 @@ const reviewRecord = (kind) => asyncHandler(async (req, res) => {
   else {
     item.updatedAt = new Date().toISOString();
     persistLocalStore();
+  }
+  if (previousStatus !== item.status) {
+    const action = item.status === 'published' ? 'published' : item.status === 'archived' ? 'archived' : 'drafted';
+    await recordContentRevision({ contentType: kind, item, actor: req.user, action });
   }
   return res.json(new ApiResponse(200, item, `${label} marked ${item.status}.`));
 });
@@ -269,6 +285,7 @@ const reviewRights = (kind) => asyncHandler(async (req, res) => {
   const item = await findOne(kind, req.params.id);
   if (!item) throw new ApiError(404, `${label} not found.`);
 
+  await ensureContentRevisionBaseline({ contentType: kind, item, actor: req.user });
   const now = new Date();
   const status = req.body.status;
   const sourceEdition = status === 'pending' ? '' : String(req.body.sourceEdition || '').trim();
@@ -314,6 +331,7 @@ const reviewRights = (kind) => asyncHandler(async (req, res) => {
     item.updatedAt = now.toISOString();
     persistLocalStore();
   }
+  await recordContentRevision({ contentType: kind, item, actor: req.user, action: 'rights-reviewed' });
   return res.json(new ApiResponse(200, item, `Rights review marked ${status}; publication remains a separate action.`));
 });
 
@@ -328,12 +346,14 @@ const deleteRecord = (kind) => asyncHandler(async (req, res) => {
     if (hasVerses) throw new ApiError(409, 'This Scripture has verse records. Archive it to preserve the Scripture → Chapter → Verse hierarchy.');
   }
   if (item.status === 'published') throw new ApiError(409, `Archive the published ${label.toLowerCase()} before deleting it.`);
+  await ensureContentRevisionBaseline({ contentType: kind, item, actor: req.user });
   if (isMongoConnected()) await item.deleteOne();
   else {
     const index = memoryStore[collection].findIndex((record) => String(record._id) === String(item._id));
     memoryStore[collection].splice(index, 1);
     persistLocalStore();
   }
+  await recordContentRevision({ contentType: kind, item, actor: req.user, action: 'deleted' });
   return res.json(new ApiResponse(200, { id: String(item._id) }, `${label} deleted.`));
 });
 
