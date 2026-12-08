@@ -1,10 +1,13 @@
+import { rightsReviewIsCurrent } from './rights-review.service.js';
+
 export const isPubliclyPublished = (item) =>
   item?.status === undefined || item.status === 'published';
 
-export const isExplicitlyPublished = (item) => item?.status === 'published';
+export const isExplicitlyPublished = (item) =>
+  item?.status === 'published' && rightsReviewIsCurrent(item);
 
 export const isReviewedAndPublished = (item) =>
-  item?.status === 'published' && Boolean(item?.reviewedBy) && Boolean(item?.publishedAt);
+  item?.status === 'published' && Boolean(item?.reviewedBy) && Boolean(item?.publishedAt) && rightsReviewIsCurrent(item);
 
 const hasText = (value) => {
   if (typeof value === 'string') return Boolean(value.trim());

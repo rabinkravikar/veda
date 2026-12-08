@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { memoryStore } from './seedData.js';
 import { pruneLocalActivityLogs } from '../services/activity-log.service.js';
+import { initializePendingRightsReview } from './rights-review-migration.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -61,6 +62,10 @@ export const initializeLocalStore = () => {
       if (!Array.isArray(snapshot.contentEntitlements)) snapshot.contentEntitlements = [];
       snapshot._localStateVersion = 11;
     }
+    if ((snapshot._localStateVersion || 0) < 12) {
+      initializePendingRightsReview(snapshot);
+      snapshot._localStateVersion = 12;
+    }
     for (const [collection, seedValue] of Object.entries(memoryStore)) {
       if (Array.isArray(seedValue) && Array.isArray(snapshot[collection])) {
         memoryStore[collection] = snapshot[collection];
@@ -81,7 +86,7 @@ export const initializeLocalStore = () => {
 
 export const persistLocalStore = () => {
   if (!enabled || !database) return false;
-  const payload = JSON.stringify({ ...memoryStore, _localStateVersion: 11 });
+  const payload = JSON.stringify({ ...memoryStore, _localStateVersion: 12 });
   database
     .prepare(
       `INSERT INTO application_state (id, payload, updated_at)

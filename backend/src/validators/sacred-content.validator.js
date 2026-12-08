@@ -210,6 +210,22 @@ const scriptureSchema = z.object({
 
 const makeUpdateSchema = (schema) => schema.partial().strict().refine((value) => Object.keys(value).length > 0, 'Provide at least one editable field.');
 const reviewSchema = z.object({ status: z.enum(['draft', 'published', 'archived']) }).strict();
+const reviewNoteSchema = z.string().trim().min(10).max(4000);
+export const rightsReviewDecisionSchema = z.discriminatedUnion('status', [
+  z.object({
+    status: z.literal('reviewed'),
+    sourceEdition: z.string().trim().min(3).max(1000),
+    licenseBasis: z.string().trim().min(10).max(3000),
+    note: reviewNoteSchema,
+  }).strict(),
+  z.object({
+    status: z.literal('rejected'),
+    sourceEdition: optionalText(1000),
+    licenseBasis: optionalText(3000),
+    note: reviewNoteSchema,
+  }).strict(),
+  z.object({ status: z.literal('pending'), note: reviewNoteSchema }).strict(),
+]);
 
 export const createMantraSchema = mantraSchema;
 export const updateMantraSchema = makeUpdateSchema(mantraSchema);

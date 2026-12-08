@@ -104,6 +104,11 @@ test('pinned Bhagavad Gita Sanskrit import is traceable, unpublished, idempotent
   assert.equal(scripture.status, 'draft');
   assert.equal(scripture.reviewedBy, null);
   assert.equal(scripture.publishedAt, null);
+  assert.equal(scripture.rightsReview.status, 'pending');
+  assert.equal(scripture.rightsReview.reviewerId, '');
+  assert.equal(scripture.rightsReview.reviewedAt, null);
+  assert.equal(scripture.rightsReview.history[0].eventType, 'created');
+  assert.equal(scripture.rightsReview.history[0].actorId, master._id);
   assert.equal(scripture.chapters.length, 18);
   assert.equal(importedVerses.length, 700);
   assert.equal(scripture.totalChapters, 18);
@@ -134,6 +139,11 @@ test('pinned Bhagavad Gita Sanskrit import is traceable, unpublished, idempotent
     assert.equal(verse.status, 'draft');
     assert.equal(verse.reviewedBy, null);
     assert.equal(verse.publishedAt, null);
+    assert.equal(verse.rightsReview.status, 'pending');
+    assert.equal(verse.rightsReview.reviewerId, '');
+    assert.equal(verse.rightsReview.reviewedAt, null);
+    assert.equal(verse.rightsReview.history[0].eventType, 'created');
+    assert.equal(verse.rightsReview.history[0].actorId, master._id);
     assert.equal(verse.sanskritRights.basis, 'unknown');
     assert.equal(verse.transliterationIAST, '');
     assert.equal(verse.transliterationRights.basis, 'unknown');

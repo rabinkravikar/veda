@@ -9,6 +9,13 @@ import { persistLocalStore } from '../utils/localStore.js';
 import { filterAccessibleContent } from '../services/access.service.js';
 import { isReviewedAndPublished, isReviewedScripture } from '../services/publication.service.js';
 import { mantraPublicationGaps, pujaPublicationGaps, shlokaPublicationGaps } from '../services/provenance.service.js';
+import {
+  createPendingRightsReview,
+  makeRightsReviewEvent,
+  materialContentFingerprint,
+  resetRightsReview,
+  rightsReviewIsCurrent,
+} from '../services/rights-review.service.js';
 
 const configs = {
   mantra: { Model: Mantra, collection: 'mantras', label: 'Mantra' },
@@ -80,6 +87,10 @@ const duplicateRecord = async (kind, body, currentId = '') => {
 };
 
 const assertReadyToPublish = async (kind, item) => {
+  if (!rightsReviewIsCurrent(item)) {
+    throw new ApiError(409, 'A current Master Admin rights review with source/edition and license basis is required before publication.');
+  }
+
   if (kind === 'mantra') {
     const missing = [];
     if (!String(item.sanskritText || '').trim()) missing.push('Sanskrit Devanagari');
@@ -110,9 +121,6 @@ const assertReadyToPublish = async (kind, item) => {
   }
 
   if (kind === 'scripture') {
-    if (item.importProvenance?.packageReviewStatus === 'requires_master_admin_review') {
-      throw new ApiError(409, 'This imported Scripture requires item-level source and rights review; it cannot be published through the current CMS workflow.');
-    }
     const missing = [];
     if (!String(item.title?.en || '').trim()) missing.push('English title');
     if (!String(item.description?.en || '').trim()) missing.push('English description');
@@ -139,7 +147,14 @@ const createRecord = (kind) => asyncHandler(async (req, res) => {
     const scripture = await ensureScripture(req.body.scriptureSlug);
     assertChapterExists(scripture, req.body.chapterNumber);
     if (await duplicateRecord(kind, req.body)) throw new ApiError(409, 'A Shloka already exists at that chapter and verse.');
-    const data = { ...req.body, scripture: scripture._id, status: 'draft', reviewedBy: null, publishedAt: null };
+    const data = {
+      ...req.body,
+      scripture: scripture._id,
+      rightsReview: createPendingRightsReview({ actorId: req.user.id }),
+      status: 'draft',
+      reviewedBy: null,
+      publishedAt: null,
+    };
     if (isMongoConnected()) {
       const created = await Model.create(data);
       return res.status(201).json(new ApiResponse(201, created, 'Shloka saved as a private draft.'));
@@ -152,7 +167,13 @@ const createRecord = (kind) => asyncHandler(async (req, res) => {
   }
 
   if (await duplicateRecord(kind, req.body)) throw new ApiError(409, `A ${label.toLowerCase()} with that slug already exists.`);
-  const data = { ...req.body, status: 'draft', reviewedBy: null, publishedAt: null };
+  const data = {
+    ...req.body,
+    rightsReview: createPendingRightsReview({ actorId: req.user.id }),
+    status: 'draft',
+    reviewedBy: null,
+    publishedAt: null,
+  };
   if (isMongoConnected()) {
     const created = await Model.create(data);
     return res.status(201).json(new ApiResponse(201, created, `${label} saved as a private draft.`));
@@ -176,6 +197,20 @@ const updateRecord = (kind) => asyncHandler(async (req, res) => {
     if (req.body.scriptureSlug) item.scripture = scripture._id;
   }
   const candidate = { ...item.toObject?.() ?? item, ...req.body };
+  const priorRightsReview = item.rightsReview?.toObject?.() ?? item.rightsReview;
+  const nextFingerprint = materialContentFingerprint(candidate);
+  if (!priorRightsReview) {
+    item.rightsReview = createPendingRightsReview({
+      actorId: req.user.id,
+      note: 'Existing record has no prior human rights review; approval was not inferred.',
+    });
+  } else if (priorRightsReview.status !== 'pending' &&
+      priorRightsReview.contentFingerprint !== nextFingerprint) {
+    item.rightsReview = resetRightsReview(priorRightsReview, {
+      actorId: req.user.id,
+      contentFingerprint: nextFingerprint,
+    });
+  }
   if (kind === 'scripture' && Array.isArray(req.body.chapters)) {
     const existingVerseChapters = isMongoConnected()
       ? await Shloka.distinct('chapterNumber', { scriptureSlug: item.slug })
@@ -217,6 +252,59 @@ const reviewRecord = (kind) => asyncHandler(async (req, res) => {
   return res.json(new ApiResponse(200, item, `${label} marked ${item.status}.`));
 });
 
+const reviewRights = (kind) => asyncHandler(async (req, res) => {
+  const { label } = configFor(kind);
+  const item = await findOne(kind, req.params.id);
+  if (!item) throw new ApiError(404, `${label} not found.`);
+
+  const now = new Date();
+  const status = req.body.status;
+  const sourceEdition = status === 'pending' ? '' : String(req.body.sourceEdition || '').trim();
+  const licenseBasis = status === 'pending' ? '' : String(req.body.licenseBasis || '').trim();
+  const note = String(req.body.note || '').trim();
+  const fingerprint = materialContentFingerprint(item);
+  const previous = item.rightsReview?.toObject?.() ?? item.rightsReview ?? {};
+  const history = Array.isArray(previous.history)
+    ? previous.history.map((event) => event?.toObject?.() ?? event)
+    : [];
+  history.push(makeRightsReviewEvent({
+    eventType: status,
+    status,
+    actorId: req.user.id,
+    at: now,
+    sourceEdition,
+    licenseBasis,
+    note,
+    previousStatus: previous.status || 'pending',
+    previousFingerprint: previous.contentFingerprint || '',
+    contentFingerprint: fingerprint,
+  }));
+  item.rightsReview = {
+    status,
+    reviewerId: status === 'pending' ? '' : String(req.user.id),
+    reviewedAt: status === 'pending' ? null : now,
+    sourceEdition,
+    licenseBasis,
+    reviewNote: note,
+    contentFingerprint: fingerprint,
+    history,
+  };
+
+  // Rights approval is independent from publication. Re-reviewing a legacy
+  // published record returns it to draft and requires a separate publish action.
+  if (item.status === 'published') {
+    item.status = 'draft';
+    item.reviewedBy = null;
+    item.publishedAt = null;
+  }
+  if (isMongoConnected()) await item.save();
+  else {
+    item.updatedAt = now.toISOString();
+    persistLocalStore();
+  }
+  return res.json(new ApiResponse(200, item, `Rights review marked ${status}; publication remains a separate action.`));
+});
+
 const deleteRecord = (kind) => asyncHandler(async (req, res) => {
   const { collection, label } = configFor(kind);
   const item = await findOne(kind, req.params.id);
@@ -242,6 +330,7 @@ const adminHandlers = (kind) => ({
   create: createRecord(kind),
   update: updateRecord(kind),
   review: reviewRecord(kind),
+  reviewRights: reviewRights(kind),
   remove: deleteRecord(kind),
 });
 
@@ -275,22 +364,26 @@ export const getAdminMantras = adminHandlers('mantra').list;
 export const createAdminMantra = adminHandlers('mantra').create;
 export const updateAdminMantra = adminHandlers('mantra').update;
 export const reviewAdminMantra = adminHandlers('mantra').review;
+export const reviewAdminMantraRights = adminHandlers('mantra').reviewRights;
 export const deleteAdminMantra = adminHandlers('mantra').remove;
 
 export const getAdminPujaProcedures = adminHandlers('puja').list;
 export const createAdminPujaProcedure = adminHandlers('puja').create;
 export const updateAdminPujaProcedure = adminHandlers('puja').update;
 export const reviewAdminPujaProcedure = adminHandlers('puja').review;
+export const reviewAdminPujaProcedureRights = adminHandlers('puja').reviewRights;
 export const deleteAdminPujaProcedure = adminHandlers('puja').remove;
 
 export const getAdminShlokas = adminHandlers('shloka').list;
 export const createAdminShloka = adminHandlers('shloka').create;
 export const updateAdminShloka = adminHandlers('shloka').update;
 export const reviewAdminShloka = adminHandlers('shloka').review;
+export const reviewAdminShlokaRights = adminHandlers('shloka').reviewRights;
 export const deleteAdminShloka = adminHandlers('shloka').remove;
 
 export const getAdminScriptures = adminHandlers('scripture').list;
 export const createAdminScripture = adminHandlers('scripture').create;
 export const updateAdminScripture = adminHandlers('scripture').update;
 export const reviewAdminScripture = adminHandlers('scripture').review;
+export const reviewAdminScriptureRights = adminHandlers('scripture').reviewRights;
 export const deleteAdminScripture = adminHandlers('scripture').remove;

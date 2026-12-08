@@ -5,6 +5,7 @@ import app from '../src/app.js';
 import { env } from '../src/config/env.js';
 import { uploadMediaAsset } from '../src/config/cloudinary.js';
 import { memoryStore } from '../src/utils/seedData.js';
+import { materialContentFingerprint } from '../src/services/rights-review.service.js';
 
 let server;
 let apiRoot;
@@ -40,6 +41,17 @@ const chartInput = {
   elevationMeters: 1400,
   timeZone: 'Asia/Kathmandu',
   chartLayout: 'north_indian',
+};
+
+const attachCurrentRightsReview = (item) => {
+  item.rightsReview = {
+    status: 'reviewed', reviewerId: 'test-rights-reviewer', reviewedAt: new Date(),
+    sourceEdition: 'Test fixture source; not a real edition.',
+    licenseBasis: 'Test-only assertion; not legal verification.',
+    reviewNote: 'Fixture rights review enables access-control system journey tests.',
+    contentFingerprint: materialContentFingerprint(item), history: [],
+  };
+  return item;
 };
 
 test('secure media upload stays unavailable without configured storage and never contacts a provider', async (t) => {
@@ -89,6 +101,7 @@ test('system journey: register, log in, receive free access, save private report
     title: { en: 'System test purchase-only scripture' },
     accessPolicy: { anyOf: ['individual_purchase'] },
   };
+  for (const scripture of [freeScripture, premiumScripture, purchaseOnlyScripture]) attachCurrentRightsReview(scripture);
 
   try {
     memoryStore.scriptures.push(freeScripture, premiumScripture, purchaseOnlyScripture);

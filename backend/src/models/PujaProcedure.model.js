@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import { createLocalizedTextSchema } from './plugins/localized.schema.js';
 import { createAccessPolicySchema } from './plugins/access-policy.schema.js';
+import { createRightsReviewSchema } from './plugins/rights-review.schema.js';
 
 const contentRightsSchema = new mongoose.Schema({
   basis: { type: String, enum: ['unknown', 'original', 'public_domain', 'licensed'], default: 'unknown' },
@@ -117,6 +118,7 @@ const pujaProcedureSchema = new mongoose.Schema(
       index: true,
     },
     initiationNote: { type: createLocalizedTextSchema({ requiredEn: false }), default: () => ({}) },
+    rightsReview: { type: createRightsReviewSchema(), default: () => ({}) },
     status: { type: String, enum: ['draft', 'published', 'archived'], default: 'draft', index: true },
     accessPolicy: { type: createAccessPolicySchema(), default: () => ({ anyOf: ['public'] }) },
     reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },

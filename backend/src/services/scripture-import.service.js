@@ -7,6 +7,7 @@ import { Shloka, Scripture } from '../models/index.js';
 import { isLocalStoreEnabled, persistLocalStore } from '../utils/localStore.js';
 import { memoryStore } from '../utils/seedData.js';
 import { ApiError } from '../utils/ApiError.js';
+import { createPendingRightsReview } from './rights-review.service.js';
 
 const PACKAGE_ID = 'bhagavad-gita-sanskrit-wikisource-407843';
 const PACKAGE_SCHEMA_VERSION = 'veda-dharma.scripture-import.v1';
@@ -252,7 +253,7 @@ const makeScriptureImportProvenance = (pkg, packageSha256, importedAt) => ({
   packageReviewStatus: pkg.corpus.reviewStatus,
 });
 
-const buildRecords = (pkg, packageSha256, importedAt) => {
+const buildRecords = (pkg, packageSha256, importedAt, actorId) => {
   const scripture = {
     slug: 'bhagavad-gita',
     title: { en: 'Bhagavad Gita', sa: pkg.corpus.titleDevanagari },
@@ -276,6 +277,7 @@ const buildRecords = (pkg, packageSha256, importedAt) => {
     isFeatured: false,
     status: 'draft',
     accessPolicy: { anyOf: ['public'] },
+    rightsReview: createPendingRightsReview({ actorId, at: importedAt, note: 'Imported draft; no human rights review or approval was inferred.' }),
     reviewedBy: null,
     publishedAt: null,
   };
@@ -310,6 +312,7 @@ const buildRecords = (pkg, packageSha256, importedAt) => {
     isFeaturedDaily: false,
     status: 'draft',
     accessPolicy: { anyOf: ['public'] },
+    rightsReview: createPendingRightsReview({ actorId, at: importedAt, note: 'Imported verse draft; no human rights review or approval was inferred.' }),
     reviewedBy: null,
     publishedAt: null,
   })));
@@ -484,13 +487,13 @@ const importIntoMongo = async (records, packageSha256) => {
   }
 };
 
-export const importBhagavadGitaSanskritDraft = async () => {
+export const importBhagavadGitaSanskritDraft = async (actorId = 'system:scripture-importer') => {
   if (importInProgress) throw new ApiError(409, 'This Scripture package import is already running.');
   importInProgress = true;
   try {
     const { package: pkg, packageSha256 } = await readAndValidatePackage();
     const importedAt = new Date();
-    const records = buildRecords(pkg, packageSha256, importedAt);
+    const records = buildRecords(pkg, packageSha256, importedAt, actorId);
     const result = isMongoConnected()
       ? await importIntoMongo(records, packageSha256)
       : importIntoLocalStore(pkg, packageSha256, records);

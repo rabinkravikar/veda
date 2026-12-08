@@ -8,7 +8,18 @@ import app from '../src/app.js';
 import { initializeLocalStore } from '../src/utils/localStore.js';
 import { memoryStore } from '../src/utils/seedData.js';
 import { signAccessToken } from '../src/utils/jwt.js';
+import { materialContentFingerprint } from '../src/services/rights-review.service.js';
 
+const attachCurrentRightsReview = (item) => {
+  item.rightsReview = {
+    status: 'reviewed', reviewerId: 'reviewer-test', reviewedAt: new Date(),
+    sourceEdition: 'Test fixture source; not a real edition.',
+    licenseBasis: 'Test-only editorial assertion; not legal verification.',
+    reviewNote: 'Test fixture is explicitly rights-reviewed for route coverage.',
+    contentFingerprint: materialContentFingerprint(item), history: [],
+  };
+  return item;
+};
 
 test('public content stays searchable while restricted content and reading activity remain user-scoped', async (t) => {
   const directory = mkdtempSync(path.join(os.tmpdir(), 'veda-local-api-'));
@@ -90,14 +101,16 @@ test('public content stays searchable while restricted content and reading activ
     _id: 'puja-test-archived', slug: 'puja-test-archived', title: { en: 'ArchivedPujaSecretPhrase' },
     deity: 'Test', overview: { en: 'Archived.' }, status: 'archived', accessPolicy: { anyOf: ['public'] },
   };
-  memoryStore.users.push(reader, other);
-  memoryStore.scriptures.push(publicScripture, restricted, draftScripture);
-  memoryStore.shlokas.push({
+  const publicVerse = {
     _id: 'scripture-test-public-verse', scriptureSlug: 'bhagavad-gita', chapterNumber: 2, verseNumber: 47,
     sanskritDevanagari: 'परीक्षणपाठः', transliterationIAST: 'parīkṣaṇa-pāṭhaḥ', translation: { en: 'Test-only translation.' },
     translationRights: { basis: 'original', translator: 'Test fixture editor' }, sourceReferences: ['Test fixture source; not a real citation.'],
     status: 'published', reviewedBy: 'reviewer-test', publishedAt: new Date().toISOString(), accessPolicy: { anyOf: ['public'] },
-  }, restrictedVerse, draftVerse);
+  };
+  for (const item of [publicScripture, restricted, restrictedVerse, publicVerse]) attachCurrentRightsReview(item);
+  memoryStore.users.push(reader, other);
+  memoryStore.scriptures.push(publicScripture, restricted, draftScripture);
+  memoryStore.shlokas.push(publicVerse, restrictedVerse, draftVerse);
   memoryStore.mantras.push(draftMantra);
   memoryStore.pujas.push(archivedPuja);
   const headers = {

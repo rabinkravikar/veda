@@ -107,6 +107,8 @@ export default function AdminMantraPujaPanel() {
   const [importingScripture, setImportingScripture] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [rightsForms, setRightsForms] = useState({});
+  const [selectedRightsId, setSelectedRightsId] = useState('');
 
   const load = async () => {
     setLoading(true);
@@ -122,6 +124,7 @@ export default function AdminMantraPujaPanel() {
 
   useEffect(() => {
     setEditingId('');
+    setSelectedRightsId('');
     setDraft(makeDraft(kind));
     setArrayText(blankArrayText(kind));
     setError('');
@@ -151,7 +154,7 @@ export default function AdminMantraPujaPanel() {
 
   const buildPayload = () => {
     const payload = { ...draft };
-    for (const key of ['_id', '__v', 'status', 'reviewedBy', 'publishedAt', 'createdAt', 'updatedAt', 'scripture', 'importProvenance', 'sourceProvenance', 'sourceOrder', 'sourceNumbering']) delete payload[key];
+    for (const key of ['_id', '__v', 'status', 'reviewedBy', 'publishedAt', 'rightsReview', 'createdAt', 'updatedAt', 'scripture', 'importProvenance', 'sourceProvenance', 'sourceOrder', 'sourceNumbering']) delete payload[key];
     for (const field of ARRAY_FIELDS[kind]) {
       let parsed;
       try { parsed = JSON.parse(arrayText[field] || '[]'); }
@@ -189,7 +192,7 @@ export default function AdminMantraPujaPanel() {
         : await apiClient.post(ENDPOINTS[kind], payload);
       const saved = response?.data;
       setEditingId(saved?._id || editingId);
-      setNotice('Draft saved. It remains private until required content is complete and the Master Admin explicitly publishes it.');
+      setNotice('Draft saved. Material text/source edits require a fresh rights review, then a separate publication action.');
       await load();
     } catch (requestError) {
       setError(requestError.message || 'The record could not be saved. Check the structured fields and try again.');
@@ -224,6 +227,30 @@ export default function AdminMantraPujaPanel() {
     }
   };
 
+  const rightsFormFor = (record) => rightsForms[record._id] || { sourceEdition: '', licenseBasis: '', note: '' };
+  const setRightsFormField = (record, key, value) => setRightsForms((current) => ({
+    ...current,
+    [record._id]: { ...rightsFormFor(record), [key]: value },
+  }));
+  const decideRightsReview = async (record, status) => {
+    const form = rightsFormFor(record);
+    if (form.note.trim().length < 10) { setError('Add a review note or rejection reason of at least 10 characters.'); return; }
+    if (status === 'reviewed' && (form.sourceEdition.trim().length < 3 || form.licenseBasis.trim().length < 10)) {
+      setError('A human approval needs a source/edition and a documented license basis.'); return;
+    }
+    setError(''); setNotice('');
+    try {
+      const payload = { status, note: form.note.trim() };
+      if (status !== 'pending') {
+        payload.sourceEdition = form.sourceEdition.trim();
+        payload.licenseBasis = form.licenseBasis.trim();
+      }
+      const response = await apiClient.patch(`${ENDPOINTS[kind]}/${encodeURIComponent(record._id)}/rights-review`, payload);
+      setNotice(response?.message || `Rights review marked ${status}. Publication remains separate.`);
+      await load();
+    } catch (requestError) { setError(requestError.message || 'Rights review could not be saved.'); }
+  };
+
   const remove = async (record) => {
     if (record.status === 'published') { setError('Archive a published entry before deleting it.'); return; }
     if (!window.confirm(`Delete this ${kind} entry “${recordLabel(kind, record)}”? This cannot be undone.`)) return;
@@ -237,12 +264,14 @@ export default function AdminMantraPujaPanel() {
   };
 
   const sortedRecords = useMemo(() => [...records].sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || ''))), [records]);
+  const selectedRightsRecord = sortedRecords.find((record) => record._id === selectedRightsId) || sortedRecords[0];
+  const selectedRightsForm = selectedRightsRecord ? rightsFormFor(selectedRightsRecord) : null;
 
   return (
     <section className="sacred-manuscript-card space-y-6 rounded-2xl p-5 sm:p-6">
       <header>
-        <h2 className="font-sacred text-2xl font-bold text-maroon-900">Master Admin · Mantra, Shloka & Puja CMS</h2>
-        <p className="mt-1 text-sm leading-relaxed text-earth-700">Create unlimited content records, edit every entry field, assign Free/Paid/Sangha/manual individual-purchase access, and publish only after review. Editing published content returns it to private draft. Paid membership still requires an active, payment-verified membership; automated checkout is not configured.</p>
+        <h2 className="font-sacred text-2xl font-bold text-maroon-900">Master Admin · Scripture, Mantra, Shloka & Puja CMS</h2>
+        <p className="mt-1 text-sm leading-relaxed text-earth-700">Create unlimited content records, edit every entry field, assign Free/Paid/Sangha/manual individual-purchase access, and keep rights review separate from publication. Material text/source edits reset rights approval; publication still requires a distinct review action. Paid membership requires an active, payment-verified membership; automated checkout is not configured.</p>
       </header>
 
       <div className="flex flex-wrap gap-2" role="tablist" aria-label="Sacred content type">
@@ -342,22 +371,32 @@ export default function AdminMantraPujaPanel() {
 
           <div className="flex flex-wrap gap-2">
             <button type="submit" disabled={saving} className="flex-1 rounded-xl bg-maroon-800 px-4 py-3 text-sm font-semibold text-white hover:bg-maroon-900 disabled:opacity-50">{saving ? 'Saving…' : editingId ? 'Save changes as private draft' : 'Save private draft'}</button>
-            {editingId && draft.importProvenance?.packageReviewStatus === 'requires_master_admin_review' && <span className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-950">Source / rights review required before publication</span>}
-            {editingId && draft.importProvenance?.packageReviewStatus !== 'requires_master_admin_review' && <button type="button" onClick={() => { const item = records.find((entry) => entry._id === editingId); if (item && item.status !== 'published') review(item, 'published'); }} disabled={saving || records.find((entry) => entry._id === editingId)?.status === 'published'} className="rounded-xl bg-emerald-800 px-4 py-3 text-sm font-semibold text-white disabled:opacity-50">Review & publish</button>}
+            {editingId && records.find((entry) => entry._id === editingId)?.rightsReview?.status !== 'reviewed' && <span className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-950">Current rights review required before publication</span>}
+            {editingId && records.find((entry) => entry._id === editingId)?.rightsReview?.status === 'reviewed' && <button type="button" onClick={() => { const item = records.find((entry) => entry._id === editingId); if (item && item.status !== 'published') review(item, 'published'); }} disabled={saving || records.find((entry) => entry._id === editingId)?.status === 'published'} className="rounded-xl bg-emerald-800 px-4 py-3 text-sm font-semibold text-white disabled:opacity-50">Review & publish</button>}
           </div>
-          <p className="text-[11px] leading-relaxed text-earth-600">A new record is saved as a draft first. Use the entry list to publish after saving; publication checks required text fields and the initiation classification.</p>
+          <p className="text-[11px] leading-relaxed text-earth-600">A new record is saved as a draft first. Use the entry list to publish after saving; publication checks current rights approval, required text fields, and the initiation classification.</p>
         </form>
 
         <aside className="space-y-3">
           <div className="flex items-center justify-between gap-2"><h3 className="font-sacred text-xl font-bold text-maroon-900">{KINDS.find((item) => item.id === kind)?.label} ({records.length})</h3><button type="button" onClick={load} className="rounded-lg border border-gold-500/40 px-3 py-1.5 text-xs font-semibold text-maroon-900">Refresh</button></div>
           {loading && <p className="rounded-xl bg-ivory-100 p-4 text-sm text-earth-600">Loading records…</p>}
           {!loading && sortedRecords.length === 0 && <p className="rounded-xl bg-ivory-100 p-4 text-sm text-earth-700">No records yet. Create the first draft; it will remain private until reviewed and published.</p>}
+          {selectedRightsRecord && selectedRightsForm && <section id="sacred-rights-review" className="space-y-3 rounded-xl border border-amber-300 bg-amber-50 p-4">
+            <div><h3 className="text-sm font-bold text-amber-950">Separate rights review · Master Admin</h3><p className="mt-1 text-[11px] leading-relaxed text-amber-950">This records an internal human assertion only. It is not independent legal verification, legal advice, or a guarantee. Rights approval never publishes content; publication is a separate action.</p></div>
+            <label className="block text-xs font-semibold text-earth-800">Record<select value={selectedRightsRecord._id} onChange={(event) => setSelectedRightsId(event.target.value)} className={FIELD_CLASS}>{sortedRecords.map((record) => <option key={record._id} value={record._id}>{recordLabel(kind, record)} · rights {record.rightsReview?.status || 'pending'}</option>)}</select></label>
+            <div className="rounded-lg bg-white p-3 text-xs text-earth-800"><strong>Current rights state: {selectedRightsRecord.rightsReview?.status || 'pending'}</strong>{selectedRightsRecord.rightsReview?.reviewerId && <p>Reviewer ID: {selectedRightsRecord.rightsReview.reviewerId}</p>}{selectedRightsRecord.rightsReview?.reviewedAt && <p>Decision time: {new Date(selectedRightsRecord.rightsReview.reviewedAt).toLocaleString()}</p>}{selectedRightsRecord.rightsReview?.sourceEdition && <p>Source / edition: {selectedRightsRecord.rightsReview.sourceEdition}</p>}{selectedRightsRecord.rightsReview?.licenseBasis && <p>License basis: {selectedRightsRecord.rightsReview.licenseBasis}</p>}{selectedRightsRecord.rightsReview?.reviewNote && <p>Note: {selectedRightsRecord.rightsReview.reviewNote}</p>}</div>
+            <Input label="Source / edition reviewed" value={selectedRightsForm.sourceEdition} onChange={(value) => setRightsFormField(selectedRightsRecord, 'sourceEdition', value)} />
+            <label className="block text-xs font-semibold text-earth-800">License basis / evidence<textarea rows={3} value={selectedRightsForm.licenseBasis} onChange={(event) => setRightsFormField(selectedRightsRecord, 'licenseBasis', event.target.value)} className={FIELD_CLASS} placeholder="State the license/public-domain/original-work basis and the evidence checked." /></label>
+            <label className="block text-xs font-semibold text-earth-800">Review note or rejection reason<textarea rows={3} value={selectedRightsForm.note} onChange={(event) => setRightsFormField(selectedRightsRecord, 'note', event.target.value)} className={FIELD_CLASS} placeholder="Explain the human review decision; at least 10 characters." /></label>
+            <div className="flex flex-wrap gap-2"><button type="button" onClick={() => decideRightsReview(selectedRightsRecord, 'reviewed')} className="rounded-lg bg-emerald-800 px-3 py-2 text-xs font-semibold text-white">Mark rights reviewed</button><button type="button" onClick={() => decideRightsReview(selectedRightsRecord, 'rejected')} className="rounded-lg border border-red-400 bg-white px-3 py-2 text-xs font-semibold text-red-800">Reject / block</button><button type="button" onClick={() => decideRightsReview(selectedRightsRecord, 'pending')} className="rounded-lg border border-amber-500 bg-white px-3 py-2 text-xs font-semibold text-amber-950">Return to pending</button></div>
+            <details className="rounded-lg bg-white p-3"><summary className="cursor-pointer text-xs font-bold text-maroon-900">Audit history ({selectedRightsRecord.rightsReview?.history?.length || 0} events)</summary><ol className="mt-2 space-y-2">{[...(selectedRightsRecord.rightsReview?.history || [])].reverse().map((event) => <li key={event.eventId} className="border-t border-gold-500/20 pt-2 text-[11px] text-earth-700"><strong>{event.eventType} · {event.status}</strong><p>{event.actorId} · {event.at ? new Date(event.at).toLocaleString() : 'time unavailable'}</p>{event.sourceEdition && <p>Source / edition: {event.sourceEdition}</p>}{event.licenseBasis && <p>License basis: {event.licenseBasis}</p>}{event.note && <p>{event.note}</p>}</li>)}</ol></details>
+          </section>}
           <div className="max-h-[72rem] space-y-3 overflow-y-auto pr-1">{sortedRecords.map((record) => <article key={record._id} className="rounded-xl border border-gold-500/30 bg-ivory-50 p-4">
             <div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><h4 className="break-words text-sm font-semibold text-maroon-900">{recordLabel(kind, record)}</h4><p className="mt-1 text-xs text-earth-600">{kind === 'shloka' ? `${record.scriptureSlug} · Ch. ${record.chapterNumber}, verse ${record.verseNumber}` : record.category}</p></div><span className={`rounded-full px-2 py-1 text-[10px] font-bold uppercase ${record.status === 'published' ? 'bg-emerald-100 text-emerald-900' : record.status === 'archived' ? 'bg-slate-200 text-slate-700' : 'bg-amber-100 text-amber-900'}`}>{record.status || 'draft'}</span></div>
             <p className="mt-2 text-[11px] text-earth-600">Access: {accessLabel(record)}{record.initiationStatus ? ` · Initiation: ${record.initiationStatus.replaceAll('_', ' ')}` : ''}</p>
             {kind === 'scripture' && record.importProvenance && <div className="mt-3 rounded-lg border border-gold-500/30 bg-white p-3 text-[11px] leading-relaxed text-earth-700"><strong className="text-maroon-900">Read-only import provenance</strong><p>Package: {record.importProvenance.importerId} · SHA-256: <code className="break-all">{record.importProvenance.packageSha256}</code></p><p>Attribution: {record.importProvenance.attribution} · License: {record.importProvenance.license?.spdxId || 'not recorded'}</p><p>Source index revision: {record.importProvenance.sourceIndex?.revisionId} · Review: {record.importProvenance.packageReviewStatus?.replaceAll('_', ' ')}</p>{record.importProvenance.license?.additionalConditionsNotice && <p>{record.importProvenance.license.additionalConditionsNotice}</p>}{(record.chapters || []).filter((chapter) => chapter.sourceProvenance).map((chapter) => <p key={chapter.number}>Chapter {chapter.number}: {chapter.sourceProvenance.site}, revision {chapter.sourceProvenance.sourceRevisionId} · <a className="underline" href={chapter.sourceProvenance.sourceUrl} target="_blank" rel="noreferrer">source revision</a></p>)}</div>}
             {kind === 'shloka' && record.sourceProvenance && <div className="mt-3 rounded-lg border border-gold-500/30 bg-white p-3 text-[11px] leading-relaxed text-earth-700"><strong className="text-maroon-900">Read-only verse provenance</strong><p>{record.sourceProvenance.attribution} · {record.sourceProvenance.licenseSpdxId} · revision {record.sourceProvenance.sourceRevisionId} · package {record.sourceProvenance.importerId}</p><p><a className="underline" href={record.sourceProvenance.sourceUrl} target="_blank" rel="noreferrer">Wikisource source revision</a> · index revision {record.sourceProvenance.indexRevisionId}</p><p>{record.sourceProvenance.licenseAdditionalConditionsNotice}</p></div>}
-            <div className="mt-3 flex flex-wrap gap-2"><button type="button" onClick={() => editRecord(record)} className="rounded-lg border border-gold-500/50 px-3 py-1.5 text-xs font-semibold text-maroon-900">Edit all fields</button>{record.status !== 'published' && !(kind === 'scripture' && record.importProvenance?.packageReviewStatus === 'requires_master_admin_review') && <button type="button" onClick={() => review(record, 'published')} className="rounded-lg bg-emerald-800 px-3 py-1.5 text-xs font-semibold text-white">Review & publish</button>}{kind === 'scripture' && record.importProvenance?.packageReviewStatus === 'requires_master_admin_review' && <span className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-[11px] font-semibold text-amber-950">Publication blocked pending source / rights review</span>}{record.status !== 'archived' && <button type="button" onClick={() => review(record, 'archived')} className="rounded-lg border border-red-300 px-3 py-1.5 text-xs font-semibold text-red-800">Archive</button>}{record.status !== 'published' && <button type="button" onClick={() => remove(record)} className="rounded-lg border border-red-300 px-3 py-1.5 text-xs font-semibold text-red-800">Delete</button>}</div>
+            <div className="mt-3 flex flex-wrap gap-2"><span className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-[11px] font-semibold text-amber-950">Rights: {record.rightsReview?.status || 'pending'}</span><button type="button" onClick={() => { setSelectedRightsId(record._id); window.setTimeout(() => document.getElementById('sacred-rights-review')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 0); }} className="rounded-lg border border-gold-500/50 px-3 py-1.5 text-xs font-semibold text-maroon-900">Review rights</button><button type="button" onClick={() => editRecord(record)} className="rounded-lg border border-gold-500/50 px-3 py-1.5 text-xs font-semibold text-maroon-900">Edit all fields</button>{record.status !== 'published' && record.rightsReview?.status === 'reviewed' && <button type="button" onClick={() => review(record, 'published')} className="rounded-lg bg-emerald-800 px-3 py-1.5 text-xs font-semibold text-white">Review & publish</button>}{record.rightsReview?.status !== 'reviewed' && <span className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-[11px] font-semibold text-amber-950">Publication blocked until rights are reviewed</span>}{record.status !== 'archived' && <button type="button" onClick={() => review(record, 'archived')} className="rounded-lg border border-red-300 px-3 py-1.5 text-xs font-semibold text-red-800">Archive</button>}{record.status !== 'published' && <button type="button" onClick={() => remove(record)} className="rounded-lg border border-red-300 px-3 py-1.5 text-xs font-semibold text-red-800">Delete</button>}</div>
           </article>)}</div>
         </aside>
       </div>

@@ -110,6 +110,21 @@ test('sacred-content CMS gates drafts, enforces Master Admin and paid tiers, and
     headers: headers || {},
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
+  const collectionFor = { mantra: 'mantras', puja: 'puja-procedures', scripture: 'scriptures', shloka: 'shlokas' };
+  const rightsDecision = (kind, record, body, headers = masterHeaders) => request(
+    `${sacredAdmin}/${collectionFor[kind]}/${encodeURIComponent(record._id)}/rights-review`,
+    'PATCH', headers, body,
+  );
+  const approveRights = async (kind, record) => {
+    const response = await rightsDecision(kind, record, {
+      status: 'reviewed',
+      sourceEdition: 'Test fixture edition; not a real source.',
+      licenseBasis: 'Test-only human rights assertion; not legal verification.',
+      note: 'Test fixture reviewed for API behavior only.',
+    });
+    assert.equal(response.status, 200, await response.clone().text());
+    return response.json();
+  };
 
   t.after(async () => {
     await new Promise((resolve) => server.close(resolve));
@@ -138,13 +153,58 @@ test('sacred-content CMS gates drafts, enforces Master Admin and paid tiers, and
   assert.equal(draftResponse.status, 201);
   const draft = (await draftResponse.json()).data;
   assert.equal(draft.status, 'draft');
+  assert.equal(draft.rightsReview.status, 'pending');
   const privateMantraList = await request('/scriptures/mantras', 'GET');
   assert.equal((await privateMantraList.json()).data.some((item) => item.slug === draft.slug), false);
   const prematurePublish = await request(`${sacredAdmin}/mantras/${draft._id}/review`, 'PATCH', masterHeaders, { status: 'published' });
   assert.equal(prematurePublish.status, 409);
 
+  assert.equal((await rightsDecision('mantra', draft, { status: 'reviewed', note: 'Too little evidence.' })).status, 400, 'reviewed decisions require edition and license basis');
+  assert.equal((await rightsDecision('mantra', draft, { status: 'reviewed', sourceEdition: 'Test edition', licenseBasis: 'Test-only assertion with adequate explanation.', note: 'Spoof reviewer attempt.', reviewerId: 'client-spoof', reviewedAt: new Date().toISOString() })).status, 400, 'clients cannot supply reviewer identity or timestamp');
+  assert.equal((await rightsDecision('mantra', draft, { status: 'reviewed', sourceEdition: 'Test edition', licenseBasis: 'Test-only assertion with adequate explanation.', note: 'Wrong role attempting review.' }, regularAdminHeaders)).status, 403);
+  assert.equal((await rightsDecision('mantra', draft, { status: 'reviewed', sourceEdition: 'Test edition', licenseBasis: 'Test-only assertion with adequate explanation.', note: 'Reader attempting review.' }, readerHeaders)).status, 403);
+  assert.equal((await rightsDecision('mantra', draft, { status: 'reviewed', sourceEdition: 'Test edition', licenseBasis: 'Test-only assertion with adequate explanation.', note: 'No authentication.' }, {})).status, 401);
+
+  const rejectedResponse = await rightsDecision('mantra', draft, {
+    status: 'rejected', sourceEdition: 'Unverified test edition', licenseBasis: 'Insufficient evidence for a safe rights assertion.',
+    note: 'Blocked in the fixture pending better documentation.',
+  });
+  assert.equal(rejectedResponse.status, 200);
+  const rejectedDraft = (await rejectedResponse.json()).data;
+  assert.equal(rejectedDraft.rightsReview.status, 'rejected');
+  assert.equal(rejectedDraft.rightsReview.reviewerId, admin._id, 'reviewer identity must come from authentication');
+  assert.ok(rejectedDraft.rightsReview.reviewedAt, 'review timestamp must be assigned by the server');
+  assert.equal(rejectedDraft.rightsReview.history.at(-1).actorId, admin._id);
+  assert.ok(rejectedDraft.rightsReview.history.at(-1).at);
+  assert.equal((await request(`${sacredAdmin}/mantras/${draft._id}/review`, 'PATCH', masterHeaders, { status: 'published' })).status, 409, 'rejected rights must block publication server-side');
+
   const finishedDraft = await request(`${sacredAdmin}/mantras/${draft._id}`, 'PATCH', masterHeaders, completeMantra(draft.slug));
   assert.equal(finishedDraft.status, 200);
+  const resetDraft = (await finishedDraft.json()).data;
+  assert.equal(resetDraft.rightsReview.status, 'pending', 'a material source/text edit must reset rights review');
+  assert.equal(resetDraft.rightsReview.reviewerId, '');
+  assert.equal(resetDraft.rightsReview.history.at(-1).eventType, 'reset');
+  const approvedDraftResponse = await approveRights('mantra', resetDraft);
+  assert.equal(approvedDraftResponse.data.rightsReview.status, 'reviewed');
+  assert.equal(approvedDraftResponse.data.rightsReview.reviewerId, admin._id);
+  assert.ok(approvedDraftResponse.data.rightsReview.reviewedAt);
+  assert.equal(approvedDraftResponse.data.rightsReview.sourceEdition, 'Test fixture edition; not a real source.');
+  assert.equal(approvedDraftResponse.data.rightsReview.licenseBasis, 'Test-only human rights assertion; not legal verification.');
+  assert.equal(approvedDraftResponse.data.status, 'draft', 'rights approval must not automatically publish');
+  const pendingDecision = await rightsDecision('mantra', approvedDraftResponse.data, {
+    status: 'pending', note: 'Returned to pending until additional source evidence is checked.',
+  });
+  assert.equal(pendingDecision.status, 200);
+  const returnedPending = (await pendingDecision.json()).data;
+  assert.equal(returnedPending.rightsReview.status, 'pending');
+  assert.equal(returnedPending.rightsReview.reviewerId, '');
+  assert.equal(returnedPending.rightsReview.reviewedAt, null);
+  assert.equal(returnedPending.rightsReview.history.at(-1).eventType, 'pending');
+  assert.equal(returnedPending.rightsReview.history.at(-1).actorId, admin._id);
+  assert.equal((await request(`${sacredAdmin}/mantras/${draft._id}/review`, 'PATCH', masterHeaders, { status: 'published' })).status, 409, 'a returned-pending decision must block publication');
+  await approveRights('mantra', returnedPending);
+  const publicBeforePublish = await request('/scriptures/mantras', 'GET');
+  assert.equal((await publicBeforePublish.json()).data.some((item) => item.slug === draft.slug), false);
   const publishedDraft = await request(`${sacredAdmin}/mantras/${draft._id}/review`, 'PATCH', masterHeaders, { status: 'published' });
   assert.equal(publishedDraft.status, 200);
   assert.equal((await publishedDraft.json()).data.status, 'published');
@@ -154,6 +214,7 @@ test('sacred-content CMS gates drafts, enforces Master Admin and paid tiers, and
   });
   assert.equal(rightsUnknownResponse.status, 201);
   const rightsUnknown = (await rightsUnknownResponse.json()).data;
+  await approveRights('mantra', rightsUnknown);
   const rightsUnknownPublish = await request(`${sacredAdmin}/mantras/${rightsUnknown._id}/review`, 'PATCH', masterHeaders, { status: 'published' });
   assert.equal(rightsUnknownPublish.status, 409, 'a mantra with undocumented text rights must remain a draft');
 
@@ -162,6 +223,7 @@ test('sacred-content CMS gates drafts, enforces Master Admin and paid tiers, and
   });
   assert.equal(undocumentedMantraAudio.status, 201);
   const undocumentedMantraAudioDraft = (await undocumentedMantraAudio.json()).data;
+  await approveRights('mantra', undocumentedMantraAudioDraft);
   assert.equal((await request(`${sacredAdmin}/mantras/${undocumentedMantraAudioDraft._id}/review`, 'PATCH', masterHeaders, { status: 'published' })).status, 409, 'Mantra audio without complete rights must remain private');
 
   const mantraList = async (headers) => (await (await request('/scriptures/mantras', 'GET', headers)).json()).data;
@@ -170,6 +232,7 @@ test('sacred-content CMS gates drafts, enforces Master Admin and paid tiers, and
     const created = await request(`${sacredAdmin}/mantras`, 'POST', masterHeaders, completeMantra(slug, tier));
     assert.equal(created.status, 201);
     const record = (await created.json()).data;
+    await approveRights('mantra', record);
     const review = await request(`${sacredAdmin}/mantras/${record._id}/review`, 'PATCH', masterHeaders, { status: 'published' });
     assert.equal(review.status, 200);
     createdMantras.push(record);
@@ -185,13 +248,17 @@ test('sacred-content CMS gates drafts, enforces Master Admin and paid tiers, and
   });
   assert.equal(restrictedMantraResponse.status, 201);
   const restrictedMantra = (await restrictedMantraResponse.json()).data;
+  await approveRights('mantra', restrictedMantra);
   assert.equal((await request(`${sacredAdmin}/mantras/${restrictedMantra._id}/review`, 'PATCH', masterHeaders, { status: 'published' })).status, 200);
   assert.equal((await mantraList()).some((item) => item.slug === restrictedMantra.slug), false);
   assert.equal((await mantraList(readerHeaders)).some((item) => item.slug === restrictedMantra.slug), true);
   const editPublished = await request(`${sacredAdmin}/mantras/${createdMantras[0]._id}`, 'PATCH', masterHeaders, { meaning: { en: 'Reviewed edit for regression testing.' } });
   assert.equal(editPublished.status, 200);
-  assert.equal((await editPublished.json()).data.status, 'draft', 'editing a published Mantra must return it to a private draft');
+  const editedMantra = (await editPublished.json()).data;
+  assert.equal(editedMantra.status, 'draft', 'editing a published Mantra must return it to a private draft');
+  assert.equal(editedMantra.rightsReview.status, 'pending', 'a material edit must clear the prior rights approval');
   assert.equal((await mantraList(readerHeaders)).some((item) => item.slug === 'tier-free'), false);
+  await approveRights('mantra', editedMantra);
   const republishEdited = await request(`${sacredAdmin}/mantras/${createdMantras[0]._id}/review`, 'PATCH', masterHeaders, { status: 'published' });
   assert.equal(republishEdited.status, 200);
   assert.deepEqual((await mantraList()).map((item) => item.slug).sort(), ['private-sacred-draft', 'tier-free'].sort());
@@ -199,17 +266,30 @@ test('sacred-content CMS gates drafts, enforces Master Admin and paid tiers, and
   assert.deepEqual((await mantraList(premiumHeaders)).map((item) => item.slug).sort(), ['private-sacred-draft', 'tier-free', 'tier-paid'].sort());
   assert.deepEqual((await mantraList(sanghaHeaders)).map((item) => item.slug).sort(), ['private-sacred-draft', 'tier-free', 'tier-sangha'].sort());
 
+  const integrityMantraCreate = await request(`${sacredAdmin}/mantras`, 'POST', masterHeaders, completeMantra('stale-rights-integrity-test'));
+  assert.equal(integrityMantraCreate.status, 201);
+  const integrityMantra = (await integrityMantraCreate.json()).data;
+  await approveRights('mantra', integrityMantra);
+  assert.equal((await request(`${sacredAdmin}/mantras/${integrityMantra._id}/review`, 'PATCH', masterHeaders, { status: 'published' })).status, 200);
+  assert.equal((await mantraList()).some((item) => item._id === integrityMantra._id), true);
+  const storedIntegrityMantra = memoryStore.mantras.find((item) => item._id === integrityMantra._id);
+  storedIntegrityMantra.meaning.en = 'Changed outside the audited content editor.';
+  persistLocalStore();
+  assert.equal((await mantraList()).some((item) => item._id === integrityMantra._id), false, 'stale rights fingerprints must block public delivery even if publication status remains stamped');
+
   const incompletePujaResponse = await request(`${sacredAdmin}/puja-procedures`, 'POST', masterHeaders, {
     slug: 'private-puja-draft', title: { en: 'Private Puja draft' }, category: 'Daily Puja', deity: 'Test deity',
   });
   assert.equal(incompletePujaResponse.status, 201);
   const incompletePuja = (await incompletePujaResponse.json()).data;
+  await approveRights('puja', incompletePuja);
   const incompletePujaPublish = await request(`${sacredAdmin}/puja-procedures/${incompletePuja._id}/review`, 'PATCH', masterHeaders, { status: 'published' });
   assert.equal(incompletePujaPublish.status, 409);
 
   const pujaResponse = await request(`${sacredAdmin}/puja-procedures`, 'POST', masterHeaders, completePuja('paid-puja', 'premium'));
   assert.equal(pujaResponse.status, 201);
   const puja = (await pujaResponse.json()).data;
+  await approveRights('puja', puja);
   const pujaPublish = await request(`${sacredAdmin}/puja-procedures/${puja._id}/review`, 'PATCH', masterHeaders, { status: 'published' });
   assert.equal(pujaPublish.status, 200);
   assert.equal((await (await request('/pujas', 'GET')).json()).data.some((item) => item.slug === puja.slug), false);
@@ -220,6 +300,7 @@ test('sacred-content CMS gates drafts, enforces Master Admin and paid tiers, and
   });
   assert.equal(undocumentedPujaPdf.status, 201);
   const undocumentedPujaPdfDraft = (await undocumentedPujaPdf.json()).data;
+  await approveRights('puja', undocumentedPujaPdfDraft);
   const blockedPujaPdfPublish = await request(`${sacredAdmin}/puja-procedures/${undocumentedPujaPdfDraft._id}/review`, 'PATCH', masterHeaders, { status: 'published' });
   assert.equal(blockedPujaPdfPublish.status, 409, 'a linked Puja PDF without complete rights must not publish');
 
@@ -229,6 +310,7 @@ test('sacred-content CMS gates drafts, enforces Master Admin and paid tiers, and
   });
   assert.equal(undocumentedStepMantra.status, 201);
   const undocumentedStepMantraDraft = (await undocumentedStepMantra.json()).data;
+  await approveRights('puja', undocumentedStepMantraDraft);
   assert.equal((await request(`${sacredAdmin}/puja-procedures/${undocumentedStepMantraDraft._id}/review`, 'PATCH', masterHeaders, { status: 'published' })).status, 409, 'a step mantra without rights must not publish');
 
   const scriptureBody = {
@@ -243,6 +325,14 @@ test('sacred-content CMS gates drafts, enforces Master Admin and paid tiers, and
   assert.equal(scripture.status, 'draft');
   const hiddenDraftScripture = await request('/scriptures/sacred-test-scripture', 'GET');
   assert.equal(hiddenDraftScripture.status, 404);
+  await approveRights('scripture', scripture);
+  const scriptureEdit = await request(`${sacredAdmin}/scriptures/${scripture._id}`, 'PATCH', masterHeaders, { description: { en: 'Updated test description; requires a fresh source-rights review.' } });
+  assert.equal(scriptureEdit.status, 200);
+  const editedScripture = (await scriptureEdit.json()).data;
+  assert.equal(editedScripture.rightsReview.status, 'pending');
+  assert.equal(editedScripture.rightsReview.history.at(-1).eventType, 'reset');
+  assert.equal(editedScripture.status, 'draft');
+  await approveRights('scripture', editedScripture);
   const scriptureReview = await request(`${sacredAdmin}/scriptures/${scripture._id}/review`, 'PATCH', masterHeaders, { status: 'published' });
   assert.equal(scriptureReview.status, 200);
   assert.equal((await (await request('/scriptures', 'GET')).json()).data.some((item) => item.slug === scripture.slug), true);
@@ -263,6 +353,14 @@ test('sacred-content CMS gates drafts, enforces Master Admin and paid tiers, and
   const ordinaryAdminDelete = await request(`${sacredAdmin}/shlokas/${shloka._id}`, 'DELETE', regularAdminHeaders);
   assert.equal(ordinaryAdminDelete.status, 403);
   assert.equal((await (await request('/scriptures/shlokas', 'GET')).json()).data.length, 0);
+  await approveRights('shloka', shloka);
+  const shlokaEdit = await request(`${sacredAdmin}/shlokas/${shloka._id}`, 'PATCH', masterHeaders, { translation: { en: 'Updated test translation requiring fresh rights review.' } });
+  assert.equal(shlokaEdit.status, 200);
+  const editedShloka = (await shlokaEdit.json()).data;
+  assert.equal(editedShloka.rightsReview.status, 'pending');
+  assert.equal(editedShloka.rightsReview.history.at(-1).eventType, 'reset');
+  assert.equal(editedShloka.status, 'draft');
+  await approveRights('shloka', editedShloka);
   const shlokaPublish = await request(`${sacredAdmin}/shlokas/${shloka._id}/review`, 'PATCH', masterHeaders, { status: 'published' });
   assert.equal(shlokaPublish.status, 200);
   assert.equal((await (await request('/scriptures/shlokas', 'GET', readerHeaders)).json()).data.length, 0);
@@ -273,6 +371,7 @@ test('sacred-content CMS gates drafts, enforces Master Admin and paid tiers, and
   });
   assert.equal(unlicensedVerseResponse.status, 201);
   const unlicensedVerse = (await unlicensedVerseResponse.json()).data;
+  await approveRights('shloka', unlicensedVerse);
   const blockedUnlicensedPublish = await request(`${sacredAdmin}/shlokas/${unlicensedVerse._id}/review`, 'PATCH', masterHeaders, { status: 'published' });
   assert.equal(blockedUnlicensedPublish.status, 409, 'unlicensed or undocumented translations cannot be published');
   const unverifiedSanskritResponse = await request(`${sacredAdmin}/shlokas`, 'POST', masterHeaders, {
@@ -280,6 +379,7 @@ test('sacred-content CMS gates drafts, enforces Master Admin and paid tiers, and
   });
   assert.equal(unverifiedSanskritResponse.status, 201);
   const unverifiedSanskrit = (await unverifiedSanskritResponse.json()).data;
+  await approveRights('shloka', unverifiedSanskrit);
   const blockedSanskritPublish = await request(`${sacredAdmin}/shlokas/${unverifiedSanskrit._id}/review`, 'PATCH', masterHeaders, { status: 'published' });
   assert.equal(blockedSanskritPublish.status, 409, 'unverified Sanskrit source text must not publish');
   const orphanChapterEdit = await request(`${sacredAdmin}/scriptures/${scripture._id}`, 'PATCH', masterHeaders, { chapters: [] });
