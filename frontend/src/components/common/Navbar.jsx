@@ -88,7 +88,7 @@ export default function Navbar() {
               {t('brand.name')}
             </span>
             <span className="hidden text-[11px] text-earth-600 xl:block">
-              Sanatana Dharma & Sacred Knowledge
+              {t('brand.tagline')}
             </span>
           </div>
         </Link>
@@ -185,7 +185,7 @@ export default function Navbar() {
               onClick={() => setOpenDropdown('services')}
               className="flex items-center gap-1 py-2 text-sm font-medium text-earth-800 hover:text-maroon-800 cursor-pointer"
             >
-              {t('nav.astrology')} & More <ChevronDown className="h-3.5 w-3.5" />
+              {t('nav.astrology')} {t('nav.more')} <ChevronDown className="h-3.5 w-3.5" />
             </button>
             {openDropdown === 'services' && (
               <div id="services-navigation-menu" className="absolute left-0 top-full w-60 rounded-2xl border border-gold-500/40 bg-ivory-50 p-2 shadow-xl">
@@ -215,7 +215,7 @@ export default function Navbar() {
         <div className="hidden items-center gap-3 lg:flex">
           <form onSubmit={submitSearch} className="flex items-center rounded-xl border border-gold-500/40 bg-white px-2">
             <Search className="h-4 w-4 text-saffron-600" />
-            <input aria-label="Search Veda Dharma" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Search" className="w-24 bg-transparent px-2 py-2 text-xs outline-none xl:w-32" />
+            <input aria-label={t('nav.searchLabel')} value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder={t('nav.searchPlaceholder')} className="w-24 bg-transparent px-2 py-2 text-xs outline-none xl:w-32" />
           </form>
           <LanguageSwitcher />
           {isAuthenticated && user ? (
@@ -261,7 +261,9 @@ export default function Navbar() {
             type="button"
             onClick={() => setMobileOpen(!mobileOpen)}
             className="rounded-xl border border-gold-500/40 p-2 text-maroon-900"
-            aria-label="Toggle Menu"
+            aria-label={mobileOpen ? t('nav.closeMenu') : t('nav.openMenu')}
+            aria-expanded={mobileOpen}
+            aria-controls="mobile-navigation-drawer"
           >
             {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
@@ -270,11 +272,11 @@ export default function Navbar() {
 
       {/* Mobile Drawer */}
       {mobileOpen && (
-        <div className="border-t border-gold-500/30 bg-ivory-50 px-4 py-4 lg:hidden">
+        <div id="mobile-navigation-drawer" className="border-t border-gold-500/30 bg-ivory-50 px-4 py-4 lg:hidden">
           <form onSubmit={submitSearch} className="mb-4 flex items-center gap-2 rounded-xl border border-gold-500/40 bg-white px-3 py-2">
             <Search className="h-4 w-4 text-saffron-600" />
-            <input aria-label="Search Veda Dharma" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Search scriptures, mantras, and more" className="min-w-0 flex-1 bg-transparent text-sm outline-none" />
-            <button type="submit" className="text-xs font-semibold text-maroon-800">Search</button>
+            <input aria-label={t('nav.searchLabel')} value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder={t('nav.mobileSearchPlaceholder')} className="min-w-0 flex-1 bg-transparent text-sm outline-none" />
+            <button type="submit" className="text-xs font-semibold text-maroon-800">{t('nav.search')}</button>
           </form>
           <div className="grid grid-cols-2 gap-2 text-sm">
             {[

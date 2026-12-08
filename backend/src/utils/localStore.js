@@ -66,6 +66,10 @@ export const initializeLocalStore = () => {
       initializePendingRightsReview(snapshot);
       snapshot._localStateVersion = 12;
     }
+    if ((snapshot._localStateVersion || 0) < 13) {
+      if (!Array.isArray(snapshot.consultationInquiries)) snapshot.consultationInquiries = [];
+      snapshot._localStateVersion = 13;
+    }
     for (const [collection, seedValue] of Object.entries(memoryStore)) {
       if (Array.isArray(seedValue) && Array.isArray(snapshot[collection])) {
         memoryStore[collection] = snapshot[collection];
@@ -86,7 +90,7 @@ export const initializeLocalStore = () => {
 
 export const persistLocalStore = () => {
   if (!enabled || !database) return false;
-  const payload = JSON.stringify({ ...memoryStore, _localStateVersion: 12 });
+  const payload = JSON.stringify({ ...memoryStore, _localStateVersion: 13 });
   database
     .prepare(
       `INSERT INTO application_state (id, payload, updated_at)

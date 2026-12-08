@@ -11,6 +11,7 @@ export { CalendarEvent } from './CalendarEvent.model.js';
 export { PanditProfile } from './PanditProfile.model.js';
 export { Booking } from './Booking.model.js';
 export { Consultation } from './Consultation.model.js';
+export { ConsultationInquiry } from './ConsultationInquiry.model.js';
 export { Payment } from './Payment.model.js';
 export { Review } from './Review.model.js';
 export { Notification } from './Notification.model.js';

@@ -7,10 +7,10 @@ import { sa } from './locales/sa.js';
 export const DICTIONARIES = { en, ne, hi, sa };
 
 export const LANGUAGE_OPTIONS = [
-  { code: 'en', label: 'English', native: 'EN' },
-  { code: 'ne', label: 'Nepali', native: 'नेपाली' },
-  { code: 'hi', label: 'Hindi', native: 'हिन्दी' },
-  { code: 'sa', label: 'Sanskrit', native: 'संस्कृतम्' },
+  { code: 'en', labelKey: 'language.en', native: 'EN' },
+  { code: 'ne', labelKey: 'language.ne', native: 'नेपाली' },
+  { code: 'hi', labelKey: 'language.hi', native: 'हिन्दी' },
+  { code: 'sa', labelKey: 'language.sa', native: 'संस्कृतम्' },
 ];
 
 export const getLocalized = (field, lang = 'en') => {

@@ -43,6 +43,7 @@ test('password change, token revocation, ownership boundaries, logout, and resta
     assert.equal(first.anonymousLogoutStatus, 401);
     assert.equal(first.wrongCurrentPasswordStatus, 401);
     assert.equal(first.successfulChangeStatus, 200);
+    assert.equal(first.usernameLoginStatus, 200);
     assert.equal(first.oldTokenAfterChangeStatus, 401);
     assert.equal(first.oldPasswordAfterChangeStatus, 401);
     assert.equal(first.newPasswordStatus, 200);

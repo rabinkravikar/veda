@@ -1,8 +1,11 @@
 import React from 'react';
 import { Outlet, Link } from 'react-router-dom';
 import LanguageSwitcher from '../components/common/LanguageSwitcher.jsx';
+import { useTranslation } from '../i18n/index.js';
 
 export default function AuthLayout() {
+  const { t, language } = useTranslation();
+
   return (
     <div className="mandala-bg-subtle flex min-h-screen flex-col justify-between bg-ivory-50 px-4 py-8">
       <div className="mx-auto flex w-full max-w-6xl items-center justify-between">
@@ -11,7 +14,7 @@ export default function AuthLayout() {
             ॐ
           </span>
           <span className="font-sacred text-xl font-bold text-maroon-900 sm:text-2xl">
-            VEDA DHARMA
+            {t('brand.name')}
           </span>
         </Link>
         <LanguageSwitcher compact />
@@ -21,8 +24,8 @@ export default function AuthLayout() {
         <Outlet />
       </div>
 
-      <p className="text-center font-devanagari text-xs text-earth-600">
-        तमसो मा ज्योतिर्गमय ॥ Lead us from darkness unto Light
+      <p lang={language} className="text-center font-devanagari text-xs text-earth-600">
+        {t('shell.authMotto')}
       </p>
     </div>
   );

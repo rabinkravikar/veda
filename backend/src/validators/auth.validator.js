@@ -1,24 +1,39 @@
 import { z } from 'zod';
+import { isValidUsername } from '../utils/username.js';
 import { isValidGregorianDate } from '../services/calendar.service.js';
 
-const passwordSchema = z.string().min(12, 'Password must be at least 12 characters').max(72)
+const passwordSchema = z.string()
+  .min(6, 'Password must be at least 6 characters')
+  .max(20, 'New passwords must not exceed 20 characters')
+  .refine((password) => Buffer.byteLength(password, 'utf8') <= 72, 'Password must not exceed 72 UTF-8 bytes');
+
+const loginPasswordSchema = z.string()
+  .min(6, 'Password must be at least 6 characters')
+  .max(72, 'Password is too long')
   .refine((password) => Buffer.byteLength(password, 'utf8') <= 72, 'Password must not exceed 72 UTF-8 bytes');
 
 export const registerSchema = z.object({
   fullName: z.string().min(2, 'Full name must be at least 2 characters').max(120),
   email: z.string().email('Please enter a valid email address'),
+  username: z.string().trim().toLowerCase().max(20).optional().default('')
+    .refine((username) => !username || isValidUsername(username), 'Username must be 3–20 characters and use letters, numbers, dots, underscores, or hyphens'),
   password: passwordSchema,
   phone: z.string().optional().default(''),
   preferredLanguage: z.enum(['en', 'ne', 'hi', 'sa']).optional().default('en'),
 });
 
 export const loginSchema = z.object({
-  email: z.string().email('Please enter a valid email address'),
-  password: z.string().min(1, 'Password is required'),
+  identifier: z.string().trim().min(1).max(254).optional(),
+  email: z.string().email('Please enter a valid email address').optional(),
+  password: loginPasswordSchema,
+}).refine((input) => Boolean(input.identifier || input.email), {
+  message: 'Please enter your email address or username',
+  path: ['identifier'],
 });
 
 export const changePasswordSchema = z.object({
-  currentPassword: z.string().min(1, 'Current password is required').max(72),
+  currentPassword: z.string().min(1, 'Current password is required').max(72)
+    .refine((password) => Buffer.byteLength(password, 'utf8') <= 72, 'Password must not exceed 72 UTF-8 bytes'),
   newPassword: passwordSchema,
 }).strict().refine((input) => input.currentPassword !== input.newPassword, {
   message: 'New password must be different from the current password',

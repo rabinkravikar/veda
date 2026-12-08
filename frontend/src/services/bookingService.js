@@ -5,6 +5,11 @@ export const bookingService = {
   getPanditById: (id) => apiClient.get(`/pandits/${id}`),
   bookPuja: (payload) => apiClient.post('/bookings/puja', payload),
   bookConsultation: (payload) => apiClient.post('/bookings/consultation', payload),
+  createConsultationInquiry: (payload) => apiClient.post('/consultation-inquiries', payload),
+  getMyConsultationInquiries: () => apiClient.get('/consultation-inquiries/mine'),
+  getMyConsultationInquiry: (id) => apiClient.get(`/consultation-inquiries/mine/${encodeURIComponent(id)}`),
+  getAdminConsultationInquiries: () => apiClient.get('/consultation-inquiries/admin'),
+  reviewConsultationInquiry: (id, payload) => apiClient.post(`/consultation-inquiries/admin/${encodeURIComponent(id)}/reviews`, payload),
   getMyBookings: () => apiClient.get('/bookings/my'),
   updateStatus: (kind, id, payload) =>
     apiClient.patch(`/bookings/${kind}/${id}/status`, payload),

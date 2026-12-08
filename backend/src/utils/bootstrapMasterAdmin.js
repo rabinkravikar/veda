@@ -7,18 +7,24 @@ import { ROLES } from '../config/roles.js';
 import { Membership, User } from '../models/index.js';
 import { memoryStore } from './seedData.js';
 import { persistLocalStore } from './localStore.js';
+import { findAvailableUsername, normalizeUsername, usernameFromEmail } from './username.js';
 
 const name = process.env.BOOTSTRAP_ADMIN_NAME?.trim();
 const email = process.env.BOOTSTRAP_ADMIN_EMAIL?.trim().toLowerCase();
 const password = process.env.BOOTSTRAP_ADMIN_PASSWORD;
 
-if (!name || !email || !password || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 12) {
-  console.error('Set BOOTSTRAP_ADMIN_NAME, BOOTSTRAP_ADMIN_EMAIL, and a password of at least 12 characters in backend/.env.');
+if (!name || !email || !password || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 6 || password.length > 20 || Buffer.byteLength(password, 'utf8') > 72) {
+  console.error('Set BOOTSTRAP_ADMIN_NAME, BOOTSTRAP_ADMIN_EMAIL, and a 6–20 character password in backend/.env.');
   process.exit(1);
 }
 
 try {
   await connectDB();
+  const username = await findAvailableUsername(usernameFromEmail(email), async (candidate) => (
+    isMongoConnected()
+      ? Boolean(await User.exists({ username: candidate }))
+      : memoryStore.users.some((user) => normalizeUsername(user.username) === candidate)
+  ));
   const passwordHash = await bcrypt.hash(password, 12);
   const now = new Date();
 
@@ -28,6 +34,7 @@ try {
     const user = await User.create({
       fullName: name,
       email,
+      username,
       passwordHash,
       role: ROLES.SUPER_ADMIN,
       preferredLanguage: 'en',
@@ -44,6 +51,7 @@ try {
       _id: id,
       fullName: name,
       email,
+      username,
       passwordHash,
       role: ROLES.SUPER_ADMIN,
       preferredLanguage: 'en',

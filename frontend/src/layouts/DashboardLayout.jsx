@@ -1,6 +1,7 @@
 import React from 'react';
 import { NavLink, Outlet, Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
+import { useTranslation } from '../i18n/index.js';
 import {
   User,
   CalendarCheck,
@@ -14,23 +15,25 @@ import ToastRegion from '../components/common/ToastRegion.jsx';
 
 export default function DashboardLayout() {
   const { user } = useSelector((state) => state.auth);
+  const { t, language } = useTranslation();
   const role = user?.role || 'user';
+  const roleLabel = t(`shell.roles.${role}`, role.replaceAll('_', ' '));
 
   const navItems = [
-    { to: '/dashboard/user', label: 'Seeker Overview & Bookings', icon: User, roles: ['*'] },
+    { to: '/dashboard/user', label: t('shell.dashboard.seekerOverview'), icon: User, roles: ['*'] },
     {
       to: '/dashboard/practitioner',
-      label: 'Pandit / Acharya Desk',
+      label: t('shell.dashboard.practitionerDesk'),
       icon: CalendarCheck,
       roles: ['pandit', 'astrologer', 'numerologist', 'vedic_scholar', 'content_editor', 'admin', 'super_admin'],
     },
     {
       to: '/dashboard/admin',
-      label: 'Admin Governance Console',
+      label: t('shell.dashboard.adminConsole'),
       icon: ShieldCheck,
       roles: ['admin', 'super_admin'],
     },
-    { to: '/scriptures', label: 'Scripture Svadhyaya', icon: BookOpen, roles: ['*'] },
+    { to: '/scriptures', label: t('shell.dashboard.scriptureSvadhyaya'), icon: BookOpen, roles: ['*'] },
   ].filter((item) => item.roles.includes('*') || item.roles.includes(role));
 
   return (
@@ -41,8 +44,8 @@ export default function DashboardLayout() {
         <aside className="w-full shrink-0 lg:w-68">
           <div className="sacred-manuscript-card rounded-2xl p-5">
             <div className="border-b border-gold-500/30 pb-4">
-              <span className="inline-block rounded-full bg-saffron-500/15 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-saffron-600">
-                {role.replace('_', ' ')}
+              <span lang={language} className="inline-block rounded-full bg-saffron-500/15 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-saffron-600">
+                {roleLabel}
               </span>
               <h2 className="mt-2 font-sacred text-2xl font-bold text-maroon-900">
                 {user?.fullName}
@@ -77,7 +80,7 @@ export default function DashboardLayout() {
                 to="/"
                 className="inline-flex items-center gap-1.5 text-xs font-semibold text-maroon-800 hover:text-saffron-600"
               >
-                <ArrowLeft className="h-3.5 w-3.5" /> Return to Sanctuary Home
+                <ArrowLeft className="h-3.5 w-3.5" /> {t('shell.dashboard.returnHome')}
               </Link>
             </div>
           </div>

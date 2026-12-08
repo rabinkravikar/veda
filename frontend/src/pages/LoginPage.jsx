@@ -6,10 +6,11 @@ import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { loginUser } from '../features/auth/authSlice.js';
 import { getDashboardPathForRole } from '../components/common/Navbar.jsx';
+import { useTranslation } from '../i18n/index.js';
 
 const schema = z.object({
-  email: z.string().email('Enter a valid email address'),
-  password: z.string().min(1, 'Password is required'),
+  identifier: z.string().trim().min(1, 'Enter your email address or username').max(254),
+  password: z.string().min(6, 'Password must be at least 6 characters').max(72),
 });
 
 const DEMO_ACCOUNTS = [
@@ -22,6 +23,7 @@ const DEMO_ACCOUNTS = [
 export default function LoginPage() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const { loading, error } = useSelector((state) => state.auth);
 
   const {
@@ -31,6 +33,8 @@ export default function LoginPage() {
   } = useForm({
     resolver: zodResolver(schema),
     defaultValues: {
+      identifier: '',
+      password: '',
     },
   });
 
@@ -61,15 +65,16 @@ export default function LoginPage() {
       <form onSubmit={handleSubmit(onSubmit)} className="mt-5 space-y-4">
         <div>
           <label className="block text-xs font-semibold uppercase text-earth-800">
-            Email Address
+            {t('auth.identifierLabel')}
           </label>
           <input
-            type="email"
-            {...register('email')}
+            type="text"
+            autoComplete="username"
+            {...register('identifier')}
             className="mt-1 w-full rounded-xl border border-gold-500/40 bg-ivory-50 px-3.5 py-2.5 text-sm"
           />
-          {errors.email && (
-            <p className="mt-1 text-xs text-red-700">{errors.email.message}</p>
+          {errors.identifier && (
+            <p className="mt-1 text-xs text-red-700">{errors.identifier.message}</p>
           )}
         </div>
 
@@ -79,6 +84,9 @@ export default function LoginPage() {
           </label>
           <input
             type="password"
+            autoComplete="current-password"
+            minLength={6}
+            maxLength={72}
             {...register('password')}
             className="mt-1 w-full rounded-xl border border-gold-500/40 bg-ivory-50 px-3.5 py-2.5 text-sm"
           />

@@ -11,6 +11,7 @@ import { signAccessToken } from '../utils/jwt.js';
 import { authVersionFilter, getAuthVersion, incrementAuthVersion } from '../utils/auth-version.js';
 import { memoryStore } from '../utils/seedData.js';
 import { persistLocalStore } from '../utils/localStore.js';
+import { findAvailableUsername, isValidUsername, normalizeUsername, usernameFromEmail } from '../utils/username.js';
 
 const sanitizeUser = (user) => {
   if (!user) return null;
@@ -19,9 +20,29 @@ const sanitizeUser = (user) => {
   return raw;
 };
 
+const usernameExists = async (username) => {
+  if (isMongoConnected()) return Boolean(await User.exists({ username }));
+  return memoryStore.users.some((candidate) => normalizeUsername(candidate.username) === username);
+};
+
+const resolveUsername = async (requestedUsername, email) => {
+  const normalizedRequested = normalizeUsername(requestedUsername);
+  if (normalizedRequested) {
+    if (!isValidUsername(normalizedRequested)) {
+      throw new ApiError(400, 'Username must be 3–20 characters and use letters, numbers, dots, underscores, or hyphens.', [], 'INVALID_USERNAME');
+    }
+    if (await usernameExists(normalizedRequested)) {
+      throw new ApiError(409, 'That username is already in use.', [], 'USERNAME_EXISTS');
+    }
+    return normalizedRequested;
+  }
+  return findAvailableUsername(usernameFromEmail(email), usernameExists);
+};
+
 export const register = asyncHandler(async (req, res) => {
-  const { fullName, email, password, phone, preferredLanguage } = req.body;
+  const { fullName, email, username: requestedUsername, password, phone, preferredLanguage } = req.body;
   const normalizedEmail = email.toLowerCase().trim();
+  const username = await resolveUsername(requestedUsername, normalizedEmail);
   const passwordHash = await bcrypt.hash(password, 12);
   const safeRole = ROLES.USER;
   const startedAt = new Date();
@@ -35,6 +56,7 @@ export const register = asyncHandler(async (req, res) => {
     const created = await User.create({
       fullName,
       email: normalizedEmail,
+      username,
       passwordHash,
       phone,
       role: safeRole,
@@ -69,6 +91,7 @@ export const register = asyncHandler(async (req, res) => {
     _id: userId,
     fullName,
     email: normalizedEmail,
+    username,
     passwordHash,
     authVersion: 0,
     phone: phone || '',
@@ -110,13 +133,16 @@ export const register = asyncHandler(async (req, res) => {
 });
 
 export const login = asyncHandler(async (req, res) => {
-  const { email, password } = req.body;
-  const normalizedEmail = email.toLowerCase().trim();
+  const { identifier, email: legacyEmail, password } = req.body;
+  const normalizedIdentifier = String(identifier ?? legacyEmail ?? '').normalize('NFKC').trim().toLowerCase();
+  const lookup = normalizedIdentifier.includes('@')
+    ? { email: normalizedIdentifier }
+    : { username: normalizeUsername(normalizedIdentifier) };
 
   if (isMongoConnected()) {
-    const user = await User.findOne({ email: normalizedEmail }).select('+passwordHash');
+    const user = await User.findOne(lookup).select('+passwordHash');
     if (!user || !(await user.comparePassword(password))) {
-      throw new ApiError(401, 'Invalid email or password.', [], 'INVALID_CREDENTIALS');
+      throw new ApiError(401, 'Invalid email, username, or password.', [], 'INVALID_CREDENTIALS');
     }
     if (!user.isActive) {
       throw new ApiError(403, 'This account has been deactivated.', [], 'ACCOUNT_DISABLED');
@@ -129,9 +155,11 @@ export const login = asyncHandler(async (req, res) => {
     );
   }
 
-  const user = memoryStore.users.find((candidate) => candidate.email === normalizedEmail);
+  const user = memoryStore.users.find((candidate) => (lookup.email
+    ? candidate.email === lookup.email
+    : normalizeUsername(candidate.username) === lookup.username));
   if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
-    throw new ApiError(401, 'Invalid email or password.', [], 'INVALID_CREDENTIALS');
+    throw new ApiError(401, 'Invalid email, username, or password.', [], 'INVALID_CREDENTIALS');
   }
   if (!user.isActive) {
     throw new ApiError(403, 'This account has been deactivated.', [], 'ACCOUNT_DISABLED');

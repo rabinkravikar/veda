@@ -10,7 +10,9 @@ import { getDashboardPathForRole } from '../components/common/Navbar.jsx';
 const schema = z.object({
   fullName: z.string().min(2, 'Full name must be at least 2 characters'),
   email: z.string().email('Enter a valid email address'),
-  password: z.string().min(12, 'Password must be at least 12 characters'),
+  username: z.string().trim().toLowerCase().max(20)
+    .refine((value) => !value || /^[a-z0-9][a-z0-9._-]{2,19}$/.test(value), 'Use 3–20 letters, numbers, dots, underscores, or hyphens'),
+  password: z.string().min(6, 'Password must be at least 6 characters').max(20, 'Password must not exceed 20 characters'),
   preferredLanguage: z.enum(['en', 'ne', 'hi', 'sa']),
 });
 
@@ -28,6 +30,7 @@ export default function RegisterPage() {
     defaultValues: {
       fullName: '',
       email: '',
+      username: '',
       password: '',
       preferredLanguage: 'en',
     },
@@ -90,11 +93,30 @@ export default function RegisterPage() {
 
         <div>
           <label className="block text-xs font-semibold uppercase text-earth-800">
+            Username (optional)
+          </label>
+          <input
+            type="text"
+            autoComplete="username"
+            placeholder="3–20 characters"
+            maxLength={20}
+            {...register('username')}
+            className="mt-1 w-full rounded-xl border border-gold-500/40 bg-ivory-50 px-3.5 py-2.5 text-sm"
+          />
+          {errors.username && (
+            <p className="mt-1 text-xs text-red-700">{errors.username.message}</p>
+          )}
+        </div>
+
+        <div>
+          <label className="block text-xs font-semibold uppercase text-earth-800">
             Password
           </label>
           <input
             type="password"
-            placeholder="Minimum 12 characters"
+            placeholder="6–20 characters"
+            minLength={6}
+            maxLength={20}
             {...register('password')}
             className="mt-1 w-full rounded-xl border border-gold-500/40 bg-ivory-50 px-3.5 py-2.5 text-sm"
           />

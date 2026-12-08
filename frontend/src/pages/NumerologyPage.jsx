@@ -7,6 +7,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Hash, LockKeyhole, ShieldCheck, Sparkles, Save, FolderOpen, Trash2 } from 'lucide-react';
 import SectionHeader from '../components/common/SectionHeader.jsx';
 import { contentService } from '../services/contentService.js';
+import { hasVerifiedNumerologySettings } from '../services/configurationGuards.js';
 
 const isRealGregorianDate = (value) => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value || '')) return false;
@@ -37,14 +38,17 @@ export default function NumerologyPage() {
   const [advancedReport, setAdvancedReport] = useState(null);
   const [access, setAccess] = useState(null);
   const [settings, setSettings] = useState(null);
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
   const [savedReports, setSavedReports] = useState([]);
   const [reportsLoading, setReportsLoading] = useState(false);
   const [reportActionMessage, setReportActionMessage] = useState('');
   const [accessError, setAccessError] = useState('');
+  const [settingsError, setSettingsError] = useState('');
   const [error, setError] = useState('');
   const [advancedError, setAdvancedError] = useState('');
   const [loading, setLoading] = useState(false);
   const [advancedLoading, setAdvancedLoading] = useState(false);
+  const [configurationAttempt, setConfigurationAttempt] = useState(0);
 
   const {
     register,
@@ -60,12 +64,32 @@ export default function NumerologyPage() {
   useEffect(() => {
     let active = true;
     setAccess(null);
+    setSettings(null);
+    setSettingsLoaded(false);
+    setSettingsError('');
+    setAccessError('');
     contentService.getNumerologyAccess()
-      .then((response) => { if (active) setAccess(response.data || null); })
+      .then((response) => {
+        if (!active) return;
+        setAccess(response.data || null);
+        if (!response.data) setAccessError('Numerology access could not be checked; paid features remain blocked until the server returns access details.');
+      })
       .catch((reason) => { if (active) setAccessError(reason.message || 'Feature access could not be checked.'); });
     contentService.getNumerologySettings()
-      .then((response) => { if (active) setSettings(response.data || null); })
-      .catch(() => { if (active) setSettings(null); });
+      .then((response) => {
+        if (!active) return;
+        const responseSettings = response.data;
+        const validSettings = hasVerifiedNumerologySettings(responseSettings);
+        setSettings(validSettings ? responseSettings : null);
+        setSettingsLoaded(Boolean(validSettings));
+        if (!validSettings) setSettingsError('Numerology settings were missing or incomplete. Visibility and advanced-feature configuration cannot be verified.');
+      })
+      .catch((reason) => {
+        if (!active) return;
+        setSettings(null);
+        setSettingsLoaded(false);
+        setSettingsError(reason.message || 'Numerology settings could not be loaded. Visibility and advanced-feature configuration cannot be verified.');
+      });
     if (isAuthenticated) {
       setReportsLoading(true);
       contentService.getMyNumerologyReports()
@@ -77,7 +101,7 @@ export default function NumerologyPage() {
       setReportsLoading(false);
     }
     return () => { active = false; };
-  }, [isAuthenticated]);
+  }, [isAuthenticated, configurationAttempt]);
 
   const onSubmit = async (values) => {
     setLoading(true);
@@ -197,6 +221,9 @@ export default function NumerologyPage() {
         {settings?.displayPrice !== null && settings?.displayPrice !== undefined && <p className="mt-2 font-semibold">Indicative display price: {settings.currency} {Number(settings.displayPrice).toFixed(2)}. This is informational only; checkout is not configured and the displayed price does not grant premium access.</p>}
       </div>
 
+      {settingsError && <div role="alert" className="mb-5 rounded-xl border border-amber-400 bg-amber-50 p-4 text-sm text-amber-950"><p>{settingsError} No demo settings are substituted; advanced features remain hidden until configuration loads.</p><button type="button" onClick={() => setConfigurationAttempt((attempt) => attempt + 1)} className="mt-2 font-semibold underline">Retry configuration</button></div>}
+      {accessError && <p role="status" className="mb-5 rounded-xl border border-amber-400 bg-amber-50 p-4 text-sm text-amber-950">{accessError}</p>}
+
       {isAuthenticated && (
         <section className="mb-7 sacred-manuscript-card rounded-2xl p-5" aria-labelledby="saved-numerology-heading">
           <div className="flex items-center gap-2"><FolderOpen className="h-5 w-5 text-maroon-800" /><h2 id="saved-numerology-heading" className="font-sacred text-xl font-bold text-maroon-900">My saved Numerology reports</h2></div>
@@ -296,7 +323,7 @@ export default function NumerologyPage() {
                 <p className="mt-4 text-xs leading-relaxed text-earth-600">{report.conventions.interpretation}</p>
               </section>
 
-              {settings?.advancedVisible !== false && <section className="rounded-2xl border border-maroon-800/15 bg-ivory-100 p-5 sm:p-6">
+              {settingsLoaded && settings?.advancedVisible !== false && <section className="rounded-2xl border border-maroon-800/15 bg-ivory-100 p-5 sm:p-6">
                 <div className="flex items-center gap-2"><LockKeyhole className="h-5 w-5 text-maroon-800" /><h3 className="font-sacred text-xl font-bold text-maroon-900">Advanced report</h3></div>
                 <p className="mt-2 text-sm leading-relaxed text-earth-700">Detailed symbolic number analysis, expanded name analysis, one-letter spelling experiments, and career/financial reflection prompts are reserved for an active, payment-verified membership with the <strong>premium</strong> access tag.</p>
                 {advancedAccess?.available ? (
@@ -308,11 +335,10 @@ export default function NumerologyPage() {
                 ) : (
                   <p className="mt-3 text-sm text-earth-700">This account does not currently have the required premium entitlement. <Link to="/membership" className="font-semibold text-maroon-800 underline">View membership status</Link>. {checkoutMessage || 'Paid checkout is not configured.'}</p>
                 )}
-                {accessError && <p role="status" className="mt-3 text-xs text-amber-900">{accessError} The advanced API still verifies entitlement before returning paid analysis.</p>}
                 {advancedError && <p role="alert" className="mt-3 rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-900">{advancedError}</p>}
               </section>}
 
-              {settings?.advancedVisible !== false && advancedReport && (
+              {settingsLoaded && settings?.advancedVisible !== false && advancedReport && (
                 <section className="space-y-4 rounded-2xl border border-gold-500/50 bg-ivory-100 p-5 sm:p-6">
                   <div><span className="text-xs font-bold uppercase tracking-wide text-saffron-700">Premium report</span><h3 className="font-sacred text-2xl font-bold text-maroon-900">Expanded symbolic analysis</h3></div>
                   {advancedReport.detailedNumberAnalysis.map((item) => (

@@ -19,8 +19,7 @@ export default function Footer() {
               </span>
             </div>
             <p className="mt-4 max-w-md text-sm leading-relaxed text-ivory-200/80">
-              {t('brand.tagline')}. Connecting seekers, Vedic scholars, Acharyas, Pandits,
-              Jyotishis, and Hindu communities worldwide.
+              {t('brand.tagline')}. {t('brand.supportingText')}
             </p>
             <p
               lang="sa"
@@ -32,7 +31,7 @@ export default function Footer() {
 
           <div>
             <h4 className="font-sacred text-lg font-semibold text-gold-400">
-              Shastra & Sadhana
+              {t('footer.shastraSadhana')}
             </h4>
             <ul className="mt-3 space-y-2 text-sm text-ivory-200/80">
               <li><Link to="/vedic-knowledge" className="hover:text-gold-400">{t('nav.knowledge')}</Link></li>
@@ -46,7 +45,7 @@ export default function Footer() {
 
           <div>
             <h4 className="font-sacred text-lg font-semibold text-gold-400">
-              Jyotisha & Seva
+              {t('footer.jyotishaSeva')}
             </h4>
             <ul className="mt-3 space-y-2 text-sm text-ivory-200/80">
               <li><Link to="/calendar" className="hover:text-gold-400">{t('nav.calendar')}</Link></li>
@@ -59,20 +58,20 @@ export default function Footer() {
 
           <div>
             <h4 className="font-sacred text-lg font-semibold text-gold-400">
-              Community & Portal
+              {t('footer.communityPortal')}
             </h4>
             <ul className="mt-3 space-y-2 text-sm text-ivory-200/80">
               <li><Link to="/about" className="hover:text-gold-400">{t('nav.about')}</Link></li>
               <li><Link to="/articles" className="hover:text-gold-400">{t('nav.articles')}</Link></li>
               <li><Link to="/contact" className="hover:text-gold-400">{t('nav.contact')}</Link></li>
               <li><Link to="/login" className="hover:text-gold-400">{t('nav.signIn')}</Link></li>
-              <li><Link to="/register" className="hover:text-gold-400">Practitioner Onboarding</Link></li>
+              <li><Link to="/register" className="hover:text-gold-400">{t('footer.practitionerOnboarding')}</Link></li>
             </ul>
           </div>
         </div>
 
         <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-gold-500/20 pt-6 text-xs text-ivory-200/65 sm:flex-row">
-          <p>&copy; {new Date().getFullYear()} VEDA DHARMA Global Sanctuary. All rights reserved.</p>
+          <p>&copy; {new Date().getFullYear()} {t('brand.name')} {t('footer.globalSanctuary')}. {t('footer.allRightsReserved')}</p>
           <p className="font-devanagari text-gold-400/85">
             लोकाः समस्ताः सुखिनो भवन्तु ॥ ॐ शान्तिः शान्तिः शान्तिः ॥
           </p>

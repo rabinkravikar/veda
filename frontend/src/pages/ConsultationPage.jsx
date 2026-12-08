@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import SectionHeader from '../components/common/SectionHeader.jsx';
 import PanditCard from '../components/domain/PanditCard.jsx';
 import PractitionerDirectoryFilters from '../components/domain/PractitionerDirectoryFilters.jsx';
+import ConsultationInquiryPanel from '../components/domain/ConsultationInquiryPanel.jsx';
 import { bookingService } from '../services/bookingService.js';
 
 const EMPTY_FILTERS = { q: '', type: '', country: '', stateProvince: '', city: '', area: '', language: '', specialization: '', mode: '', category: '', available: '' };
@@ -63,10 +64,11 @@ export default function ConsultationPage() {
         subtitle="Scheduling is paused until calculation, practitioner availability, privacy, and payment requirements are configured. Administrator approval is not independent credential verification."
       />
       <div role="status" className="sacred-manuscript-card mb-8 rounded-2xl border border-amber-500/40 p-6">
-        <h2 className="font-sacred text-xl font-bold text-maroon-900">Not accepting consultation bookings yet</h2>
-        <p className="mt-2 text-sm leading-relaxed text-earth-700">No birth details are collected, no appointment is reserved, no chart or prediction is generated, and no payment is taken. An owner-approved ephemeris and validated Jyotisha rules, a real booking workflow, and a verified payment provider are still required.</p>
+        <h2 className="font-sacred text-xl font-bold text-maroon-900">Paid consultation booking is not configured</h2>
+        <p className="mt-2 text-sm leading-relaxed text-earth-700">The separate free inquiry below is stored only as Pending and awaiting payment. No appointment is reserved, no chart or prediction is generated, no payment is taken, and no specialist can be assigned until a trusted payment provider and verified-payment callback are configured.</p>
         <Link to="/astrology" className="mt-4 inline-block text-sm font-semibold text-maroon-800 underline">Read the informational Jyotisha overview</Link>
       </div>
+      <ConsultationInquiryPanel />
       <PractitionerDirectoryFilters
         filters={filters}
         setFilters={setFilters}

@@ -72,7 +72,7 @@ test('system journey: register, log in, receive free access, save private report
   const original = Object.fromEntries(collectionKeys.map((key) => [key, [...memoryStore[key]]]));
   const marker = randomUUID();
   const email = `system-${marker}@example.test`;
-  const password = 'System-Journey-2026!';
+  const password = 'Ab12C3';
   const freeScripture = {
     _id: `system-public-${marker}`,
     slug: `system-public-${marker}`,
@@ -123,6 +123,7 @@ test('system journey: register, log in, receive free access, save private report
     assert.equal(registered.user.role, 'user', 'public registration cannot assign a privileged role');
     assert.equal(registered.user.isActive, true);
     assert.equal(registered.user.preferredLanguage, 'ne');
+    assert.ok(registered.user.username, 'registration assigns a unique username');
     assert.equal(Object.hasOwn(registered.user, 'passwordHash'), false, 'password hashes are never returned');
     assert.ok(registered.accessToken);
     const userId = registered.user._id;
@@ -145,6 +146,11 @@ test('system journey: register, log in, receive free access, save private report
     assert.equal(loggedIn.user._id, userId);
     assert.equal(Object.hasOwn(loggedIn.user, 'passwordHash'), false);
     const token = loggedIn.accessToken;
+    const usernameLogin = await request('/auth/login', {
+      method: 'POST', body: { identifier: registered.user.username.toUpperCase(), password },
+    });
+    assert.equal(usernameLogin.status, 200, 'username login is case-insensitive');
+    assert.equal((await usernameLogin.json()).data.user._id, userId);
 
     const membershipResponse = await request('/membership/me', { token });
     assert.equal(membershipResponse.status, 200);

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Globe } from 'lucide-react';
 import { LANGUAGE_OPTIONS, useTranslation } from '../../i18n/index.js';
@@ -12,6 +12,10 @@ export default function LanguageSwitcher({ compact = false }) {
   const { user, isAuthenticated } = useSelector((state) => state.auth);
   const { t } = useTranslation();
   const [savingLanguage, setSavingLanguage] = useState(false);
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') document.documentElement.lang = activeLang || 'en';
+  }, [activeLang]);
 
   const changeLanguage = async (code) => {
     if (savingLanguage || (activeLang === code && (!isAuthenticated || user?.preferredLanguage === code))) return;
@@ -31,17 +35,20 @@ export default function LanguageSwitcher({ compact = false }) {
   };
 
   return (
-    <div className="inline-flex items-center gap-1 rounded-full border border-gold-500/40 bg-ivory-100/90 px-1.5 py-1 sm:px-2 text-xs">
-      <Globe className="h-3.5 w-3.5 text-saffron-600 shrink-0" />
+    <div role="group" aria-label={t('language.select')} className="inline-flex items-center gap-1 rounded-full border border-gold-500/40 bg-ivory-100/90 px-1.5 py-1 sm:px-2 text-xs">
+      <Globe className="h-3.5 w-3.5 text-saffron-600 shrink-0" aria-hidden="true" />
       {LANGUAGE_OPTIONS.map((opt) => {
         const isActive = activeLang === opt.code;
+        const languageLabel = t(opt.labelKey);
         return (
           <button
             key={opt.code}
             type="button"
             onClick={() => changeLanguage(opt.code)}
             disabled={savingLanguage}
-            title={opt.label}
+            title={`${t('language.select')}: ${languageLabel}`}
+            aria-label={`${t('language.select')}: ${languageLabel}`}
+            aria-pressed={isActive}
             className={`rounded-full ${compact ? 'px-1 sm:px-2' : 'px-2'} py-0.5 font-medium transition-colors cursor-pointer ${
               isActive
                 ? 'bg-maroon-800 text-ivory-50 shadow-xs'

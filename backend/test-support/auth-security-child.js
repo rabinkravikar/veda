@@ -1,8 +1,8 @@
 import app from '../src/app.js';
 import { initializeLocalStore } from '../src/utils/localStore.js';
 
-const OLD_PASSWORD = 'Old-Temporary-Password-48!';
-const NEW_PASSWORD = 'New-Temporary-Password-76!';
+const OLD_PASSWORD = 'OldPass6';
+const NEW_PASSWORD = 'NewPass6';
 const OWNER_EMAIL = 'auth-security-owner@example.test';
 const OTHER_EMAIL = 'auth-security-other@example.test';
 
@@ -54,6 +54,10 @@ const main = async () => {
       if (account.user.role !== 'user' || account.user.isActive !== true) throw new Error('public registration role boundary failed');
       if (Object.hasOwn(account.user, 'passwordHash')) throw new Error('password hash was exposed');
       const oldToken = account.accessToken;
+      const usernameLogin = await sendJson(baseUrl, '/auth/login', {
+        method: 'POST', body: { identifier: account.user.username, password: OLD_PASSWORD },
+      });
+      requireStatus(usernameLogin, 200, 'new username login on local SQLite');
 
       const wrongCurrentPassword = await sendJson(baseUrl, '/auth/change-password', {
         token: oldToken, method: 'POST', body: { currentPassword: 'Wrong-Temporary-Password!', newPassword: NEW_PASSWORD },
@@ -105,6 +109,7 @@ const main = async () => {
         anonymousLogoutStatus: anonymousLogout.status,
         wrongCurrentPasswordStatus: wrongCurrentPassword.status,
         successfulChangeStatus: changed.status,
+        usernameLoginStatus: usernameLogin.status,
         oldTokenAfterChangeStatus: oldTokenAfterChange.status,
         oldPasswordAfterChangeStatus: oldCredentialLogin.status,
         newPasswordStatus: newCredentialLogin.status,

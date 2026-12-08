@@ -143,9 +143,11 @@ async function main() {
     assert(state.rootTextLength > 20, `${route} at ${width}px did not render the application shell`);
     assert(state.scrollWidth <= width + 1, `${route} at ${width}px overflows horizontally: scrollWidth=${state.scrollWidth}, viewport=${width}; offending elements=${JSON.stringify(state.overflowNodes)}, scroll containers=${JSON.stringify(state.scrollNodes)}, body=${JSON.stringify(state.body)}, document=${JSON.stringify(state.doc)}`);
     if (route === '/' && width === 360) {
-      const drawer = await evaluate(`(() => { const button=document.querySelector('button[aria-label="Toggle Menu"]'); if (!button) return {button:false}; const r=button.getBoundingClientRect(); return {button:true, visible:r.width>0&&r.height>0}; })()`);
+      const drawer = await evaluate(`(() => { const button=document.querySelector('button[aria-controls="mobile-navigation-drawer"]'); if (!button) return {button:false}; const r=button.getBoundingClientRect(); return {button:true, visible:r.width>0&&r.height>0}; })()`);
       assert(drawer.button && drawer.visible, `mobile hamburger is not visible at ${width}px`);
-      const opened = await evaluate(`(() => { document.querySelector('button[aria-label="Toggle Menu"]').click(); return !!document.querySelector('input[aria-label="Search Veda Dharma"]'); })()`);
+      await evaluate(`(() => { document.querySelector('button[aria-controls="mobile-navigation-drawer"]').click(); return true; })()`);
+      await sleep(100);
+      const opened = await evaluate(`(() => { const button=document.querySelector('button[aria-controls="mobile-navigation-drawer"]'); return button.getAttribute('aria-expanded')==='true' && !!document.querySelector('#mobile-navigation-drawer input[aria-label="Search Veda Dharma"]'); })()`);
       assert(opened, `mobile drawer did not open at ${width}px`);
     }
     return { href, width, scrollWidth: state.scrollWidth };

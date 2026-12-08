@@ -792,6 +792,7 @@ export const memoryStore = {
   contentTaxonomyNodes: [],
   bookings: [],
   consultations: [],
+  consultationInquiries: [],
   consultationConfigs: [],
   conversations: [],
   notifications: [],

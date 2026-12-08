@@ -10,7 +10,7 @@ import { useTranslation } from '../i18n/index.js';
 
 export default function MainLayout() {
   const dispatch = useDispatch();
-  const { l } = useTranslation();
+  const { l, t, language } = useTranslation();
   const { todayPanchanga } = useSelector((state) => state.knowledge);
 
   useEffect(() => {
@@ -27,16 +27,16 @@ export default function MainLayout() {
           <div className="flex items-center gap-2">
             <Calendar className="h-3.5 w-3.5 text-gold-400" />
             {todayPanchanga ? (
-              <span>
+              <span lang={language}>
                 <strong className="text-gold-400">
                   {l(todayPanchanga.bikramSambat?.monthName)}{' '}
-                  {todayPanchanga.bikramSambat?.day}, {todayPanchanga.bikramSambat?.year} BS
+                  {todayPanchanga.bikramSambat?.day}, {todayPanchanga.bikramSambat?.year} {t('shell.vikramSamvat')}
                 </strong>{' '}
-                • Tithi: {l(todayPanchanga.panchanga?.tithi)} • Nakshatra:{' '}
+                • {t('shell.tithi')}: {l(todayPanchanga.panchanga?.tithi)} • {t('shell.nakshatra')}:{' '}
                 {l(todayPanchanga.panchanga?.nakshatra)}
               </span>
             ) : (
-              <span>ॐ तत्सत् • Sanatana Vedic Knowledge & Panchanga</span>
+              <span lang={language}>ॐ तत्सत् • {t('brand.tagline')}</span>
             )}
           </div>
         </div>

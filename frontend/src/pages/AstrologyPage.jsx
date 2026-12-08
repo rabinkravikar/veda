@@ -6,6 +6,7 @@ import SectionHeader from '../components/common/SectionHeader.jsx';
 import MandalaDivider from '../components/common/MandalaDivider.jsx';
 import { contentService } from '../services/contentService.js';
 import { authService } from '../services/authService.js';
+import { hasVerifiedJyotishaSettings } from '../services/configurationGuards.js';
 
 const CITY_PRESETS = {
   Kathmandu: { birthCity: 'Kathmandu', birthCountry: 'Nepal', latitude: 27.7172, longitude: 85.324, elevationMeters: 1400, timeZone: 'Asia/Kathmandu' },
@@ -58,8 +59,12 @@ export default function AstrologyPage() {
   const [settings, setSettings] = useState(null);
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
+  const [settingsError, setSettingsError] = useState('');
+  const [accessError, setAccessError] = useState('');
   const [loading, setLoading] = useState(false);
   const [loadingAccess, setLoadingAccess] = useState(true);
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
+  const [configurationAttempt, setConfigurationAttempt] = useState(0);
   const [calculationInput, setCalculationInput] = useState(null);
   const [savingChart, setSavingChart] = useState(false);
   const [savedChartId, setSavedChartId] = useState('');
@@ -67,14 +72,34 @@ export default function AstrologyPage() {
 
   useEffect(() => {
     let active = true;
+    setLoadingAccess(true);
+    setSettingsError('');
+    setAccessError('');
+    setSettingsLoaded(false);
     Promise.allSettled([contentService.getJyotishaSettings(), contentService.getJyotishaAccess()]).then(([settingsResult, accessResult]) => {
       if (!active) return;
-      if (settingsResult.status === 'fulfilled') setSettings(settingsResult.value.data);
-      if (accessResult.status === 'fulfilled') setAccess(accessResult.value.data);
+      if (settingsResult.status === 'fulfilled') {
+        const responseSettings = settingsResult.value.data;
+        const validSettings = hasVerifiedJyotishaSettings(responseSettings);
+        setSettings(validSettings ? responseSettings : null);
+        setSettingsLoaded(Boolean(validSettings));
+        if (!validSettings) {
+          setResult(null);
+          setCalculationInput(null);
+          setSettingsError('Jyotisha visibility settings were missing or incomplete. Calculation is disabled until the setting can be verified.');
+        }
+      } else {
+        setSettings(null);
+        setResult(null);
+        setCalculationInput(null);
+        setSettingsError(settingsResult.reason?.message || 'Jyotisha visibility settings could not be reached.');
+      }
+      if (accessResult.status === 'fulfilled') setAccess(accessResult.value.data || null);
+      else setAccessError(accessResult.reason?.message || 'Jyotisha feature access could not be checked.');
       setLoadingAccess(false);
     });
     return () => { active = false; };
-  }, []);
+  }, [configurationAttempt]);
 
   const accessItems = useMemo(() => result?.featureAccess || access?.features || {}, [result, access]);
   const updateBirth = (key, value) => setBirth((current) => ({ ...current, [key]: value }));
@@ -156,9 +181,11 @@ export default function AstrologyPage() {
             <label className="block text-xs font-semibold text-earth-800">Chart display
               <select value={layout} onChange={(event) => setLayout(event.target.value)} className={fieldClass}><option value="north_indian">North Indian</option><option value="south_indian">South Indian</option></select>
             </label>
-            <button type="submit" disabled={loading || !settings?.isVisible} className="w-full rounded-xl bg-maroon-800 px-5 py-3 text-sm font-semibold text-white hover:bg-maroon-900 disabled:opacity-60">{loading ? 'Calculating locally…' : 'Calculate Kundali'}</button>
+            <button type="submit" disabled={loading || loadingAccess || !settingsLoaded || settings?.isVisible === false} className="w-full rounded-xl bg-maroon-800 px-5 py-3 text-sm font-semibold text-white hover:bg-maroon-900 disabled:opacity-60">{loading ? 'Calculating locally…' : 'Calculate Kundali'}</button>
             {error && <p role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-900">{error}</p>}
-            {!settings?.isVisible && !loadingAccess && <p className="text-xs text-amber-900">The Jyotisha module is currently hidden by its administrator.</p>}
+            {settingsError && <div role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-900"><p>{settingsError} Calculation remains disabled until the visibility setting can be verified.</p><button type="button" onClick={() => setConfigurationAttempt((attempt) => attempt + 1)} className="mt-2 font-semibold underline">Retry connection</button></div>}
+            {settingsLoaded && settings?.isVisible === false && <p role="status" className="text-xs text-amber-900">The Jyotisha module is currently hidden by its administrator.</p>}
+            {accessError && <p role="status" className="text-xs text-amber-900">{accessError} Paid features remain unavailable unless the server confirms access.</p>}
           </form>
 
           <div className="sacred-manuscript-card mt-5 rounded-2xl p-5">
