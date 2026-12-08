@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useDispatch } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import { showToast } from '../../features/ui/uiSlice.js';
 import { contentService } from '../../services/contentService.js';
 import { apiClient } from '../../services/api.js';
@@ -16,7 +16,7 @@ const blankKnowledgeDetails = () => ({
 const slugify = (value) => value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const emptyDraft = () => ({
   title: blankLocalized(), subtitle: blankLocalized(), summary: blankLocalized(), body: blankLocalized(),
-  slug: '', moduleType: 'blog', categoryLabel: '', contentPath: blankPath(), tags: '',
+  slug: '', moduleType: 'blog', categoryLabel: '', taxonomyTopicId: '', contentPath: blankPath(), tags: '',
   readingTimeMinutes: '6', coverImage: '', coverImageRights: blankRights(), knowledgeDetailsText: JSON.stringify(blankKnowledgeDetails(), null, 2), sourceReferencesText: '', contentRights: blankRights(), anyOf: ['public'], allowedUserIds: '', price: '', currency: 'USD',
   seoTitle: '', seoDescription: '', seoKeywords: '',
 });
@@ -30,10 +30,21 @@ const localized = (value) => {
   else if (value && typeof value === 'object') LANGUAGES.forEach(([code]) => { result[code] = value[code] || ''; });
   return result;
 };
+const taxonomyLabel = (node, nodes) => {
+  const path = [];
+  let current = node;
+  for (let depth = 0; current && depth < 5; depth += 1) {
+    path.unshift(current.name?.en || current.slug);
+    current = nodes.find((candidate) => String(candidate._id) === String(current.parentId));
+  }
+  return path.join(' / ');
+};
 
 export default function AdminContentPanel() {
   const dispatch = useDispatch();
+  const { user } = useSelector((state) => state.auth);
   const [articles, setArticles] = useState([]);
+  const [taxonomyNodes, setTaxonomyNodes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [editingId, setEditingId] = useState('');
@@ -44,7 +55,12 @@ export default function AdminContentPanel() {
     .then((response) => setArticles(response.data || []))
     .catch((requestError) => dispatch(showToast({ type: 'error', message: requestError.message || 'Could not load editorial drafts.' })))
     .finally(() => setLoading(false));
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    load();
+    if (user?.role === 'super_admin') {
+      apiClient.get('/admin/taxonomy').then((response) => setTaxonomyNodes(response.data || [])).catch(() => setTaxonomyNodes([]));
+    }
+  }, [user?.role]);
   const setField = (key, value) => setDraft((current) => ({ ...current, [key]: value }));
   const setLocalizedField = (key, language, value) => setDraft((current) => ({ ...current, [key]: { ...current[key], [language]: value } }));
   const setPathField = (key, value) => setDraft((current) => ({ ...current, contentPath: { ...current.contentPath, [key]: value } }));
@@ -61,6 +77,7 @@ export default function AdminContentPanel() {
       ...emptyDraft(),
       title: localized(article.title), subtitle: localized(article.subtitle), summary: localized(article.summary), body: localized(article.body),
       slug: article.slug || '', moduleType: article.moduleType || 'blog', categoryLabel: article.categoryLabel || '',
+      taxonomyTopicId: article.taxonomyTopicId || '',
       contentPath: { ...blankPath(), ...(article.contentPath || {}) }, tags: (article.tags || []).join(', '),
       readingTimeMinutes: String(article.readingTimeMinutes || 6), coverImage: article.coverImage || '', coverImageRights: { ...blankRights(), ...(article.coverImageRights || {}) },
       sourceReferencesText: (article.sourceReferences || []).join('\n'), contentRights: { ...blankRights(), ...(article.contentRights || {}) },
@@ -89,7 +106,8 @@ export default function AdminContentPanel() {
     return {
       title: draft.title, slug: (draft.slug || slugify(draft.title.en)).trim(),
       ...(draft.subtitle.en.trim() ? { subtitle: draft.subtitle } : {}), summary: draft.summary, body: draft.body,
-      moduleType: draft.moduleType, categoryLabel: draft.categoryLabel.trim() || 'Veda Dharma', contentPath,
+      moduleType: draft.moduleType, categoryLabel: draft.categoryLabel.trim() || 'Veda Dharma',
+      taxonomyTopicId: draft.taxonomyTopicId || null, contentPath,
       knowledgeDetails,
       sourceReferences: draft.sourceReferencesText.split('\n').map((value) => value.trim()).filter(Boolean),
       contentRights: draft.contentRights,
@@ -166,7 +184,7 @@ export default function AdminContentPanel() {
         <label className="text-xs font-semibold text-earth-800">Display category
           <input value={draft.categoryLabel} onChange={(event) => setField('categoryLabel', event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm" />
         </label>
-        <fieldset className="rounded-xl border border-gold-500/30 p-3 md:col-span-2"><legend className="px-1 text-xs font-bold text-maroon-900">Content hierarchy · optional labels</legend><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{PATH_LEVELS.map(([key, label]) => <label key={key} className="text-xs font-semibold text-earth-800">{label}<input value={draft.contentPath[key]} onChange={(event) => setPathField(key, event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm" /></label>)}</div></fieldset>
+        <fieldset className="rounded-xl border border-gold-500/30 p-3 md:col-span-2"><legend className="px-1 text-xs font-bold text-maroon-900">Content hierarchy · taxonomy topic or legacy labels</legend><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{PATH_LEVELS.map(([key, label]) => <label key={key} className="text-xs font-semibold text-earth-800">{label}<input value={draft.contentPath[key]} onChange={(event) => setPathField(key, event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm" /></label>)}</div>{user?.role === 'super_admin' && <label className="mt-3 block text-xs font-semibold text-earth-800">Managed taxonomy topic<select value={draft.taxonomyTopicId} onChange={(event) => setField('taxonomyTopicId', event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm"><option value="">Use labels above (no managed topic)</option>{taxonomyNodes.filter((node) => node.level === 'topic' && node.isActive !== false).map((node) => <option key={node._id} value={node._id}>{taxonomyLabel(node, taxonomyNodes)}</option>)}</select><span className="mt-1 block font-normal text-earth-600">When selected, the server derives the section-to-topic path from the managed taxonomy.</span></label>}</fieldset>
         <label className="text-xs font-semibold text-earth-800">Tags (comma-separated)
           <input value={draft.tags} onChange={(event) => setField('tags', event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm" />
         </label>

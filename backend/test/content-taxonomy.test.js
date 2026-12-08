@@ -1,0 +1,186 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { test } from 'node:test';
+import app from '../src/app.js';
+import { memoryStore } from '../src/utils/seedData.js';
+import { initializeLocalStore } from '../src/utils/localStore.js';
+import { signAccessToken } from '../src/utils/jwt.js';
+
+const localized = (en, ne = '', hi = '', sa = '') => ({ en, ne, hi, sa });
+
+test('Master Admin manages the unlimited localized taxonomy and articles enforce combined access server-side', async (t) => {
+  const directory = mkdtempSync(path.join(os.tmpdir(), 'veda-taxonomy-api-'));
+  const databasePath = path.join(directory, 'taxonomy.sqlite');
+  const priorDatabasePath = process.env.VEDA_LOCAL_DB_PATH;
+  process.env.VEDA_LOCAL_DB_PATH = databasePath;
+  initializeLocalStore();
+
+  const superAdmin = {
+    _id: 'taxonomy-master-fixture', fullName: 'Taxonomy Master Admin', email: 'taxonomy-master@example.test',
+    role: 'super_admin', passwordHash: 'test-only-not-a-real-secret', memberships: [],
+  };
+  const admin = {
+    _id: 'taxonomy-admin-fixture', fullName: 'Taxonomy Admin', email: 'taxonomy-admin@example.test',
+    role: 'admin', passwordHash: 'test-only-not-a-real-secret', memberships: [],
+  };
+  const reader = {
+    _id: 'taxonomy-reader-fixture', fullName: 'Ordinary Reader', email: 'taxonomy-reader@example.test',
+    role: 'user', passwordHash: 'test-only-not-a-real-secret', memberships: [],
+  };
+  const sanghaReader = {
+    _id: 'taxonomy-sangha-fixture', fullName: 'Sangha Reader', email: 'taxonomy-sangha@example.test',
+    role: 'user', passwordHash: 'test-only-not-a-real-secret', memberships: [],
+  };
+  const membership = {
+    _id: 'taxonomy-sangha-membership-fixture', user: sanghaReader._id, planSlug: 'sangha-monthly',
+    status: 'active', paymentStatus: 'paid', expiresAt: new Date(Date.now() + 30 * 86400000).toISOString(),
+  };
+  memoryStore.users.push(superAdmin, admin, reader, sanghaReader);
+  memoryStore.memberships.push(membership);
+
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise((resolve, reject) => {
+    server.once('listening', resolve);
+    server.once('error', reject);
+  });
+  const base = `http://127.0.0.1:${server.address().port}/api/v1`;
+  const headersFor = (user) => ({
+    authorization: `Bearer ${signAccessToken({ _id: user._id, email: user.email, role: user.role, fullName: user.fullName })}`,
+    'content-type': 'application/json',
+  });
+  const superHeaders = headersFor(superAdmin);
+  const adminHeaders = headersFor(admin);
+  const readerHeaders = headersFor(reader);
+  const sanghaHeaders = headersFor(sanghaReader);
+  const createdIds = [];
+  const createNode = async (data) => {
+    const response = await fetch(`${base}/admin/taxonomy`, { method: 'POST', headers: superHeaders, body: JSON.stringify(data) });
+    const payload = await response.json();
+    if (response.ok) createdIds.push(String(payload.data._id));
+    return { response, payload };
+  };
+
+  t.after(async () => {
+    await new Promise((resolve) => server.close(resolve));
+    memoryStore.users = memoryStore.users.filter((user) => ![superAdmin, admin, reader, sanghaReader].includes(user));
+    memoryStore.memberships = memoryStore.memberships.filter((item) => item !== membership);
+    memoryStore.contentTaxonomyNodes = memoryStore.contentTaxonomyNodes.filter((node) => !createdIds.includes(String(node._id)));
+    memoryStore.articles = memoryStore.articles.filter((article) => article.slug !== 'taxonomy-sangha-or-purchase-fixture');
+    if (priorDatabasePath === undefined) delete process.env.VEDA_LOCAL_DB_PATH;
+    else process.env.VEDA_LOCAL_DB_PATH = priorDatabasePath;
+    rmSync(directory, { recursive: true, force: true });
+  });
+
+  assert.equal((await fetch(`${base}/admin/taxonomy`)).status, 401, 'anonymous callers cannot read the admin taxonomy');
+  assert.equal((await fetch(`${base}/admin/taxonomy`, { headers: readerHeaders })).status, 403, 'ordinary users cannot read or manage the admin taxonomy');
+  assert.equal((await fetch(`${base}/admin/taxonomy`, { headers: adminHeaders })).status, 403, 'taxonomy management is restricted to Master Admin');
+  assert.equal((await fetch(`${base}/admin/taxonomy`, { headers: superHeaders })).status, 200);
+
+  const firstSection = await createNode({
+    slug: 'knowledge-main', level: 'section', parentId: null,
+    name: localized('Vedic Knowledge', 'वैदिक ज्ञान', 'वैदिक ज्ञान', 'वैदिकज्ञानम्'),
+    description: localized('Reviewed learning materials.'),
+  });
+  assert.equal(firstSection.response.status, 201);
+  const sectionId = String(firstSection.payload.data._id);
+  const secondSection = await createNode({
+    slug: 'community-main', level: 'section', parentId: null,
+    name: localized('Community', 'समुदाय'),
+  });
+  assert.equal(secondSection.response.status, 201);
+
+  const invalidLevelParent = await createNode({
+    slug: 'invalid-child', level: 'category', parentId: sectionId, name: localized('Invalid child'),
+  });
+  assert.equal(invalidLevelParent.response.status, 400, 'a category cannot skip the subsection level');
+  const duplicateSibling = await createNode({
+    slug: 'knowledge-main', level: 'section', parentId: null, name: localized('Duplicate root'),
+  });
+  assert.equal(duplicateSibling.response.status, 409, 'sibling slugs are unique');
+
+  const subsection = await createNode({ slug: 'philosophy', level: 'subsection', parentId: sectionId, name: localized('Philosophy', 'दर्शन') });
+  assert.equal(subsection.response.status, 201);
+  const category = await createNode({ slug: 'vedanta', level: 'category', parentId: subsection.payload.data._id, name: localized('Vedanta', 'वेदान्त') });
+  assert.equal(category.response.status, 201);
+  const subcategory = await createNode({ slug: 'upanishads', level: 'subcategory', parentId: category.payload.data._id, name: localized('Upanishads', 'उपनिषद्') });
+  assert.equal(subcategory.response.status, 201);
+  const topic = await createNode({ slug: 'isha-upanishad', level: 'topic', parentId: subcategory.payload.data._id, name: localized('Isha Upanishad', 'ईशावास्योपनिषद्') });
+  assert.equal(topic.response.status, 201);
+  const topicId = String(topic.payload.data._id);
+
+  const reorder = await fetch(`${base}/admin/taxonomy/reorder`, {
+    method: 'PATCH', headers: superHeaders,
+    body: JSON.stringify({ level: 'section', parentId: null, orderedIds: [secondSection.payload.data._id, firstSection.payload.data._id] }),
+  });
+  assert.equal(reorder.status, 200, 'Master Admin can reorder root sections');
+  const orderedSections = (await reorder.json()).data;
+  assert.deepEqual(orderedSections.map((node) => node.slug), ['community-main', 'knowledge-main']);
+  assert.deepEqual(orderedSections.map((node) => node.order), [0, 1]);
+
+  const incompleteReorder = await fetch(`${base}/admin/taxonomy/reorder`, {
+    method: 'PATCH', headers: superHeaders,
+    body: JSON.stringify({ level: 'section', parentId: null, orderedIds: [firstSection.payload.data._id] }),
+  });
+  assert.equal(incompleteReorder.status, 400, 'reorder requests must include every sibling exactly once');
+
+  const translatedEdit = await fetch(`${base}/admin/taxonomy/${encodeURIComponent(topicId)}`, {
+    method: 'PATCH', headers: superHeaders,
+    body: JSON.stringify({ name: localized('Isha Upanishad (updated)', 'ईशावास्योपनिषद् (परिमार्जित)', 'ईशावास्योपनिषद्', 'ईशावास्योपनिषत्') }),
+  });
+  assert.equal(translatedEdit.status, 200);
+  assert.equal((await translatedEdit.json()).data.name.ne, 'ईशावास्योपनिषद् (परिमार्जित)');
+
+  const protectedDelete = await fetch(`${base}/admin/taxonomy/${encodeURIComponent(sectionId)}`, { method: 'DELETE', headers: superHeaders });
+  assert.equal(protectedDelete.status, 409, 'parents with descendants cannot be deleted');
+
+  const article = {
+    slug: 'taxonomy-sangha-or-purchase-fixture',
+    title: localized('Taxonomy entitlement fixture', 'वर्गीकरण पहुँच परीक्षण'),
+    summary: localized('A temporary fixture for backend entitlement testing.'),
+    body: localized('Test-only article content. This is not a scripture or scholarly claim.'),
+    moduleType: 'vedic_knowledge',
+    sourceReferences: ['Temporary test fixture; not a real citation.'],
+    contentRights: { basis: 'original', translator: 'Taxonomy test author' },
+    taxonomyTopicId: topicId,
+    accessPolicy: { anyOf: ['individual_purchase', 'sangha'] },
+  };
+  const createArticle = await fetch(`${base}/admin/articles`, { method: 'POST', headers: superHeaders, body: JSON.stringify(article) });
+  assert.equal(createArticle.status, 201);
+  const createdArticle = (await createArticle.json()).data;
+  assert.equal(createdArticle.taxonomyTopicId, topicId);
+  assert.deepEqual(createdArticle.contentPath, {
+    section: 'Vedic Knowledge', subsection: 'Philosophy', category: 'Vedanta',
+    subcategory: 'Upanishads', topic: 'Isha Upanishad (updated)',
+  }, 'article path is derived from the current taxonomy, not arbitrary submitted labels');
+
+  const publish = await fetch(`${base}/admin/articles/${encodeURIComponent(createdArticle._id)}/review`, {
+    method: 'PATCH', headers: superHeaders, body: JSON.stringify({ status: 'published' }),
+  });
+  assert.equal(publish.status, 200, 'the fixture article has the rights and source fields required by publication review');
+
+  const deniedDetail = await fetch(`${base}/knowledge/articles/${article.slug}`, { headers: readerHeaders });
+  assert.equal(deniedDetail.status, 404, 'ordinary readers cannot access a Sangha OR purchase article');
+  const deniedList = await fetch(`${base}/knowledge/articles?taxonomyTopicId=${encodeURIComponent(topicId)}`, { headers: readerHeaders });
+  assert.equal((await deniedList.json()).data.some((item) => item.slug === article.slug), false, 'filtered lists also enforce access on the backend');
+
+  const grantedDetail = await fetch(`${base}/knowledge/articles/${article.slug}`, { headers: sanghaHeaders });
+  assert.equal(grantedDetail.status, 200, 'active Sangha membership satisfies the OR policy although purchase entitlement is not configured');
+  const deliveredArticle = (await grantedDetail.json()).data;
+  assert.deepEqual(deliveredArticle.taxonomyPath.map((node) => node.level), ['section', 'subsection', 'category', 'subcategory', 'topic']);
+  assert.equal(deliveredArticle.taxonomyPath[0].name.ne, 'वैदिक ज्ञान');
+  assert.equal(deliveredArticle.contentPath.topic, 'Isha Upanishad (updated)');
+  const grantedList = await fetch(`${base}/knowledge/articles?taxonomyTopicId=${encodeURIComponent(topicId)}`, { headers: sanghaHeaders });
+  assert.equal((await grantedList.json()).data.some((item) => item.slug === article.slug), true);
+
+  const linkedTopicDelete = await fetch(`${base}/admin/taxonomy/${encodeURIComponent(topicId)}`, { method: 'DELETE', headers: superHeaders });
+  assert.equal(linkedTopicDelete.status, 409, 'taxonomy nodes linked to content cannot be deleted');
+
+  const database = new DatabaseSync(databasePath);
+  const snapshot = JSON.parse(database.prepare('SELECT payload FROM application_state WHERE id = 1').get().payload);
+  database.close();
+  assert.equal(snapshot.contentTaxonomyNodes.length, 6, 'the temporary SQLite state persists all created hierarchy nodes');
+  assert.equal(snapshot.articles.find((item) => item.slug === article.slug).taxonomyTopicId, topicId);
+});

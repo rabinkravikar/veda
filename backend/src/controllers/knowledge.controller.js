@@ -9,6 +9,13 @@ import { memoryStore } from '../utils/seedData.js';
 import { canAccessContent, filterAccessibleContent } from '../services/access.service.js';
 import { EDITORIAL_ROLES } from '../config/roles.js';
 import { persistLocalStore } from '../utils/localStore.js';
+import {
+  buildTaxonomyPath,
+  contentPathFromTaxonomy,
+  getActiveTaxonomyTopic,
+  listContentTaxonomyNodes,
+  localizedTaxonomyPath,
+} from '../services/content-taxonomy.service.js';
 
 const textValues = (value) => {
   if (typeof value === 'string') return [value];
@@ -53,6 +60,11 @@ const sanitizePublicKnowledgeDetails = (details = {}) => {
   return safeDetails;
 };
 
+const safeTaxonomyPath = (path) => Array.isArray(path) ? path.map((node) => ({
+  level: typeof node?.level === 'string' ? node.level : '',
+  name: safeLocalizedText(node?.name),
+})) : [];
+
 const sanitizePublicArticle = (output) => {
   const authorName = typeof output.authorName === 'string' && output.authorName ? output.authorName : (typeof output.author?.fullName === 'string' ? output.author.fullName : '');
   const accessTags = safeStringList(output.accessPolicy?.anyOf).filter((tag) => PUBLIC_ACCESS_TAGS.has(tag));
@@ -65,6 +77,8 @@ const sanitizePublicArticle = (output) => {
     body: safeLocalizedText(output.body),
     moduleType: typeof output.moduleType === 'string' ? output.moduleType : '',
     categoryLabel: typeof output.categoryLabel === 'string' ? output.categoryLabel : '',
+    taxonomyTopicId: typeof output.taxonomyTopicId === 'string' ? output.taxonomyTopicId : '',
+    taxonomyPath: safeTaxonomyPath(output.taxonomyPath),
     contentPath: Object.fromEntries(['section', 'subsection', 'category', 'subcategory', 'topic']
       .map((key) => [key, typeof output.contentPath?.[key] === 'string' ? output.contentPath[key] : ''])),
     knowledgeDetails: sanitizePublicKnowledgeDetails(output.knowledgeDetails),
@@ -80,8 +94,20 @@ const sanitizePublicArticle = (output) => {
   return article;
 };
 
-const sanitizeArticleForDelivery = (article) => {
+const applyTaxonomyPath = (article, taxonomyNodes) => {
   const output = article?.toObject?.() || { ...article };
+  const path = buildTaxonomyPath(output.taxonomyTopicId, taxonomyNodes);
+  if (!path) return output;
+  output.contentPath = {
+    ...(output.contentPath?.toObject?.() || output.contentPath || {}),
+    ...contentPathFromTaxonomy(path),
+  };
+  output.taxonomyPath = localizedTaxonomyPath(path);
+  return output;
+};
+
+const sanitizeArticleForDelivery = (article, taxonomyNodes = []) => {
+  const output = applyTaxonomyPath(article, taxonomyNodes);
   const details = output.knowledgeDetails || {};
   if (details.practiceClassification !== 'initiation_restricted') return sanitizePublicArticle(output);
   const contentPath = output.contentPath || {};
@@ -95,6 +121,8 @@ const sanitizeArticleForDelivery = (article) => {
     body: safeLocalizedText(null),
     moduleType: typeof output.moduleType === 'string' ? output.moduleType : '',
     categoryLabel: typeof output.categoryLabel === 'string' ? output.categoryLabel : '',
+    taxonomyTopicId: typeof output.taxonomyTopicId === 'string' ? output.taxonomyTopicId : '',
+    taxonomyPath: safeTaxonomyPath(output.taxonomyPath),
     contentPath: Object.fromEntries(['section', 'subsection', 'category', 'subcategory', 'topic']
       .map((key) => [key, typeof contentPath[key] === 'string' ? contentPath[key] : ''])),
     knowledgeDetails: {
@@ -113,11 +141,14 @@ const sanitizeArticleForDelivery = (article) => {
 };
 
 export const getArticles = asyncHandler(async (req, res) => {
-  const { moduleType, tag, q, section, subsection, category, subcategory, topic } = req.query;
+  const { moduleType, tag, q, section, subsection, category, subcategory, topic, taxonomyTopicId } = req.query;
   let items = isMongoConnected()
     ? await Article.find({ status: 'published', author: { $exists: true, $ne: null }, reviewedBy: { $exists: true, $ne: null } }).populate('author', 'fullName').populate('reviewedBy', 'fullName').sort({ createdAt: -1 }).limit(2000)
     : memoryStore.articles.filter((article) => article.status === 'published' && Boolean(article.author) && Boolean(article.reviewedBy));
+  const taxonomyNodes = await listContentTaxonomyNodes();
+  items = items.map((article) => applyTaxonomyPath(article, taxonomyNodes));
   if (moduleType) items = items.filter((article) => article.moduleType === moduleType);
+  if (taxonomyTopicId) items = items.filter((article) => String(article.taxonomyTopicId || '') === String(taxonomyTopicId));
   if (tag) items = items.filter((article) => article.knowledgeDetails?.practiceClassification !== 'initiation_restricted' && article.tags?.includes(tag));
   for (const [key, value] of Object.entries({ section, subsection, category, subcategory, topic })) {
     if (value) items = items.filter((article) => String(article.contentPath?.[key] || '').toLocaleLowerCase().includes(String(value).trim().toLocaleLowerCase()));
@@ -127,21 +158,21 @@ export const getArticles = asyncHandler(async (req, res) => {
     items = items.filter((article) => {
       const restricted = article.knowledgeDetails?.practiceClassification === 'initiation_restricted';
       return [
-      ...textValues(article.title),
-      ...textValues(restricted ? '' : article.summary),
-      ...textValues(restricted ? '' : article.body),
-      article.categoryLabel,
-      ...Object.values(article.contentPath || {}),
-      ...(restricted ? [] : (article.tags || [])),
-      ...textValues(article.knowledgeDetails?.historicalBackground),
-      ...textValues(article.knowledgeDetails?.philosophicalFoundations),
-      ...(article.knowledgeDetails?.scripturalSources || []),
-      ...(article.knowledgeDetails?.references || []),
-    ].some((value) => String(value || '').toLowerCase().includes(needle));
+        ...textValues(article.title),
+        ...textValues(restricted ? '' : article.summary),
+        ...textValues(restricted ? '' : article.body),
+        article.categoryLabel,
+        ...Object.values(article.contentPath || {}),
+        ...(restricted ? [] : (article.tags || [])),
+        ...textValues(article.knowledgeDetails?.historicalBackground),
+        ...textValues(article.knowledgeDetails?.philosophicalFoundations),
+        ...(article.knowledgeDetails?.scripturalSources || []),
+        ...(article.knowledgeDetails?.references || []),
+      ].some((value) => String(value || '').toLowerCase().includes(needle));
     });
   }
   const accessible = await filterAccessibleContent(items, req.user);
-  return res.json(new ApiResponse(200, accessible.map(sanitizeArticleForDelivery)));
+  return res.json(new ApiResponse(200, accessible.map((article) => sanitizeArticleForDelivery(article, taxonomyNodes))));
 });
 
 export const getArticleBySlug = asyncHandler(async (req, res) => {
@@ -150,7 +181,8 @@ export const getArticleBySlug = asyncHandler(async (req, res) => {
     ? await Article.findOne({ slug, status: 'published', author: { $exists: true, $ne: null }, reviewedBy: { $exists: true, $ne: null } }).populate('author', 'fullName').populate('reviewedBy', 'fullName')
     : memoryStore.articles.find((item) => item.slug === slug && item.status === 'published' && Boolean(item.author) && Boolean(item.reviewedBy));
   if (!article || !(await canAccessContent(article, req.user))) throw new ApiError(404, 'Article not found');
-  return res.json(new ApiResponse(200, sanitizeArticleForDelivery(article)));
+  const taxonomyNodes = await listContentTaxonomyNodes();
+  return res.json(new ApiResponse(200, sanitizeArticleForDelivery(article, taxonomyNodes)));
 });
 
 export const createArticle = asyncHandler(async (req, res) => {
@@ -164,8 +196,12 @@ export const createArticle = asyncHandler(async (req, res) => {
     ? await User.findById(req.user.id)
     : memoryStore.users.find((user) => String(user._id) === String(req.user.id));
   if (!author) throw new ApiError(404, 'The administrator author account could not be found.');
+  const taxonomy = req.body.taxonomyTopicId ? await getActiveTaxonomyTopic(req.body.taxonomyTopicId) : null;
+  if (req.body.taxonomyTopicId && !taxonomy) throw new ApiError(400, 'Choose an active topic with a complete section-to-topic hierarchy.');
   const payload = {
     ...req.body,
+    taxonomyTopicId: req.body.taxonomyTopicId || '',
+    ...(taxonomy ? { contentPath: { ...(req.body.contentPath || {}), ...taxonomy.contentPath } } : {}),
     slug: normalizedSlug,
     authorName: author.fullName,
     status: 'draft',
@@ -195,7 +231,7 @@ export const getMyArticleDrafts = asyncHandler(async (req, res) => {
 });
 
 export const updateMyArticleDraft = asyncHandler(async (req, res) => {
-  const allowedFields = ['slug', 'title', 'subtitle', 'summary', 'body', 'moduleType', 'categoryLabel', 'contentPath', 'knowledgeDetails', 'sourceReferences', 'contentRights', 'tags', 'readingTimeMinutes', 'coverImage', 'coverImageRights', 'accessPolicy', 'seo'];
+  const allowedFields = ['slug', 'title', 'subtitle', 'summary', 'body', 'moduleType', 'categoryLabel', 'taxonomyTopicId', 'contentPath', 'knowledgeDetails', 'sourceReferences', 'contentRights', 'tags', 'readingTimeMinutes', 'coverImage', 'coverImageRights', 'accessPolicy', 'seo'];
   const updates = Object.fromEntries(allowedFields.filter((key) => req.body[key] !== undefined).map((key) => [key, req.body[key]]));
   if (!Object.keys(updates).length) throw new ApiError(400, 'No editable article fields were supplied.');
   if (isMongoConnected()) assertValidMongoArticleDraftId(req.params.id);
@@ -204,6 +240,18 @@ export const updateMyArticleDraft = asyncHandler(async (req, res) => {
     : memoryStore.articles.find((item) => String(item._id) === String(req.params.id) && String(item.author) === String(req.user.id));
   if (!article) throw new ApiError(404, 'Your article draft was not found.');
   if (article.status !== 'draft') throw new ApiError(409, 'Only unpublished drafts can be edited by their author; ask an administrator to return this article to draft.');
+  if (Object.hasOwn(updates, 'taxonomyTopicId')) {
+    if (!updates.taxonomyTopicId) updates.taxonomyTopicId = '';
+    else {
+      const taxonomy = await getActiveTaxonomyTopic(updates.taxonomyTopicId);
+      if (!taxonomy) throw new ApiError(400, 'Choose an active topic with a complete section-to-topic hierarchy.');
+      updates.contentPath = {
+        ...(article.contentPath?.toObject?.() || article.contentPath || {}),
+        ...(updates.contentPath || {}),
+        ...taxonomy.contentPath,
+      };
+    }
+  }
   const nextSlug = updates.slug || article.slug;
   const duplicate = isMongoConnected()
     ? await Article.exists({ slug: nextSlug, _id: { $ne: article._id } })

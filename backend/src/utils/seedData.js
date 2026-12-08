@@ -789,6 +789,7 @@ export const memoryStore = {
   calendarEvents: [...SEED_CALENDAR_EVENTS],
   pandits: [...SEED_PANDITS],
   articles: [...SEED_ARTICLES],
+  contentTaxonomyNodes: [],
   bookings: [],
   consultations: [],
   consultationConfigs: [],

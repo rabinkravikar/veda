@@ -11,6 +11,7 @@ import AdminMembershipPanel from './AdminMembershipPanel.jsx';
 import AdminNumerologyPanel from './AdminNumerologyPanel.jsx';
 import AdminJyotishaPanel from './AdminJyotishaPanel.jsx';
 import AdminContentPanel from './AdminContentPanel.jsx';
+import AdminTaxonomyPanel from './AdminTaxonomyPanel.jsx';
 import AdminMantraPujaPanel from './AdminMantraPujaPanel.jsx';
 import AdminPractitionerManager from './AdminPractitionerManager.jsx';
 import AdminConsultationPanel from './AdminConsultationPanel.jsx';
@@ -141,6 +142,7 @@ export default function AdminDashboardPage() {
       {user?.role === 'super_admin' && <AdminAnalyticsPanel />}
       {user?.role === 'super_admin' && <AdminContactInquiriesPanel />}
       {user?.role === 'super_admin' && <AdminMantraPujaPanel />}
+      {user?.role === 'super_admin' && <AdminTaxonomyPanel />}
       {['admin', 'super_admin'].includes(user?.role) && <AdminContentPanel />}
     </div>
   );

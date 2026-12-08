@@ -79,6 +79,7 @@ const articleSchema = new mongoose.Schema(
     },
     category: { type: mongoose.Schema.Types.ObjectId, ref: 'Category' },
     categoryLabel: { type: String, default: 'Sanatana Dharma' },
+    taxonomyTopicId: { type: String, trim: true, default: '' },
     contentPath: {
       section: { type: String, trim: true, maxlength: 120, default: '' },
       subsection: { type: String, trim: true, maxlength: 120, default: '' },

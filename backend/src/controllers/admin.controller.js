@@ -13,6 +13,7 @@ import { assertConsultationEligibility } from '../services/consultation-eligibil
 import { isSupportedCurrency } from '../utils/currency.js';
 import { persistLocalStore } from '../utils/localStore.js';
 import { articlePublicationGaps } from '../services/provenance.service.js';
+import { getActiveTaxonomyTopic } from '../services/content-taxonomy.service.js';
 import { notifyAccountRoleChanged, notifyAccountStatusChanged, notifyQueueAssignment, notifyQueueStatusChange } from '../services/notification.service.js';
 
 const withoutPrivateNotes = (record) => {
@@ -392,7 +393,23 @@ export const reviewArticle = asyncHandler(async (req, res) => {
 });
 
 
-const adminArticleFields = ['slug', 'title', 'subtitle', 'summary', 'body', 'moduleType', 'categoryLabel', 'contentPath', 'knowledgeDetails', 'sourceReferences', 'contentRights', 'tags', 'readingTimeMinutes', 'coverImage', 'coverImageRights', 'accessPolicy', 'seo'];
+const adminArticleFields = ['slug', 'title', 'subtitle', 'summary', 'body', 'moduleType', 'categoryLabel', 'taxonomyTopicId', 'contentPath', 'knowledgeDetails', 'sourceReferences', 'contentRights', 'tags', 'readingTimeMinutes', 'coverImage', 'coverImageRights', 'accessPolicy', 'seo'];
+
+const validateArticleTaxonomyAssignment = async (updates, article) => {
+  if (!Object.hasOwn(updates, 'taxonomyTopicId')) return;
+  if (!updates.taxonomyTopicId) {
+    updates.taxonomyTopicId = '';
+    return;
+  }
+  const taxonomy = await getActiveTaxonomyTopic(updates.taxonomyTopicId);
+  if (!taxonomy) throw new ApiError(400, 'Choose an active topic with a complete section-to-topic hierarchy.');
+  updates.taxonomyTopicId = String(updates.taxonomyTopicId);
+  updates.contentPath = {
+    ...(article.contentPath?.toObject?.() || article.contentPath || {}),
+    ...(updates.contentPath || {}),
+    ...taxonomy.contentPath,
+  };
+};
 
 export const updateAdminArticle = asyncHandler(async (req, res) => {
   const updates = Object.fromEntries(adminArticleFields.filter((key) => req.body[key] !== undefined).map((key) => [key, req.body[key]]));
@@ -401,6 +418,7 @@ export const updateAdminArticle = asyncHandler(async (req, res) => {
     if (!/^[0-9a-fA-F]{24}$/.test(String(req.params.id))) throw new ApiError(400, 'Invalid article id.');
     const article = await Article.findById(req.params.id);
     if (!article) throw new ApiError(404, 'Article not found.');
+    await validateArticleTaxonomyAssignment(updates, article);
     if (updates.slug && updates.slug !== article.slug && await Article.exists({ slug: updates.slug })) throw new ApiError(409, 'That article slug is already in use.');
     if (updates.contentPath) updates.contentPath = { ...(article.contentPath?.toObject?.() || article.contentPath || {}), ...updates.contentPath };
     Object.assign(article, updates);
@@ -415,6 +433,7 @@ export const updateAdminArticle = asyncHandler(async (req, res) => {
   }
   const article = memoryStore.articles.find((item) => String(item._id) === String(req.params.id));
   if (!article) throw new ApiError(404, 'Article not found.');
+  await validateArticleTaxonomyAssignment(updates, article);
   if (updates.slug && updates.slug !== article.slug && memoryStore.articles.some((item) => item.slug === updates.slug)) throw new ApiError(409, 'That article slug is already in use.');
   if (updates.contentPath) updates.contentPath = { ...(article.contentPath || {}), ...updates.contentPath };
   Object.assign(article, updates);

@@ -1,0 +1,161 @@
+import { randomUUID } from 'node:crypto';
+import { isMongoConnected } from '../config/db.js';
+import { Article, ContentTaxonomyNode } from '../models/index.js';
+import { ApiError } from '../utils/ApiError.js';
+import { ApiResponse } from '../utils/ApiResponse.js';
+import { asyncHandler } from '../utils/asyncHandler.js';
+import { memoryStore } from '../utils/seedData.js';
+import { persistLocalStore } from '../utils/localStore.js';
+import {
+  findContentTaxonomyNode,
+  listContentTaxonomyNodes,
+  taxonomyId,
+  taxonomyParentId,
+  TAXONOMY_LEVELS,
+  TAXONOMY_PARENT_LEVEL,
+} from '../services/content-taxonomy.service.js';
+
+const normalizeNode = (node) => node?.toObject?.() || { ...node };
+const validMongoId = (id) => /^[0-9a-fA-F]{24}$/.test(String(id));
+
+const assertParent = async (level, parentId) => {
+  const expectedParentLevel = TAXONOMY_PARENT_LEVEL[level];
+  if (expectedParentLevel === null) {
+    if (parentId != null && parentId !== '') throw new ApiError(400, 'A section cannot have a parent.');
+    return null;
+  }
+  if (!parentId) throw new ApiError(400, `A ${level} must be nested under a ${expectedParentLevel}.`);
+  const parent = await findContentTaxonomyNode(parentId);
+  if (!parent || parent.level !== expectedParentLevel) throw new ApiError(400, `The selected parent must be an existing ${expectedParentLevel}.`);
+  if (parent.isActive === false) throw new ApiError(409, 'An active taxonomy node cannot be placed beneath an inactive parent.');
+  return String(parentId);
+};
+
+const assertSiblingSlugAvailable = async ({ slug, parentId, exceptId = '' }) => {
+  const nodes = await listContentTaxonomyNodes();
+  const duplicate = nodes.find((node) =>
+    node.slug === slug &&
+    (taxonomyParentId(node) || '') === (parentId || '') &&
+    taxonomyId(node) !== String(exceptId)
+  );
+  if (duplicate) throw new ApiError(409, 'That slug is already used by a sibling taxonomy node.');
+};
+
+const loadNodeOrThrow = async (id) => {
+  if (isMongoConnected() && !validMongoId(id)) throw new ApiError(400, 'Invalid taxonomy node ID.');
+  const node = await findContentTaxonomyNode(id);
+  if (!node) throw new ApiError(404, 'Taxonomy node not found.');
+  return node;
+};
+
+export const getAdminContentTaxonomy = asyncHandler(async (_req, res) => {
+  const nodes = await listContentTaxonomyNodes();
+  const levelOrder = new Map(TAXONOMY_LEVELS.map((level, index) => [level, index]));
+  const sorted = [...nodes].sort((a, b) =>
+    (levelOrder.get(a.level) - levelOrder.get(b.level)) ||
+    (taxonomyParentId(a) || '').localeCompare(taxonomyParentId(b) || '') ||
+    (Number(a.order) - Number(b.order)) ||
+    taxonomyId(a).localeCompare(taxonomyId(b))
+  );
+  return res.json(new ApiResponse(200, sorted.map(normalizeNode)));
+});
+
+export const createContentTaxonomyNode = asyncHandler(async (req, res) => {
+  const parentId = await assertParent(req.body.level, req.body.parentId ?? null);
+  await assertSiblingSlugAvailable({ slug: req.body.slug, parentId });
+  const siblings = (await listContentTaxonomyNodes()).filter((node) =>
+    node.level === req.body.level && (taxonomyParentId(node) || '') === (parentId || '')
+  );
+  const payload = {
+    ...req.body,
+    parentId,
+    order: req.body.order ?? (siblings.reduce((max, node) => Math.max(max, Number(node.order) || 0), -1) + 1),
+  };
+
+  if (isMongoConnected()) {
+    try {
+      const created = await ContentTaxonomyNode.create(payload);
+      return res.status(201).json(new ApiResponse(201, created, 'Taxonomy node created.'));
+    } catch (error) {
+      if (error?.code === 11000) throw new ApiError(409, 'That slug is already used by a sibling taxonomy node.');
+      throw error;
+    }
+  }
+
+  const created = { _id: `tax_${randomUUID()}`, ...payload, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
+  memoryStore.contentTaxonomyNodes.push(created);
+  persistLocalStore();
+  return res.status(201).json(new ApiResponse(201, created, 'Taxonomy node created.'));
+});
+
+export const updateContentTaxonomyNode = asyncHandler(async (req, res) => {
+  const node = await loadNodeOrThrow(req.params.id);
+  const updates = { ...req.body };
+  if (!Object.keys(updates).length) throw new ApiError(400, 'No taxonomy fields were supplied.');
+  const parentId = Object.hasOwn(updates, 'parentId') ? updates.parentId : taxonomyParentId(node);
+  const normalizedParentId = await assertParent(node.level, parentId);
+  if (updates.slug) await assertSiblingSlugAvailable({ slug: updates.slug, parentId: normalizedParentId, exceptId: req.params.id });
+  updates.parentId = normalizedParentId;
+
+  if (isMongoConnected()) {
+    Object.assign(node, updates);
+    try {
+      await node.save();
+    } catch (error) {
+      if (error?.code === 11000) throw new ApiError(409, 'That slug is already used by a sibling taxonomy node.');
+      throw error;
+    }
+    return res.json(new ApiResponse(200, node, 'Taxonomy node updated.'));
+  }
+
+  Object.assign(node, updates, { updatedAt: new Date().toISOString() });
+  persistLocalStore();
+  return res.json(new ApiResponse(200, node, 'Taxonomy node updated.'));
+});
+
+export const deleteContentTaxonomyNode = asyncHandler(async (req, res) => {
+  const node = await loadNodeOrThrow(req.params.id);
+  const id = taxonomyId(node);
+  const children = (await listContentTaxonomyNodes()).some((candidate) => taxonomyParentId(candidate) === id);
+  const hasArticles = isMongoConnected()
+    ? await Article.exists({ taxonomyTopicId: id })
+    : memoryStore.articles.some((article) => String(article.taxonomyTopicId || '') === id);
+  if (children || hasArticles) throw new ApiError(409, 'Reassign or remove child nodes and linked articles before deleting this taxonomy node.');
+
+  if (isMongoConnected()) await node.deleteOne();
+  else {
+    const index = memoryStore.contentTaxonomyNodes.findIndex((candidate) => taxonomyId(candidate) === id);
+    memoryStore.contentTaxonomyNodes.splice(index, 1);
+    persistLocalStore();
+  }
+  return res.json(new ApiResponse(200, { id }, 'Empty taxonomy node deleted.'));
+});
+
+export const reorderContentTaxonomySiblings = asyncHandler(async (req, res) => {
+  const { level, orderedIds } = req.body;
+  const parentId = await assertParent(level, req.body.parentId ?? null);
+  if (new Set(orderedIds).size !== orderedIds.length) throw new ApiError(400, 'The reorder list contains duplicate IDs.');
+  const siblings = (await listContentTaxonomyNodes()).filter((node) =>
+    node.level === level && (taxonomyParentId(node) || '') === (parentId || '')
+  );
+  const expected = siblings.map(taxonomyId).sort();
+  const supplied = [...orderedIds].sort();
+  if (expected.length !== supplied.length || expected.some((id, index) => id !== supplied[index])) {
+    throw new ApiError(400, 'Reordering must include each current sibling exactly once.');
+  }
+
+  if (isMongoConnected()) {
+    await ContentTaxonomyNode.bulkWrite(orderedIds.map((id, order) => ({
+      updateOne: { filter: { _id: id, level, parentId }, update: { $set: { order } } },
+    })));
+  } else {
+    const byId = new Map(siblings.map((node) => [taxonomyId(node), node]));
+    orderedIds.forEach((id, order) => { byId.get(id).order = order; byId.get(id).updatedAt = new Date().toISOString(); });
+    persistLocalStore();
+  }
+
+  const updated = await listContentTaxonomyNodes();
+  return res.json(new ApiResponse(200, updated.filter((node) =>
+    node.level === level && (taxonomyParentId(node) || '') === (parentId || '')
+  ).sort((a, b) => Number(a.order) - Number(b.order)).map(normalizeNode), 'Taxonomy order updated.'));
+});

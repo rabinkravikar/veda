@@ -30,6 +30,18 @@ import { numerologyConfigUpdateSchema } from '../validators/numerology.validator
 import { jyotishaConfigUpdateSchema } from '../validators/panchanga-jyotisha.validator.js';
 import sacredContentAdminRoutes from './sacred-content.routes.js';
 import { ADMIN_ROLES, MASTER_ADMIN_ROLES } from '../config/roles.js';
+import {
+  createContentTaxonomyNode,
+  deleteContentTaxonomyNode,
+  getAdminContentTaxonomy,
+  reorderContentTaxonomySiblings,
+  updateContentTaxonomyNode,
+} from '../controllers/content-taxonomy.controller.js';
+import {
+  createContentTaxonomyNodeSchema,
+  reorderContentTaxonomySchema,
+  updateContentTaxonomyNodeSchema,
+} from '../validators/content-taxonomy.validator.js';
 
 const router = Router();
 
@@ -46,6 +58,11 @@ router.patch('/pandits/:id', authorizeRoles(...MASTER_ADMIN_ROLES), updatePracti
 router.patch('/pandits/:id/verify', authorizeRoles(...MASTER_ADMIN_ROLES), verifyPractitioner);
 router.patch('/users/:id/role', authorizeRoles(...MASTER_ADMIN_ROLES), updateUserRole);
 router.patch('/users/:id/status', authorizeRoles(...MASTER_ADMIN_ROLES), updateUserStatus);
+router.get('/taxonomy', authorizeRoles(...MASTER_ADMIN_ROLES), getAdminContentTaxonomy);
+router.post('/taxonomy', authorizeRoles(...MASTER_ADMIN_ROLES), validateRequest(createContentTaxonomyNodeSchema), createContentTaxonomyNode);
+router.patch('/taxonomy/reorder', authorizeRoles(...MASTER_ADMIN_ROLES), validateRequest(reorderContentTaxonomySchema), reorderContentTaxonomySiblings);
+router.patch('/taxonomy/:id', authorizeRoles(...MASTER_ADMIN_ROLES), validateRequest(updateContentTaxonomyNodeSchema), updateContentTaxonomyNode);
+router.delete('/taxonomy/:id', authorizeRoles(...MASTER_ADMIN_ROLES), deleteContentTaxonomyNode);
 router.get('/articles', getAdminArticles);
 router.post('/articles', validateRequest(createArticleSchema), createArticle);
 router.patch('/articles/:id', validateRequest(updateArticleSchema), updateAdminArticle);

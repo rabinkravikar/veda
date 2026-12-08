@@ -1,5 +1,6 @@
 export { User } from './User.model.js';
 export { Category } from './Category.model.js';
+export { ContentTaxonomyNode } from './ContentTaxonomyNode.model.js';
 export { Article } from './Article.model.js';
 export { Scripture } from './Scripture.model.js';
 export { Shloka } from './Shloka.model.js';
