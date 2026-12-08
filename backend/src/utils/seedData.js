@@ -785,6 +785,7 @@ export const memoryStore = {
   shlokas: [],
   // Sacred text and ritual procedures are supplied by reviewed CMS records only.
   mantras: [],
+  bhajans: [],
   pujas: [],
   calendarEvents: [...SEED_CALENDAR_EVENTS],
   pandits: [...SEED_PANDITS],

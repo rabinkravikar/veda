@@ -14,6 +14,7 @@ export const authService = {
   markNotificationRead: (id) => apiClient.patch(`/users/notifications/${id}/read`, {}),
   getMyNumerologyReports: () => apiClient.get('/users/numerology-reports'),
   getMyJyotishaReports: () => apiClient.get('/users/jyotisha-reports'),
+  getMyJyotishaReport: (id) => apiClient.get(`/users/jyotisha-reports/${encodeURIComponent(id)}`),
   createMyJyotishaReport: (payload) => apiClient.post('/users/jyotisha-reports', payload),
   deleteMyJyotishaReport: (id) => apiClient.delete(`/users/jyotisha-reports/${encodeURIComponent(id)}`),
 };

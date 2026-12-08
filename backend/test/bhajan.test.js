@@ -1,0 +1,157 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { test } from 'node:test';
+import app from '../src/app.js';
+import { memoryStore } from '../src/utils/seedData.js';
+import { initializeLocalStore, persistLocalStore } from '../src/utils/localStore.js';
+import { signAccessToken } from './helpers/auth.js';
+
+const api = '/api/v1';
+const sacredAdmin = '/admin/sacred';
+const future = new Date(Date.now() + 30 * 86400000).toISOString();
+
+const completeBhajan = (slug, accessTier = 'public') => ({
+  slug,
+  title: { en: `Reviewed ${slug}`, ne: `समीक्षित ${slug}` },
+  deity: 'Fixture deity',
+  bhajanType: 'Test devotional form',
+  occasion: 'API fixture only',
+  composer: 'Test fixture editor',
+  lyrics: 'Fixture lyrics only; not devotional or scriptural text.',
+  lyricsRights: { basis: 'original', translator: 'Test fixture editor' },
+  transliterationIAST: 'parīkṣā pāṭha',
+  transliterationRights: { basis: 'original', translator: 'Test fixture editor' },
+  meaning: { en: 'Test-only meaning.', ne: 'परीक्षणका लागि मात्र अर्थ।' },
+  meaningRights: { basis: 'original', translator: 'Test fixture editor' },
+  sourceReferences: ['Test fixture source only; not a real citation.'],
+  audioUrl: '',
+  audioRights: { basis: 'unknown' },
+  pdfUrl: '',
+  pdfRights: { basis: 'unknown' },
+  tags: ['fixture'],
+  accessPolicy: { anyOf: [accessTier] },
+});
+
+test('Bhajan CMS requires reviewed provenance and enforces the existing publication and access policies', async (t) => {
+  assert.deepEqual(memoryStore.bhajans, [], 'runtime Bhajan collection must start empty');
+  const directory = mkdtempSync(path.join(os.tmpdir(), 'veda-bhajan-cms-'));
+  const databasePath = path.join(directory, 'bhajan.sqlite');
+  const oldDatabasePath = process.env.VEDA_LOCAL_DB_PATH;
+  const saved = Object.fromEntries(['users', 'memberships', 'membershipPlans', 'bhajans'].map((key) => [key, memoryStore[key]]));
+  process.env.VEDA_LOCAL_DB_PATH = databasePath;
+  initializeLocalStore();
+  for (const key of Object.keys(saved)) memoryStore[key] = [];
+
+  const admin = { _id: 'bhajan-master-admin', email: 'bhajan-master@example.test', fullName: 'Bhajan Master', role: 'super_admin' };
+  const ordinaryAdmin = { _id: 'bhajan-ordinary-admin', email: 'bhajan-admin@example.test', fullName: 'Regular Admin', role: 'admin' };
+  const freeReader = { _id: 'bhajan-free-reader', email: 'bhajan-free@example.test', fullName: 'Free Reader', role: 'user' };
+  const premiumReader = { _id: 'bhajan-premium-reader', email: 'bhajan-premium@example.test', fullName: 'Premium Reader', role: 'user' };
+  memoryStore.users = [admin, ordinaryAdmin, freeReader, premiumReader];
+  memoryStore.memberships = [{
+    _id: 'bhajan-premium-membership', user: premiumReader._id, planSlug: 'premium-monthly',
+    status: 'active', paymentStatus: 'paid', expiresAt: future,
+  }];
+  memoryStore.membershipPlans = [{ slug: 'premium-monthly', accessTags: ['premium'] }];
+  persistLocalStore();
+
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise((resolve, reject) => { server.once('listening', resolve); server.once('error', reject); });
+  const base = `http://127.0.0.1:${server.address().port}${api}`;
+  const authHeaders = (user) => ({
+    authorization: `Bearer ${signAccessToken({ _id: user._id, email: user.email, role: user.role, fullName: user.fullName })}`,
+    'content-type': 'application/json',
+  });
+  const masterHeaders = authHeaders(admin);
+  const regularAdminHeaders = authHeaders(ordinaryAdmin);
+  const freeHeaders = authHeaders(freeReader);
+  const premiumHeaders = authHeaders(premiumReader);
+  const request = (url, method = 'GET', headers, body) => fetch(`${base}${url}`, {
+    method,
+    headers: headers || {},
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  const create = async (body) => {
+    const response = await request(`${sacredAdmin}/bhajans`, 'POST', masterHeaders, body);
+    assert.equal(response.status, 201, await response.clone().text());
+    return (await response.json()).data;
+  };
+  const rightsReview = async (record) => request(`${sacredAdmin}/bhajans/${record._id}/rights-review`, 'PATCH', masterHeaders, {
+    status: 'reviewed',
+    sourceEdition: 'Test fixture edition; not a real source.',
+    licenseBasis: 'Test-only human rights assertion; not legal verification.',
+    note: 'Test fixture reviewed for API behavior only.',
+  });
+  const publish = (record) => request(`${sacredAdmin}/bhajans/${record._id}/review`, 'PATCH', masterHeaders, { status: 'published' });
+  const publicList = async (headers, params = '') => {
+    const response = await request(`/scriptures/bhajans${params}`, 'GET', headers);
+    assert.equal(response.status, 200);
+    return (await response.json()).data;
+  };
+
+  t.after(async () => {
+    await new Promise((resolve) => server.close(resolve));
+    for (const [key, value] of Object.entries(saved)) memoryStore[key] = value;
+    if (oldDatabasePath === undefined) delete process.env.VEDA_LOCAL_DB_PATH;
+    else process.env.VEDA_LOCAL_DB_PATH = oldDatabasePath;
+    rmSync(directory, { recursive: true, force: true });
+  });
+
+  assert.deepEqual(await publicList(), []);
+  assert.equal((await request(`${sacredAdmin}/bhajans`, 'GET')).status, 401);
+  assert.equal((await request(`${sacredAdmin}/bhajans`, 'GET', regularAdminHeaders)).status, 403);
+  assert.equal((await request(`${sacredAdmin}/bhajans`, 'POST', regularAdminHeaders, completeBhajan('role-blocked'))).status, 403);
+  assert.equal((await request(`${sacredAdmin}/bhajans`, 'POST', masterHeaders, { ...completeBhajan('invalid-form'), bhajanType: '' })).status, 400);
+  assert.equal((await request(`${sacredAdmin}/bhajans`, 'POST', masterHeaders, { ...completeBhajan('invalid-rights'), lyricsRights: { basis: 'public_domain' } })).status, 400, 'a public-domain assertion needs a source and documented basis');
+  assert.equal((await request(`${sacredAdmin}/bhajans`, 'POST', masterHeaders, { ...completeBhajan('invalid-media'), audioUrl: 'javascript:alert(1)' })).status, 400, 'unsafe media URLs are rejected');
+
+  const incomplete = await create({
+    slug: 'incomplete-bhajan', title: { en: 'Incomplete fixture' }, deity: 'Fixture deity', bhajanType: 'Aarti',
+  });
+  assert.equal(incomplete.status, 'draft');
+  assert.equal(incomplete.rightsReview.status, 'pending');
+  assert.equal((await publish(incomplete)).status, 409, 'unreviewed or incomplete drafts cannot publish');
+  await rightsReview(incomplete);
+  assert.equal((await publish(incomplete)).status, 409, 'a rights review alone cannot publish content without lyrics/source/rights');
+  assert.equal((await publicList()).some((item) => item._id === incomplete._id), false);
+
+  const unlicensedAudio = await create({
+    ...completeBhajan('unlicensed-audio'), audioUrl: 'https://example.test/audio.mp3', audioRights: { basis: 'unknown' },
+  });
+  assert.equal((await rightsReview(unlicensedAudio)).status, 200);
+  assert.equal((await publish(unlicensedAudio)).status, 409, 'an audio asset without documented rights cannot publish');
+
+  const premiumBhajan = await create(completeBhajan('premium-fixture', 'premium'));
+  assert.equal((await rightsReview(premiumBhajan)).status, 200);
+  const published = await publish(premiumBhajan);
+  assert.equal(published.status, 200, await published.clone().text());
+  const publishedRecord = (await published.json()).data;
+  assert.equal(publishedRecord.status, 'published');
+  assert.equal((await publicList()).some((item) => item._id === premiumBhajan._id), false, 'premium Bhajan must be hidden from anonymous readers');
+  assert.equal((await publicList(freeHeaders)).some((item) => item._id === premiumBhajan._id), false, 'premium Bhajan must be hidden from free accounts');
+  assert.equal((await publicList(premiumHeaders)).some((item) => item._id === premiumBhajan._id), true, 'active payment-verified premium membership may access the Bhajan');
+
+  const publicBhajan = await create(completeBhajan('public-fixture'));
+  assert.equal((await rightsReview(publicBhajan)).status, 200);
+  assert.equal((await publish(publicBhajan)).status, 200);
+  const filtered = await publicList(undefined, '?bhajanType=Test%20devotional%20form&deity=Fixture&q=public-fixture');
+  assert.deepEqual(filtered.map((item) => item.slug), ['public-fixture'], 'type, deity and text search should compose');
+
+  const restricted = await create({
+    ...completeBhajan('restricted-fixture'),
+    accessPolicy: { anyOf: ['restricted'], allowedUserIds: [freeReader._id] },
+  });
+  assert.equal((await rightsReview(restricted)).status, 200);
+  assert.equal((await publish(restricted)).status, 200);
+  assert.equal((await publicList()).some((item) => item._id === restricted._id), false, 'restricted Bhajan is hidden from anonymous readers');
+  assert.equal((await publicList(premiumHeaders)).some((item) => item._id === restricted._id), false, 'premium access does not bypass a per-user restriction');
+  assert.equal((await publicList(freeHeaders)).some((item) => item._id === restricted._id), true, 'the explicitly allowed account may access restricted content');
+
+  const edit = await request(`${sacredAdmin}/bhajans/${publicBhajan._id}`, 'PATCH', masterHeaders, { bhajanType: 'Updated devotional form' });
+  assert.equal(edit.status, 200);
+  const edited = (await edit.json()).data;
+  assert.equal(edited.status, 'draft');
+  assert.equal(edited.rightsReview.status, 'pending');
+  assert.equal((await publicList()).some((item) => item._id === publicBhajan._id), false, 'material edits hide the Bhajan until a fresh review and publication');
+});

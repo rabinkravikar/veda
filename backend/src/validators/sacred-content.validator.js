@@ -143,6 +143,29 @@ const pujaSchema = z.object({
   accessPolicy: accessPolicySchema.optional().default({ anyOf: ['public'] }),
 }).strict();
 
+const bhajanSchema = z.object({
+  slug: slugSchema,
+  title: titleSchema,
+  deity: z.string().trim().min(1).max(300),
+  // Free-form but bounded so Master Admin can add new devotional forms without a code release.
+  bhajanType: z.string().trim().min(1).max(120),
+  occasion: optionalText(500),
+  composer: optionalText(300),
+  lyrics: optionalText(),
+  lyricsRights: rightsSchema.optional().default({}),
+  transliterationIAST: optionalText(),
+  transliterationRights: rightsSchema.optional().default({}),
+  meaning: localizedSchema.optional().default({}),
+  meaningRights: rightsSchema.optional().default({}),
+  sourceReferences: stringList(200),
+  audioUrl: safeMediaUrl,
+  audioRights: rightsSchema.optional().default({}),
+  pdfUrl: safeMediaUrl,
+  pdfRights: rightsSchema.optional().default({}),
+  tags: stringList(200),
+  accessPolicy: accessPolicySchema.optional().default({ anyOf: ['public'] }),
+}).strict();
+
 const shlokaSchema = z.object({
   scriptureSlug: z.string().trim().min(1).max(160).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
   chapterNumber: z.number().int().min(1).max(10000),
@@ -231,6 +254,8 @@ export const createMantraSchema = mantraSchema;
 export const updateMantraSchema = makeUpdateSchema(mantraSchema);
 export const createPujaProcedureSchema = pujaSchema;
 export const updatePujaProcedureSchema = makeUpdateSchema(pujaSchema);
+export const createBhajanSchema = bhajanSchema;
+export const updateBhajanSchema = makeUpdateSchema(bhajanSchema);
 export const createShlokaSchema = shlokaSchema;
 export const updateShlokaSchema = makeUpdateSchema(shlokaSchema);
 export const createScriptureSchema = scriptureSchema;

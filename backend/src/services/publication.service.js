@@ -25,6 +25,19 @@ export const isReviewedScripture = (item) =>
   (item.sourceReferences || []).some((reference) => String(reference || '').trim()) &&
   (item.chapters || []).length > 0;
 
+export const isReviewedBhajan = (item) =>
+  isReviewedAndPublished(item) &&
+  Boolean(String(item.title?.en || '').trim()) &&
+  Boolean(String(item.deity || '').trim()) &&
+  Boolean(String(item.bhajanType || '').trim()) &&
+  Boolean(String(item.lyrics || '').trim()) &&
+  (item.sourceReferences || []).some((reference) => String(reference || '').trim()) &&
+  rightsAreComplete(item.lyricsRights) &&
+  (!hasText(item.transliterationIAST) || rightsAreComplete(item.transliterationRights)) &&
+  (!hasText(item.meaning) || rightsAreComplete(item.meaningRights)) &&
+  (!String(item.audioUrl || '').trim() || rightsAreComplete(item.audioRights)) &&
+  (!String(item.pdfUrl || '').trim() || rightsAreComplete(item.pdfRights));
+
 export const isReviewedShloka = (item) => {
   if (!isReviewedAndPublished(item) || !String(item.sanskritDevanagari || '').trim() ||
       !String(item.transliterationIAST || '').trim() || !String(item.translation?.en || '').trim() ||

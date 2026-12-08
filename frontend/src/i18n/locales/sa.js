@@ -12,6 +12,7 @@ export const sa = {
     knowledge: 'वैदिकज्ञानम्',
     scriptures: 'शास्त्रपुस्तकालयः',
     mantras: 'मन्त्रश्लोककोशः',
+    bhajans: 'भजनानि',
     puja: 'पूजापद्धतिः',
     astrology: 'ज्योतिषशास्त्रम्',
     numerology: 'अङ्कशास्त्रम्',

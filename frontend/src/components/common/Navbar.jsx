@@ -49,6 +49,7 @@ export default function Navbar() {
     { id: 'vedic-knowledge', to: '/vedic-knowledge', label: t('nav.knowledge') },
     { id: 'scriptures', to: '/scriptures', label: t('nav.scriptures') },
     { id: 'mantras', to: '/mantras', label: t('nav.mantras') },
+    { id: 'bhajans', to: '/bhajans', label: t('nav.bhajans', 'Bhajans') },
     { id: 'shlokas', to: '/shlokas', label: t('nav.shlokas', 'Shloka Kosha') },
     { id: 'puja', to: '/puja-paddhati', label: t('nav.puja') },
     { id: 'tantra', to: '/tantra-agama', label: t('nav.tantra') },

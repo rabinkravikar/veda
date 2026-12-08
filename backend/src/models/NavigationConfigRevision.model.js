@@ -15,7 +15,7 @@ const navigationConfigRevisionSchema = new mongoose.Schema({
     required: true,
     immutable: true,
     validate: {
-      validator: isValidNavigationStructure,
+      validator: (value) => isValidNavigationStructure(value?.toObject ? value.toObject() : value),
       message: 'Navigation structure must contain every code-defined menu item exactly once.',
     },
   },

@@ -55,6 +55,7 @@ test('SQLite legacy migration preserves every saved record regardless of legacy-
       { _id: 'owner-puja', slug: 'nitya-panchopachara-puja', status: 'published', steps: ['preserve slug collision'] },
     ],
     shlokas: [{ _id: 'shl_gita_2_47', status: 'draft', sanskrit: 'preserve record' }],
+    bhajans: [{ _id: 'legacy-bhajan', slug: 'preserve-bhajan', status: 'draft', lyrics: 'preserve record' }],
   };
   db.prepare('INSERT INTO application_state (id, payload, updated_at) VALUES (1, ?, ?)').run(JSON.stringify(snapshot), new Date().toISOString());
   db.close();
@@ -74,8 +75,8 @@ test('SQLite legacy migration preserves every saved record regardless of legacy-
     const migrated = JSON.parse(result.payload);
     migratedDb.close();
 
-    assert.equal(migrated._localStateVersion, 16);
-    for (const key of ['users', 'pandits', 'memberships', 'bookings', 'consultations', 'notifications', 'calendarEvents', 'paymentRecords', 'activityLogs', 'numerologyReports', 'jyotishaReports', 'numerologyConfigs', 'articles']) {
+    assert.equal(migrated._localStateVersion, 17);
+    for (const key of ['users', 'pandits', 'memberships', 'bookings', 'consultations', 'notifications', 'calendarEvents', 'paymentRecords', 'activityLogs', 'numerologyReports', 'jyotishaReports', 'numerologyConfigs', 'articles', 'bhajans']) {
       assert.deepEqual(migrated[key], snapshot[key], `${key} records must remain unchanged`);
     }
     assert.deepEqual(migrated.users.map((user) => user._id), ['u_superadmin_1', 'owner-user-real']);

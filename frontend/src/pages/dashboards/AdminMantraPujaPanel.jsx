@@ -11,6 +11,7 @@ const SCRIPTURE_CLASSIFICATIONS = ['Rigveda', 'Yajurveda', 'Samaveda', 'Atharvav
 const KINDS = [
   { id: 'scripture', label: 'Scriptures' },
   { id: 'mantra', label: 'Mantras' },
+  { id: 'bhajan', label: 'Bhajans' },
   { id: 'shloka', label: 'Shlokas' },
   { id: 'puja', label: 'Puja procedures' },
 ];
@@ -18,12 +19,14 @@ const LANGUAGES = [['en', 'English'], ['ne', 'Nepali'], ['hi', 'Hindi'], ['sa', 
 const ARRAY_FIELDS = {
   scripture: ['chapters', 'sourceReferences'],
   mantra: ['traditionalReferences', 'relatedPractices'],
+  bhajan: ['sourceReferences', 'tags'],
   shloka: ['wordByWordMeaning', 'traditionalCommentaries', 'sourceReferences', 'relatedVerses', 'tags'],
   puja: ['samagriList', 'mantras', 'steps', 'relevantShlokas', 'scripturalReferences'],
 };
 const ENDPOINTS = {
   scripture: '/admin/sacred/scriptures',
   mantra: '/admin/sacred/mantras',
+  bhajan: '/admin/sacred/bhajans',
   shloka: '/admin/sacred/shlokas',
   puja: '/admin/sacred/puja-procedures',
 };
@@ -49,6 +52,12 @@ const makeDraft = (kind) => {
     sanskritText: '', transliterationIAST: '', sanskritRights: blankRights(), transliterationRights: blankRights(), meaning: blankLocalized(), meaningRights: blankRights(), viniyoga: blankLocalized(), viniyogaRights: blankRights(), nyasa: blankLocalized(), nyasaRights: blankRights(),
     traditionalReferences: [], audioPronunciationUrl: '', audioPronunciationRights: blankRights(), audioRecitationUrl: '', audioRecitationRights: blankRights(), japaInstructions: blankLocalized(), japaInstructionsRights: blankRights(), relatedPractices: [],
     recommendedCount: 108, initiationStatus: 'not_reviewed', initiationNote: blankLocalized(), initiationNoteRights: blankRights(), accessPolicy: { anyOf: ['public'] },
+  };
+  if (kind === 'bhajan') return {
+    slug: '', title: blankLocalized(), deity: '', bhajanType: '', occasion: '', composer: '',
+    lyrics: '', lyricsRights: blankRights(), transliterationIAST: '', transliterationRights: blankRights(),
+    meaning: blankLocalized(), meaningRights: blankRights(), sourceReferences: [], audioUrl: '', audioRights: blankRights(),
+    pdfUrl: '', pdfRights: blankRights(), tags: [], accessPolicy: { anyOf: ['public'] },
   };
   if (kind === 'shloka') return {
     scriptureSlug: '', chapterNumber: 1, verseNumber: 1, sanskritDevanagari: '', sanskritRights: blankRights(), transliterationIAST: '', transliterationRights: blankRights(), padachheda: '', padachhedaRights: blankRights(),
@@ -197,6 +206,8 @@ export default function AdminMantraPujaPanel() {
       if (!Array.isArray(parsed)) throw new Error(`${field} must be a JSON array.`);
       if (kind === 'mantra' && ['traditionalReferences', 'relatedPractices'].includes(field)) {
         payload[field] = parsed.map((entry) => String(entry).trim()).filter(Boolean);
+      } else if (kind === 'bhajan' && ['sourceReferences', 'tags'].includes(field)) {
+        payload[field] = parsed.map((entry) => String(entry).trim()).filter(Boolean);
       } else if (kind === 'shloka' && field === 'tags') {
         payload.tags = parsed.map((entry) => String(entry).trim()).filter(Boolean);
       } else payload[field] = parsed;
@@ -305,7 +316,7 @@ export default function AdminMantraPujaPanel() {
   return (
     <section className="sacred-manuscript-card space-y-6 rounded-2xl p-5 sm:p-6">
       <header>
-        <h2 className="font-sacred text-2xl font-bold text-maroon-900">Master Admin · Scripture, Mantra, Shloka & Puja CMS</h2>
+        <h2 className="font-sacred text-2xl font-bold text-maroon-900">Master Admin · Scripture, Mantra, Bhajan, Shloka & Puja CMS</h2>
         <p className="mt-1 text-sm leading-relaxed text-earth-700">Create unlimited content records, edit every entry field, assign Free/Paid/Sangha/manual individual-purchase access, and keep rights review separate from publication. Material text/source edits reset rights approval; publication still requires a distinct review action. Paid membership requires an active, payment-verified membership; automated checkout is not configured.</p>
       </header>
 
@@ -322,10 +333,10 @@ export default function AdminMantraPujaPanel() {
         <form onSubmit={save} className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-sacred text-xl font-bold text-maroon-900">{editingId ? 'Edit entry' : 'New private draft'}</h3>{editingId && <button type="button" onClick={resetEditor} className="rounded-lg border border-gold-500/40 px-3 py-1.5 text-xs font-semibold text-maroon-900">New entry / cancel</button>}</div>
 
-          {(kind === 'mantra' || kind === 'puja') && <>
+          {(kind === 'mantra' || kind === 'puja' || kind === 'bhajan') && <>
             <div className="grid gap-3 sm:grid-cols-2"><Input label="Slug" value={draft.slug} required onChange={(value) => setField('slug', value)} placeholder="lowercase-hyphenated-slug" /><Input label="Deity" value={draft.deity} required onChange={(value) => setField('deity', value)} /></div>
             <LocalizedEditor label="Entry title" value={draft.title} onChange={(language, value) => setLocalized('title', language, value)} requiredEnglish />
-            <label className="block text-xs font-semibold text-earth-800">Category<select required value={draft.category} onChange={(event) => setField('category', event.target.value)} className={FIELD_CLASS}>{(kind === 'mantra' ? MANTRA_CATEGORIES : PUJA_CATEGORIES).map((category) => <option key={category}>{category}</option>)}</select></label>
+            {kind === 'bhajan' ? <div className="grid gap-3 sm:grid-cols-2"><Input label="Bhajan type (admin-defined)" value={draft.bhajanType} required maxLength={120} onChange={(value) => setField('bhajanType', value)} placeholder="e.g. Aarti, Chalisa, Kirtan" /><Input label="Occasion / use" value={draft.occasion} onChange={(value) => setField('occasion', value)} /><Input label="Composer / author (if established)" value={draft.composer} onChange={(value) => setField('composer', value)} /></div> : <label className="block text-xs font-semibold text-earth-800">Category<select required value={draft.category} onChange={(event) => setField('category', event.target.value)} className={FIELD_CLASS}>{(kind === 'mantra' ? MANTRA_CATEGORIES : PUJA_CATEGORIES).map((category) => <option key={category}>{category}</option>)}</select></label>}
           </>}
 
           {kind === 'scripture' && <>
@@ -359,6 +370,19 @@ export default function AdminMantraPujaPanel() {
             <div className="grid gap-3 md:grid-cols-2"><RightsEditor label="Pronunciation audio" value={draft.audioPronunciationRights} onChange={(value) => setField('audioPronunciationRights', value)} /><RightsEditor label="Recitation audio" value={draft.audioRecitationRights} onChange={(value) => setField('audioRecitationRights', value)} /></div>
             <div className="grid gap-3 sm:grid-cols-2">{['traditionalReferences', 'relatedPractices'].map((field) => <ArrayEditor key={field} field={field} value={arrayText[field]} onChange={(value) => updateArray(field, value)} />)}</div>
             <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">Audio uploads/hosting are not configured. These fields accept an administrator-provided HTTPS asset link only; the CMS does not create or verify audio files.</p>
+          </>}
+
+          {kind === 'bhajan' && <>
+            <label className="block text-xs font-semibold text-earth-800">Bhajan lyrics<textarea rows="8" value={draft.lyrics} onChange={(event) => setField('lyrics', event.target.value)} className={FIELD_CLASS} /></label>
+            <RightsEditor label="Lyrics / original text" value={draft.lyricsRights} onChange={(value) => setField('lyricsRights', value)} />
+            <label className="block text-xs font-semibold text-earth-800">IAST transliteration<textarea rows="4" value={draft.transliterationIAST} onChange={(event) => setField('transliterationIAST', event.target.value)} className={FIELD_CLASS} /></label>
+            <RightsEditor label="Transliteration" value={draft.transliterationRights} onChange={(value) => setField('transliterationRights', value)} />
+            <LocalizedEditor label="Meaning / translation" value={draft.meaning} onChange={(language, value) => setLocalized('meaning', language, value)} />
+            <RightsEditor label="Meaning / translation" value={draft.meaningRights} onChange={(value) => setField('meaningRights', value)} />
+            <div className="grid gap-3 md:grid-cols-2"><ArrayEditor field="sourceReferences" value={arrayText.sourceReferences} onChange={(value) => updateArray('sourceReferences', value)} /><ArrayEditor field="tags" value={arrayText.tags} onChange={(value) => updateArray('tags', value)} /></div>
+            <div className="grid gap-3 sm:grid-cols-2"><Input label="Audio URL (HTTPS or local path)" value={draft.audioUrl} onChange={(value) => setField('audioUrl', value)} /><Input label="PDF URL (HTTPS or local path)" value={draft.pdfUrl} onChange={(value) => setField('pdfUrl', value)} /></div>
+            <div className="grid gap-3 md:grid-cols-2"><RightsEditor label="Linked audio" value={draft.audioRights} onChange={(value) => setField('audioRights', value)} /><RightsEditor label="Linked PDF" value={draft.pdfRights} onChange={(value) => setField('pdfRights', value)} /></div>
+            <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">Types are free-form so Master Admin can add Bhajans for any deity and introduce new forms without a developer change. Upload/storage is not configured; only existing asset links can be entered. Source, rights review and publication remain separate checks.</p>
           </>}
 
           {kind === 'shloka' && <>
@@ -427,7 +451,7 @@ export default function AdminMantraPujaPanel() {
             <details className="rounded-lg bg-white p-3"><summary className="cursor-pointer text-xs font-bold text-maroon-900">Audit history ({selectedRightsRecord.rightsReview?.history?.length || 0} events)</summary><ol className="mt-2 space-y-2">{[...(selectedRightsRecord.rightsReview?.history || [])].reverse().map((event) => <li key={event.eventId} className="border-t border-gold-500/20 pt-2 text-[11px] text-earth-700"><strong>{event.eventType} · {event.status}</strong><p>{event.actorId} · {event.at ? new Date(event.at).toLocaleString() : 'time unavailable'}</p>{event.sourceEdition && <p>Source / edition: {event.sourceEdition}</p>}{event.licenseBasis && <p>License basis: {event.licenseBasis}</p>}{event.note && <p>{event.note}</p>}</li>)}</ol></details>
           </section>}
           <div className="max-h-[72rem] space-y-3 overflow-y-auto pr-1">{sortedRecords.map((record) => <article key={record._id} className="rounded-xl border border-gold-500/30 bg-ivory-50 p-4">
-            <div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><h4 className="break-words text-sm font-semibold text-maroon-900">{recordLabel(kind, record)}</h4><p className="mt-1 text-xs text-earth-600">{kind === 'shloka' ? `${record.scriptureSlug} · Ch. ${record.chapterNumber}, verse ${record.verseNumber}` : record.category}</p></div><span className={`rounded-full px-2 py-1 text-[10px] font-bold uppercase ${record.status === 'published' ? 'bg-emerald-100 text-emerald-900' : record.status === 'archived' ? 'bg-slate-200 text-slate-700' : 'bg-amber-100 text-amber-900'}`}>{record.status || 'draft'}</span></div>
+            <div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><h4 className="break-words text-sm font-semibold text-maroon-900">{recordLabel(kind, record)}</h4><p className="mt-1 text-xs text-earth-600">{kind === 'shloka' ? `${record.scriptureSlug} · Ch. ${record.chapterNumber}, verse ${record.verseNumber}` : kind === 'bhajan' ? `${record.bhajanType || 'Unspecified type'} · ${record.deity || 'Deity not set'}` : record.category}</p></div><span className={`rounded-full px-2 py-1 text-[10px] font-bold uppercase ${record.status === 'published' ? 'bg-emerald-100 text-emerald-900' : record.status === 'archived' ? 'bg-slate-200 text-slate-700' : 'bg-amber-100 text-amber-900'}`}>{record.status || 'draft'}</span></div>
             <p className="mt-2 text-[11px] text-earth-600">Access: {accessLabel(record)}{record.initiationStatus ? ` · Initiation: ${record.initiationStatus.replaceAll('_', ' ')}` : ''}</p>
             {kind === 'scripture' && record.importProvenance && <div className="mt-3 rounded-lg border border-gold-500/30 bg-white p-3 text-[11px] leading-relaxed text-earth-700"><strong className="text-maroon-900">Read-only import provenance</strong><p>Package: {record.importProvenance.importerId} · SHA-256: <code className="break-all">{record.importProvenance.packageSha256}</code></p><p>Attribution: {record.importProvenance.attribution} · License: {record.importProvenance.license?.spdxId || 'not recorded'}</p><p>Source index revision: {record.importProvenance.sourceIndex?.revisionId} · Review: {record.importProvenance.packageReviewStatus?.replaceAll('_', ' ')}</p>{record.importProvenance.license?.additionalConditionsNotice && <p>{record.importProvenance.license.additionalConditionsNotice}</p>}{(record.chapters || []).filter((chapter) => chapter.sourceProvenance).map((chapter) => <p key={chapter.number}>Chapter {chapter.number}: {chapter.sourceProvenance.site}, revision {chapter.sourceProvenance.sourceRevisionId} · <a className="underline" href={chapter.sourceProvenance.sourceUrl} target="_blank" rel="noreferrer">source revision</a></p>)}</div>}
             {kind === 'shloka' && record.sourceProvenance && <div className="mt-3 rounded-lg border border-gold-500/30 bg-white p-3 text-[11px] leading-relaxed text-earth-700"><strong className="text-maroon-900">Read-only verse provenance</strong><p>{record.sourceProvenance.attribution} · {record.sourceProvenance.licenseSpdxId} · revision {record.sourceProvenance.sourceRevisionId} · package {record.sourceProvenance.importerId}</p><p><a className="underline" href={record.sourceProvenance.sourceUrl} target="_blank" rel="noreferrer">Wikisource source revision</a> · index revision {record.sourceProvenance.indexRevisionId}</p><p>{record.sourceProvenance.licenseAdditionalConditionsNotice}</p></div>}

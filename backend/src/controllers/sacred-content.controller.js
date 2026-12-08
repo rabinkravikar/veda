@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { isMongoConnected } from '../config/db.js';
-import { Mantra, PujaProcedure, Scripture, Shloka } from '../models/index.js';
+import { Bhajan, Mantra, PujaProcedure, Scripture, Shloka } from '../models/index.js';
 import { ApiError } from '../utils/ApiError.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
@@ -8,7 +8,7 @@ import { memoryStore } from '../utils/seedData.js';
 import { persistLocalStore } from '../utils/localStore.js';
 import { filterAccessibleContent } from '../services/access.service.js';
 import { isReviewedAndPublished, isReviewedScripture } from '../services/publication.service.js';
-import { mantraPublicationGaps, pujaPublicationGaps, shlokaPublicationGaps } from '../services/provenance.service.js';
+import { bhajanPublicationGaps, mantraPublicationGaps, pujaPublicationGaps, shlokaPublicationGaps } from '../services/provenance.service.js';
 import {
   createPendingRightsReview,
   makeRightsReviewEvent,
@@ -19,6 +19,7 @@ import {
 
 const configs = {
   mantra: { Model: Mantra, collection: 'mantras', label: 'Mantra' },
+  bhajan: { Model: Bhajan, collection: 'bhajans', label: 'Bhajan' },
   puja: { Model: PujaProcedure, collection: 'pujas', label: 'Puja procedure' },
   scripture: { Model: Scripture, collection: 'scriptures', label: 'Scripture' },
   shloka: { Model: Shloka, collection: 'shlokas', label: 'Shloka' },
@@ -117,6 +118,17 @@ const assertReadyToPublish = async (kind, item) => {
     if (!item.initiationStatus || item.initiationStatus === 'not_reviewed') missing.push('Guru-initiation status');
     missing.push(...pujaPublicationGaps(item));
     if (missing.length) throw new ApiError(409, `Complete reviewed puja content before publishing: ${missing.join(', ')}.`);
+    return;
+  }
+
+  if (kind === 'bhajan') {
+    const missing = [];
+    if (!String(item.title?.en || '').trim()) missing.push('English title');
+    if (!String(item.deity || '').trim()) missing.push('deity');
+    if (!String(item.bhajanType || '').trim()) missing.push('Bhajan type');
+    if (!String(item.lyrics || '').trim()) missing.push('lyrics');
+    missing.push(...bhajanPublicationGaps(item));
+    if (missing.length) throw new ApiError(409, `Complete reviewed Bhajan content before publishing: ${[...new Set(missing)].join(', ')}.`);
     return;
   }
 
@@ -366,6 +378,13 @@ export const updateAdminMantra = adminHandlers('mantra').update;
 export const reviewAdminMantra = adminHandlers('mantra').review;
 export const reviewAdminMantraRights = adminHandlers('mantra').reviewRights;
 export const deleteAdminMantra = adminHandlers('mantra').remove;
+
+export const getAdminBhajans = adminHandlers('bhajan').list;
+export const createAdminBhajan = adminHandlers('bhajan').create;
+export const updateAdminBhajan = adminHandlers('bhajan').update;
+export const reviewAdminBhajan = adminHandlers('bhajan').review;
+export const reviewAdminBhajanRights = adminHandlers('bhajan').reviewRights;
+export const deleteAdminBhajan = adminHandlers('bhajan').remove;
 
 export const getAdminPujaProcedures = adminHandlers('puja').list;
 export const createAdminPujaProcedure = adminHandlers('puja').create;

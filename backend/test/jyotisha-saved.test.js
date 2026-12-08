@@ -3,6 +3,7 @@ import { after, before, test } from 'node:test';
 import app from '../src/app.js';
 import { signAccessToken } from './helpers/auth.js';
 import { memoryStore } from '../src/utils/seedData.js';
+import { JyotishaReport } from '../src/models/index.js';
 
 let server;
 let apiRoot;
@@ -66,6 +67,7 @@ const send = (path, { token, method = 'GET', body } = {}) => fetch(`${apiRoot}${
     assert.ok(Array.isArray(created.featureData.planetaryPositions));
     assert.equal(created.featureData.planetaryPositions.length, 9);
     assert.equal(created.featureData.ashtakavarga, undefined, 'advanced BAV/SAV is not saved without current feature entitlement');
+    assert.equal(created.featureData.currentTransits, undefined, 'current transits are not saved without current feature entitlement');
     assert.ok(created.featureData.planetaryPositions.every((planet) => !Object.hasOwn(planet, 'house')));
     assert.equal(created.featureData.fakeChart, undefined);
 
@@ -82,12 +84,55 @@ const send = (path, { token, method = 'GET', body } = {}) => fetch(`${apiRoot}${
 
     const ownerList = await send('/users/jyotisha-reports', { token: tokenFor(owner) });
     assert.deepEqual((await ownerList.json()).data.map((item) => item._id), [bsCreated._id, created._id]);
+    const openedResponse = await send(`/users/jyotisha-reports/${created._id}`, { token: tokenFor(owner) });
+    assert.equal(openedResponse.status, 200);
+    const opened = (await openedResponse.json()).data;
+    assert.equal(opened._id, created._id);
+    assert.equal(opened.input.dateOfBirth, '1996-04-14');
+    assert.deepEqual(opened.featureData.d1Chart, created.featureData.d1Chart);
     const otherList = await send('/users/jyotisha-reports', { token: tokenFor(other) });
     assert.deepEqual((await otherList.json()).data, []);
+    assert.equal((await send(`/users/jyotisha-reports/${created._id}`, { token: tokenFor(other) })).status, 404);
+    assert.equal((await send(`/users/jyotisha-reports/${created._id}`)).status, 401);
     assert.equal((await send(`/users/jyotisha-reports/${created._id}`, { token: tokenFor(other), method: 'DELETE' })).status, 404);
     assert.equal((await send(`/users/jyotisha-reports/${created._id}`, { token: tokenFor(owner), method: 'DELETE' })).status, 200);
     assert.equal((await send(`/users/jyotisha-reports/${bsCreated._id}`, { token: tokenFor(owner), method: 'DELETE' })).status, 200);
     assert.deepEqual((await (await send('/users/jyotisha-reports', { token: tokenFor(owner) })).json()).data, []);
+  } finally {
+    memoryStore.users.splice(0, memoryStore.users.length, ...previousUsers);
+    memoryStore.jyotishaReports.splice(0, memoryStore.jyotishaReports.length, ...previousReports);
+    memoryStore.jyotishaConfigs.splice(0, memoryStore.jyotishaConfigs.length, ...previousConfigs);
+  }
+});
+
+test('saved Kundali quota uses a unique Mongo slot index and remains capped during concurrent local saves', async () => {
+  const slotIndex = JyotishaReport.schema.indexes().find(([keys]) => keys.user === 1 && keys.quotaSlot === 1);
+  assert.ok(slotIndex, 'Mongo schema declares the per-user quota slot index');
+  assert.equal(slotIndex[1].unique, true);
+  assert.deepEqual(slotIndex[1].partialFilterExpression, { quotaSlot: { $exists: true } });
+
+  const previousUsers = [...memoryStore.users];
+  const previousReports = [...memoryStore.jyotishaReports];
+  const previousConfigs = [...memoryStore.jyotishaConfigs];
+  const owner = { _id: 'saved-kundali-cap-owner', email: 'chart-cap@example.test', role: 'user', fullName: 'Cap Owner', isActive: true };
+  memoryStore.users.push(owner);
+  memoryStore.jyotishaReports.splice(0, memoryStore.jyotishaReports.length);
+  memoryStore.jyotishaConfigs.splice(0, memoryStore.jyotishaConfigs.length);
+  for (let index = 0; index < 99; index += 1) {
+    memoryStore.jyotishaReports.push({ _id: `legacy-cap-chart-${index}`, user: owner._id, createdAt: '2026-01-01T00:00:00.000Z' });
+  }
+  try {
+    const token = tokenFor(owner);
+    const responses = await Promise.all([
+      send('/users/jyotisha-reports', { token, method: 'POST', body: input }),
+      send('/users/jyotisha-reports', { token, method: 'POST', body: input }),
+    ]);
+    assert.deepEqual(responses.map((response) => response.status).sort(), [201, 409]);
+    const ownerReports = memoryStore.jyotishaReports.filter((record) => String(record.user) === owner._id);
+    assert.equal(ownerReports.length, 100);
+    const slots = ownerReports.map((record) => record.quotaSlot);
+    assert.equal(new Set(slots).size, 100, 'every saved chart owns a unique slot');
+    assert.ok(slots.every((slot) => Number.isInteger(slot) && slot >= 0 && slot < 100));
   } finally {
     memoryStore.users.splice(0, memoryStore.users.length, ...previousUsers);
     memoryStore.jyotishaReports.splice(0, memoryStore.jyotishaReports.length, ...previousReports);
@@ -141,7 +186,7 @@ test('saved planetary positions and house fields are re-filtered against current
   memoryStore.jyotishaReports.splice(0, memoryStore.jyotishaReports.length);
   memoryStore.jyotishaConfigs.splice(0, memoryStore.jyotishaConfigs.length, {
     configKey: 'default', isVisible: true,
-    featureAccess: { basicPlanetaryPositions: 'free', bhavaAndGrahaDrishti: 'free', ashtakavarga: 'free' },
+    featureAccess: { basicPlanetaryPositions: 'free', bhavaAndGrahaDrishti: 'free', ashtakavarga: 'free', currentTransits: 'free' },
   });
   try {
     const token = tokenFor(owner);
@@ -151,10 +196,15 @@ test('saved planetary positions and house fields are re-filtered against current
     assert.equal(created.featureData.planetaryPositions.length, 9);
     assert.ok(created.featureData.planetaryPositions.every((planet) => Number.isInteger(planet.house)));
     assert.equal(created.featureData.ashtakavarga.sarvashtakavarga.total, 337);
+    assert.match(created.featureData.currentTransits.calculatedAt, /^\d{4}-\d\d-\d\dT.*\.\d{3}Z$/);
+    assert.equal(created.featureData.currentTransits.positions.length, 9);
 
     memoryStore.jyotishaConfigs[0].featureAccess.ashtakavarga = 'paid';
     const withoutAshtakavarga = (await (await send('/users/jyotisha-reports', { token })).json()).data[0];
     assert.equal(withoutAshtakavarga.featureData.ashtakavarga, undefined, 'saved BAV/SAV is re-filtered if entitlement changes');
+    memoryStore.jyotishaConfigs[0].featureAccess.currentTransits = 'paid';
+    const withoutTransitAccess = (await (await send('/users/jyotisha-reports', { token })).json()).data[0];
+    assert.equal(withoutTransitAccess.featureData.currentTransits, undefined, 'saved transit data is re-filtered when entitlement changes');
 
     memoryStore.jyotishaConfigs[0].featureAccess.bhavaAndGrahaDrishti = 'paid';
     const withoutHouseAccess = (await (await send('/users/jyotisha-reports', { token })).json()).data[0];

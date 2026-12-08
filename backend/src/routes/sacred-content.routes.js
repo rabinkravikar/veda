@@ -1,17 +1,22 @@
 import { Router } from 'express';
 import {
+  createAdminBhajan,
   createAdminMantra,
   createAdminPujaProcedure,
   createAdminShloka,
   createAdminScripture,
+  deleteAdminBhajan,
   deleteAdminMantra,
   deleteAdminPujaProcedure,
   deleteAdminShloka,
   deleteAdminScripture,
+  getAdminBhajans,
   getAdminMantras,
   getAdminPujaProcedures,
   getAdminShlokas,
   getAdminScriptures,
+  reviewAdminBhajan,
+  reviewAdminBhajanRights,
   reviewAdminMantra,
   reviewAdminMantraRights,
   reviewAdminPujaProcedure,
@@ -20,6 +25,7 @@ import {
   reviewAdminShlokaRights,
   reviewAdminScripture,
   reviewAdminScriptureRights,
+  updateAdminBhajan,
   updateAdminMantra,
   updateAdminPujaProcedure,
   updateAdminShloka,
@@ -28,12 +34,14 @@ import {
 import { authenticate, authorizeRoles } from '../middleware/auth.middleware.js';
 import { validateRequest } from '../middleware/validate.middleware.js';
 import {
+  createBhajanSchema,
   createMantraSchema,
   createPujaProcedureSchema,
   createShlokaSchema,
   createScriptureSchema,
   rightsReviewDecisionSchema,
   sacredReviewSchema,
+  updateBhajanSchema,
   updateMantraSchema,
   updatePujaProcedureSchema,
   updateShlokaSchema,
@@ -54,6 +62,12 @@ router.patch('/mantras/:id', validateRequest(updateMantraSchema), updateAdminMan
 router.patch('/mantras/:id/review', validateRequest(sacredReviewSchema), reviewAdminMantra);
 router.patch('/mantras/:id/rights-review', validateRequest(rightsReviewDecisionSchema), reviewAdminMantraRights);
 router.delete('/mantras/:id', deleteAdminMantra);
+router.get('/bhajans', getAdminBhajans);
+router.post('/bhajans', validateRequest(createBhajanSchema), createAdminBhajan);
+router.patch('/bhajans/:id', validateRequest(updateBhajanSchema), updateAdminBhajan);
+router.patch('/bhajans/:id/review', validateRequest(sacredReviewSchema), reviewAdminBhajan);
+router.patch('/bhajans/:id/rights-review', validateRequest(rightsReviewDecisionSchema), reviewAdminBhajanRights);
+router.delete('/bhajans/:id', deleteAdminBhajan);
 router.get('/shlokas', getAdminShlokas);
 router.post('/shlokas', validateRequest(createShlokaSchema), createAdminShloka);
 router.patch('/shlokas/:id', validateRequest(updateShlokaSchema), updateAdminShloka);

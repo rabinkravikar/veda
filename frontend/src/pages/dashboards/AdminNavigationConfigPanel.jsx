@@ -12,7 +12,7 @@ const GROUPS = [
 ];
 const LABELS = {
   home: 'Home', knowledge: 'Knowledge dropdown', calendar: 'Calendar', pandits: 'Pandits', services: 'Services dropdown',
-  'vedic-knowledge': 'Vedic knowledge', scriptures: 'Scriptures', mantras: 'Mantras', shlokas: 'Shlokas', puja: 'Puja Paddhati', tantra: 'Tantra & Agama', yoga: 'Yoga & Meditation', articles: 'Articles',
+  'vedic-knowledge': 'Vedic knowledge', scriptures: 'Scriptures', mantras: 'Mantras', bhajans: 'Bhajans', shlokas: 'Shlokas', puja: 'Puja Paddhati', tantra: 'Tantra & Agama', yoga: 'Yoga & Meditation', articles: 'Articles',
   consultations: 'Consultations', astrology: 'Jyotisha', numerology: 'Numerology', membership: 'Membership', about: 'About', contact: 'Contact',
   'user-dashboard': 'User dashboard', 'practitioner-desk': 'Practitioner desk', 'admin-console': 'Admin Console',
 };

@@ -18,6 +18,85 @@ const requireMongoUserId = (id) => {
   if (!validObjectId(id)) throw new ApiError(400, 'The authenticated account ID is not a valid MongoDB user ID.');
 };
 
+const MAX_SAVED_KUNDALIS = 100;
+const savedKundaliLimitError = () => new ApiError(409, 'You have reached the limit of 100 saved Kundalis. Delete an older chart before saving another.');
+const isQuotaSlot = (value) => Number.isInteger(value) && value >= 0 && value < MAX_SAVED_KUNDALIS;
+const nextFreeQuotaSlot = (used) => {
+  for (let slot = 0; slot < MAX_SAVED_KUNDALIS; slot += 1) if (!used.has(slot)) return slot;
+  return null;
+};
+
+// A partial unique (user, quotaSlot) Mongo index arbitrates concurrent writers.
+// Existing records are assigned slots lazily; update predicates and duplicate-key retries
+// make concurrent migrations converge without requiring a transaction or data rewrite.
+const claimMongoQuotaSlot = async (userId) => {
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    const records = await JyotishaReport.find({ user: userId }).select('_id quotaSlot').sort({ _id: 1 }).lean();
+    if (records.length >= MAX_SAVED_KUNDALIS) throw savedKundaliLimitError();
+
+    const used = new Set();
+    const needsSlot = [];
+    for (const record of records) {
+      if (isQuotaSlot(record.quotaSlot) && !used.has(record.quotaSlot)) used.add(record.quotaSlot);
+      else needsSlot.push(record);
+    }
+
+    let retry = false;
+    for (const record of needsSlot) {
+      const slot = nextFreeQuotaSlot(used);
+      if (slot === null) { retry = true; break; }
+      const priorSlot = Object.hasOwn(record, 'quotaSlot')
+        ? { quotaSlot: record.quotaSlot }
+        : { quotaSlot: { $exists: false } };
+      try {
+        const updated = await JyotishaReport.updateOne({ _id: record._id, user: userId, ...priorSlot }, { $set: { quotaSlot: slot } });
+        if (updated.modifiedCount !== 1) { retry = true; break; }
+        used.add(slot);
+      } catch (error) {
+        if (error?.code === 11000) { retry = true; break; }
+        throw error;
+      }
+    }
+    if (retry) continue;
+    const freeSlot = nextFreeQuotaSlot(used);
+    if (freeSlot !== null) return freeSlot;
+  }
+  throw savedKundaliLimitError();
+};
+
+const createMongoReportWithinQuota = async (userId, saved) => {
+  requireMongoUserId(userId);
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    const quotaSlot = await claimMongoQuotaSlot(userId);
+    try {
+      return await JyotishaReport.create({ user: userId, quotaSlot, ...saved });
+    } catch (error) {
+      const duplicateQuotaSlot = error?.code === 11000 && (error?.keyPattern?.quotaSlot || String(error?.message || '').includes('unique_jyotisha_report_quota_slot'));
+      if (duplicateQuotaSlot) continue;
+      throw error;
+    }
+  }
+  throw savedKundaliLimitError();
+};
+
+const claimLocalQuotaSlot = (userId) => {
+  const records = memoryStore.jyotishaReports.filter((record) => String(record.user) === String(userId));
+  if (records.length >= MAX_SAVED_KUNDALIS) throw savedKundaliLimitError();
+  const used = new Set();
+  for (const record of records) {
+    if (isQuotaSlot(record.quotaSlot) && !used.has(record.quotaSlot)) used.add(record.quotaSlot);
+    else {
+      const slot = nextFreeQuotaSlot(used);
+      if (slot === null) throw savedKundaliLimitError();
+      record.quotaSlot = slot;
+      used.add(slot);
+    }
+  }
+  const freeSlot = nextFreeQuotaSlot(used);
+  if (freeSlot === null) throw savedKundaliLimitError();
+  return freeSlot;
+};
+
 const getAvailableFeatures = async (user) => {
   const config = await getJyotishaConfig();
   const premiumEntitled = Boolean(user && await canAccessContent(premiumPolicy, user));
@@ -42,6 +121,7 @@ const reportView = (record, available) => {
     featureData.extendedDivisionalCharts = plain.featureData.extendedDivisionalCharts;
   }
   if (available('ashtakavarga') && plain.featureData?.ashtakavarga) featureData.ashtakavarga = plain.featureData.ashtakavarga;
+  if (available('currentTransits') && plain.featureData?.currentTransits) featureData.currentTransits = plain.featureData.currentTransits;
   return {
     _id: plain._id,
     user: String(plain.user),
@@ -68,11 +148,6 @@ export const createMyJyotishaReport = asyncHandler(async (req, res) => {
     throw new ApiError(400, error.message, [], 'INVALID_BIRTH_DETAILS');
   }
 
-  const existingCount = isMongoConnected()
-    ? await JyotishaReport.countDocuments({ user: req.user.id })
-    : memoryStore.jyotishaReports.filter((record) => String(record.user) === String(req.user.id)).length;
-  if (existingCount >= 100) throw new ApiError(409, 'You have reached the limit of 100 saved Kundalis. Delete an older chart before saving another.');
-
   const chartDateLabel = req.body.birthDateCalendar === 'bs'
     ? `${req.body.birthDateOriginal} BS`
     : req.body.dateOfBirth;
@@ -89,6 +164,7 @@ export const createMyJyotishaReport = asyncHandler(async (req, res) => {
       : calculated.featureData.planetaryPositions.map(({ house, ...planet }) => planet);
   }
   if (available('ashtakavarga')) savedFeatureData.ashtakavarga = calculated.featureData.ashtakavarga;
+  if (available('currentTransits')) savedFeatureData.currentTransits = calculated.featureData.currentTransits;
 
   const saved = {
     title: `${req.body.name?.trim() ? `${req.body.name.trim()} · ` : 'Kundali · '}${chartDateLabel}`.slice(0, 160),
@@ -99,15 +175,16 @@ export const createMyJyotishaReport = asyncHandler(async (req, res) => {
   };
 
   if (isMongoConnected()) {
-    requireMongoUserId(req.user.id);
-    const created = await JyotishaReport.create({ user: req.user.id, ...saved });
+    const created = await createMongoReportWithinQuota(req.user.id, saved);
     return res.status(201).json(new ApiResponse(201, reportView(created, available), 'Kundali recalculated and saved to your account.'));
   }
 
+  const quotaSlot = claimLocalQuotaSlot(req.user.id);
   const timestamp = new Date().toISOString();
   const created = {
     _id: `jy_${randomUUID()}`,
     user: String(req.user.id),
+    quotaSlot,
     ...saved,
     createdAt: timestamp,
     updatedAt: timestamp,
@@ -130,6 +207,22 @@ export const getMyJyotishaReports = asyncHandler(async (req, res) => {
       .slice(0, 100);
   }
   return res.json(new ApiResponse(200, records.map((record) => reportView(record, available))));
+});
+
+export const getMyJyotishaReport = asyncHandler(async (req, res) => {
+  const { available } = await getAvailableFeatures(req.user);
+  let record;
+  if (isMongoConnected()) {
+    if (!validObjectId(req.params.id)) throw new ApiError(404, 'Saved Kundali not found.');
+    requireMongoUserId(req.user.id);
+    record = await JyotishaReport.findOne({ _id: req.params.id, user: req.user.id });
+  } else {
+    record = memoryStore.jyotishaReports.find((item) =>
+      String(item._id) === String(req.params.id) && String(item.user) === String(req.user.id)
+    );
+  }
+  if (!record) throw new ApiError(404, 'Saved Kundali not found.');
+  return res.json(new ApiResponse(200, reportView(record, available)));
 });
 
 export const deleteMyJyotishaReport = asyncHandler(async (req, res) => {

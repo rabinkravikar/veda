@@ -10,6 +10,7 @@ const AboutPage = lazy(() => import('../pages/AboutPage.jsx'));
 const VedicKnowledgePage = lazy(() => import('../pages/VedicKnowledgePage.jsx'));
 const ScriptureLibraryPage = lazy(() => import('../pages/ScriptureLibraryPage.jsx'));
 const MantraLibraryPage = lazy(() => import('../pages/MantraLibraryPage.jsx'));
+const BhajanLibraryPage = lazy(() => import('../pages/BhajanLibraryPage.jsx'));
 const ShlokaKoshaPage = lazy(() => import('../pages/ShlokaKoshaPage.jsx'));
 const PujaPaddhatiPage = lazy(() => import('../pages/PujaPaddhatiPage.jsx'));
 const AstrologyPage = lazy(() => import('../pages/AstrologyPage.jsx'));
@@ -55,6 +56,7 @@ export default function AppRouter() {
           <Route path="/vedic-knowledge" element={<VedicKnowledgePage />} />
           <Route path="/scriptures" element={<ScriptureLibraryPage />} />
           <Route path="/mantras" element={<MantraLibraryPage />} />
+          <Route path="/bhajans" element={<BhajanLibraryPage />} />
           <Route path="/shlokas" element={<ShlokaKoshaPage />} />
           <Route path="/puja-paddhati" element={<PujaPaddhatiPage />} />
           <Route path="/astrology" element={<AstrologyPage />} />

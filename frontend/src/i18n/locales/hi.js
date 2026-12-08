@@ -12,6 +12,7 @@ export const hi = {
     knowledge: 'वैदिक ज्ञान',
     scriptures: 'शास्त्र ग्रंथागार',
     mantras: 'मन्त्र एवं श्लोक',
+    bhajans: 'भजन',
     puja: 'पूजा पद्धति',
     astrology: 'वैदिक ज्योतिष',
     numerology: 'अंकज्योतिष',

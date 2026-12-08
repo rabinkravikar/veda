@@ -56,6 +56,18 @@ export const pujaPublicationGaps = (item) => {
   return [...new Set(gaps)];
 };
 
+export const bhajanPublicationGaps = (item) => {
+  const gaps = [];
+  if (!(item.sourceReferences || []).some((source) => String(source || '').trim())) gaps.push('source reference(s)');
+  if (!hasText(item.lyrics)) gaps.push('lyrics');
+  if (!rightsAreComplete(item.lyricsRights)) gaps.push('complete lyrics rights and attribution');
+  if (hasText(item.transliterationIAST) && !rightsAreComplete(item.transliterationRights)) gaps.push('complete transliteration rights');
+  if (hasText(item.meaning) && !rightsAreComplete(item.meaningRights)) gaps.push('complete meaning/translation rights');
+  appendAssetGap(gaps, item.audioUrl, item.audioRights, 'Bhajan audio');
+  appendAssetGap(gaps, item.pdfUrl, item.pdfRights, 'the linked Bhajan PDF');
+  return [...new Set(gaps)];
+};
+
 export const shlokaPublicationGaps = (item) => {
   const gaps = [];
   if (!item.sourceReferences?.some((reference) => String(reference || '').trim())) gaps.push('verse source reference(s)');

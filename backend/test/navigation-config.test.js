@@ -6,6 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import app from '../src/app.js';
 import { cloneDefaultNavigationStructure, NAVIGATION_ORDER_IDS } from '../src/config/navigation-structure.js';
+import { NavigationConfigRevision } from '../src/models/NavigationConfigRevision.model.js';
 import { initializeLocalStore } from '../src/utils/localStore.js';
 import { memoryStore } from '../src/utils/seedData.js';
 import { signAccessToken } from '../src/utils/jwt.js';
@@ -15,6 +16,28 @@ const preservedArticle = { _id: 'navigation-migration-preserve', slug: 'navigati
 const reverseStructure = (structure) => Object.fromEntries(
   Object.entries(structure).map(([key, ids]) => [key, [...ids].reverse()])
 );
+
+test('navigation revision schema accepts the new Bhajans allowlist entry and rejects unknown links', async () => {
+  const valid = new NavigationConfigRevision({
+    revisionNumber: 1,
+    structure: cloneDefaultNavigationStructure(),
+    actorId: 'navigation-schema-master',
+    actorRole: 'super_admin',
+    createdAt: new Date(),
+  });
+  await assert.doesNotReject(() => valid.validate());
+
+  const invalidStructure = cloneDefaultNavigationStructure();
+  invalidStructure.knowledgeOrder[invalidStructure.knowledgeOrder.indexOf('bhajans')] = 'unknown-link';
+  const invalid = new NavigationConfigRevision({
+    revisionNumber: 1,
+    structure: invalidStructure,
+    actorId: 'navigation-schema-master',
+    actorRole: 'super_admin',
+    createdAt: new Date(),
+  });
+  await assert.rejects(invalid.validate());
+});
 
 test('navigation config is code-allowlisted, public-sanitized, Master-Admin-only, revisioned, and migrated without data loss', async (t) => {
   const originalDbPath = process.env.VEDA_LOCAL_DB_PATH;
@@ -130,7 +153,7 @@ test('navigation config is code-allowlisted, public-sanitized, Master-Admin-only
   const database = new DatabaseSync(databasePath);
   const persisted = JSON.parse(database.prepare('SELECT payload FROM application_state WHERE id = 1').get().payload);
   database.close();
-  assert.equal(persisted._localStateVersion, 16);
+  assert.equal(persisted._localStateVersion, 17);
   assert.deepEqual(persisted.articles, [preservedArticle], 'migration and config changes preserve existing content');
   assert.equal(persisted.navigationConfigRevisions.length, 2, 'malformed history is not destructively rewritten');
   const savedRevision = persisted.navigationConfigRevisions.find((revision) => revision.revisionNumber === 1);
@@ -142,5 +165,26 @@ test('navigation config is code-allowlisted, public-sanitized, Master-Admin-only
   const restoredRevision = memoryStore.navigationConfigRevisions.find((revision) => revision.revisionNumber === 1);
   assert.deepEqual(restoredRevision.structure, reversed, 'the saved order survives a fresh local-store initialization');
   assert.ok(memoryStore.articles.some((article) => article._id === preservedArticle._id), 'restart also preserves pre-existing article data');
+
+  const legacyOrder = cloneDefaultNavigationStructure();
+  legacyOrder.knowledgeOrder = legacyOrder.knowledgeOrder.filter((id) => id !== 'bhajans').reverse();
+  const legacyRevision = {
+    revisionNumber: 2,
+    structure: legacyOrder,
+    actorId: master._id,
+    actorRole: 'super_admin',
+    createdAt: new Date().toISOString(),
+  };
+  memoryStore.navigationConfigRevisions.push(legacyRevision);
+  const migratedLegacyPublic = await fetch(`${base}/navigation/config`);
+  assert.equal(migratedLegacyPublic.status, 200);
+  const expectedLegacyOrder = [...legacyOrder.knowledgeOrder];
+  expectedLegacyOrder.splice(expectedLegacyOrder.indexOf('mantras') + 1, 0, 'bhajans');
+  assert.deepEqual((await migratedLegacyPublic.json()).data.structure.knowledgeOrder, expectedLegacyOrder, 'the new link is inserted after Mantras without resetting an older custom order');
+  const noOpLegacySave = await fetch(`${base}/admin/navigation/config`, {
+    method: 'PATCH', headers: masterHeaders, body: JSON.stringify({ structure: { ...legacyOrder, knowledgeOrder: expectedLegacyOrder } }),
+  });
+  assert.equal(noOpLegacySave.status, 200);
+  assert.equal((await noOpLegacySave.json()).data.revision.revisionNumber, 2, 'saving the upgraded equivalent does not create a false revision');
   assert.deepEqual(Object.keys(reversed), Object.keys(NAVIGATION_ORDER_IDS));
 });

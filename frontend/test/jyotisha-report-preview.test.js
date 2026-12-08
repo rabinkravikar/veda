@@ -47,6 +47,20 @@ const sample = {
     vargottama: true, dignity: 'invented-field', motionExtra: 'must be stripped', extra: 'must be stripped',
   }],
 };
+const transitPlanets = ['Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn', 'Rahu', 'Ketu'];
+const validCurrentTransits = () => ({
+  calculatedAt: '2026-12-08T12:00:00.000Z',
+  positions: transitPlanets.map((name, index) => {
+    const longitude = 1.25 + index * 41.25;
+    const signIndex = Math.floor(longitude / 30);
+    return {
+      name, longitude, signIndex, sign: chartSignOrder[signIndex],
+      degreeInSign: Math.round((longitude - signIndex * 30) * 1000) / 1000,
+      nakshatra: 'untrusted detail', interpretation: 'must not be shown',
+    };
+  }),
+  note: 'untrusted note',
+});
 const bavTotals = { Sun: 48, Moon: 49, Mars: 39, Mercury: 54, Jupiter: 56, Venus: 52, Saturn: 39 };
 const signOrder = chartSignOrder;
 const validAshtakavarga = () => {
@@ -90,6 +104,48 @@ test('Section 1 uses returned birth and chart values and strips unrelated calcul
   assert.equal('remedies' in report, false);
 });
 
+test('Section 7 shows only the validated server-returned current sidereal snapshot', () => {
+  const source = validCurrentTransits();
+  source.positions.reverse();
+  const report = buildJyotishaReportPreview({ ...sample, currentTransits: source }, {}, '2026-12-08T12:05:00.000Z');
+  assert.equal(report.currentTransitSnapshot.calculatedAt, '2026-12-08T12:00:00.000Z');
+  assert.deepEqual(report.currentTransitSnapshot.positions.map(({ name }) => name), transitPlanets);
+  assert.deepEqual(report.currentTransitSnapshot.positions[0], {
+    name: 'Sun', longitude: 1.25, sign: 'Mesha', degreeInSign: 1.25,
+  });
+  assert.equal('note' in report.currentTransitSnapshot, false);
+  assert.equal('nakshatra' in report.currentTransitSnapshot.positions[0], false);
+  assert.equal(report.unavailableSections.some((section) => section.number === 7), false);
+  assert.equal(report.predictions, undefined);
+});
+
+test('Section 7 fails closed for absent, malformed, inconsistent, duplicate, or incomplete transit data', () => {
+  const absent = buildJyotishaReportPreview(sample, {});
+  assert.equal(absent.currentTransitSnapshot, null);
+  assert.equal(absent.unavailableSections.find((section) => section.number === 7).status, 'not_returned');
+
+  const invalidTimestamp = validCurrentTransits();
+  invalidTimestamp.calculatedAt = '2026-12-08';
+  const incomplete = validCurrentTransits();
+  incomplete.positions.pop();
+  const duplicate = validCurrentTransits();
+  duplicate.positions[1].name = duplicate.positions[0].name;
+  const unknownPlanet = validCurrentTransits();
+  unknownPlanet.positions[0].name = 'Pluto';
+  const invalidLongitude = validCurrentTransits();
+  invalidLongitude.positions[0].longitude = 360;
+  const inconsistentSign = validCurrentTransits();
+  inconsistentSign.positions[0].sign = 'Kumbha';
+  const inconsistentDegree = validCurrentTransits();
+  inconsistentDegree.positions[0].degreeInSign = 29;
+
+  for (const currentTransits of [invalidTimestamp, incomplete, duplicate, unknownPlanet, invalidLongitude, inconsistentSign, inconsistentDegree]) {
+    const report = buildJyotishaReportPreview({ ...sample, currentTransits }, {});
+    assert.equal(report.currentTransitSnapshot, null);
+    assert.equal(report.unavailableSections.find((section) => section.number === 7).status, 'invalid_data');
+  }
+});
+
 test('Vargottama is derived only from validated D1 and D9 signs', () => {
   const d9 = chartFor('D9');
   d9.houses[0].planets = [];
@@ -114,6 +170,118 @@ test('Vargottama is derived only from validated D1 and D9 signs', () => {
   assert.equal(withoutValidatedD9.planetaryPositions[0].vargottama, undefined);
 });
 
+test('Section 10 ranks the seven classical grahas from returned within-sign longitudes only', () => {
+  const positions = [
+    ['Sun', 29.125], ['Moon', 12.5], ['Mars', 8.75], ['Mercury', 17.25],
+    ['Jupiter', 2.5], ['Venus', 21.125], ['Saturn', 4.75], ['Rahu', 28.9], ['Ketu', 1.1],
+  ].map(([name, longitude], index) => ({
+    name,
+    longitude,
+    sign: chartSignOrder[Math.floor(longitude / 30)],
+    house: index + 1,
+    dignity: 'untrusted claim',
+  }));
+  const report = buildJyotishaReportPreview({ planetaryPositions: positions }, {});
+  assert.deepEqual(report.charaKarakas.map(({ role, planet }) => [role.key, planet]), [
+    ['Atmakaraka', 'Sun'],
+    ['Amatyakaraka', 'Venus'],
+    ['Bhratrikaraka', 'Mercury'],
+    ['Matrikaraka', 'Moon'],
+    ['Putrakaraka', 'Mars'],
+    ['Gnatikaraka', 'Saturn'],
+    ['Darakaraka', 'Jupiter'],
+  ]);
+  assert.equal(report.charaKarakas[0].degreeInSign, 29.125);
+  assert.equal(report.charaKarakas[0].sign, 'Mesha');
+  assert.equal(report.charaKarakas[0].house, 1);
+  assert.equal(report.charaKarakas.some((item) => item.planet === 'Rahu' || item.planet === 'Ketu'), false);
+  assert.equal(report.unavailableSections.some((section) => section.number === 10), false);
+  assert.equal(report.interpretations, undefined);
+  assert.ok(getJyotishaReportCopy('en').charaLimitation.includes('Rahu and Ketu are excluded'));
+  assert.ok(getJyotishaReportCopy('ne').charaLimitation.includes('राहु र केतु'));
+});
+
+test('Section 10 uses validated D1 placements for houses and rejects longitude-sign conflicts', () => {
+  const positions = [29.1, 45.1, 68.2, 107.3, 122.4, 171.5, 184.6].map((longitude, index) => ({
+    name: chartPlanetOrder[index],
+    longitude,
+    sign: chartSignOrder[index],
+    house: 12,
+  }));
+  const d1 = chartFor('D1');
+  const report = buildJyotishaReportPreview({ d1Chart: d1, planetaryPositions: positions }, {});
+  assert.deepEqual(report.charaKarakas.map(({ planet, house }) => [planet, house]), [
+    ['Sun', 1], ['Venus', 6], ['Mercury', 4], ['Moon', 2], ['Mars', 3], ['Saturn', 7], ['Jupiter', 5],
+  ]);
+
+  const conflictingD1 = chartFor('D1');
+  conflictingD1.houses[0].planets = [];
+  conflictingD1.houses[1].planets.push('Sun');
+  const rejected = buildJyotishaReportPreview({ d1Chart: conflictingD1, planetaryPositions: positions }, {});
+  assert.equal(rejected.charaKarakas, null);
+  assert.ok(rejected.unavailableSections.some((section) => section.number === 10));
+});
+
+test('Section 10 fails closed unless seven distinct, consistent graha longitudes are available', () => {
+  const seven = [
+    ['Sun', 29], ['Moon', 12], ['Mars', 8], ['Mercury', 17],
+    ['Jupiter', 2], ['Venus', 21], ['Saturn', 4],
+  ].map(([name, longitude]) => ({ name, longitude, sign: chartSignOrder[Math.floor(longitude / 30)] }));
+  const incomplete = buildJyotishaReportPreview({ planetaryPositions: seven.slice(1) }, {});
+  assert.equal(incomplete.charaKarakas, null);
+  assert.ok(incomplete.unavailableSections.some((section) => section.number === 10));
+
+  const inconsistent = seven.map((item) => ({ ...item }));
+  inconsistent[0].sign = 'Kumbha';
+  assert.equal(buildJyotishaReportPreview({ planetaryPositions: inconsistent }, {}).charaKarakas, null);
+
+  const tied = seven.map((item) => ({ ...item }));
+  tied[1].longitude = 29;
+  tied[1].sign = 'Mesha';
+  assert.equal(buildJyotishaReportPreview({ planetaryPositions: tied }, {}).charaKarakas, null);
+
+  const duplicate = [...seven, { ...seven[0] }];
+  assert.equal(buildJyotishaReportPreview({ planetaryPositions: duplicate }, {}).charaKarakas, null);
+});
+
+test('Section 4 shows only canonical, nested server-returned Vimshottari periods', () => {
+  const stack = (mahaLord, mahaStart, mahaEnd, antarLord, antarStart, antarEnd, subLord, subStart, subEnd) => ({
+    mahadasha: { lord: mahaLord, start: mahaStart, end: mahaEnd },
+    antardasha: { lord: antarLord, start: antarStart, end: antarEnd },
+    pratyantardasha: { lord: subLord, start: subStart, end: subEnd },
+  });
+  const dasha = {
+    birthMahadashaLord: 'Moon',
+    birthMahadashaBalanceYears: 6.25,
+    atBirth: stack('Moon', '1996-01-01T00:00:00.000Z', '2006-01-01T00:00:00.000Z', 'Venus', '1998-01-01T00:00:00.000Z', '1999-01-01T00:00:00.000Z', 'Sun', '1998-06-01T00:00:00.000Z', '1998-09-01T00:00:00.000Z'),
+    current: stack('Rahu', '2020-01-01T00:00:00.000Z', '2038-01-01T00:00:00.000Z', 'Mercury', '2025-01-01T00:00:00.000Z', '2028-01-01T00:00:00.000Z', 'Venus', '2026-05-01T00:00:00.000Z', '2026-08-01T00:00:00.000Z'),
+    upcomingMahadashas: [
+      { lord: 'Rahu', start: '2020-01-01T00:00:00.000Z', end: '2038-01-01T00:00:00.000Z' },
+      { lord: 'Jupiter', start: '2038-01-01T00:00:00.000Z', end: '2054-01-01T00:00:00.000Z' },
+    ],
+    extra: 'must be removed',
+  };
+  const report = buildJyotishaReportPreview({ vimshottariDasha: dasha }, {});
+  assert.equal(report.vimshottariDasha.birthMahadashaLord, 'Moon');
+  assert.equal(report.vimshottariDasha.birthMahadashaBalanceYears, 6.25);
+  assert.equal(report.vimshottariDasha.current.mahadasha.lord, 'Rahu');
+  assert.equal(report.vimshottariDasha.current.antardasha.lord, 'Mercury');
+  assert.deepEqual(report.vimshottariDasha.upcomingMahadashas.map(({ lord }) => lord), ['Rahu', 'Jupiter']);
+  assert.equal('extra' in report.vimshottariDasha, false);
+  assert.equal(report.unavailableSections.some((section) => section.number === 4), false);
+  assert.ok(getJyotishaReportCopy('en').dashaDisclosure.includes('not independently ephemeris-certified'));
+
+  const overlapping = structuredClone(dasha);
+  overlapping.current.pratyantardasha.end = '2028-06-01T00:00:00.000Z';
+  const rejected = buildJyotishaReportPreview({ vimshottariDasha: overlapping }, {});
+  assert.equal(rejected.vimshottariDasha, null);
+  assert.ok(rejected.unavailableSections.some((section) => section.number === 4));
+
+  const malformedDate = structuredClone(dasha);
+  malformedDate.atBirth.mahadasha.start = '1996-01-01';
+  assert.equal(buildJyotishaReportPreview({ vimshottariDasha: malformedDate }, {}).vimshottariDasha, null);
+});
+
 test('unrecognized motion claims and non-finite daily speeds are omitted', () => {
   const report = buildJyotishaReportPreview({ planetaryPositions: [{
     name: 'Mercury', motionDirection: 'stationary', dailyMotionDegPerDay: Number.NaN,
@@ -125,7 +293,8 @@ test('unrecognized motion claims and non-finite daily speeds are omitted', () =>
 test('Sections without a returned divisional chart remain explicit not-configured states in both languages', () => {
   const report = buildJyotishaReportPreview(sample, {}, '2026-12-08T12:00:00.000Z');
   assert.deepEqual(report.unavailableSections.map((section) => section.number), [3, 4, 5, 6, 7, 8, 9, 10, 11]);
-  assert.ok(report.unavailableSections.every((section) => section.status === 'not_configured'));
+  assert.ok(report.unavailableSections.filter((section) => section.number !== 7).every((section) => section.status === 'not_configured'));
+  assert.equal(report.unavailableSections.find((section) => section.number === 7).status, 'not_returned');
   assert.ok(report.unavailableSections.every((section) => section.title.en && section.title.ne && section.reason.en && section.reason.ne));
   assert.match(report.unavailableFields.en, /not available/i);
   assert.match(report.unavailableFields.ne, /उपलब्ध छैन/);
@@ -138,7 +307,8 @@ test('missing server fields remain absent instead of being fabricated', () => {
   assert.deepEqual(report.divisionalChartAvailability, { count: 0, total: 16, complete: false });
   assert.deepEqual(report.unavailableSections.map((section) => section.number), [2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
   assert.equal(report.unavailableSections[0].status, 'not_returned');
-  assert.ok(report.unavailableSections.slice(1).every((section) => section.status === 'not_configured'));
+  assert.ok(report.unavailableSections.filter((section) => section.number !== 2 && section.number !== 7).every((section) => section.status === 'not_configured'));
+  assert.equal(report.unavailableSections.find((section) => section.number === 7).status, 'not_returned');
   assert.deepEqual(report.planetaryPositions, []);
   assert.equal(report.birth.name, null);
   assert.equal(report.birth.gregorianDate, null);
@@ -233,6 +403,16 @@ test('language choices and common labels are present for English, Nepali, and bi
     assert.ok(copy.vargaLimitation);
     assert.ok(copy.motionDirection);
     assert.ok(copy.dailyMotion);
+    assert.ok(copy.section4);
+    assert.ok(copy.dashaTitle);
+    assert.ok(copy.dashaDisclosure);
+    assert.ok(copy.section7);
+    assert.ok(copy.transitAsOf);
+    assert.ok(copy.transitDisclosure);
+    assert.ok(copy.section10);
+    assert.ok(copy.charaKarakasTitle);
+    assert.ok(copy.charaLimitation);
+    assert.ok(copy.charaRole);
     assert.ok(copy.vargottama);
     assert.ok(copy.yes);
     assert.ok(copy.no);

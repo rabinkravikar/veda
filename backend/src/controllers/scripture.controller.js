@@ -1,11 +1,11 @@
 import { isMongoConnected } from '../config/db.js';
-import { Scripture, Shloka, Mantra } from '../models/index.js';
+import { Bhajan, Scripture, Shloka, Mantra } from '../models/index.js';
 import { ApiError } from '../utils/ApiError.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { memoryStore } from '../utils/seedData.js';
 import { canAccessContent, filterAccessibleContent, filterAccessibleShlokas } from '../services/access.service.js';
-import { isReviewedAndPublished, isReviewedScripture, isReviewedShloka } from '../services/publication.service.js';
+import { isReviewedAndPublished, isReviewedBhajan, isReviewedScripture, isReviewedShloka } from '../services/publication.service.js';
 
 export const getScriptures = asyncHandler(async (req, res) => {
   const { tradition, classification } = req.query;
@@ -116,4 +116,22 @@ export const getMantras = asyncHandler(async (req, res) => {
     ].some((value) => String(value || '').toLowerCase().includes(needle)));
   }
   return res.json(new ApiResponse(200, await filterAccessibleContent(items, req.user, { contentType: 'mantra' })));
+});
+
+export const getBhajans = asyncHandler(async (req, res) => {
+  const { bhajanType, deity, q } = req.query;
+  let items = isMongoConnected()
+    ? (await Bhajan.find({ status: 'published' }).sort({ updatedAt: -1 }).limit(2000).lean()).filter(isReviewedBhajan)
+    : memoryStore.bhajans.filter(isReviewedBhajan);
+  if (bhajanType) items = items.filter((item) => String(item.bhajanType || '').toLowerCase() === String(bhajanType).toLowerCase());
+  if (deity) items = items.filter((item) => String(item.deity || '').toLowerCase().includes(String(deity).toLowerCase()));
+  if (q) {
+    const needle = String(q).toLowerCase();
+    items = items.filter((item) => [
+      ...localizedValues(item.title), ...localizedValues(item.meaning),
+      item.deity, item.bhajanType, item.occasion, item.composer, item.lyrics,
+      item.transliterationIAST, ...(item.tags || []), ...(item.sourceReferences || []),
+    ].some((value) => String(value || '').toLowerCase().includes(needle)));
+  }
+  return res.json(new ApiResponse(200, await filterAccessibleContent(items, req.user, { contentType: 'bhajan' })));
 });

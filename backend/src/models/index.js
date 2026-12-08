@@ -9,6 +9,7 @@ export { NavigationConfigRevision } from './NavigationConfigRevision.model.js';
 export { Scripture } from './Scripture.model.js';
 export { Shloka } from './Shloka.model.js';
 export { Mantra, MANTRA_CATEGORIES } from './Mantra.model.js';
+export { Bhajan } from './Bhajan.model.js';
 export { PujaProcedure, PUJA_CATEGORIES } from './PujaProcedure.model.js';
 export { CalendarEvent } from './CalendarEvent.model.js';
 export { PanditProfile } from './PanditProfile.model.js';

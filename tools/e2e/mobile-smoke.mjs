@@ -15,7 +15,7 @@ const ROOT = new URL('../..', import.meta.url).pathname;
 const FRONTEND = join(ROOT, 'frontend');
 const BACKEND = join(ROOT, 'backend');
 const PUBLIC_ROUTES = [
-  '/', '/about', '/vedic-knowledge', '/scriptures', '/mantras', '/shlokas', '/puja-paddhati',
+  '/', '/about', '/vedic-knowledge', '/scriptures', '/mantras', '/bhajans', '/shlokas', '/puja-paddhati',
   '/astrology', '/numerology', '/calendar', '/pandits', '/consultations', '/articles',
   '/tantra-agama', '/yoga-meditation', '/contact', '/membership', '/search?q=veda', '/login', '/register',
 ];

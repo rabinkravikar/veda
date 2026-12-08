@@ -4,6 +4,7 @@ import {
   DEFAULT_NAVIGATION_STRUCTURE,
   NAVIGATION_ORDER_IDS,
   isValidNavigationStructure,
+  upgradeStoredNavigationStructure,
 } from '../config/navigation-structure.js';
 import { NavigationConfigRevision } from '../models/NavigationConfigRevision.model.js';
 import { memoryStore } from '../utils/seedData.js';
@@ -25,7 +26,7 @@ const isValidStoredRevision = (revision) => {
   const createdAt = rawCreatedAt instanceof Date ? rawCreatedAt.getTime() : typeof rawCreatedAt === 'string' ? Date.parse(rawCreatedAt) : NaN;
   return Boolean(revision && typeof revision === 'object' &&
     storedRevisionNumber(revision) > 0 &&
-    isValidNavigationStructure(revision.structure) &&
+    Boolean(upgradeStoredNavigationStructure(revision.structure)) &&
     typeof revision.actorId === 'string' && revision.actorId.trim() &&
     revision.actorRole === 'super_admin' && Number.isFinite(createdAt));
 };
@@ -49,7 +50,8 @@ export const listNavigationConfigRevisions = async () => {
 
 export const getNavigationStructure = async () => {
   const history = await listNavigationConfigRevisions();
-  return history.length ? cloneStructure(history.at(-1).structure) : cloneDefaultNavigationStructure();
+  const structure = history.length ? upgradeStoredNavigationStructure(history.at(-1).structure) : null;
+  return structure || cloneDefaultNavigationStructure();
 };
 
 export const getAdminNavigationConfig = async () => ({
@@ -74,8 +76,9 @@ export const saveNavigationStructure = async (structure, actor) => {
         .select('revisionNumber structure actorId actorRole createdAt')
         .lean();
       const latest = revisions.find(isValidStoredRevision);
-      if (sameStructure(latest?.structure, nextStructure) || (!latest && sameStructure(DEFAULT_NAVIGATION_STRUCTURE, nextStructure))) {
-        return { structure: cloneStructure(latest?.structure || DEFAULT_NAVIGATION_STRUCTURE), revision: latest || null };
+      const latestStructure = upgradeStoredNavigationStructure(latest?.structure);
+      if (sameStructure(latestStructure, nextStructure) || (!latest && sameStructure(DEFAULT_NAVIGATION_STRUCTURE, nextStructure))) {
+        return { structure: cloneStructure(latestStructure || DEFAULT_NAVIGATION_STRUCTURE), revision: latest || null };
       }
       const highestRevisionNumber = revisions.reduce((highest, item) => Math.max(highest, storedRevisionNumber(item)), 0);
       if (highestRevisionNumber >= Number.MAX_SAFE_INTEGER) throw new Error('Navigation revision history is full.');
@@ -102,8 +105,9 @@ export const saveNavigationStructure = async (structure, actor) => {
     .filter(isValidStoredRevision)
     .sort((left, right) => left.revisionNumber - right.revisionNumber)
     .at(-1);
-  if (sameStructure(current?.structure, nextStructure) || (!current && sameStructure(DEFAULT_NAVIGATION_STRUCTURE, nextStructure))) {
-    return { structure: cloneStructure(current?.structure || DEFAULT_NAVIGATION_STRUCTURE), revision: current || null };
+  const currentStructure = upgradeStoredNavigationStructure(current?.structure);
+  if (sameStructure(currentStructure, nextStructure) || (!current && sameStructure(DEFAULT_NAVIGATION_STRUCTURE, nextStructure))) {
+    return { structure: cloneStructure(currentStructure || DEFAULT_NAVIGATION_STRUCTURE), revision: current || null };
   }
   const highestRevisionNumber = revisions.reduce((highest, item) => Math.max(highest, storedRevisionNumber(item)), 0);
   if (highestRevisionNumber >= Number.MAX_SAFE_INTEGER) throw new Error('Navigation revision history is full.');
