@@ -21,6 +21,7 @@ import { getAdminNumerologySettings, patchAdminNumerologySettings } from '../con
 import { getAdminJyotishaSettings, patchAdminJyotishaSettings } from '../controllers/jyotisha.controller.js';
 import { getConsultationSettings, updateConsultationSettings } from '../controllers/consultation-config.controller.js';
 import { downloadAdminAnalyticsCsv, getAdminAnalytics } from '../controllers/admin-analytics.controller.js';
+import { getAdminActivityHistory } from '../controllers/admin-activity.controller.js';
 import { getAdminAIInterpretationStatus, generateAdminAIInterpretation } from '../controllers/admin-ai-interpretation.controller.js';
 import {
   getAdminMembershipData,
@@ -110,6 +111,7 @@ router.get('/consultation-settings', authorizeRoles(...MASTER_ADMIN_ROLES), getC
 router.patch('/consultation-settings', authorizeRoles(...MASTER_ADMIN_ROLES), updateConsultationSettings);
 router.get('/analytics', authorizeRoles(...MASTER_ADMIN_ROLES), getAdminAnalytics);
 router.get('/analytics.csv', authorizeRoles(...MASTER_ADMIN_ROLES), downloadAdminAnalyticsCsv);
+router.get('/activity', authorizeRoles(...MASTER_ADMIN_ROLES), getAdminActivityHistory);
 router.post('/scripture-imports/bhagavad-gita-sanskrit', authorizeRoles(...MASTER_ADMIN_ROLES), validateRequest(scriptureImportConfirmationSchema), importBhagavadGitaSanskrit);
 router.use('/sacred', sacredContentAdminRoutes);
 

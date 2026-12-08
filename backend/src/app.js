@@ -35,6 +35,7 @@ app.use((req, res, next) => {
             method: req.method,
             routeGroup: apiSegments[0],
             actorRole: req.user?.role,
+            actorId: req.user?.id,
             statusCode: res.statusCode,
           });
         }

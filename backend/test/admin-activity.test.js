@@ -1,0 +1,108 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import app from '../src/app.js';
+import { memoryStore } from '../src/utils/seedData.js';
+import { recordLocalMutationActivity } from '../src/services/activity-log.service.js';
+import { signAccessToken } from './helpers/auth.js';
+
+const withServer = async (callback) => {
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise((resolve, reject) => { server.once('listening', resolve); server.once('error', reject); });
+  try {
+    await callback(`http://127.0.0.1:${server.address().port}/api/v1/admin/activity`);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+};
+
+const makeHeaders = (id, role) => ({
+  authorization: `Bearer ${signAccessToken({ _id: id, email: `${id}@example.test`, role, fullName: id })}`,
+});
+
+const event = (id, method, routeGroup, actorRole, outcome, createdAt, extra = {}) => ({
+  _id: id,
+  type: `${method.toLowerCase()}:${routeGroup}`,
+  method,
+  routeGroup,
+  actorRole,
+  outcome,
+  createdAt,
+  ...extra,
+});
+
+test('mutation recorder keeps only a validated opaque actor ID', () => {
+  const previous = memoryStore.activityLogs;
+  memoryStore.activityLogs = [];
+  try {
+    const safe = recordLocalMutationActivity({ method: 'PATCH', routeGroup: 'users', actorRole: 'admin', actorId: 'user-123', statusCode: 200 });
+    assert.equal(safe.actorId, 'user-123');
+    const unsafe = recordLocalMutationActivity({ method: 'PATCH', routeGroup: 'users', actorRole: 'admin', actorId: 'private@example.test', statusCode: 200 });
+    assert.equal(Object.hasOwn(unsafe, 'actorId'), false);
+  } finally {
+    memoryStore.activityLogs = previous;
+  }
+});
+
+test('activity history is restricted to the Super Admin and returns sanitized stored events', async () => {
+  const previous = memoryStore.activityLogs;
+  memoryStore.activityLogs = [event('activity-owner-1', 'PATCH', 'users', 'user', 'success', '2026-12-08T14:00:00.000Z', {
+    actorId: 'user-1', email: 'private@example.test', body: { password: 'dont-return-me' }, ip: '192.0.2.2', accessToken: 'dont-return-this',
+  })];
+  try {
+    await withServer(async (url) => {
+      const unauthenticated = await fetch(url);
+      assert.equal(unauthenticated.status, 401);
+      const ordinaryAdmin = await fetch(url, { headers: makeHeaders('activity-admin', 'admin') });
+      assert.equal(ordinaryAdmin.status, 403);
+      const response = await fetch(url, { headers: makeHeaders('activity-master', 'super_admin') });
+      assert.equal(response.status, 200);
+      const payload = await response.json();
+      assert.equal(payload.data.items.length, 1);
+      assert.deepEqual(payload.data.items[0], {
+        id: 'activity-owner-1', type: 'patch:users', method: 'PATCH', routeGroup: 'users',
+        actorRole: 'user', actorId: 'user-1', outcome: 'success', createdAt: '2026-12-08T14:00:00.000Z',
+      });
+      assert.equal(payload.data.retentionDays, 90);
+      assert.equal(payload.data.source, 'local-mutation-buffer');
+      assert.doesNotMatch(JSON.stringify(payload), /private@example\.test|dont-return-me|192\.0\.2\.2|dont-return-this|password|accessToken/);
+    });
+  } finally {
+    memoryStore.activityLogs = previous;
+  }
+});
+
+test('activity history filters by date, role, outcome and search, sorts newest-first, and paginates', async () => {
+  const previous = memoryStore.activityLogs;
+  memoryStore.activityLogs = [
+    event('event-old', 'POST', 'users', 'user', 'success', '2026-12-06T23:59:59.000Z'),
+    event('event-first', 'POST', 'users', 'user', 'success', '2026-12-07T23:00:00.000Z'),
+    event('event-admin', 'PATCH', 'admin', 'super_admin', 'denied_or_failed', '2026-12-08T08:00:00.000Z'),
+    event('event-latest', 'POST', 'jyotisha', 'user', 'success', '2026-12-08T14:00:00.000Z'),
+  ];
+  try {
+    await withServer(async (url) => {
+      const headers = makeHeaders('activity-filter-master', 'super_admin');
+      const firstPageResponse = await fetch(`${url}?from=2026-12-07&to=2026-12-08&actorRole=user&outcome=success&pageSize=1`, { headers });
+      assert.equal(firstPageResponse.status, 200);
+      const firstPage = (await firstPageResponse.json()).data;
+      assert.deepEqual(firstPage.items.map((item) => item.id), ['event-latest']);
+      assert.deepEqual(firstPage.pagination, { page: 1, pageSize: 1, totalItems: 2, totalPages: 2 });
+
+      const secondPageResponse = await fetch(`${url}?from=2026-12-07&to=2026-12-08&actorRole=user&outcome=success&pageSize=1&page=2`, { headers });
+      const secondPage = (await secondPageResponse.json()).data;
+      assert.deepEqual(secondPage.items.map((item) => item.id), ['event-first']);
+
+      const searchResponse = await fetch(`${url}?search=jyotisha`, { headers });
+      const search = (await searchResponse.json()).data;
+      assert.deepEqual(search.items.map((item) => item.id), ['event-latest']);
+
+      const clampedResponse = await fetch(`${url}?pageSize=500`, { headers });
+      assert.equal((await clampedResponse.json()).data.pagination.pageSize, 100);
+
+      const invalidResponse = await fetch(`${url}?page=0`, { headers });
+      assert.equal(invalidResponse.status, 400);
+    });
+  } finally {
+    memoryStore.activityLogs = previous;
+  }
+});

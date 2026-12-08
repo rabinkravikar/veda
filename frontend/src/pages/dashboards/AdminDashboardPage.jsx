@@ -18,6 +18,7 @@ import AdminMantraPujaPanel from './AdminMantraPujaPanel.jsx';
 import AdminPractitionerManager from './AdminPractitionerManager.jsx';
 import AdminConsultationPanel from './AdminConsultationPanel.jsx';
 import AdminAnalyticsPanel from './AdminAnalyticsPanel.jsx';
+import AdminActivityHistoryPanel from './AdminActivityHistoryPanel.jsx';
 import AdminContactInquiriesPanel from './AdminContactInquiriesPanel.jsx';
 import AdminHomepageModuleOrderPanel from './AdminHomepageModuleOrderPanel.jsx';
 import AdminNavigationConfigPanel from './AdminNavigationConfigPanel.jsx';
@@ -157,6 +158,7 @@ export default function AdminDashboardPage() {
       {user?.role === 'super_admin' && <div id="admin-jyotisha" className="scroll-mt-6"><AdminJyotishaPanel /></div>}
       {user?.role === 'super_admin' && <div id="admin-ai-interpretation" className="scroll-mt-6"><AdminAIInterpretationPanel /></div>}
       {user?.role === 'super_admin' && <div id="admin-analytics" className="scroll-mt-6"><AdminAnalyticsPanel /></div>}
+      {user?.role === 'super_admin' && <div id="admin-activity-history" className="scroll-mt-6"><AdminActivityHistoryPanel /></div>}
       {user?.role === 'super_admin' && <div id="admin-contact-inquiries" className="scroll-mt-6"><AdminContactInquiriesPanel /></div>}
       {user?.role === 'super_admin' && <div id="admin-content-entitlements" className="scroll-mt-6"><AdminContentEntitlementPanel currentUserId={user?._id || user?.id} /></div>}
       {user?.role === 'super_admin' && <div id="admin-sacred-content" className="scroll-mt-6"><AdminMantraPujaPanel /></div>}

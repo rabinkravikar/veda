@@ -11,6 +11,7 @@ export const ADMIN_DASHBOARD_NAVIGATION = Object.freeze([
   { id: 'admin-jyotisha', label: 'Jyotisha settings', roles: ['super_admin'] },
   { id: 'admin-ai-interpretation', label: 'AI interpretation status', roles: ['super_admin'] },
   { id: 'admin-analytics', label: 'Analytics', roles: ['super_admin'] },
+  { id: 'admin-activity-history', label: 'Activity history', roles: ['super_admin'] },
   { id: 'admin-contact-inquiries', label: 'Contact inquiries', roles: ['super_admin'] },
   { id: 'admin-content-entitlements', label: 'Individual access grants', roles: ['super_admin'] },
   { id: 'admin-sacred-content', label: 'Mantra, Shloka & Puja CMS', roles: ['super_admin'] },

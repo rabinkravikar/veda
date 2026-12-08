@@ -19,11 +19,12 @@ export const pruneLocalActivityLogs = (now = new Date()) => {
   return memoryStore.activityLogs.length;
 };
 
-export const recordLocalMutationActivity = ({ method, routeGroup, actorRole, statusCode, at = new Date() } = {}) => {
+export const recordLocalMutationActivity = ({ method, routeGroup, actorRole, actorId, statusCode, at = new Date() } = {}) => {
   const normalizedMethod = String(method || '').toUpperCase();
   if (!ALLOWED_METHODS.has(normalizedMethod)) return null;
   const safeRouteGroup = /^[a-z][a-z0-9_-]{0,40}$/i.test(String(routeGroup || '')) ? String(routeGroup).toLowerCase() : 'other';
   const safeRole = ALLOWED_ROLES.has(String(actorRole || '')) ? String(actorRole) : 'anonymous';
+  const safeActorId = typeof actorId === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(actorId.trim()) ? actorId.trim() : null;
   const event = {
     _id: `activity_${randomUUID()}`,
     type: `${normalizedMethod.toLowerCase()}:${safeRouteGroup}`,
@@ -33,6 +34,7 @@ export const recordLocalMutationActivity = ({ method, routeGroup, actorRole, sta
     outcome: Number(statusCode) >= 200 && Number(statusCode) < 400 ? 'success' : 'denied_or_failed',
     createdAt: (at instanceof Date ? at : new Date(at)).toISOString(),
   };
+  if (safeActorId) event.actorId = safeActorId;
   memoryStore.activityLogs ||= [];
   memoryStore.activityLogs.unshift(event);
   pruneLocalActivityLogs(at instanceof Date ? at : new Date(at));
