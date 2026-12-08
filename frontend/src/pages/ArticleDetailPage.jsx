@@ -93,7 +93,7 @@ function KnowledgeDetails({ details, classification, l }) {
 
 export default function ArticleDetailPage() {
   const { slug } = useParams();
-  const { l } = useTranslation();
+  const { l, t } = useTranslation();
   const isAuthenticated = useSelector((state) => state.auth.isAuthenticated);
   const [article, setArticle] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -109,22 +109,31 @@ export default function ArticleDetailPage() {
   }, [slug]);
 
   if (loading) return <main className="mx-auto max-w-4xl px-4 py-16 text-center text-sm text-earth-600">Loading article…</main>;
-  if (unavailable || !article) return <main className="mx-auto max-w-4xl px-4 py-16 text-center"><h1 className="font-sacred text-3xl font-bold text-maroon-900">Article unavailable</h1><p className="mt-3 text-sm text-earth-700">This article may not be published or may not be available for this account.</p><Link to="/articles" className="mt-6 inline-flex items-center gap-2 rounded-lg border border-gold-500/50 px-4 py-2 text-sm font-semibold text-maroon-900"><ArrowLeft className="h-4 w-4" /> Back to articles</Link></main>;
+  if (unavailable || !article) return <main className="mx-auto max-w-4xl px-4 py-16 text-center"><h1 className="font-sacred text-3xl font-bold text-maroon-900">Article unavailable</h1><p className="mt-3 text-sm text-earth-700">This article may not be published or may not be available for this account.</p><Link to="/articles" className="mt-6 inline-flex items-center gap-2 rounded-lg border border-gold-500/50 px-4 py-2 text-sm font-semibold text-maroon-900"><ArrowLeft className="h-4 w-4" /> {t('articlesPage.backToArticles')}</Link></main>;
 
   const hierarchy = Object.values(article.contentPath || {}).filter(Boolean);
   const details = article.knowledgeDetails || {};
   const classification = details.practiceClassification || 'scholarly';
   const isInitiationRestricted = classification === 'initiation_restricted';
+  const isReligionNews = article.newsLane === 'religious_news';
+  const isAstrologyNews = article.newsLane === 'astrology_news';
+  const articleListPath = isReligionNews ? '/religion-news' : isAstrologyNews ? '/astrology-news' : '/articles';
+  const articleListLabel = isReligionNews
+    ? t('articlesPage.backToReligionNews')
+    : isAstrologyNews ? t('articlesPage.backToAstrologyNews') : t('articlesPage.backToArticles');
+  const categoryLabel = isReligionNews
+    ? t('search.religionNews')
+    : isAstrologyNews ? t('search.astrologyNews') : article.categoryLabel || article.moduleType;
   const tiers = (article.accessPolicy?.anyOf || ['public']).map(tierName);
   const course = details.course;
   const hasCourse = ['course', 'guided_session', 'lesson'].includes(course?.format);
   const image = details.media?.imageUrl || article.coverImage;
   return <main className="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
-    <Link to="/articles" className="inline-flex items-center gap-2 text-sm font-semibold text-maroon-800 hover:text-saffron-700"><ArrowLeft className="h-4 w-4" /> All articles</Link>
+    <Link to={articleListPath} className="inline-flex items-center gap-2 text-sm font-semibold text-maroon-800 hover:text-saffron-700"><ArrowLeft className="h-4 w-4" /> {articleListLabel}</Link>
     <article className="sacred-manuscript-card mt-6 overflow-hidden rounded-2xl">
       {image && <img src={image} alt="" className="max-h-[28rem] w-full object-cover" />}
       <div className="p-6 sm:p-10">
-        <div className="flex flex-wrap items-center gap-2 text-xs text-earth-600"><span className="rounded-full bg-saffron-500/15 px-3 py-1 font-semibold text-saffron-700">{article.categoryLabel || article.moduleType}</span><span className="inline-flex items-center gap-1"><Clock className="h-3.5 w-3.5" /> {article.readingTimeMinutes || 6} min read</span><span className="rounded-full bg-ivory-200 px-3 py-1 font-semibold text-earth-700">Access: {tiers.join(' / ')}</span>{article.reviewedBy && <span className="inline-flex items-center gap-1 font-semibold text-emerald-800"><CheckCircle2 className="h-3.5 w-3.5" /> Admin-reviewed</span>}</div>
+        <div className="flex flex-wrap items-center gap-2 text-xs text-earth-600"><span className="rounded-full bg-saffron-500/15 px-3 py-1 font-semibold text-saffron-700">{categoryLabel}</span><span className="inline-flex items-center gap-1"><Clock className="h-3.5 w-3.5" /> {article.readingTimeMinutes || 6} min read</span><span className="rounded-full bg-ivory-200 px-3 py-1 font-semibold text-earth-700">Access: {tiers.join(' / ')}</span>{article.reviewedBy && <span className="inline-flex items-center gap-1 font-semibold text-emerald-800"><CheckCircle2 className="h-3.5 w-3.5" /> Admin-reviewed</span>}</div>
         {hierarchy.length > 0 && <p className="mt-4 text-xs text-earth-600">{hierarchy.join(' · ')}</p>}
         <h1 className="mt-4 font-sacred text-3xl font-bold leading-tight text-maroon-900 sm:text-4xl">{l(article.title)}</h1>
         {article.subtitle && <p className="mt-3 text-lg font-medium text-earth-600">{l(article.subtitle)}</p>}

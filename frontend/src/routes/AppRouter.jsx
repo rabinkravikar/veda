@@ -67,6 +67,8 @@ export default function AppRouter() {
           <Route path="/pandits" element={<PanditBookingPage />} />
           <Route path="/consultations" element={<ConsultationPage />} />
           <Route path="/articles/:slug" element={<ArticleDetailPage />} />
+          <Route path="/religion-news" element={<ArticlesPage newsLane="religious_news" />} />
+          <Route path="/astrology-news" element={<ArticlesPage newsLane="astrology_news" />} />
           <Route path="/articles" element={<ArticlesPage />} />
           <Route path="/tantra-agama" element={<TantraAgamaPage />} />
           <Route path="/yoga-meditation" element={<YogaMeditationPage />} />

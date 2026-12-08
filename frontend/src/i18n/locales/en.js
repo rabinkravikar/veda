@@ -33,6 +33,7 @@ export const en = {
     pandits: 'Book Pandit',
     consultations: 'Consultations',
     articles: 'Articles',
+    religionNews: 'Religion News', astrologyNews: 'Astrology News',
     tantra: 'Tantra & Agama',
     yoga: 'Yoga & Dhyana',
     contact: 'Contact',
@@ -122,10 +123,32 @@ export const en = {
     deleteKundaliConfirm: 'Delete saved Kundali', kundaliDeleted: 'Saved Kundali deleted.', kundaliDeleteFailed: 'Saved Kundali could not be deleted.', languageSaveFailed: 'Language changed on this device, but your account preference could not be saved.',
   },
   search: {
-    eyebrow: 'Search the Veda Dharma library', title: 'Global Search', subtitle: 'Search available scriptures, verses, mantras, puja guides, reviewed Jyotisha knowledge and other articles, and administrator-approved practitioner profiles.',
+    eyebrow: 'Search the Veda Dharma library', title: 'Global Search', subtitle: 'Search available scriptures, verses, mantras, puja guides, reviewed Jyotisha knowledge, Religion News, Astrology News, other articles, and administrator-approved practitioner profiles.',
     inputLabel: 'Search Veda Dharma', placeholder: 'English, Nepali, Hindi, Devanagari, Sanskrit or IAST', submit: 'Search', filters: 'Search filters',
-    all: 'All', scriptures: 'Scriptures', verses: 'Verses', mantras: 'Mantras', puja: 'Puja', articles: 'Articles', vedicKnowledge: 'Vedic Knowledge', astrologyKnowledge: 'Jyotisha Knowledge', tantraAgama: 'Tantra / Agama', yogaDhyana: 'Yoga / Dhyana', practitioners: 'Practitioners',
+    all: 'All', scriptures: 'Scriptures', verses: 'Verses', mantras: 'Mantras', puja: 'Puja', articles: 'Articles', vedicKnowledge: 'Vedic Knowledge', astrologyKnowledge: 'Jyotisha Knowledge', religionNews: 'Religion News', astrologyNews: 'Astrology News', tantraAgama: 'Tantra / Agama', yogaDhyana: 'Yoga / Dhyana', practitioners: 'Practitioners',
     enterTwo: 'Enter at least two characters to search the available library.', searching: 'Searching', noResults: 'No results in the currently available content. This does not imply that unindexed canonical texts are present.', matchingTitles: 'Matching titles', result: 'result', results: 'results',
+  },
+  articlesPage: {
+    general: {
+      eyebrow: 'Vedic Reflections & Svadhyaya', title: 'Spiritual Articles & Vedic Discourse',
+      subtitle: 'Only articles linked to a real author account and explicitly reviewed by an administrator appear here.',
+      all: 'All Spiritual Essays', blog: 'Sacred Living & Panchanga', vedicKnowledge: 'Vedic Philosophy',
+      jyotishaKnowledge: 'Jyotisha Knowledge', tantraAgama: 'Agama & Temple Lore', yogaDhyana: 'Yoga & Dhyana',
+      empty: 'No reviewed articles are currently published in this category. Only author-attributed, reviewed, published articles appear here.',
+    },
+    religionNews: {
+      eyebrow: 'Religion News · Reviewed stories', title: 'Religion News',
+      subtitle: 'Read Religion News stories published through Veda Dharma. Only author-attributed, reviewed, published stories available under your current access are shown.',
+      empty: 'No published Religion News stories are currently available to you. This list shows only attributed, reviewed, published stories within your access.',
+    },
+    astrologyNews: {
+      eyebrow: 'Astrology News · Reviewed stories', title: 'Astrology News',
+      subtitle: 'Read Astrology News stories published through Veda Dharma. Only author-attributed, reviewed, published stories available under your current access are shown.',
+      empty: 'No published Astrology News stories are currently available to you. This list shows only attributed, reviewed, published stories within your access.',
+    },
+    loading: 'Loading reviewed articles…', loadError: 'Articles could not be loaded. Please try again.', retry: 'Retry',
+    minutesRead: 'min read', by: 'By', authorFallback: 'Author', adminReviewed: 'Admin-reviewed', readArticle: 'Read article',
+    backToArticles: 'Back to articles', backToReligionNews: 'Back to Religion News', backToAstrologyNews: 'Back to Astrology News',
   },
   astrologyKnowledge: {
     eyebrow: 'Jyotisha · Editorial learning',

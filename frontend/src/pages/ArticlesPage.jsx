@@ -5,77 +5,89 @@ import { contentService } from '../services/contentService.js';
 import { Link } from 'react-router-dom';
 import { useTranslation } from '../i18n/index.js';
 
-export default function ArticlesPage() {
-  const { l, t } = useTranslation();
+const ARTICLE_FILTERS = [
+  ['all', 'general.all'],
+  ['blog', 'general.blog'],
+  ['vedic_knowledge', 'general.vedicKnowledge'],
+  ['astrology_knowledge', 'general.jyotishaKnowledge'],
+  ['tantra_agama', 'general.tantraAgama'],
+  ['yoga_meditation', 'general.yogaDhyana'],
+];
+
+const newsPageKey = (newsLane) => newsLane === 'religious_news' ? 'religionNews' : 'astrologyNews';
+const newsLabelKey = (newsLane) => newsLane === 'religious_news' ? 'religionNews' : 'astrologyNews';
+
+export default function ArticlesPage({ newsLane = null }) {
+  const { l, t, language } = useTranslation();
   const [articles, setArticles] = useState([]);
   const [filter, setFilter] = useState('all');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
+  const lanePageKey = newsPageKey(newsLane);
 
   useEffect(() => {
     let active = true;
-    const params = filter === 'all' ? {} : { moduleType: filter };
+    const params = newsLane ? { newsLane } : filter === 'all' ? {} : { moduleType: filter };
     setLoading(true);
     setError('');
     contentService
       .getArticles(params)
       .then((res) => { if (active) setArticles(res.data || []); })
-      .catch((err) => { if (active) setError(err.message || 'Articles could not be loaded. Please try again.'); })
+      .catch((err) => { if (active) setError(err.message || t('articlesPage.loadError')); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [filter, reloadKey]);
+  }, [filter, reloadKey, newsLane, language]);
 
-  const tabs = [
-    { id: 'all', label: 'All Spiritual Essays' },
-    { id: 'blog', label: 'Sacred Living & Panchanga' },
-    { id: 'vedic_knowledge', label: 'Vedic Philosophy' },
-    { id: 'astrology_knowledge', label: t('nav.astrologyKnowledge') },
-    { id: 'tantra_agama', label: 'Agama & Temple Lore' },
-    { id: 'yoga_meditation', label: 'Yoga & Dhyana' },
-  ];
+  const copyPath = newsLane
+    ? `articlesPage.${lanePageKey}`
+    : 'articlesPage.general';
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
       <SectionHeader
-        eyebrow="Vedic Reflections & Svadhyaya"
-        title="Spiritual Articles & Vedic Discourse"
-        subtitle="Only articles linked to a real author account and explicitly reviewed by an administrator appear here."
+        eyebrow={t(`${copyPath}.eyebrow`)}
+        title={t(`${copyPath}.title`)}
+        subtitle={t(`${copyPath}.subtitle`)}
       />
 
-      <div className="mb-8 flex flex-wrap justify-center gap-2">
-        {tabs.map((tab) => (
+      {!newsLane && <div className="mb-8 flex flex-wrap justify-center gap-2">
+        {ARTICLE_FILTERS.map(([id, copyKey]) => (
           <button
-            key={tab.id}
+            key={id}
             type="button"
-            onClick={() => setFilter(tab.id)}
+            onClick={() => setFilter(id)}
+            aria-pressed={filter === id}
             className={`rounded-full px-4 py-1.5 text-xs font-semibold transition cursor-pointer ${
-              filter === tab.id
+              filter === id
                 ? 'bg-maroon-800 text-ivory-50'
                 : 'border border-gold-500/40 bg-ivory-100 text-earth-800 hover:bg-gold-200/40'
             }`}
           >
-            {tab.label}
+            {t(`articlesPage.${copyKey}`)}
           </button>
         ))}
-      </div>
+      </div>}
 
-      {loading && <p className="rounded-xl border border-gold-500/30 bg-ivory-100 p-5 text-sm text-earth-700" role="status">Loading reviewed articles…</p>}
-      {error && <div className="rounded-xl border border-red-300 bg-red-50 p-5 text-sm text-red-900" role="alert"><p>{error}</p><button type="button" onClick={() => setReloadKey((value) => value + 1)} className="mt-3 rounded-lg border border-red-700 px-3 py-1.5 text-xs font-semibold hover:bg-red-100">Retry</button></div>}
+      {loading && <p className="rounded-xl border border-gold-500/30 bg-ivory-100 p-5 text-sm text-earth-700" role="status">{t('articlesPage.loading')}</p>}
+      {error && <div className="rounded-xl border border-red-300 bg-red-50 p-5 text-sm text-red-900" role="alert"><p>{error}</p><button type="button" onClick={() => setReloadKey((value) => value + 1)} className="mt-3 rounded-lg border border-red-700 px-3 py-1.5 text-xs font-semibold hover:bg-red-100">{t('articlesPage.retry')}</button></div>}
 
       {!loading && !error && <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
-        {articles.map((art) => (
-          <article
+        {articles.map((art) => {
+          const laneLabel = art.newsLane
+            ? t(`search.${newsLabelKey(art.newsLane)}`)
+            : art.categoryLabel;
+          return <article
             key={art._id || art.slug}
             className="sacred-manuscript-card flex flex-col justify-between rounded-2xl p-7"
           >
             <div>
               <div className="flex items-center justify-between gap-2 text-xs">
                 <span className="rounded-full bg-saffron-500/15 px-3 py-0.5 font-semibold text-saffron-600">
-                  {art.categoryLabel}
+                  {laneLabel}
                 </span>
                 <span className="flex items-center gap-1 text-earth-600">
-                  <Clock className="h-3.5 w-3.5" /> {art.readingTimeMinutes} min read
+                  <Clock className="h-3.5 w-3.5" /> {art.readingTimeMinutes} {t('articlesPage.minutesRead')}
                 </span>
               </div>
 
@@ -86,17 +98,17 @@ export default function ArticlesPage() {
             </div>
 
             <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-gold-500/25 pt-4 text-xs text-earth-600">
-              <span>By {art.author?.fullName || art.authorName || 'Author'}</span>
+              <span>{t('articlesPage.by')} {art.author?.fullName || art.authorName || t('articlesPage.authorFallback')}</span>
               {art.reviewedBy && (
                 <span className="inline-flex items-center gap-1 font-semibold text-emerald-800">
-                  <CheckCircle2 className="h-3.5 w-3.5" /> Admin-reviewed
+                  <CheckCircle2 className="h-3.5 w-3.5" /> {t('articlesPage.adminReviewed')}
                 </span>
               )}
-              <Link to={`/articles/${encodeURIComponent(art.slug)}`} className="font-semibold text-maroon-800 hover:text-saffron-700">Read article →</Link>
+              <Link to={`/articles/${encodeURIComponent(art.slug)}`} className="font-semibold text-maroon-800 hover:text-saffron-700">{t('articlesPage.readArticle')} →</Link>
             </div>
-          </article>
-        ))}
-        {articles.length === 0 && <p className="rounded-xl border border-gold-500/30 bg-ivory-100 p-5 text-sm text-earth-700 md:col-span-2">No reviewed articles are currently published. Unattributed seed essays remain private drafts.</p>}
+          </article>;
+        })}
+        {articles.length === 0 && <p className="rounded-xl border border-gold-500/30 bg-ivory-100 p-5 text-sm text-earth-700 md:col-span-2">{t(newsLane ? `${copyPath}.empty` : 'articlesPage.general.empty')}</p>}
       </div>}
     </div>
   );

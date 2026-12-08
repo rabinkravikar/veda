@@ -10,9 +10,10 @@ const requiredPaths = [
   'brand.name', 'brand.tagline', 'brand.supportingText', 'brand.motto', 'auth.identifierLabel',
   'nav.home', 'nav.about', 'nav.knowledge', 'nav.scriptures', 'nav.mantras', 'nav.puja',
   'nav.astrology', 'nav.numerology', 'nav.calendar', 'nav.pandits', 'nav.consultations',
-  'nav.articles', 'nav.tantra', 'nav.yoga', 'nav.contact', 'nav.dashboard', 'nav.signIn',
+  'nav.articles', 'nav.religionNews', 'nav.astrologyNews', 'nav.tantra', 'nav.yoga', 'nav.contact', 'nav.dashboard', 'nav.signIn',
   'nav.join', 'nav.signOut', 'nav.more', 'nav.search', 'nav.searchLabel', 'nav.searchPlaceholder',
   'nav.mobileSearchPlaceholder', 'nav.openMenu', 'nav.closeMenu', 'nav.logoutServerFailure',
+  'search.religionNews', 'search.astrologyNews',
   'footer.shastraSadhana', 'footer.jyotishaSeva', 'footer.communityPortal',
   'footer.practitionerOnboarding', 'footer.globalSanctuary', 'footer.allRightsReserved',
   'shell.tithi', 'shell.nakshatra', 'shell.vikramSamvat', 'shell.authMotto',
@@ -43,6 +44,7 @@ test('shared-shell copy has a non-empty locale entry in all four supported langu
 test('new shared-shell controls do not silently fall back to English in Nepali, Hindi, or Sanskrit', () => {
   const newlyLocalizedPaths = requiredPaths.filter((path) =>
     path.startsWith('footer.') || path.startsWith('shell.') || path.startsWith('language.') || path.startsWith('auth.') || path.startsWith('inquiry.') ||
+    ['nav.religionNews', 'nav.astrologyNews', 'search.religionNews', 'search.astrologyNews'].includes(path) ||
     ['brand.supportingText', 'nav.more', 'nav.search', 'nav.searchLabel', 'nav.searchPlaceholder',
       'nav.mobileSearchPlaceholder', 'nav.openMenu', 'nav.closeMenu'].includes(path)
   );
