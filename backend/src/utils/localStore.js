@@ -74,6 +74,10 @@ export const initializeLocalStore = () => {
       if (!Array.isArray(snapshot.articleRevisions)) snapshot.articleRevisions = [];
       snapshot._localStateVersion = 14;
     }
+    if ((snapshot._localStateVersion || 0) < 15) {
+      if (!Array.isArray(snapshot.homepageModuleOrderRevisions)) snapshot.homepageModuleOrderRevisions = [];
+      snapshot._localStateVersion = 15;
+    }
     for (const [collection, seedValue] of Object.entries(memoryStore)) {
       if (Array.isArray(seedValue) && Array.isArray(snapshot[collection])) {
         memoryStore[collection] = snapshot[collection];
@@ -94,7 +98,7 @@ export const initializeLocalStore = () => {
 
 export const persistLocalStore = () => {
   if (!enabled || !database) return false;
-  const payload = JSON.stringify({ ...memoryStore, _localStateVersion: 14 });
+  const payload = JSON.stringify({ ...memoryStore, _localStateVersion: 15 });
   database
     .prepare(
       `INSERT INTO application_state (id, payload, updated_at)

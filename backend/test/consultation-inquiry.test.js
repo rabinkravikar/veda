@@ -25,7 +25,7 @@ test('consultation inquiries stay separate, owner-scoped, and pending in tempora
     const database = new DatabaseSync(databasePath);
     const snapshot = JSON.parse(database.prepare('SELECT payload FROM application_state WHERE id = 1').get().payload);
     database.close();
-    assert.equal(snapshot._localStateVersion, 14);
+    assert.equal(snapshot._localStateVersion, 15);
     assert.equal(snapshot.consultationInquiries.length, 2);
     for (const item of snapshot.consultationInquiries) {
       assert.equal(item.workflowStatus, 'pending');

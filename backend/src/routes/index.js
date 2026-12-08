@@ -19,6 +19,7 @@ import membershipRoutes from './membership.routes.js';
 import searchRoutes from './search.routes.js';
 import conversationRoutes from './conversation.routes.js';
 import contactRoutes from './contact.routes.js';
+import homepageRoutes from './homepage.routes.js';
 
 const router = Router();
 
@@ -56,5 +57,6 @@ router.use('/membership', membershipRoutes);
 router.use('/search', searchRoutes);
 router.use('/conversations', conversationRoutes);
 router.use('/contact', contactRoutes);
+router.use('/homepage', homepageRoutes);
 
 export default router;

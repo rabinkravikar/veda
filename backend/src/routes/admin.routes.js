@@ -15,6 +15,7 @@ import {
 } from '../controllers/admin.controller.js';
 import { createArticle } from '../controllers/knowledge.controller.js';
 import { getAdminArticleRevisionHistory } from '../controllers/article-revision.controller.js';
+import { getMasterAdminHomepageModuleOrder, patchMasterAdminHomepageModuleOrder } from '../controllers/homepage-module-order.controller.js';
 import { getAdminNumerologySettings, patchAdminNumerologySettings } from '../controllers/numerology.controller.js';
 import { getAdminJyotishaSettings, patchAdminJyotishaSettings } from '../controllers/jyotisha.controller.js';
 import { getConsultationSettings, updateConsultationSettings } from '../controllers/consultation-config.controller.js';
@@ -57,6 +58,7 @@ import {
 } from '../validators/content-entitlement.validator.js';
 import { importBhagavadGitaSanskrit } from '../controllers/scripture-import.controller.js';
 import { scriptureImportConfirmationSchema } from '../validators/scripture-import.validator.js';
+import { updateHomepageModuleOrderSchema } from '../validators/homepage-module-order.validator.js';
 
 const router = Router();
 
@@ -87,6 +89,8 @@ router.post('/content-entitlements', authorizeRoles(...MASTER_ADMIN_ROLES), vali
 router.patch('/content-entitlements/:id/revoke', authorizeRoles(...MASTER_ADMIN_ROLES), validateRequest(revokeContentEntitlementSchema), revokeManualContentEntitlement);
 router.get('/articles', getAdminArticles);
 router.get('/articles/:id/revisions', authorizeRoles(...MASTER_ADMIN_ROLES), getAdminArticleRevisionHistory);
+router.get('/homepage/module-order', authorizeRoles(...MASTER_ADMIN_ROLES), getMasterAdminHomepageModuleOrder);
+router.patch('/homepage/module-order', authorizeRoles(...MASTER_ADMIN_ROLES), validateRequest(updateHomepageModuleOrderSchema), patchMasterAdminHomepageModuleOrder);
 router.post('/articles', validateRequest(createArticleSchema), createArticle);
 router.patch('/articles/:id', validateRequest(updateArticleSchema), updateAdminArticle);
 router.delete('/articles/:id', deleteAdminArticle);

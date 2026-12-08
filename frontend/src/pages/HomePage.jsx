@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import {
@@ -15,6 +15,8 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { useTranslation } from '../i18n/index.js';
+import { apiClient } from '../services/api.js';
+import { applyHomepageModuleOrder } from '../utils/homepageModuleOrder.js';
 import { fetchHomeEssentials } from '../features/knowledge/knowledgeSlice.js';
 import { fetchPandits } from '../features/booking/bookingSlice.js';
 import MandalaDivider from '../components/common/MandalaDivider.jsx';
@@ -32,80 +34,103 @@ export default function HomePage() {
     (state) => state.knowledge
   );
   const { pandits } = useSelector((state) => state.booking);
+  const [homepageModuleOrder, setHomepageModuleOrder] = useState([]);
 
   useEffect(() => {
     dispatch(fetchHomeEssentials());
     dispatch(fetchPandits());
   }, [dispatch]);
 
+  useEffect(() => {
+    let active = true;
+    apiClient.get('/homepage/module-order')
+      .then((response) => {
+        if (active && Array.isArray(response.data?.moduleOrder)) setHomepageModuleOrder(response.data.moduleOrder);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
+
   const ecosystemPillars = [
     {
       to: '/scriptures',
+      id: 'scripture-library',
       icon: BookOpen,
       title: 'Scripture Library',
       desc: 'Vedas, 108 Upanishads, Puranas & Srimad Bhagavad Gita with commentaries.',
     },
     {
       to: '/mantras',
+      id: 'mantra-shloka',
       icon: Flame,
       title: 'Mantra & Shloka Kosha',
       desc: 'Devanagari verses, IAST, Rishi-Chandas metadata & 108-mala japa counter.',
     },
     {
       to: '/puja-paddhati',
+      id: 'puja-paddhati',
       icon: HeartHandshake,
       title: 'Puja Paddhati',
       desc: 'Authentic Panchopachara & Shodashopachara vidhi with samagri checklists.',
     },
     {
       to: '/calendar',
+      id: 'panchanga',
       icon: Calendar,
       title: 'Nepali Patro & Panchanga',
       desc: 'Free location-aware daily, monthly, and yearly Panchanga calculations; regional markers are distinct from editorial festival announcements.',
     },
     {
       to: '/astrology',
+      id: 'jyotisha',
       icon: Compass,
       title: 'Vedic Jyotisha',
       desc: 'Local Kundali charts and Vimshottari periods with calculation assumptions and unconfigured advanced methods disclosed.',
     },
     {
       to: '/numerology',
+      id: 'numerology',
       icon: Hash,
       title: 'Vedic Numerology',
       desc: 'Instant Mulank, Bhagyank & Namank calculator grounded in Graha-Anka shastra.',
     },
     {
       to: '/pandits',
+      id: 'practitioner-directory',
       icon: Users,
       title: 'Practitioner Directory & Puja Requests',
       desc: 'Submit unpaid puja requests to administrator-approved profiles. Approval is not independent credential verification.',
     },
     {
       to: '/tantra-agama',
+      id: 'tantra-agama',
       icon: ShieldCheck,
       title: 'Tantra & Agama Shastra',
       desc: 'Responsible, scholarly study of Shaiva, Shakta & Pancharatra Agama traditions.',
     },
     {
       to: '/yoga-meditation',
+      id: 'yoga-dhyana',
       icon: SunMedium,
       title: 'Yoga & Dhyana',
       desc: 'Patanjala Ashtanga Yoga, Pranayama, Mudras & Upanishadic contemplation.',
     },
     {
       to: '/vedic-knowledge',
+      id: 'vedic-encyclopedia',
       icon: Feather,
       title: 'Vedic Encyclopedia',
       desc: 'Shad-Darshanas, Purusharthas, 16 Samskaras & Sanatana Dharma foundations.',
     },
     {
       to: '/consultations',
+      id: 'consultations',
       icon: Compass,
       title: '1-on-1 Jyotisha Consultation',
       desc: 'Consultation requests are paused until a validated calculation and payment flow is configured.',
     },
   ];
+  const orderedEcosystemPillars = applyHomepageModuleOrder(ecosystemPillars, homepageModuleOrder);
 
   return (
     <div>
@@ -222,7 +247,7 @@ export default function HomePage() {
 
       <MandalaDivider symbol="श्री" />
 
-      {/* 12-Module Digital Spiritual Ecosystem Grid */}
+      {/* 11-Module Digital Spiritual Ecosystem Grid */}
       <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
         <SectionHeader
           eyebrow="Comprehensive Spiritual Ecosystem"
@@ -230,7 +255,7 @@ export default function HomePage() {
           subtitle="A growing learning space for scripture and practice. Local Panchanga and Jyotisha calculations are available with documented limits; independent practitioner credential checks are not configured."
         />
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {ecosystemPillars.map((mod) => {
+          {orderedEcosystemPillars.map((mod) => {
             const Icon = mod.icon;
             return (
               <Link

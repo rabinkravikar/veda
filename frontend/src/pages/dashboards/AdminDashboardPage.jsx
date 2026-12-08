@@ -19,6 +19,7 @@ import AdminPractitionerManager from './AdminPractitionerManager.jsx';
 import AdminConsultationPanel from './AdminConsultationPanel.jsx';
 import AdminAnalyticsPanel from './AdminAnalyticsPanel.jsx';
 import AdminContactInquiriesPanel from './AdminContactInquiriesPanel.jsx';
+import AdminHomepageModuleOrderPanel from './AdminHomepageModuleOrderPanel.jsx';
 
 export default function AdminDashboardPage() {
   const dispatch = useDispatch();
@@ -147,6 +148,7 @@ export default function AdminDashboardPage() {
       {user?.role === 'super_admin' && <AdminContentEntitlementPanel currentUserId={user?._id || user?.id} />}
       {user?.role === 'super_admin' && <AdminMantraPujaPanel />}
       {user?.role === 'super_admin' && <AdminTaxonomyPanel />}
+      {user?.role === 'super_admin' && <AdminHomepageModuleOrderPanel />}
       {['admin', 'super_admin'].includes(user?.role) && <AdminContentPanel />}
     </div>
   );
