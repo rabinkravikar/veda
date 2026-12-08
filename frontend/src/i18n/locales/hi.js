@@ -24,6 +24,7 @@ export const hi = {
     signIn: 'प्रवेश करें',
     join: 'जुड़ें',
     signOut: 'लॉग आउट',
+    logoutServerFailure: 'सर्वर सत्र रद्द होने की पुष्टि नहीं कर सका। इस उपकरण पर आपको लॉग आउट कर दिया गया है।',
   },
   hero: {
     badge: 'सनातन धर्म का वैश्विक डिजिटल आध्यात्मिक संगम',
@@ -61,6 +62,7 @@ export const hi = {
     purchasesReports: 'खरीद और रिपोर्ट', openNumerology: 'अंकज्योतिष रिपोर्ट खोलें', viewMembership: 'सदस्यता जानकारी देखें', paidHistoryUnavailable: 'सशुल्क सामग्री खरीद इतिहास और ज्योतिषी PDF वितरण जुड़े नहीं हैं। चेकआउट बंद है; कोई खरीद या फ़ाइल गढ़ी नहीं गई है।',
     savedKundalis: 'सहेजी गई कुंडलियाँ', savedNumerology: 'सहेजी गई अंकज्योतिष रिपोर्ट', noKundalis: 'अभी कोई कुंडली सहेजी नहीं गई है। चार्ट की गणना कर खाते में सहेजें।', noNumerology: 'कोई सहेजी गई अंकज्योतिष रिपोर्ट उपलब्ध नहीं है।', delete: 'हटाएँ', saved: 'सहेजा गया', savedAt: 'सहेजने की तिथि', lagna: 'लग्न:',
     profileSettings: 'प्रोफ़ाइल और खाता सेटिंग', fullName: 'पूरा नाम', phone: 'फ़ोन', preferredLanguage: 'पसंदीदा भाषा', dateOfBirth: 'जन्म तिथि', birthTime: 'जन्म समय (24 घंटे)', birthPlace: 'जन्म स्थान', timezone: 'समय क्षेत्र', gotra: 'गोत्र (वैकल्पिक)', birthDataNote: 'जन्म विवरण केवल प्रोफ़ाइल जानकारी के रूप में सहेजे जाते हैं। इससे कुंडली, स्थान खोज या भविष्यवाणी नहीं बनती।', saveProfile: 'प्रोफ़ाइल सेटिंग सहेजें', saving: 'सहेजा जा रहा है…',
+    changePassword: 'पासवर्ड बदलें', passwordPolicy: 'कम से कम 12 अक्षर उपयोग करें। पासवर्ड बदलने पर सभी सत्र लॉग आउट हो जाएंगे।', currentPassword: 'वर्तमान पासवर्ड', newPassword: 'नया पासवर्ड', confirmNewPassword: 'नए पासवर्ड की पुष्टि करें', savePassword: 'पासवर्ड अपडेट करें', passwordChanging: 'अपडेट हो रहा है…', passwordChanged: 'पासवर्ड बदल गया। नए पासवर्ड से फिर साइन इन करें।', passwordChangeFailed: 'पासवर्ड नहीं बदला जा सका।', passwordMismatch: 'नया पासवर्ड और पुष्टि मेल नहीं खाते।',
     pujaHeading: 'मेरे पूजा और संस्कार अनुरोध', findPandit: '+ पंडित खोजें', noPuja: 'आपके खाते में कोई पूजा अनुरोध दर्ज नहीं है।', acharya: 'आचार्य:',
     consultationHeading: 'मेरे ज्योतिष और अंकज्योतिष परामर्श', browseSpecialists: 'विशेषज्ञ देखें', noConsultations: 'आपके खाते के लिए कोई परामर्श अभिलेख नहीं मिला।', slot: 'समय:', practitionerReport: 'सेवा-प्रदाता रिपोर्ट',
     reminders: 'पंचांग और स्मरण सूचनाएँ', notifications: 'सूचनाएँ', noNotifications: 'अभी कोई सूचना नहीं है।', read: 'पढ़ा गया', unread: 'अपठित', markRead: 'पढ़ा हुआ चिह्नित करें',

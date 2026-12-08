@@ -15,7 +15,7 @@ before(async () => {
 });
 after(async () => { if (server) await new Promise((resolve) => server.close(resolve)); });
 
-const tokenFor = (user) => signAccessToken({ _id: user._id, email: user.email, role: user.role, fullName: user.fullName });
+const tokenFor = (user) => signAccessToken({ _id: user._id, email: user.email, role: user.role, fullName: user.fullName, authVersion: user.authVersion ?? 0 });
 const send = (path, { token, method = 'GET', body } = {}) => fetch(`${apiRoot}${path}`, {
   method,
   headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}) },
@@ -37,7 +37,7 @@ test('Master Admin can suspend/reactivate accounts; active sessions are blocked 
   try {
     const masterToken = tokenFor(master);
     const adminToken = tokenFor(admin);
-    const targetToken = tokenFor(target);
+    let targetToken = tokenFor(target);
     const deniedAdmin = await send(`/admin/users/${target._id}/status`, { token: adminToken, method: 'PATCH', body: { isActive: false } });
     assert.equal(deniedAdmin.status, 403);
 
@@ -55,6 +55,8 @@ test('Master Admin can suspend/reactivate accounts; active sessions are blocked 
     const reactivated = await send(`/admin/users/${target._id}/status`, { token: masterToken, method: 'PATCH', body: { isActive: true } });
     assert.equal(reactivated.status, 200);
     assert.equal((await reactivated.json()).data.isActive, true);
+    assert.equal((await send('/users/notifications', { token: targetToken })).status, 401, 'reactivation does not revive tokens issued before suspension');
+    targetToken = tokenFor(target);
     const inbox = await send('/users/notifications', { token: targetToken });
     assert.equal(inbox.status, 200);
     const statusNotices = (await inbox.json()).data.filter((item) => String(item.recipient) === target._id);
@@ -65,6 +67,8 @@ test('Master Admin can suspend/reactivate accounts; active sessions are blocked 
 
     const roleChanged = await send(`/admin/users/${target._id}/role`, { token: masterToken, method: 'PATCH', body: { role: 'astrologer' } });
     assert.equal(roleChanged.status, 200);
+    assert.equal((await send('/users/notifications', { token: targetToken })).status, 401, 'role changes revoke prior sessions');
+    targetToken = tokenFor(target);
     const accountNotices = memoryStore.notifications.filter((item) => String(item.recipient) === target._id);
     assert.equal(accountNotices.length, 3);
     assert.match(accountNotices[0].message.en, /role/);

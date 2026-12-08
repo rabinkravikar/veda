@@ -1,10 +1,12 @@
 import { isMongoConnected, getDbStatus } from '../config/db.js';
+import { disconnectUserSockets } from '../config/socket.js';
 import { randomUUID } from 'node:crypto';
 import { ALL_ROLES, ROLES } from '../config/roles.js';
 import { User, PanditProfile, Booking, Consultation, Article } from '../models/index.js';
 import { ApiError } from '../utils/ApiError.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
+import { incrementAuthVersion } from '../utils/auth-version.js';
 import { memoryStore } from '../utils/seedData.js';
 import { includeVerifiedConsultationPayment } from '../services/consultation-payment.service.js';
 import { assertConsultationEligibility } from '../services/consultation-eligibility.service.js';
@@ -287,7 +289,9 @@ export const updateUserRole = asyncHandler(async (req, res) => {
       if (existingMasters > 0) throw new ApiError(409, 'A Master Admin already exists; another cannot be created through this route.');
     }
     account.role = role;
+    if (previousRole !== role) incrementAuthVersion(account);
     await account.save();
+    if (previousRole !== role) disconnectUserSockets(account._id);
     if (previousRole !== role) await notifyAccountRoleChanged({ accountId: account._id });
     const safeAccount = account.toObject();
     delete safeAccount.passwordHash;
@@ -301,7 +305,9 @@ export const updateUserRole = asyncHandler(async (req, res) => {
   }
   const previousRole = account.role;
   account.role = role;
+  if (previousRole !== role) incrementAuthVersion(account);
   persistLocalStore();
+  if (previousRole !== role) disconnectUserSockets(account._id);
   if (previousRole !== role) await notifyAccountRoleChanged({ accountId: account._id });
   const safeAccount = { ...account };
   delete safeAccount.passwordHash;
@@ -329,7 +335,9 @@ export const updateUserStatus = asyncHandler(async (req, res) => {
       if (otherActiveMasters === 0) throw new ApiError(409, 'At least one other active Master Admin must remain.');
     }
     account.isActive = isActive;
+    if (previousActive !== isActive) incrementAuthVersion(account);
     await account.save();
+    if (previousActive !== isActive) disconnectUserSockets(account._id);
     if (previousActive !== isActive) await notifyAccountStatusChanged({ accountId: account._id, isActive });
     return res.json(new ApiResponse(200, safeAdminUser(account), `Account ${isActive ? 'reactivated' : 'suspended'}.`));
   }
@@ -341,7 +349,9 @@ export const updateUserStatus = asyncHandler(async (req, res) => {
     String(item._id) !== String(account._id) && item.role === ROLES.SUPER_ADMIN && item.isActive !== false
   )) throw new ApiError(409, 'At least one other active Master Admin must remain.');
   account.isActive = isActive;
+  if (previousActive !== isActive) incrementAuthVersion(account);
   persistLocalStore();
+  if (previousActive !== isActive) disconnectUserSockets(account._id);
   if (previousActive !== isActive) await notifyAccountStatusChanged({ accountId: account._id, isActive });
   return res.json(new ApiResponse(200, safeAdminUser(account), `Account ${isActive ? 'reactivated' : 'suspended'}.`));
 });

@@ -13,6 +13,8 @@ import {
 import LanguageSwitcher from './LanguageSwitcher.jsx';
 import { useTranslation } from '../../i18n/index.js';
 import { logout } from '../../features/auth/authSlice.js';
+import { showToast } from '../../features/ui/uiSlice.js';
+import { authService } from '../../services/authService.js';
 
 export const getDashboardPathForRole = (role) => {
   if (role === 'admin' || role === 'super_admin') return '/dashboard/admin';
@@ -62,7 +64,12 @@ export default function Navbar() {
     { to: '/contact', label: t('nav.contact') },
   ];
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    try {
+      await authService.logout();
+    } catch {
+      dispatch(showToast({ type: 'error', message: t('nav.logoutServerFailure') }));
+    }
     dispatch(logout());
     setMobileOpen(false);
     navigate('/');

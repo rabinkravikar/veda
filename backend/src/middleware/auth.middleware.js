@@ -1,5 +1,6 @@
 import { ApiError } from '../utils/ApiError.js';
 import { verifyAccessToken } from '../utils/jwt.js';
+import { authVersionMatches, getTokenAuthVersion } from '../utils/auth-version.js';
 import { isMongoConnected } from '../config/db.js';
 import { User } from '../models/index.js';
 import { memoryStore } from '../utils/seedData.js';
@@ -7,7 +8,7 @@ import { memoryStore } from '../utils/seedData.js';
 const accountForToken = async (id) => {
   if (isMongoConnected()) {
     if (!/^[0-9a-fA-F]{24}$/.test(String(id))) return null;
-    return User.findById(id).select('email role fullName isActive').lean();
+    return User.findById(id).select('email role fullName isActive authVersion').lean();
   }
   return memoryStore.users.find((user) => String(user._id) === String(id)) || null;
 };
@@ -40,7 +41,11 @@ export const authenticate = async (req, _res, next) => {
     if (account?.isActive === false) {
       return next(new ApiError(403, 'This account is suspended. Contact an administrator.', [], 'ACCOUNT_SUSPENDED'));
     }
+    if (!authVersionMatches(payload, account)) {
+      return next(new ApiError(401, 'This session is no longer valid. Please sign in again.', [], 'SESSION_REVOKED'));
+    }
     req.user = applyTokenUser(payload, account);
+    req.authVersion = getTokenAuthVersion(payload);
     return next();
   } catch (error) {
     return next(error);
@@ -59,7 +64,7 @@ export const optionalAuthenticate = async (req, _res, next) => {
     if (payload) {
       try {
         const account = await accountForToken(payload.sub);
-        if (account && account.isActive !== false) {
+        if (account && account.isActive !== false && authVersionMatches(payload, account)) {
           req.user = applyTokenUser(payload, account);
         }
       } catch {

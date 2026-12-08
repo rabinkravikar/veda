@@ -3,11 +3,11 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import {
   Bell, BookMarked, BookOpen, CalendarCheck, Clock3, Compass,
-  CreditCard, FileText, History, MessageCircle, Save, UserRound,
+  CreditCard, FileText, History, KeyRound, MessageCircle, Save, UserRound,
 } from 'lucide-react';
 import NotificationList from '../../components/common/NotificationList.jsx';
 import { fetchMyBookings } from '../../features/booking/bookingSlice.js';
-import { setUserState } from '../../features/auth/authSlice.js';
+import { logout, setUserState } from '../../features/auth/authSlice.js';
 import { setLanguage } from '../../features/ui/uiSlice.js';
 import { authService } from '../../services/authService.js';
 import { membershipService } from '../../services/membershipService.js';
@@ -47,6 +47,8 @@ export default function UserDashboardPage() {
   const [numerologyReports, setNumerologyReports] = useState([]);
   const [profileDraft, setProfileDraft] = useState(EMPTY_PROFILE);
   const [profileSaving, setProfileSaving] = useState(false);
+  const [passwordDraft, setPasswordDraft] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
+  const [passwordSaving, setPasswordSaving] = useState(false);
 
   useEffect(() => {
     if (['en', 'ne', 'hi', 'sa'].includes(user?.preferredLanguage)) dispatch(setLanguage(user.preferredLanguage));
@@ -121,6 +123,29 @@ export default function UserDashboardPage() {
       dispatch(showToast({ type: 'error', message: error.message || t('dashboard.profileSaveFailed') }));
     } finally {
       setProfileSaving(false);
+    }
+  };
+
+  const submitPasswordChange = async (event) => {
+    event.preventDefault();
+    if (passwordDraft.newPassword !== passwordDraft.confirmPassword) {
+      dispatch(showToast({ type: 'error', message: t('dashboard.passwordMismatch') }));
+      return;
+    }
+    setPasswordSaving(true);
+    try {
+      await authService.changePassword({
+        currentPassword: passwordDraft.currentPassword,
+        newPassword: passwordDraft.newPassword,
+      });
+      setPasswordDraft({ currentPassword: '', newPassword: '', confirmPassword: '' });
+      dispatch(logout());
+      dispatch(showToast({ type: 'success', message: t('dashboard.passwordChanged') }));
+      navigate('/login', { replace: true });
+    } catch (error) {
+      dispatch(showToast({ type: 'error', message: error.message || t('dashboard.passwordChangeFailed') }));
+    } finally {
+      setPasswordSaving(false);
     }
   };
 
@@ -280,6 +305,18 @@ export default function UserDashboardPage() {
             <p className="text-[11px] leading-relaxed text-earth-500">{t('dashboard.birthDataNote')}</p>
             <button type="submit" disabled={profileSaving} className="inline-flex items-center gap-2 rounded-xl bg-maroon-800 px-4 py-2.5 text-sm font-semibold text-white hover:bg-maroon-900 disabled:cursor-wait disabled:opacity-60"><Save className="h-4 w-4" />{profileSaving ? t('dashboard.saving') : t('dashboard.saveProfile')}</button>
           </form>
+          <div className="mt-6 border-t border-gold-500/25 pt-5">
+            <div className="flex items-center gap-2"><KeyRound className="h-5 w-5 text-maroon-800" /><h3 className="font-sacred text-xl font-bold text-maroon-900">{t('dashboard.changePassword')}</h3></div>
+            <p className="mt-1 text-xs text-earth-600">{t('dashboard.passwordPolicy')}</p>
+            <form onSubmit={submitPasswordChange} className="mt-3 space-y-3">
+              <label className="block text-xs font-semibold text-earth-800">{t('dashboard.currentPassword')}<input required type="password" autoComplete="current-password" value={passwordDraft.currentPassword} onChange={(event) => setPasswordDraft((current) => ({ ...current, currentPassword: event.target.value }))} maxLength={72} className="mt-1 w-full rounded-xl border border-gold-500/40 bg-ivory-50 px-3 py-2.5 text-sm" /></label>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="block text-xs font-semibold text-earth-800">{t('dashboard.newPassword')}<input required type="password" autoComplete="new-password" minLength={12} maxLength={72} value={passwordDraft.newPassword} onChange={(event) => setPasswordDraft((current) => ({ ...current, newPassword: event.target.value }))} className="mt-1 w-full rounded-xl border border-gold-500/40 bg-ivory-50 px-3 py-2.5 text-sm" /></label>
+                <label className="block text-xs font-semibold text-earth-800">{t('dashboard.confirmNewPassword')}<input required type="password" autoComplete="new-password" minLength={12} maxLength={72} value={passwordDraft.confirmPassword} onChange={(event) => setPasswordDraft((current) => ({ ...current, confirmPassword: event.target.value }))} className="mt-1 w-full rounded-xl border border-gold-500/40 bg-ivory-50 px-3 py-2.5 text-sm" /></label>
+              </div>
+              <button type="submit" disabled={passwordSaving} className="inline-flex items-center gap-2 rounded-xl border border-maroon-800 px-4 py-2.5 text-sm font-semibold text-maroon-900 hover:bg-maroon-800/5 disabled:cursor-wait disabled:opacity-60"><KeyRound className="h-4 w-4" />{passwordSaving ? t('dashboard.passwordChanging') : t('dashboard.savePassword')}</button>
+            </form>
+          </div>
         </section>
       </div>
 

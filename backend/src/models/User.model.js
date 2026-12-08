@@ -15,6 +15,7 @@ const userSchema = new mongoose.Schema(
       index: true,
     },
     passwordHash: { type: String, required: true, select: false },
+    authVersion: { type: Number, default: 0, min: 0, validate: Number.isSafeInteger },
     phone: { type: String, trim: true, default: '' },
     avatarUrl: { type: String, default: '' },
     role: {

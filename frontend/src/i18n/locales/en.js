@@ -24,6 +24,7 @@ export const en = {
     signIn: 'Sign In',
     join: 'Join Sangha',
     signOut: 'Sign Out',
+    logoutServerFailure: 'The server could not confirm session revocation. You have been signed out on this device.',
   },
   hero: {
     badge: 'Global Digital Sanctuary of Sanatana Dharma',
@@ -61,6 +62,7 @@ export const en = {
     purchasesReports: 'Purchases & reports', openNumerology: 'Open Numerology reports', viewMembership: 'View membership information', paidHistoryUnavailable: 'Paid content-purchase history and astrologer PDF delivery are not connected yet. Checkout remains disabled; no purchases or files are fabricated.',
     savedKundalis: 'Saved Kundalis', savedNumerology: 'Saved Numerology reports', noKundalis: 'No saved Kundalis yet. Calculate a chart and choose Save to account.', noNumerology: 'No saved Numerology reports are available.', delete: 'Delete', saved: 'Saved', savedAt: 'Saved', lagna: 'Lagna:',
     profileSettings: 'Profile & account settings', fullName: 'Full name', phone: 'Phone', preferredLanguage: 'Preferred language', dateOfBirth: 'Date of birth', birthTime: 'Birth time (24-hour)', birthPlace: 'Birth place', timezone: 'Timezone', gotra: 'Gotra (optional)', birthDataNote: 'Birth details are saved as profile information only. No Kundali, location geocoding, or prediction is generated.', saveProfile: 'Save profile settings', saving: 'Saving…',
+    changePassword: 'Change password', passwordPolicy: 'Use at least 12 characters. Changing your password signs out all existing sessions.', currentPassword: 'Current password', newPassword: 'New password', confirmNewPassword: 'Confirm new password', savePassword: 'Update password', passwordChanging: 'Updating…', passwordChanged: 'Password changed. Sign in again with your new password.', passwordChangeFailed: 'Password could not be changed.', passwordMismatch: 'The new password and confirmation do not match.',
     pujaHeading: 'My Puja & Samskara Requests', findPandit: '+ Find a Pandit', noPuja: 'No Puja requests have been recorded for your account.', acharya: 'Acharya:',
     consultationHeading: 'My Jyotisha & Numerology Consultations', browseSpecialists: 'Browse specialists', noConsultations: 'No consultation records have been returned for your account.', slot: 'Slot:', practitionerReport: 'Practitioner report',
     reminders: 'Panchanga & Sanctuary Reminders', notifications: 'Notifications', noNotifications: 'No notifications yet.', read: 'Read', unread: 'Unread', markRead: 'Mark as read',

@@ -10,12 +10,17 @@ test('Socket.IO identity lookup refreshes current role and rejects inactive or m
   try {
     const initial = await getActiveSocketUser(account._id);
     assert.equal(initial.role, 'super_admin');
+    assert.equal(initial.authVersion, 0);
     assert.equal(canJoinConversation(initial, { participants: ['other-user'] }), true);
 
     account.role = 'user';
     const refreshed = await getActiveSocketUser(account._id);
     assert.equal(refreshed.role, 'user', 'the current persisted role replaces the role from an older token');
     assert.equal(canJoinConversation(refreshed, { participants: ['other-user'] }), false);
+
+    account.authVersion = 1;
+    assert.equal(await getActiveSocketUser(account._id, 0), null, 'a revoked auth version is rejected');
+    assert.equal((await getActiveSocketUser(account._id, 1)).authVersion, 1);
 
     account.isActive = false;
     assert.equal(await getActiveSocketUser(account._id), null, 'suspended accounts are rejected');

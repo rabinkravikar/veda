@@ -1,12 +1,14 @@
 import bcrypt from 'bcryptjs';
 import { randomUUID } from 'node:crypto';
 import { isMongoConnected } from '../config/db.js';
+import { disconnectUserSockets } from '../config/socket.js';
 import { ROLES } from '../config/roles.js';
 import { Membership, User } from '../models/index.js';
 import { ApiError } from '../utils/ApiError.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { signAccessToken } from '../utils/jwt.js';
+import { authVersionFilter, getAuthVersion, incrementAuthVersion } from '../utils/auth-version.js';
 import { memoryStore } from '../utils/seedData.js';
 import { persistLocalStore } from '../utils/localStore.js';
 
@@ -68,6 +70,7 @@ export const register = asyncHandler(async (req, res) => {
     fullName,
     email: normalizedEmail,
     passwordHash,
+    authVersion: 0,
     phone: phone || '',
     role: safeRole,
     preferredLanguage: preferredLanguage || 'en',
@@ -151,4 +154,71 @@ export const getMe = asyncHandler(async (req, res) => {
   const user = memoryStore.users.find((candidate) => String(candidate._id) === String(req.user.id));
   if (!user) throw new ApiError(404, 'User not found');
   return res.json(new ApiResponse(200, sanitizeUser(user)));
+});
+
+export const changePassword = asyncHandler(async (req, res) => {
+  const { currentPassword, newPassword } = req.body;
+
+  if (isMongoConnected()) {
+    const user = await User.findById(req.user.id).select('+passwordHash');
+    if (!user) throw new ApiError(404, 'User not found.');
+    if (getAuthVersion(user) !== req.authVersion) {
+      throw new ApiError(401, 'This session is no longer valid. Please sign in again.', [], 'SESSION_REVOKED');
+    }
+    if (!(await bcrypt.compare(currentPassword, user.passwordHash))) {
+      throw new ApiError(401, 'Current password is incorrect.', [], 'INVALID_CURRENT_PASSWORD');
+    }
+
+    const passwordHash = await bcrypt.hash(newPassword, 12);
+    const updated = await User.findOneAndUpdate(
+      { _id: user._id, passwordHash: user.passwordHash, ...authVersionFilter(req.authVersion) },
+      { $set: { passwordHash }, $inc: { authVersion: 1 } },
+      { new: true, runValidators: true }
+    );
+    if (!updated) throw new ApiError(409, 'Account credentials changed during this request. Sign in again.', [], 'CREDENTIALS_CHANGED');
+    disconnectUserSockets(user._id);
+    return res.json(new ApiResponse(200, null, 'Password updated. All existing sessions have been signed out.'));
+  }
+
+  const user = memoryStore.users.find((candidate) => String(candidate._id) === String(req.user.id));
+  if (!user) throw new ApiError(404, 'User not found.');
+  if (getAuthVersion(user) !== req.authVersion) {
+    throw new ApiError(401, 'This session is no longer valid. Please sign in again.', [], 'SESSION_REVOKED');
+  }
+  if (!(await bcrypt.compare(currentPassword, user.passwordHash))) {
+    throw new ApiError(401, 'Current password is incorrect.', [], 'INVALID_CURRENT_PASSWORD');
+  }
+
+  const passwordHash = await bcrypt.hash(newPassword, 12);
+  if (getAuthVersion(user) !== req.authVersion) {
+    throw new ApiError(409, 'Account credentials changed during this request. Sign in again.', [], 'CREDENTIALS_CHANGED');
+  }
+  user.passwordHash = passwordHash;
+  incrementAuthVersion(user);
+  persistLocalStore();
+  disconnectUserSockets(user._id);
+  return res.json(new ApiResponse(200, null, 'Password updated. All existing sessions have been signed out.'));
+});
+
+export const logout = asyncHandler(async (req, res) => {
+  if (isMongoConnected()) {
+    const result = await User.updateOne(
+      { _id: req.user.id, ...authVersionFilter(req.authVersion) },
+      { $inc: { authVersion: 1 } }
+    );
+    if (result.matchedCount !== 1) {
+      throw new ApiError(401, 'This session is no longer valid. Please sign in again.', [], 'SESSION_REVOKED');
+    }
+    disconnectUserSockets(req.user.id);
+    return res.json(new ApiResponse(200, null, 'Signed out. All existing sessions have been revoked.'));
+  }
+
+  const user = memoryStore.users.find((candidate) => String(candidate._id) === String(req.user.id));
+  if (!user || getAuthVersion(user) !== req.authVersion) {
+    throw new ApiError(401, 'This session is no longer valid. Please sign in again.', [], 'SESSION_REVOKED');
+  }
+  incrementAuthVersion(user);
+  persistLocalStore();
+  disconnectUserSockets(user._id);
+  return res.json(new ApiResponse(200, null, 'Signed out. All existing sessions have been revoked.'));
 });

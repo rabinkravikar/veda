@@ -6,6 +6,7 @@ import { ADMIN_ROLES } from './roles.js';
 import { Conversation, User } from '../models/index.js';
 import { memoryStore } from '../utils/seedData.js';
 import { verifyAccessToken } from '../utils/jwt.js';
+import { authVersionMatches, getAuthVersion, getTokenAuthVersion } from '../utils/auth-version.js';
 
 let ioInstance = null;
 const idOf = (value) => String(value?._id ?? value?.id ?? value ?? '');
@@ -26,16 +27,19 @@ const loadConversation = async (conversationId) => {
   return memoryStore.conversations.find((item) => idOf(item._id) === String(conversationId)) || null;
 };
 
-export const getActiveSocketUser = async (userId) => {
+export const getActiveSocketUser = async (userId, tokenVersion) => {
   let account;
   if (isMongoConnected()) {
     if (!mongoose.Types.ObjectId.isValid(String(userId))) return null;
-    account = await User.findById(userId).select('role fullName isActive').lean();
+    account = await User.findById(userId).select('role fullName isActive authVersion').lean();
   } else {
     account = memoryStore.users.find((user) => idOf(user._id) === String(userId)) || null;
   }
   if (!account || account.isActive === false) return null;
-  return { sub: idOf(account._id), role: String(account.role || ''), fullName: String(account.fullName || '') };
+  if (tokenVersion !== undefined && !authVersionMatches({ authVersion: tokenVersion }, account)) return null;
+  const authVersion = getAuthVersion(account);
+  if (authVersion === null) return null;
+  return { sub: idOf(account._id), role: String(account.role || ''), fullName: String(account.fullName || ''), authVersion };
 };
 
 export const initSocketServer = (httpServer) => {
@@ -57,10 +61,13 @@ export const initSocketServer = (httpServer) => {
       return next(new Error('Invalid or expired authentication token'));
     }
     if (!decoded?.sub || !Number.isFinite(decoded.exp) || isSocketTokenExpired(decoded.exp * 1000)) return next(new Error('Invalid or expired authentication token'));
+    const tokenVersion = getTokenAuthVersion(decoded);
+    if (tokenVersion === null) return next(new Error('Invalid account security state'));
     try {
-      const currentUser = await getActiveSocketUser(decoded.sub);
+      const currentUser = await getActiveSocketUser(decoded.sub, tokenVersion);
       if (!currentUser) return next(new Error('Account is unavailable or suspended'));
       socket.user = currentUser;
+      socket.data.tokenAuthVersion = tokenVersion;
       socket.data.tokenExpiresAt = decoded.exp * 1000;
       return next();
     } catch {
@@ -76,7 +83,7 @@ export const initSocketServer = (httpServer) => {
         next(new Error('Authentication token expired'));
         return;
       }
-      getActiveSocketUser(socket.user.sub).then((currentUser) => {
+      getActiveSocketUser(socket.user.sub, socket.data.tokenAuthVersion).then((currentUser) => {
         if (!currentUser) {
           socket.disconnect(true);
           next(new Error('Account is unavailable or suspended'));
@@ -95,7 +102,7 @@ export const initSocketServer = (httpServer) => {
         socket.disconnect(true);
         return;
       }
-      getActiveSocketUser(socket.user.sub).then((currentUser) => {
+      getActiveSocketUser(socket.user.sub, socket.data.tokenAuthVersion).then((currentUser) => {
         if (!currentUser) {
           socket.disconnect(true);
           return;
@@ -155,6 +162,12 @@ export const emitToUser = (userId, event, data) => {
 export const emitToConversation = (conversationId, event, data) => {
   if (ioInstance && conversationId) {
     ioInstance.to(`conversation:${conversationId}`).emit(event, data);
+  }
+};
+
+export const disconnectUserSockets = (userId) => {
+  if (ioInstance && userId) {
+    ioInstance.in(`user:${idOf(userId)}`).disconnectSockets(true);
   }
 };
 
