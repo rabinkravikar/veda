@@ -12,6 +12,7 @@
     "dev": "node --watch src/server.js",
     "seed": "node src/utils/seedRunner.js",
     "admin:bootstrap": "node src/utils/bootstrapMasterAdmin.js",
+    "backup:local": "node src/utils/backupLocalStore.js",
     "test": "NODE_ENV=test node --test"
   },
   "dependencies": {

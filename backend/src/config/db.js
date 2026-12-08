@@ -13,8 +13,8 @@ export const getDbStatus = () => ({
   readyState: mongoose.connection.readyState,
 });
 
-export const connectDB = async () => {
-  if (!env.mongodbUri || env.mongodbUri.trim() === '') {
+export const connectDB = async ({ mongodbUri = env.mongodbUri, serverSelectionTimeoutMS = 6000 } = {}) => {
+  if (!mongodbUri || mongodbUri.trim() === '') {
     const databasePath = initializeLocalStore();
     dbState = {
       connected: false,
@@ -26,9 +26,7 @@ export const connectDB = async () => {
   }
 
   try {
-    await mongoose.connect(env.mongodbUri, {
-      serverSelectionTimeoutMS: 6000,
-    });
+    await mongoose.connect(mongodbUri, { serverSelectionTimeoutMS });
     dbState = {
       connected: true,
       mode: 'mongodb-atlas',
@@ -37,16 +35,13 @@ export const connectDB = async () => {
     console.log(`[DB] Connected to MongoDB: ${mongoose.connection.host}`);
     return dbState;
   } catch (error) {
-    const databasePath = initializeLocalStore();
     dbState = {
       connected: false,
-      mode: 'local-sqlite',
-      lastError: error.message,
+      mode: 'mongodb-unavailable',
+      lastError: 'Configured MongoDB connection failed.',
     };
-    console.warn(
-      `[DB] MongoDB connection failed (${error.message}). Falling back to local SQLite at ${databasePath}.`
-    );
-    return dbState;
+    console.error('[DB] Configured MongoDB is unavailable; refusing to start with a separate local SQLite data store.');
+    throw new Error('Configured MongoDB is unavailable; startup is blocked to prevent split data stores.');
   }
 };
 

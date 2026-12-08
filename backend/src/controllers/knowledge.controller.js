@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import { isMongoConnected } from '../config/db.js';
 import { randomUUID } from 'node:crypto';
 import { Article, User } from '../models/index.js';
@@ -6,30 +7,109 @@ import { ApiResponse } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { memoryStore } from '../utils/seedData.js';
 import { canAccessContent, filterAccessibleContent } from '../services/access.service.js';
-import { ADMIN_ROLES } from '../config/roles.js';
+import { EDITORIAL_ROLES } from '../config/roles.js';
 import { persistLocalStore } from '../utils/localStore.js';
 
 const textValues = (value) => {
   if (typeof value === 'string') return [value];
   return value && typeof value === 'object' ? Object.values(value).filter((part) => typeof part === 'string') : [];
 };
+export const assertValidMongoArticleDraftId = (id) => {
+  if (!mongoose.isValidObjectId(id)) throw new ApiError(400, 'Invalid article draft ID.');
+};
+const PUBLIC_LOCALES = ['en', 'ne', 'hi', 'sa'];
+const PUBLIC_ACCESS_TAGS = new Set(['public', 'free', 'premium', 'sangha', 'restricted', 'individual_purchase']);
+const safeLocalizedText = (value) => Object.fromEntries(PUBLIC_LOCALES.map((locale) => [locale, typeof value?.[locale] === 'string' ? value[locale] : '']));
+const safeStringList = (value) => Array.isArray(value) ? value.filter((entry) => typeof entry === 'string') : [];
+const PUBLIC_KNOWLEDGE_TEXT_FIELDS = ['historicalBackground', 'philosophicalFoundations', 'upasana', 'sampradaya', 'guruShishya', 'introduction', 'detailedExplanation', 'instructions', 'benefits', 'limitations', 'precautions'];
+const PUBLIC_KNOWLEDGE_LIST_FIELDS = ['scripturalSources', 'deitySystems', 'mantras', 'yantras', 'rituals', 'references'];
+const sanitizePublicKnowledgeDetails = (details = {}) => {
+  const safeDetails = {};
+  for (const key of PUBLIC_KNOWLEDGE_TEXT_FIELDS) safeDetails[key] = safeLocalizedText(details[key]);
+  for (const key of PUBLIC_KNOWLEDGE_LIST_FIELDS) safeDetails[key] = safeStringList(details[key]);
+  safeDetails.sanskritTerms = Array.isArray(details.sanskritTerms) ? details.sanskritTerms.map((term) => ({
+    term: typeof term?.term === 'string' ? term.term : '',
+    transliterationIAST: typeof term?.transliterationIAST === 'string' ? term.transliterationIAST : '',
+    meaning: safeLocalizedText(term?.meaning),
+  })) : [];
+  safeDetails.practiceClassification = ['scholarly', 'tradition_dependent', 'initiation_restricted'].includes(details.practiceClassification) ? details.practiceClassification : 'scholarly';
+  safeDetails.initiationNotice = safeLocalizedText(details.initiationNotice);
+  const media = details.media || {};
+  safeDetails.media = Object.fromEntries(['imageUrl', 'videoUrl', 'audioUrl'].map((key) => [key, typeof media[key] === 'string' ? media[key] : '']));
+  const course = details.course || {};
+  safeDetails.course = {
+    title: typeof course.title === 'string' ? course.title : '',
+    format: ['none', 'course', 'guided_session', 'lesson'].includes(course.format) ? course.format : 'none',
+    lessons: Array.isArray(course.lessons) ? course.lessons.map((lesson) => ({
+      id: typeof lesson?.id === 'string' ? lesson.id : '',
+      title: typeof lesson?.title === 'string' ? lesson.title : '',
+      summary: typeof lesson?.summary === 'string' ? lesson.summary : '',
+      durationMinutes: Number.isFinite(Number(lesson?.durationMinutes)) ? Number(lesson.durationMinutes) : 0,
+      videoUrl: typeof lesson?.videoUrl === 'string' ? lesson.videoUrl : '',
+      audioUrl: typeof lesson?.audioUrl === 'string' ? lesson.audioUrl : '',
+      references: safeStringList(lesson?.references),
+    })) : [],
+  };
+  return safeDetails;
+};
+
+const sanitizePublicArticle = (output) => {
+  const authorName = typeof output.authorName === 'string' && output.authorName ? output.authorName : (typeof output.author?.fullName === 'string' ? output.author.fullName : '');
+  const accessTags = safeStringList(output.accessPolicy?.anyOf).filter((tag) => PUBLIC_ACCESS_TAGS.has(tag));
+  const article = {
+    _id: output._id,
+    slug: typeof output.slug === 'string' ? output.slug : '',
+    title: safeLocalizedText(output.title),
+    subtitle: safeLocalizedText(output.subtitle),
+    summary: safeLocalizedText(output.summary),
+    body: safeLocalizedText(output.body),
+    moduleType: typeof output.moduleType === 'string' ? output.moduleType : '',
+    categoryLabel: typeof output.categoryLabel === 'string' ? output.categoryLabel : '',
+    contentPath: Object.fromEntries(['section', 'subsection', 'category', 'subcategory', 'topic']
+      .map((key) => [key, typeof output.contentPath?.[key] === 'string' ? output.contentPath[key] : ''])),
+    knowledgeDetails: sanitizePublicKnowledgeDetails(output.knowledgeDetails),
+    sourceReferences: safeStringList(output.sourceReferences),
+    tags: safeStringList(output.tags),
+    readingTimeMinutes: Number.isFinite(Number(output.readingTimeMinutes)) ? Number(output.readingTimeMinutes) : 6,
+    coverImage: typeof output.coverImage === 'string' ? output.coverImage : '',
+    authorName,
+    reviewedBy: Boolean(output.reviewedBy),
+    accessPolicy: { anyOf: accessTags.length ? accessTags : ['public'] },
+  };
+  if (typeof output.author?.fullName === 'string') article.author = { fullName: output.author.fullName };
+  return article;
+};
+
 const sanitizeArticleForDelivery = (article) => {
   const output = article?.toObject?.() || { ...article };
   const details = output.knowledgeDetails || {};
-  if (details.practiceClassification !== 'initiation_restricted') return output;
-  output.subtitle = { en: '', ne: '', hi: '', sa: '' };
-  output.summary = { en: '', ne: '', hi: '', sa: '' };
-  output.body = { en: '', ne: '', hi: '', sa: '' };
-  output.coverImage = '';
-  output.knowledgeDetails = {
-    historicalBackground: details.historicalBackground || {},
-    philosophicalFoundations: details.philosophicalFoundations || {},
-    scripturalSources: details.scripturalSources || [],
-    references: details.references || [],
-    practiceClassification: 'initiation_restricted',
-    initiationNotice: details.initiationNotice || {},
+  if (details.practiceClassification !== 'initiation_restricted') return sanitizePublicArticle(output);
+  const contentPath = output.contentPath || {};
+  const accessTags = safeStringList(output.accessPolicy?.anyOf).filter((tag) => PUBLIC_ACCESS_TAGS.has(tag));
+  return {
+    _id: output._id,
+    slug: typeof output.slug === 'string' ? output.slug : '',
+    title: safeLocalizedText(output.title),
+    subtitle: safeLocalizedText(null),
+    summary: safeLocalizedText(null),
+    body: safeLocalizedText(null),
+    moduleType: typeof output.moduleType === 'string' ? output.moduleType : '',
+    categoryLabel: typeof output.categoryLabel === 'string' ? output.categoryLabel : '',
+    contentPath: Object.fromEntries(['section', 'subsection', 'category', 'subcategory', 'topic']
+      .map((key) => [key, typeof contentPath[key] === 'string' ? contentPath[key] : ''])),
+    knowledgeDetails: {
+      historicalBackground: safeLocalizedText(details.historicalBackground),
+      philosophicalFoundations: safeLocalizedText(details.philosophicalFoundations),
+      scripturalSources: safeStringList(details.scripturalSources),
+      references: safeStringList(details.references),
+      practiceClassification: 'initiation_restricted',
+      initiationNotice: safeLocalizedText(details.initiationNotice),
+    },
+    authorName: typeof output.authorName === 'string' ? output.authorName : (typeof output.author?.fullName === 'string' ? output.author.fullName : ''),
+    reviewedBy: Boolean(output.reviewedBy),
+    readingTimeMinutes: Number.isFinite(Number(output.readingTimeMinutes)) ? Number(output.readingTimeMinutes) : 6,
+    accessPolicy: { anyOf: accessTags.length ? accessTags : ['public'] },
   };
-  return output;
 };
 
 export const getArticles = asyncHandler(async (req, res) => {
@@ -38,7 +118,7 @@ export const getArticles = asyncHandler(async (req, res) => {
     ? await Article.find({ status: 'published', author: { $exists: true, $ne: null }, reviewedBy: { $exists: true, $ne: null } }).populate('author', 'fullName').populate('reviewedBy', 'fullName').sort({ createdAt: -1 }).limit(2000)
     : memoryStore.articles.filter((article) => article.status === 'published' && Boolean(article.author) && Boolean(article.reviewedBy));
   if (moduleType) items = items.filter((article) => article.moduleType === moduleType);
-  if (tag) items = items.filter((article) => article.tags?.includes(tag));
+  if (tag) items = items.filter((article) => article.knowledgeDetails?.practiceClassification !== 'initiation_restricted' && article.tags?.includes(tag));
   for (const [key, value] of Object.entries({ section, subsection, category, subcategory, topic })) {
     if (value) items = items.filter((article) => String(article.contentPath?.[key] || '').toLocaleLowerCase().includes(String(value).trim().toLocaleLowerCase()));
   }
@@ -52,7 +132,7 @@ export const getArticles = asyncHandler(async (req, res) => {
       ...textValues(restricted ? '' : article.body),
       article.categoryLabel,
       ...Object.values(article.contentPath || {}),
-      ...(article.tags || []),
+      ...(restricted ? [] : (article.tags || [])),
       ...textValues(article.knowledgeDetails?.historicalBackground),
       ...textValues(article.knowledgeDetails?.philosophicalFoundations),
       ...(article.knowledgeDetails?.scripturalSources || []),
@@ -74,7 +154,7 @@ export const getArticleBySlug = asyncHandler(async (req, res) => {
 });
 
 export const createArticle = asyncHandler(async (req, res) => {
-  if (!ADMIN_ROLES.includes(req.user.role)) throw new ApiError(403, 'Only an administrator can create managed content.');
+  if (!EDITORIAL_ROLES.includes(req.user.role)) throw new ApiError(403, 'Only an authorized editorial account can create article drafts.');
   const normalizedSlug = String(req.body.slug || '').trim().toLowerCase();
   const duplicate = isMongoConnected()
     ? await Article.exists({ slug: normalizedSlug })
@@ -105,4 +185,36 @@ export const createArticle = asyncHandler(async (req, res) => {
   memoryStore.articles.unshift(created);
   persistLocalStore();
   return res.status(201).json(new ApiResponse(201, created, 'Draft saved for review; not published.'));
+});
+
+export const getMyArticleDrafts = asyncHandler(async (req, res) => {
+  const items = isMongoConnected()
+    ? await Article.find({ author: req.user.id, status: 'draft' }).sort({ updatedAt: -1 }).limit(200).lean()
+    : memoryStore.articles.filter((article) => String(article.author) === String(req.user.id) && article.status === 'draft');
+  return res.json(new ApiResponse(200, items));
+});
+
+export const updateMyArticleDraft = asyncHandler(async (req, res) => {
+  const allowedFields = ['slug', 'title', 'subtitle', 'summary', 'body', 'moduleType', 'categoryLabel', 'contentPath', 'knowledgeDetails', 'sourceReferences', 'contentRights', 'tags', 'readingTimeMinutes', 'coverImage', 'coverImageRights', 'accessPolicy', 'seo'];
+  const updates = Object.fromEntries(allowedFields.filter((key) => req.body[key] !== undefined).map((key) => [key, req.body[key]]));
+  if (!Object.keys(updates).length) throw new ApiError(400, 'No editable article fields were supplied.');
+  if (isMongoConnected()) assertValidMongoArticleDraftId(req.params.id);
+  const article = isMongoConnected()
+    ? await Article.findOne({ _id: req.params.id, author: req.user.id })
+    : memoryStore.articles.find((item) => String(item._id) === String(req.params.id) && String(item.author) === String(req.user.id));
+  if (!article) throw new ApiError(404, 'Your article draft was not found.');
+  if (article.status !== 'draft') throw new ApiError(409, 'Only unpublished drafts can be edited by their author; ask an administrator to return this article to draft.');
+  const nextSlug = updates.slug || article.slug;
+  const duplicate = isMongoConnected()
+    ? await Article.exists({ slug: nextSlug, _id: { $ne: article._id } })
+    : memoryStore.articles.some((item) => item.slug === nextSlug && String(item._id) !== String(article._id));
+  if (duplicate) throw new ApiError(409, 'That article slug is already in use.');
+  if (updates.contentPath) updates.contentPath = { ...(article.contentPath?.toObject?.() || article.contentPath || {}), ...updates.contentPath };
+  Object.assign(article, updates);
+  article.reviewedBy = null;
+  article.isScholarVerified = false;
+  article.verifiedBy = null;
+  if (isMongoConnected()) await article.save();
+  else { article.updatedAt = new Date().toISOString(); persistLocalStore(); }
+  return res.json(new ApiResponse(200, article, 'Draft updated. It remains private until administrator review and publication.'));
 });

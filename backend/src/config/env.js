@@ -9,6 +9,10 @@ dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 const nodeEnv = process.env.NODE_ENV || 'development';
 const configuredJwtSecret = process.env.JWT_SECRET || '';
 const legacyDevelopmentJwtSecret = 'veda_dharma_sacred_jwt_secret_dev_key_2026';
+const trustProxyHops = Number(process.env.TRUST_PROXY_HOPS || 0);
+if (!Number.isInteger(trustProxyHops) || trustProxyHops < 0) {
+  throw new Error('TRUST_PROXY_HOPS must be a non-negative integer; use 0 unless the trusted proxy topology is known.');
+}
 if (
   nodeEnv !== 'test' &&
   (configuredJwtSecret.length < 32 || configuredJwtSecret === legacyDevelopmentJwtSecret)
@@ -23,6 +27,7 @@ export const env = {
   mongodbUri: process.env.MONGODB_URI || '',
   jwtSecret: configuredJwtSecret || 'veda_dharma_test_only_secret_not_for_runtime',
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
+  trustProxyHops,
   localDatabasePath: process.env.VEDA_LOCAL_DB_PATH || '',
   paymentProvider: process.env.PAYMENT_PROVIDER || 'disabled',
   cloudinary: {

@@ -1,14 +1,23 @@
 import { Router } from 'express';
 import {
+  createArticle,
   getArticles,
   getArticleBySlug,
+  getMyArticleDrafts,
+  updateMyArticleDraft,
 } from '../controllers/knowledge.controller.js';
-import { optionalAuthenticate } from '../middleware/auth.middleware.js';
+import { authenticate, authorizeRoles, optionalAuthenticate } from '../middleware/auth.middleware.js';
+import { EDITORIAL_ROLES } from '../config/roles.js';
+import { validateRequest } from '../middleware/validate.middleware.js';
+import { createArticleSchema, updateArticleSchema } from '../validators/content.validator.js';
 
 const router = Router();
 router.use(optionalAuthenticate);
 
 router.get('/articles', getArticles);
 router.get('/articles/:slug', getArticleBySlug);
+router.get('/articles/drafts/mine', authenticate, authorizeRoles(...EDITORIAL_ROLES), getMyArticleDrafts);
+router.post('/articles/drafts', authenticate, authorizeRoles(...EDITORIAL_ROLES), validateRequest(createArticleSchema), createArticle);
+router.patch('/articles/drafts/:id', authenticate, authorizeRoles(...EDITORIAL_ROLES), validateRequest(updateArticleSchema), updateMyArticleDraft);
 
 export default router;

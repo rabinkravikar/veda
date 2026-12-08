@@ -1,11 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
-import { CheckCircle, Clock, MessageCircle } from 'lucide-react';
+import { CheckCircle, Clock, MessageCircle, XCircle } from 'lucide-react';
 import { fetchMyBookings } from '../../features/booking/bookingSlice.js';
 import { bookingService } from '../../services/bookingService.js';
 import { chatService } from '../../services/chatService.js';
 import { showToast } from '../../features/ui/uiSlice.js';
+import { getPujaBookingActions } from '../../utils/bookingActions.js';
+import EditorialDraftsPanel from './EditorialDraftsPanel.jsx';
 
 export default function PanditDashboardPage() {
   const dispatch = useDispatch();
@@ -16,10 +18,11 @@ export default function PanditDashboardPage() {
   const [reportDrafts, setReportDrafts] = useState({});
   const [savingNoteId, setSavingNoteId] = useState('');
   const [savingReportId, setSavingReportId] = useState('');
+  const isEditorialOnly = ['content_editor', 'vedic_scholar'].includes(user?.role);
 
   useEffect(() => {
-    dispatch(fetchMyBookings());
-  }, [dispatch]);
+    if (!isEditorialOnly) dispatch(fetchMyBookings());
+  }, [dispatch, isEditorialOnly]);
 
   const handleStatusChange = async (kind, id, status) => {
     try {
@@ -74,6 +77,8 @@ export default function PanditDashboardPage() {
     }
   };
 
+  if (isEditorialOnly) return <div className="space-y-8"><div className="sacred-manuscript-card rounded-2xl p-6"><span className="rounded-full bg-maroon-800 px-3 py-0.5 text-xs font-semibold uppercase text-gold-400">Editorial workspace ({user?.role})</span><h1 className="mt-2 font-sacred text-3xl font-bold text-maroon-900">Scholar & Content Editor Desk</h1><p className="mt-1 text-sm text-earth-600">Create and maintain your own private drafts. Publication remains an administrator review decision.</p></div><EditorialDraftsPanel /></div>;
+
   return (
     <div className="space-y-8">
       <div className="sacred-manuscript-card rounded-2xl p-6">
@@ -110,26 +115,29 @@ export default function PanditDashboardPage() {
                   <strong>{b.status}</strong>
                 </p>
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 {b.paymentStatus === 'paid' && ['confirmed', 'in_progress', 'completed'].includes(b.status) && (
                   <button type="button" onClick={() => openChat('puja', b._id)} className="inline-flex items-center gap-1 rounded-lg border border-maroon-700 px-3 py-1.5 text-xs font-semibold text-maroon-800">
                     <MessageCircle className="h-3.5 w-3.5" /> Chat
                   </button>
                 )}
-                <button
-                  type="button"
-                  onClick={() => handleStatusChange('puja', b._id, 'confirmed')}
-                  className="inline-flex items-center gap-1 rounded-lg bg-emerald-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-900 cursor-pointer"
-                >
-                  <CheckCircle className="h-3.5 w-3.5" /> Confirm
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleStatusChange('puja', b._id, 'completed')}
-                  className="inline-flex items-center gap-1 rounded-lg bg-maroon-800 px-3 py-1.5 text-xs font-semibold text-ivory-50 hover:bg-saffron-600 cursor-pointer"
-                >
-                  <Clock className="h-3.5 w-3.5" /> Complete
-                </button>
+                {getPujaBookingActions(b).map((status) => {
+                  const action = {
+                    confirmed: { label: 'Confirm', icon: CheckCircle, style: 'bg-emerald-800 text-white hover:bg-emerald-900' },
+                    in_progress: { label: 'Start service', icon: Clock, style: 'bg-maroon-800 text-ivory-50 hover:bg-saffron-600' },
+                    completed: { label: 'Complete', icon: CheckCircle, style: 'bg-maroon-800 text-ivory-50 hover:bg-saffron-600' },
+                    cancelled: { label: 'Cancel request', icon: XCircle, style: 'border border-red-700 text-red-800 hover:bg-red-50' },
+                  }[status];
+                  const Icon = action.icon;
+                  return (
+                    <button key={status} type="button" aria-label={`${action.label} ${b.ritualName || 'booking'}`} onClick={() => handleStatusChange('puja', b._id, status)} className={`inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer ${action.style}`}>
+                      <Icon className="h-3.5 w-3.5" /> {action.label}
+                    </button>
+                  );
+                })}
+                {b.status === 'requested' && b.paymentStatus !== 'paid' && (
+                  <span className="text-xs text-earth-600">Confirmation is locked until a real payment is verified.</span>
+                )}
               </div>
             </div>
           ))}

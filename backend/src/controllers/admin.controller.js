@@ -10,6 +10,7 @@ import { includeVerifiedConsultationPayment } from '../services/consultation-pay
 import { assertConsultationEligibility } from '../services/consultation-eligibility.service.js';
 import { isSupportedCurrency } from '../utils/currency.js';
 import { persistLocalStore } from '../utils/localStore.js';
+import { articlePublicationGaps } from '../services/provenance.service.js';
 
 const withoutPrivateNotes = (record) => {
   const plain = record?.toObject ? record.toObject() : { ...record };
@@ -351,6 +352,7 @@ export const reviewArticle = asyncHandler(async (req, res) => {
     const article = await Article.findById(req.params.id);
     if (!article) throw new ApiError(404, 'Article not found.');
     if (status === 'published' && !article.author) throw new ApiError(409, 'An article needs a linked real author account before it can be published.');
+    if (status === 'published') { const gaps = articlePublicationGaps(article); if (gaps.length) throw new ApiError(409, `Article publication is blocked until you record ${gaps.join(' and ')}.`); }
     article.status = status;
     article.isScholarVerified = false;
     article.verifiedBy = undefined;
@@ -361,6 +363,7 @@ export const reviewArticle = asyncHandler(async (req, res) => {
   const article = memoryStore.articles.find((item) => String(item._id) === String(req.params.id));
   if (!article) throw new ApiError(404, 'Article not found.');
   if (status === 'published' && !article.author) throw new ApiError(409, 'An article needs a linked real author account before it can be published.');
+  if (status === 'published') { const gaps = articlePublicationGaps(article); if (gaps.length) throw new ApiError(409, `Article publication is blocked until you record ${gaps.join(' and ')}.`); }
   article.status = status;
   article.isScholarVerified = false;
   article.verifiedBy = '';
@@ -370,7 +373,7 @@ export const reviewArticle = asyncHandler(async (req, res) => {
 });
 
 
-const adminArticleFields = ['slug', 'title', 'subtitle', 'summary', 'body', 'moduleType', 'categoryLabel', 'contentPath', 'knowledgeDetails', 'tags', 'readingTimeMinutes', 'coverImage', 'accessPolicy', 'seo'];
+const adminArticleFields = ['slug', 'title', 'subtitle', 'summary', 'body', 'moduleType', 'categoryLabel', 'contentPath', 'knowledgeDetails', 'sourceReferences', 'contentRights', 'tags', 'readingTimeMinutes', 'coverImage', 'coverImageRights', 'accessPolicy', 'seo'];
 
 export const updateAdminArticle = asyncHandler(async (req, res) => {
   const updates = Object.fromEntries(adminArticleFields.filter((key) => req.body[key] !== undefined).map((key) => [key, req.body[key]]));

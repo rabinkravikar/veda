@@ -17,6 +17,7 @@ import adminRoutes from './admin.routes.js';
 import membershipRoutes from './membership.routes.js';
 import searchRoutes from './search.routes.js';
 import conversationRoutes from './conversation.routes.js';
+import contactRoutes from './contact.routes.js';
 
 const router = Router();
 
@@ -52,5 +53,6 @@ router.use('/admin', adminRoutes);
 router.use('/membership', membershipRoutes);
 router.use('/search', searchRoutes);
 router.use('/conversations', conversationRoutes);
+router.use('/contact', contactRoutes);
 
 export default router;

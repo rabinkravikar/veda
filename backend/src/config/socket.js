@@ -3,7 +3,7 @@ import mongoose from 'mongoose';
 import { env } from './env.js';
 import { isMongoConnected } from './db.js';
 import { ADMIN_ROLES } from './roles.js';
-import { Conversation } from '../models/index.js';
+import { Conversation, User } from '../models/index.js';
 import { memoryStore } from '../utils/seedData.js';
 import { verifyAccessToken } from '../utils/jwt.js';
 
@@ -16,12 +16,26 @@ export const canJoinConversation = (user, conversation) => {
   return (conversation.participants || []).some((participant) => idOf(participant) === idOf(user.sub));
 };
 
+export const isSocketTokenExpired = (expiresAt, now = Date.now()) => !Number.isFinite(expiresAt) || expiresAt <= now;
+
 const loadConversation = async (conversationId) => {
   if (isMongoConnected()) {
     if (!mongoose.Types.ObjectId.isValid(String(conversationId))) return null;
     return Conversation.findById(conversationId).select('participants').lean();
   }
   return memoryStore.conversations.find((item) => idOf(item._id) === String(conversationId)) || null;
+};
+
+export const getActiveSocketUser = async (userId) => {
+  let account;
+  if (isMongoConnected()) {
+    if (!mongoose.Types.ObjectId.isValid(String(userId))) return null;
+    account = await User.findById(userId).select('role fullName isActive').lean();
+  } else {
+    account = memoryStore.users.find((user) => idOf(user._id) === String(userId)) || null;
+  }
+  if (!account || account.isActive === false) return null;
+  return { sub: idOf(account._id), role: String(account.role || ''), fullName: String(account.fullName || '') };
 };
 
 export const initSocketServer = (httpServer) => {
@@ -33,21 +47,79 @@ export const initSocketServer = (httpServer) => {
     },
   });
 
-  ioInstance.use((socket, next) => {
+  ioInstance.use(async (socket, next) => {
     const token = socket.handshake.auth?.token;
     if (!token) return next(new Error('Authentication required'));
+    let decoded;
     try {
-      const decoded = verifyAccessToken(token);
-      if (!decoded?.sub) return next(new Error('Invalid authentication token'));
-      socket.user = decoded;
-      return next();
+      decoded = verifyAccessToken(token);
     } catch {
       return next(new Error('Invalid or expired authentication token'));
+    }
+    if (!decoded?.sub || !Number.isFinite(decoded.exp) || isSocketTokenExpired(decoded.exp * 1000)) return next(new Error('Invalid or expired authentication token'));
+    try {
+      const currentUser = await getActiveSocketUser(decoded.sub);
+      if (!currentUser) return next(new Error('Account is unavailable or suspended'));
+      socket.user = currentUser;
+      socket.data.tokenExpiresAt = decoded.exp * 1000;
+      return next();
+    } catch {
+      return next(new Error('Account status could not be verified'));
     }
   });
 
   ioInstance.on('connection', (socket) => {
     socket.join(`user:${socket.user.sub}`);
+    socket.use((packet, next) => {
+      if (isSocketTokenExpired(socket.data.tokenExpiresAt)) {
+        socket.disconnect(true);
+        next(new Error('Authentication token expired'));
+        return;
+      }
+      getActiveSocketUser(socket.user.sub).then((currentUser) => {
+        if (!currentUser) {
+          socket.disconnect(true);
+          next(new Error('Account is unavailable or suspended'));
+          return;
+        }
+        socket.user = currentUser;
+        next();
+      }).catch(() => {
+        socket.disconnect(true);
+        next(new Error('Account status could not be verified'));
+      });
+    });
+
+    const accountCheckTimer = setInterval(() => {
+      if (isSocketTokenExpired(socket.data.tokenExpiresAt)) {
+        socket.disconnect(true);
+        return;
+      }
+      getActiveSocketUser(socket.user.sub).then((currentUser) => {
+        if (!currentUser) {
+          socket.disconnect(true);
+          return;
+        }
+        socket.user = currentUser;
+      }).catch(() => socket.disconnect(true));
+    }, 60_000);
+    accountCheckTimer.unref?.();
+    let expiryTimer;
+    const disconnectAtExpiry = () => {
+      const remainingMs = socket.data.tokenExpiresAt - Date.now();
+      if (remainingMs <= 0) {
+        socket.disconnect(true);
+        return;
+      }
+      expiryTimer = setTimeout(disconnectAtExpiry, Math.min(remainingMs, 2_147_000_000));
+      expiryTimer.unref?.();
+    };
+    disconnectAtExpiry();
+    socket.on('disconnect', () => {
+      clearInterval(accountCheckTimer);
+      clearTimeout(expiryTimer);
+    });
+
     socket.on('conversation:join', async (conversationId, acknowledge) => {
       const reply = typeof acknowledge === 'function' ? acknowledge : () => {};
       if (typeof conversationId !== 'string' || !conversationId || conversationId.length > 128) {

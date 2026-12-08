@@ -117,8 +117,25 @@ export const searchAllContent = asyncHandler(async (req, res) => {
     if (articleCategory) items = items.filter((item) => item.moduleType === articleCategory);
     items = await filterAccessibleContent(items, req.user);
     for (const item of items) {
-      if (!searchable(item, ['title', 'subtitle', 'summary', 'body', 'moduleType', 'categoryLabel', 'contentPath', 'knowledgeDetails', 'tags', 'authorName', 'seo'], terms)) continue;
-      results.push({ id: String(item._id || item.slug), type: 'article', slug: item.slug, title: item.title, subtitle: item.categoryLabel || item.moduleType || '', excerpt: excerpt(item.summary || item.body), category: item.moduleType });
+      const initiationRestricted = item.knowledgeDetails?.practiceClassification === 'initiation_restricted';
+      const publicArticleSearchFields = initiationRestricted
+        ? {
+          title: item.title,
+          categoryLabel: item.categoryLabel,
+          contentPath: item.contentPath,
+          historicalBackground: item.knowledgeDetails?.historicalBackground,
+          philosophicalFoundations: item.knowledgeDetails?.philosophicalFoundations,
+          scripturalSources: item.knowledgeDetails?.scripturalSources,
+          references: item.knowledgeDetails?.references,
+        }
+        : item;
+      if (!searchable(publicArticleSearchFields, initiationRestricted
+        ? ['title', 'categoryLabel', 'contentPath', 'historicalBackground', 'philosophicalFoundations', 'scripturalSources', 'references']
+        : ['title', 'subtitle', 'summary', 'body', 'moduleType', 'categoryLabel', 'contentPath', 'knowledgeDetails', 'tags', 'authorName', 'seo'], terms)) continue;
+      const articleExcerpt = initiationRestricted
+        ? excerpt(item.knowledgeDetails?.historicalBackground || item.knowledgeDetails?.philosophicalFoundations || item.knowledgeDetails?.scripturalSources)
+        : excerpt(item.summary || item.body);
+      results.push({ id: String(item._id || item.slug), type: 'article', slug: item.slug, title: item.title, subtitle: item.categoryLabel || item.moduleType || '', excerpt: articleExcerpt, category: item.moduleType });
     }
   }
 

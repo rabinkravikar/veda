@@ -35,7 +35,7 @@ const safeMediaUrl = z.string().max(2000).refine(
   (value) => !value || (value.startsWith('/') && !value.startsWith('//')) || /^https:\/\//i.test(value),
   'Use an HTTPS URL or a local absolute path.'
 ).optional().default('');
-const rightsSchema = z.object({
+export const rightsSchema = z.object({
   basis: z.enum(['unknown', 'original', 'public_domain', 'licensed']).optional().default('unknown'),
   translator: optionalText(300),
   rightsHolder: optionalText(300),
@@ -67,17 +67,26 @@ const mantraSchema = z.object({
   tradition: z.enum(['Vedic', 'Puranic', 'Stotra', 'Agamic', 'Bija', 'Shanti', 'Shaiva', 'Shakta', 'Vaishnava', 'Ganapatya', 'Surya', 'Navagraha', 'Kavacha', 'Sukta']).optional().default('Vedic'),
   sanskritText: optionalText(),
   transliterationIAST: optionalText(),
+  sanskritRights: rightsSchema.optional().default({}),
+  transliterationRights: rightsSchema.optional().default({}),
   meaning: localizedSchema.optional().default({}),
+  meaningRights: rightsSchema.optional().default({}),
   viniyoga: localizedSchema.optional().default({}),
+  viniyogaRights: rightsSchema.optional().default({}),
   nyasa: localizedSchema.optional().default({}),
+  nyasaRights: rightsSchema.optional().default({}),
   traditionalReferences: stringList(),
   audioPronunciationUrl: safeMediaUrl,
+  audioPronunciationRights: rightsSchema.optional().default({}),
   audioRecitationUrl: safeMediaUrl,
+  audioRecitationRights: rightsSchema.optional().default({}),
   japaInstructions: localizedSchema.optional().default({}),
+  japaInstructionsRights: rightsSchema.optional().default({}),
   relatedPractices: stringList(),
   recommendedCount: z.number().int().min(1).max(100000).optional().default(108),
   initiationStatus: initiationSchema,
   initiationNote: localizedSchema.optional().default({}),
+  initiationNoteRights: rightsSchema.optional().default({}),
   accessPolicy: accessPolicySchema.optional().default({ anyOf: ['public'] }),
 }).strict();
 
@@ -90,6 +99,7 @@ const stepSchema = z.object({
   stepNumber: z.number().int().min(1).max(1000),
   title: localizedSchema.optional().default({}),
   sanskritMantra: optionalText(),
+  mantraRights: rightsSchema.optional().default({}),
   instruction: localizedSchema.optional().default({}),
 }).strict();
 const mantraItemSchema = z.object({
@@ -97,6 +107,7 @@ const mantraItemSchema = z.object({
   sanskritText: optionalText(),
   transliterationIAST: optionalText(),
   reference: optionalText(2000),
+  rights: rightsSchema.optional().default({}),
 }).strict();
 const shlokaItemSchema = z.object({
   title: optionalText(300),
@@ -104,6 +115,7 @@ const shlokaItemSchema = z.object({
   transliterationIAST: optionalText(),
   meaning: localizedSchema.optional().default({}),
   reference: optionalText(2000),
+  rights: rightsSchema.optional().default({}),
 }).strict();
 const pujaSchema = z.object({
   slug: slugSchema,
@@ -122,7 +134,9 @@ const pujaSchema = z.object({
   relevantShlokas: z.array(shlokaItemSchema).max(1000).optional().default([]),
   closingProcedures: localizedSchema.optional().default({}),
   scripturalReferences: stringList(),
+  procedureRights: rightsSchema.optional().default({}),
   pdfUrl: safeMediaUrl,
+  pdfRights: rightsSchema.optional().default({}),
   vidhiNotes: localizedSchema.optional().default({}),
   initiationStatus: initiationSchema,
   initiationNote: localizedSchema.optional().default({}),
@@ -134,8 +148,11 @@ const shlokaSchema = z.object({
   chapterNumber: z.number().int().min(1).max(10000),
   verseNumber: z.number().int().min(1).max(100000),
   sanskritDevanagari: optionalText(),
+  sanskritRights: rightsSchema.optional().default({}),
   transliterationIAST: optionalText(),
+  transliterationRights: rightsSchema.optional().default({}),
   padachheda: optionalText(),
+  padachhedaRights: rightsSchema.optional().default({}),
   wordByWordMeaning: z.array(z.object({
     word: z.string().trim().min(1).max(300),
     transliterationIAST: optionalText(300),
@@ -160,6 +177,7 @@ const shlokaSchema = z.object({
   relatedVerses: z.array(z.string().trim().regex(/^[a-z0-9-]{1,120}:\d{1,5}:\d{1,6}$/i)).max(200).optional().default([]),
   chandas: optionalText(300),
   audioUrl: safeMediaUrl,
+  audioRights: rightsSchema.optional().default({}),
   tags: stringList(200),
   isFeaturedDaily: z.boolean().optional().default(false),
   accessPolicy: accessPolicySchema.optional().default({ anyOf: ['public'] }),

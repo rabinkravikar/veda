@@ -54,6 +54,25 @@ test('numerology uses stated Gregorian digit sums and the displayed Latin-letter
   assert.equal(repeatedReduction.bhagyank.calculation, '2000-01-29 → 14 → 5');
 });
 
+test('numerology rejects impossible, year-zero, and future birth dates at the service boundary', () => {
+  for (const dateOfBirth of ['2025-02-29', '2025-13-01', '2026-02-31', '0000-01-01', '2099-12-31']) {
+    assert.throws(
+      () => calculateVedicNumerology({ fullName: '', dateOfBirth }),
+      /real Gregorian date of birth on or before today/,
+      `Expected ${dateOfBirth} to be rejected`,
+    );
+  }
+  assert.doesNotThrow(() => calculateVedicNumerology({ fullName: '', dateOfBirth: '2000-02-29' }));
+  assert.throws(
+    () => calculateVedicNumerology({ fullName: '', dateOfBirth: '2000-02-29', comparisonDateOfBirth: '1900-02-29' }),
+    /real Gregorian comparison date of birth on or before today/,
+  );
+  assert.throws(
+    () => calculateVedicNumerology({ fullName: '', dateOfBirth: '2000-02-29', comparisonDateOfBirth: '2099-01-01' }),
+    /real Gregorian comparison date of birth on or before today/,
+  );
+});
+
 test('Namank is omitted rather than fabricated when no Latin name is supplied', () => {
   const report = calculateVedicNumerology({ fullName: '', dateOfBirth: '2000-01-01' });
   assert.equal(report.namank, null);

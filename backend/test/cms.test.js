@@ -59,6 +59,8 @@ test('administrator CMS drafts, review, publication, access rules, hierarchy edi
     subtitle: { en: 'A private-to-public workflow', ne: 'निजीबाट सार्वजनिक कार्यप्रवाह' },
     summary: { en: 'A temporary integration-test summary.' },
     body: { en: 'Temporary test content; not scripture.' },
+    sourceReferences: ['Fixture bibliography source; not a real citation.'],
+    contentRights: { basis: 'original', translator: 'CMS fixture editor' },
     moduleType: 'vedic_knowledge',
     categoryLabel: 'Test category',
     contentPath: { section: 'Veda', subsection: 'Study', topic: 'Draft topic' },
@@ -67,10 +69,13 @@ test('administrator CMS drafts, review, publication, access rules, hierarchy edi
       scripturalSources: ['Fixture source reference'],
       references: ['Fixture bibliography item'],
       practiceClassification: 'scholarly',
+      media: { imageUrl: '/images/test-knowledge.svg', imageRights: { basis: 'original', translator: 'CMS fixture editor', permissionReference: 'internal-image-permission' } },
+      course: { title: 'Test course', format: 'course', lessons: [{ id: 'lesson-1', title: 'Lesson one', videoUrl: 'https://example.test/lesson.mp4', videoRights: { basis: 'original', translator: 'CMS fixture editor', permissionReference: 'internal-video-permission' } }] },
     },
     tags: ['temporary-test'],
     readingTimeMinutes: 4,
     coverImage: '/images/test-cover.svg',
+    coverImageRights: { basis: 'original', translator: 'CMS fixture editor' },
     accessPolicy: { anyOf: ['public'] },
     seo: { title: 'CMS test article', description: 'Temporary SEO description', keywords: ['cms', 'test'] },
   };
@@ -79,7 +84,7 @@ test('administrator CMS drafts, review, publication, access rules, hierarchy edi
     await new Promise((resolve) => server.close(resolve));
     memoryStore.users = memoryStore.users.filter((user) => ![admin, editor, reader, sanghaReader].includes(user));
     memoryStore.memberships = memoryStore.memberships.filter((item) => item !== sanghaMembership);
-    memoryStore.articles = memoryStore.articles.filter((article) => ![baseArticle.slug, 'cms-premium-article', 'cms-sangha-course-test', 'cms-restricted-tantra-test'].includes(article.slug));
+    memoryStore.articles = memoryStore.articles.filter((article) => ![baseArticle.slug, 'cms-premium-article', 'cms-sangha-course-test', 'cms-restricted-tantra-test', 'cms-unverified-assets', 'cms-cover-rights-rotation'].includes(article.slug));
     rmSync(directory, { recursive: true, force: true });
   });
 
@@ -128,10 +133,60 @@ test('administrator CMS drafts, review, publication, access rules, hierarchy edi
 
   const publicDetail = await fetch(`${base}/knowledge/articles/${baseArticle.slug}`);
   assert.equal(publicDetail.status, 200);
-  assert.equal((await publicDetail.json()).data.body.en, baseArticle.body.en);
+  const publicArticle = (await publicDetail.json()).data;
+  const assertRightsMetadataHidden = (article) => {
+    assert.equal('contentRights' in article, false);
+    assert.equal('coverImageRights' in article, false);
+    assert.equal('seo' in article, false);
+    assert.equal(typeof article.reviewedBy, 'boolean');
+    assert.equal(article.knowledgeDetails.media.imageUrl, '/images/test-knowledge.svg');
+    assert.equal('imageRights' in article.knowledgeDetails.media, false);
+    assert.equal('videoRights' in article.knowledgeDetails.course.lessons[0], false);
+    assert.equal(article.coverImage, baseArticle.coverImage);
+  };
+  assert.equal(publicArticle.body.en, baseArticle.body.en);
+  assertRightsMetadataHidden(publicArticle);
   const publicList = await fetch(`${base}/knowledge/articles?moduleType=vedic_knowledge`);
   assert.equal(publicList.status, 200);
-  assert.equal((await publicList.json()).data.some((article) => article.slug === baseArticle.slug), true);
+  const listedArticles = (await publicList.json()).data;
+  const listedArticle = listedArticles.find((article) => article.slug === baseArticle.slug);
+  assert.ok(listedArticle);
+  assertRightsMetadataHidden(listedArticle);
+
+  const unverifiedAssetBody = {
+    ...baseArticle,
+    slug: 'cms-unverified-assets',
+    coverImage: 'https://example.test/unverified-cover.jpg',
+    coverImageRights: { basis: 'unknown' },
+    knowledgeDetails: {
+      media: { imageUrl: 'https://example.test/unverified-image.jpg' },
+      course: { lessons: [{ id: 'asset-lesson', title: 'Asset lesson', videoUrl: 'https://example.test/unverified-video.mp4' }] },
+    },
+  };
+  const unverifiedAssetCreate = await fetch(`${base}/admin/articles`, { method: 'POST', headers: adminHeaders, body: JSON.stringify(unverifiedAssetBody) });
+  assert.equal(unverifiedAssetCreate.status, 201);
+  const unverifiedAssetDraft = (await unverifiedAssetCreate.json()).data;
+  const unverifiedAssetPublish = await fetch(`${base}/admin/articles/${unverifiedAssetDraft._id}/review`, {
+    method: 'PATCH', headers: adminHeaders, body: JSON.stringify({ status: 'published' }),
+  });
+  assert.equal(unverifiedAssetPublish.status, 409, 'cover, embedded, and lesson media without complete rights must not publish');
+
+  const rightsRotationCreate = await fetch(`${base}/admin/articles`, {
+    method: 'POST', headers: adminHeaders,
+    body: JSON.stringify({ ...baseArticle, slug: 'cms-cover-rights-rotation', coverImage: '/images/first-cover.jpg' }),
+  });
+  assert.equal(rightsRotationCreate.status, 201);
+  const rightsRotationDraft = (await rightsRotationCreate.json()).data;
+  const rightsRotationEdit = await fetch(`${base}/admin/articles/${rightsRotationDraft._id}`, {
+    method: 'PATCH', headers: adminHeaders,
+    body: JSON.stringify({ coverImage: '/images/replacement-cover.jpg', coverImageRights: { basis: 'unknown' } }),
+  });
+  assert.equal(rightsRotationEdit.status, 200);
+  assert.equal((await rightsRotationEdit.json()).data.coverImageRights.basis, 'unknown');
+  const rightsRotationPublish = await fetch(`${base}/admin/articles/${rightsRotationDraft._id}/review`, {
+    method: 'PATCH', headers: adminHeaders, body: JSON.stringify({ status: 'published' }),
+  });
+  assert.equal(rightsRotationPublish.status, 409, 'replacing a cover image with unknown rights must require a fresh rights declaration');
 
   const partialEdit = await fetch(`${base}/admin/articles/${created._id}`, {
     method: 'PATCH', headers: adminHeaders, body: JSON.stringify({ contentPath: { topic: 'Edited topic' } }),
@@ -216,7 +271,12 @@ test('administrator CMS drafts, review, publication, access rules, hierarchy edi
     moduleType: 'tantra_agama',
     summary: { en: 'PRIVATE INITIATION TEST SECRET in summary' },
     body: { en: 'PRIVATE INITIATION TEST SECRET in article body' },
+    tags: ['private-secret-tag'],
+    sourceReferences: ['private-secret-source-reference'],
+    seo: { title: 'private-secret-seo-title', description: 'private-secret-seo-description' },
+    accessPolicy: { anyOf: ['public'], allowedUserIds: ['private-secret-user-id'], price: 999, currency: 'AED' },
     coverImage: 'https://example.test/private-initiation-cover.jpg',
+    coverImageRights: { basis: 'original', translator: 'CMS fixture editor' },
     knowledgeDetails: {
       practiceClassification: 'initiation_restricted',
       historicalBackground: { en: 'Public scholarly context for a test fixture.' },
@@ -237,13 +297,16 @@ test('administrator CMS drafts, review, publication, access rules, hierarchy edi
       sanskritTerms: [{ term: 'restricted-term', meaning: { en: 'PRIVATE INITIATION TEST SECRET' } }],
       media: {
         imageUrl: 'https://example.test/private-initiation-image.jpg',
+        imageRights: { basis: 'original', translator: 'CMS fixture editor' },
         videoUrl: 'https://example.test/private-initiation-video.mp4',
+        videoRights: { basis: 'original', translator: 'CMS fixture editor' },
         audioUrl: 'https://example.test/private-initiation-audio.mp3',
+        audioRights: { basis: 'original', translator: 'CMS fixture editor' },
       },
       course: {
         title: 'PRIVATE INITIATION TEST SECRET course',
         format: 'course',
-        lessons: [{ id: 'restricted-lesson', title: 'PRIVATE INITIATION TEST SECRET lesson', summary: 'PRIVATE INITIATION TEST SECRET lesson summary', durationMinutes: 2, videoUrl: 'https://example.test/private-lesson.mp4', audioUrl: 'https://example.test/private-lesson.mp3' }],
+        lessons: [{ id: 'restricted-lesson', title: 'PRIVATE INITIATION TEST SECRET lesson', summary: 'PRIVATE INITIATION TEST SECRET lesson summary', durationMinutes: 2, videoUrl: 'https://example.test/private-lesson.mp4', videoRights: { basis: 'original', translator: 'CMS fixture editor' }, audioUrl: 'https://example.test/private-lesson.mp3', audioRights: { basis: 'original', translator: 'CMS fixture editor' } }],
       },
     },
   };
@@ -263,7 +326,13 @@ test('administrator CMS drafts, review, publication, access rules, hierarchy edi
     assert.equal(publicEntry.body.en, '');
     assert.equal(publicEntry.summary.en, '');
     assert.equal(publicEntry.subtitle.en, '');
-    assert.equal(publicEntry.coverImage, '');
+    assert.equal('coverImage' in publicEntry, false);
+    assert.equal('coverImageRights' in publicEntry, false);
+    assert.equal('seo' in publicEntry, false);
+    assert.equal('tags' in publicEntry, false);
+    assert.equal('sourceReferences' in publicEntry, false);
+    assert.equal('author' in publicEntry, false);
+    assert.deepEqual(publicEntry.accessPolicy, { anyOf: ['public'] }, 'restricted public responses must not expose allowed user IDs or private pricing fields');
     assert.equal(publicEntry.knowledgeDetails.historicalBackground.en, restrictedBody.knowledgeDetails.historicalBackground.en);
     assert.equal(publicEntry.knowledgeDetails.philosophicalFoundations.en, restrictedBody.knowledgeDetails.philosophicalFoundations.en);
     assert.equal('instructions' in publicEntry.knowledgeDetails, false);
@@ -285,6 +354,21 @@ test('administrator CMS drafts, review, publication, access rules, hierarchy edi
   }
   const restrictedSecretSearch = await fetch(`${base}/knowledge/articles?moduleType=tantra_agama&q=PRIVATE%20INITIATION%20TEST%20SECRET`);
   assert.equal((await restrictedSecretSearch.json()).data.some((item) => item.slug === restrictedBody.slug), false);
+  const hiddenMetadataSearch = await fetch(`${base}/search?q=PRIVATE%20INITIATION%20TEST%20SECRET&type=article`);
+  const hiddenMetadataResults = (await hiddenMetadataSearch.json()).data.results;
+  assert.equal(hiddenMetadataResults.some((item) => item.slug === restrictedBody.slug), false, 'global search must not match hidden article body, metadata, or SEO');
+  assert.equal(JSON.stringify(hiddenMetadataResults).includes('PRIVATE INITIATION TEST SECRET'), false, 'search excerpts must not leak restricted article text');
+  const hiddenTagSearch = await fetch(`${base}/search?q=private-secret-tag&type=article`);
+  assert.equal((await hiddenTagSearch.json()).data.results.some((item) => item.slug === restrictedBody.slug), false, 'global search must not match tags omitted from restricted article responses');
+  const hiddenTagFilter = await fetch(`${base}/knowledge/articles?tag=private-secret-tag`);
+  assert.equal((await hiddenTagFilter.json()).data.some((item) => item.slug === restrictedBody.slug), false, 'public tag filters must not reveal restricted-only metadata');
+  const hiddenTagQuery = await fetch(`${base}/knowledge/articles?q=private-secret-tag`);
+  assert.equal((await hiddenTagQuery.json()).data.some((item) => item.slug === restrictedBody.slug), false, 'public article query must not match hidden restricted tags');
+  const publicContextSearch = await fetch(`${base}/search?q=Public%20scholarly%20context&type=article`);
+  const publicContextResults = (await publicContextSearch.json()).data.results;
+  const publicContextMatch = publicContextResults.find((item) => item.slug === restrictedBody.slug);
+  assert.ok(publicContextMatch, 'search should still match public scholarly context');
+  assert.equal(publicContextMatch.excerpt.includes('Public scholarly context'), true, 'restricted search excerpts should use only public context');
 
   const finalPublicList = await fetch(`${base}/knowledge/articles`);
   const listed = (await finalPublicList.json()).data;

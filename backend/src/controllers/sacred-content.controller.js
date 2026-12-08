@@ -8,6 +8,7 @@ import { memoryStore } from '../utils/seedData.js';
 import { persistLocalStore } from '../utils/localStore.js';
 import { filterAccessibleContent } from '../services/access.service.js';
 import { isReviewedAndPublished, isReviewedScripture } from '../services/publication.service.js';
+import { mantraPublicationGaps, pujaPublicationGaps, shlokaPublicationGaps } from '../services/provenance.service.js';
 
 const configs = {
   mantra: { Model: Mantra, collection: 'mantras', label: 'Mantra' },
@@ -87,6 +88,7 @@ const assertReadyToPublish = async (kind, item) => {
     if (!String(item.japaInstructions?.en || '').trim()) missing.push('Japa instructions');
     if (!item.traditionalReferences?.length) missing.push('traditional references');
     if (!item.initiationStatus || item.initiationStatus === 'not_reviewed') missing.push('Guru-initiation status');
+    missing.push(...mantraPublicationGaps(item));
     if (missing.length) throw new ApiError(409, `Complete reviewed mantra content before publishing: ${missing.join(', ')}.`);
     return;
   }
@@ -102,6 +104,7 @@ const assertReadyToPublish = async (kind, item) => {
     if (!String(item.closingProcedures?.en || '').trim()) missing.push('closing procedures');
     if (!item.scripturalReferences?.length) missing.push('scriptural references');
     if (!item.initiationStatus || item.initiationStatus === 'not_reviewed') missing.push('Guru-initiation status');
+    missing.push(...pujaPublicationGaps(item));
     if (missing.length) throw new ApiError(409, `Complete reviewed puja content before publishing: ${missing.join(', ')}.`);
     return;
   }
@@ -123,18 +126,7 @@ const assertReadyToPublish = async (kind, item) => {
   if (!String(item.transliterationIAST || '').trim()) missing.push('IAST transliteration');
   if (!String(item.translation?.en || '').trim()) missing.push('English translation');
   if (!item.sourceReferences?.some((reference) => String(reference || '').trim())) missing.push('verse source reference(s)');
-  const hasText = (value) => Object.values(value || {}).some((text) => String(text || '').trim());
-  const rightsAreComplete = (rights) => {
-    if (rights?.basis === 'original') return Boolean(String(rights.translator || '').trim());
-    if (rights?.basis === 'public_domain') return Boolean(String(rights.sourceReference || '').trim() && String(rights.publicDomainBasis || '').trim());
-    if (rights?.basis === 'licensed') return Boolean(String(rights.rightsHolder || '').trim() && String(rights.licenseName || '').trim() && (String(rights.licenseUrl || '').trim() || String(rights.permissionReference || '').trim()));
-    return false;
-  };
-  if (hasText(item.translation) && !rightsAreComplete(item.translationRights)) missing.push('complete translation rights/attribution');
-  if (hasText(item.bhavartha) && !rightsAreComplete(item.bhavarthaRights)) missing.push('complete Bhavartha rights/attribution');
-  if (hasText(item.commentary) && !rightsAreComplete(item.commentaryRights)) missing.push('complete commentary rights/attribution');
-  if ((item.wordByWordMeaning || []).some((entry) => hasText(entry.meaning) && !rightsAreComplete(entry.rights))) missing.push('complete word-meaning rights/attribution');
-  if ((item.traditionalCommentaries || []).some((entry) => hasText(entry.text) && (!String(entry.sourceReference || '').trim() || !rightsAreComplete(entry.rights)))) missing.push('traditional commentary source and complete rights/attribution');
+  missing.push(...shlokaPublicationGaps(item));
   if (missing.length) throw new ApiError(409, `Complete reviewed Shloka content before publishing: ${missing.join(', ')}.`);
 };
 

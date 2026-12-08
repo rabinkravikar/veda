@@ -31,9 +31,9 @@ const ARRAY_GUIDANCE = {
   wordByWordMeaning: '[{"word":"verified source token","transliterationIAST":"","meaning":{"en":"Editorial gloss"},"rights":{"basis":"original","translator":"Editor name"}}]',
   traditionalCommentaries: '[{"tradition":"","commentator":"","workTitle":"","text":{"en":""},"sourceReference":"" ,"rights":{"basis":"public_domain","sourceReference":"Edition/source","publicDomainBasis":"Documented basis"}}]',
   samagriList: '[{"item":{"en":"Verified item"},"quantity":"As recorded","isOptional":false}]',
-  mantras: '[{"title":"","sanskritText":"","transliterationIAST":"","reference":""}]',
-  steps: '[{"stepNumber":1,"title":{"en":""},"sanskritMantra":"","instruction":{"en":""}}]',
-  relevantShlokas: '[{"title":"","sanskritDevanagari":"","transliterationIAST":"","meaning":{"en":""},"reference":""}]',
+  mantras: '[{"title":"","sanskritText":"","transliterationIAST":"","reference":"","rights":{"basis":"unknown"}}]',
+  steps: '[{"stepNumber":1,"title":{"en":""},"sanskritMantra":"","mantraRights":{"basis":"unknown"},"instruction":{"en":""}}]',
+  relevantShlokas: '[{"title":"","sanskritDevanagari":"","transliterationIAST":"","meaning":{"en":""},"reference":"","rights":{"basis":"unknown"}}]',
 };
 const blankLocalized = () => ({ en: '', ne: '', hi: '', sa: '' });
 const blankRights = () => ({ basis: 'unknown', translator: '', rightsHolder: '', sourceReference: '', publicDomainBasis: '', licenseName: '', licenseUrl: '', permissionReference: '' });
@@ -45,22 +45,22 @@ const makeDraft = (kind) => {
   };
   if (kind === 'mantra') return {
     slug: '', title: blankLocalized(), category: MANTRA_CATEGORIES[0], deity: '', rishi: '', chandas: '', tradition: 'Vedic',
-    sanskritText: '', transliterationIAST: '', meaning: blankLocalized(), viniyoga: blankLocalized(), nyasa: blankLocalized(),
-    traditionalReferences: [], audioPronunciationUrl: '', audioRecitationUrl: '', japaInstructions: blankLocalized(), relatedPractices: [],
-    recommendedCount: 108, initiationStatus: 'not_reviewed', initiationNote: blankLocalized(), accessPolicy: { anyOf: ['public'] },
+    sanskritText: '', transliterationIAST: '', sanskritRights: blankRights(), transliterationRights: blankRights(), meaning: blankLocalized(), meaningRights: blankRights(), viniyoga: blankLocalized(), viniyogaRights: blankRights(), nyasa: blankLocalized(), nyasaRights: blankRights(),
+    traditionalReferences: [], audioPronunciationUrl: '', audioPronunciationRights: blankRights(), audioRecitationUrl: '', audioRecitationRights: blankRights(), japaInstructions: blankLocalized(), japaInstructionsRights: blankRights(), relatedPractices: [],
+    recommendedCount: 108, initiationStatus: 'not_reviewed', initiationNote: blankLocalized(), initiationNoteRights: blankRights(), accessPolicy: { anyOf: ['public'] },
   };
   if (kind === 'shloka') return {
-    scriptureSlug: '', chapterNumber: 1, verseNumber: 1, sanskritDevanagari: '', transliterationIAST: '', padachheda: '',
+    scriptureSlug: '', chapterNumber: 1, verseNumber: 1, sanskritDevanagari: '', sanskritRights: blankRights(), transliterationIAST: '', transliterationRights: blankRights(), padachheda: '', padachhedaRights: blankRights(),
     wordByWordMeaning: [], translation: blankLocalized(), translationRights: blankRights(), bhavartha: blankLocalized(), bhavarthaRights: blankRights(),
     commentary: blankLocalized(), commentaryRights: blankRights(), traditionalCommentaries: [], sourceReferences: [], relatedVerses: [],
-    chandas: '', audioUrl: '', tags: [], isFeaturedDaily: false,
+    chandas: '', audioUrl: '', audioRights: blankRights(), tags: [], isFeaturedDaily: false,
     accessPolicy: { anyOf: ['public'] },
   };
   return {
     slug: '', title: blankLocalized(), category: PUJA_CATEGORIES[0], deity: '', occasion: '', durationMinutes: 0,
     difficultyLevel: 'Beginner', overview: blankLocalized(), samagriList: [], preparation: blankLocalized(), sankalpa: blankLocalized(),
-    mantras: [], steps: [], relevantShlokas: [], closingProcedures: blankLocalized(), scripturalReferences: [], pdfUrl: '',
-    vidhiNotes: blankLocalized(), initiationStatus: 'not_reviewed', initiationNote: blankLocalized(),
+    mantras: [], steps: [], relevantShlokas: [], closingProcedures: blankLocalized(), scripturalReferences: [], pdfUrl: '', pdfRights: blankRights(),
+    vidhiNotes: blankLocalized(), procedureRights: blankRights(), initiationStatus: 'not_reviewed', initiationNote: blankLocalized(),
     accessPolicy: { anyOf: ['public'] },
   };
 };
@@ -260,13 +260,20 @@ export default function AdminMantraPujaPanel() {
           {kind === 'mantra' && <>
             <div className="grid gap-3 sm:grid-cols-3"><Input label="Rishi (leave blank if not established)" value={draft.rishi} onChange={(value) => setField('rishi', value)} /><Input label="Chandas (leave blank if not established)" value={draft.chandas} onChange={(value) => setField('chandas', value)} /><label className="block text-xs font-semibold text-earth-800">Tradition label<select value={draft.tradition} onChange={(event) => setField('tradition', event.target.value)} className={FIELD_CLASS}>{MANTRA_TRADITIONS.map((tradition) => <option key={tradition}>{tradition}</option>)}</select></label></div>
             <label className="block text-xs font-semibold text-earth-800">Sanskrit text · Devanagari<textarea rows="4" value={draft.sanskritText} onChange={(event) => setField('sanskritText', event.target.value)} className={FIELD_CLASS} /></label>
+            <RightsEditor label="Sanskrit text" value={draft.sanskritRights} onChange={(value) => setField('sanskritRights', value)} />
             <label className="block text-xs font-semibold text-earth-800">IAST transliteration<textarea rows="3" value={draft.transliterationIAST} onChange={(event) => setField('transliterationIAST', event.target.value)} className={FIELD_CLASS} /></label>
+            <RightsEditor label="Transliteration" value={draft.transliterationRights} onChange={(value) => setField('transliterationRights', value)} />
             <LocalizedEditor label="Meaning" value={draft.meaning} onChange={(language, value) => setLocalized('meaning', language, value)} />
+            <RightsEditor label="Meaning / translation" value={draft.meaningRights} onChange={(value) => setField('meaningRights', value)} />
             <div className="grid gap-3 md:grid-cols-2"><LocalizedEditor label="Viniyoga" value={draft.viniyoga} onChange={(language, value) => setLocalized('viniyoga', language, value)} /><LocalizedEditor label="Nyasa (where applicable)" value={draft.nyasa} onChange={(language, value) => setLocalized('nyasa', language, value)} /></div>
+            <div className="grid gap-3 md:grid-cols-2"><RightsEditor label="Viniyoga text" value={draft.viniyogaRights} onChange={(value) => setField('viniyogaRights', value)} /><RightsEditor label="Nyasa text" value={draft.nyasaRights} onChange={(value) => setField('nyasaRights', value)} /></div>
             <LocalizedEditor label="Japa instructions" value={draft.japaInstructions} onChange={(language, value) => setLocalized('japaInstructions', language, value)} />
+            <RightsEditor label="Japa instructions" value={draft.japaInstructionsRights} onChange={(value) => setField('japaInstructionsRights', value)} />
             <div className="grid gap-3 sm:grid-cols-2"><Input label="Suggested count" type="number" min="1" value={draft.recommendedCount} onChange={(value) => setField('recommendedCount', value)} /><label className="block text-xs font-semibold text-earth-800">Guru-initiation classification<select value={draft.initiationStatus} onChange={(event) => setField('initiationStatus', event.target.value)} className={FIELD_CLASS}><option value="not_reviewed">Not reviewed — cannot publish</option><option value="required">Guru initiation required</option><option value="not_required">Reviewed: not required</option><option value="tradition_dependent">Tradition-dependent</option></select></label></div>
             <LocalizedEditor label="Initiation guidance / note" value={draft.initiationNote} onChange={(language, value) => setLocalized('initiationNote', language, value)} />
+            <RightsEditor label="Initiation guidance / note" value={draft.initiationNoteRights} onChange={(value) => setField('initiationNoteRights', value)} />
             <div className="grid gap-3 sm:grid-cols-2"><Input label="Pronunciation audio URL (HTTPS)" value={draft.audioPronunciationUrl} onChange={(value) => setField('audioPronunciationUrl', value)} /><Input label="Recitation audio URL (HTTPS)" value={draft.audioRecitationUrl} onChange={(value) => setField('audioRecitationUrl', value)} /></div>
+            <div className="grid gap-3 md:grid-cols-2"><RightsEditor label="Pronunciation audio" value={draft.audioPronunciationRights} onChange={(value) => setField('audioPronunciationRights', value)} /><RightsEditor label="Recitation audio" value={draft.audioRecitationRights} onChange={(value) => setField('audioRecitationRights', value)} /></div>
             <div className="grid gap-3 sm:grid-cols-2">{['traditionalReferences', 'relatedPractices'].map((field) => <ArrayEditor key={field} field={field} value={arrayText[field]} onChange={(value) => updateArray(field, value)} />)}</div>
             <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">Audio uploads/hosting are not configured. These fields accept an administrator-provided HTTPS asset link only; the CMS does not create or verify audio files.</p>
           </>}
@@ -274,8 +281,11 @@ export default function AdminMantraPujaPanel() {
           {kind === 'shloka' && <>
             <div className="grid gap-3 sm:grid-cols-3"><Input label="Scripture slug" value={draft.scriptureSlug} required onChange={(value) => setField('scriptureSlug', value)} placeholder="e.g. bhagavad-gita" /><Input label="Chapter" type="number" min="1" value={draft.chapterNumber} required onChange={(value) => setField('chapterNumber', value)} /><Input label="Verse" type="number" min="1" value={draft.verseNumber} required onChange={(value) => setField('verseNumber', value)} /></div>
             <label className="block text-xs font-semibold text-earth-800">Sanskrit text · Devanagari<textarea rows="4" value={draft.sanskritDevanagari} onChange={(event) => setField('sanskritDevanagari', event.target.value)} className={FIELD_CLASS} /></label>
+            <RightsEditor label="Sanskrit source text" value={draft.sanskritRights} onChange={(value) => setField('sanskritRights', value)} />
             <label className="block text-xs font-semibold text-earth-800">IAST transliteration<textarea rows="3" value={draft.transliterationIAST} onChange={(event) => setField('transliterationIAST', event.target.value)} className={FIELD_CLASS} /></label>
+            <RightsEditor label="IAST transliteration" value={draft.transliterationRights} onChange={(value) => setField('transliterationRights', value)} />
             <label className="block text-xs font-semibold text-earth-800">Padaccheda / word division<textarea rows="2" value={draft.padachheda} onChange={(event) => setField('padachheda', event.target.value)} className={FIELD_CLASS} /></label>
+            <RightsEditor label="Padaccheda / word division" value={draft.padachhedaRights} onChange={(value) => setField('padachhedaRights', value)} />
             <ArrayEditor field="wordByWordMeaning" value={arrayText.wordByWordMeaning} onChange={(value) => updateArray('wordByWordMeaning', value)} />
             <LocalizedEditor label="Translation (English required to publish)" value={draft.translation} onChange={(language, value) => setLocalized('translation', language, value)} />
             <RightsEditor label="Translation" value={draft.translationRights} onChange={(value) => setField('translationRights', value)} />
@@ -286,6 +296,7 @@ export default function AdminMantraPujaPanel() {
             <div className="grid gap-3 md:grid-cols-2"><ArrayEditor field="traditionalCommentaries" value={arrayText.traditionalCommentaries} onChange={(value) => updateArray('traditionalCommentaries', value)} /><ArrayEditor field="sourceReferences" value={arrayText.sourceReferences} onChange={(value) => updateArray('sourceReferences', value)} /></div>
             <ArrayEditor field="relatedVerses" value={arrayText.relatedVerses} onChange={(value) => updateArray('relatedVerses', value)} />
             <div className="grid gap-3 sm:grid-cols-2"><Input label="Chandas" value={draft.chandas} onChange={(value) => setField('chandas', value)} /><Input label="Audio URL (HTTPS)" value={draft.audioUrl} onChange={(value) => setField('audioUrl', value)} /></div>
+            <RightsEditor label="Shloka audio" value={draft.audioRights} onChange={(value) => setField('audioRights', value)} />
             <ArrayEditor field="tags" value={arrayText.tags} onChange={(value) => updateArray('tags', value)} />
             <label className="flex items-center gap-2 rounded-xl bg-ivory-50 p-3 text-sm font-semibold text-earth-800"><input type="checkbox" checked={Boolean(draft.isFeaturedDaily)} onChange={(event) => setField('isFeaturedDaily', event.target.checked)} />Mark as featured daily Shloka after review</label>
             <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">A Shloka can be published only for an existing published scripture and after Sanskrit, IAST, and English meaning are reviewed.</p>
@@ -301,7 +312,9 @@ export default function AdminMantraPujaPanel() {
             <LocalizedEditor label="Closing procedures" value={draft.closingProcedures} onChange={(language, value) => setLocalized('closingProcedures', language, value)} />
             <LocalizedEditor label="Vidhi notes / cautions" value={draft.vidhiNotes} onChange={(language, value) => setLocalized('vidhiNotes', language, value)} />
             <ArrayEditor field="scripturalReferences" value={arrayText.scripturalReferences} onChange={(value) => updateArray('scripturalReferences', value)} />
+            <RightsEditor label="Puja procedure text" value={draft.procedureRights} onChange={(value) => setField('procedureRights', value)} />
             <Input label="PDF reference URL (HTTPS or local path)" value={draft.pdfUrl} onChange={(value) => setField('pdfUrl', value)} />
+            <RightsEditor label="Linked Puja PDF" value={draft.pdfRights} onChange={(value) => setField('pdfRights', value)} />
             <div className="grid gap-3 sm:grid-cols-2"><label className="block text-xs font-semibold text-earth-800">Guru-initiation classification<select value={draft.initiationStatus} onChange={(event) => setField('initiationStatus', event.target.value)} className={FIELD_CLASS}><option value="not_reviewed">Not reviewed — cannot publish</option><option value="required">Guru initiation required</option><option value="not_required">Reviewed: not required</option><option value="tradition_dependent">Tradition-dependent</option></select></label><LocalizedEditor label="Initiation guidance / note" value={draft.initiationNote} onChange={(language, value) => setLocalized('initiationNote', language, value)} /></div>
             <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">PDF generation/storage is not configured. An existing administrator-provided PDF link may be listed; the site does not generate a document.</p>
           </>}

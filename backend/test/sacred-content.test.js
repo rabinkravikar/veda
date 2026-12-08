@@ -22,12 +22,18 @@ const completeMantra = (slug, accessTier = 'public') => ({
   chandas: '',
   tradition: 'Vedic',
   sanskritText: 'Verified Sanskrit test text',
+  sanskritRights: { basis: 'original', translator: 'Test fixture editor' },
   transliterationIAST: 'verified saṃskṛta parīkṣā pāṭha',
+  transliterationRights: { basis: 'original', translator: 'Test fixture editor' },
   meaning: { en: 'Test-only meaning, not scriptural content.' },
+  meaningRights: { basis: 'original', translator: 'Test fixture editor' },
   viniyoga: {},
+  viniyogaRights: { basis: 'unknown' },
   nyasa: {},
+  nyasaRights: { basis: 'unknown' },
   traditionalReferences: ['Test fixture reference; not a real source'],
   japaInstructions: { en: 'Test-only instruction for API regression coverage.' },
+  japaInstructionsRights: { basis: 'original', translator: 'Test fixture editor' },
   relatedPractices: [],
   recommendedCount: 108,
   initiationStatus: 'not_required',
@@ -47,12 +53,14 @@ const completePuja = (slug, accessTier = 'public') => ({
   samagriList: [{ item: { en: 'Test-only item' }, quantity: '1', isOptional: false }],
   preparation: { en: 'Test-only preparation.' },
   sankalpa: { en: 'Test-only Sankalpa.' },
-  mantras: [{ sanskritText: 'Verified test-only mantra text', reference: 'Test fixture reference' }],
-  steps: [{ stepNumber: 1, title: { en: 'Test step' }, instruction: { en: 'Test-only instruction.' } }],
+  mantras: [{ sanskritText: 'Verified test-only mantra text', reference: 'Test fixture reference', rights: { basis: 'original', translator: 'Test fixture editor' } }],
+  steps: [{ stepNumber: 1, title: { en: 'Test step' }, sanskritMantra: 'Test-only step mantra', mantraRights: { basis: 'original', translator: 'Test fixture editor' }, instruction: { en: 'Test-only instruction.' } }],
   relevantShlokas: [],
   closingProcedures: { en: 'Test-only closing.' },
   scripturalReferences: ['Test fixture reference; not a real source'],
+  procedureRights: { basis: 'original', translator: 'Test fixture editor' },
   pdfUrl: '',
+  pdfRights: { basis: 'unknown' },
   vidhiNotes: {},
   initiationStatus: 'not_required',
   initiationNote: {},
@@ -141,6 +149,21 @@ test('sacred-content CMS gates drafts, enforces Master Admin and paid tiers, and
   assert.equal(publishedDraft.status, 200);
   assert.equal((await publishedDraft.json()).data.status, 'published');
 
+  const rightsUnknownResponse = await request(`${sacredAdmin}/mantras`, 'POST', masterHeaders, {
+    ...completeMantra('rights-unknown-mantra'), sanskritRights: { basis: 'unknown' },
+  });
+  assert.equal(rightsUnknownResponse.status, 201);
+  const rightsUnknown = (await rightsUnknownResponse.json()).data;
+  const rightsUnknownPublish = await request(`${sacredAdmin}/mantras/${rightsUnknown._id}/review`, 'PATCH', masterHeaders, { status: 'published' });
+  assert.equal(rightsUnknownPublish.status, 409, 'a mantra with undocumented text rights must remain a draft');
+
+  const undocumentedMantraAudio = await request(`${sacredAdmin}/mantras`, 'POST', masterHeaders, {
+    ...completeMantra('rights-unknown-mantra-audio'), audioPronunciationUrl: 'https://example.test/mantra-audio.mp3',
+  });
+  assert.equal(undocumentedMantraAudio.status, 201);
+  const undocumentedMantraAudioDraft = (await undocumentedMantraAudio.json()).data;
+  assert.equal((await request(`${sacredAdmin}/mantras/${undocumentedMantraAudioDraft._id}/review`, 'PATCH', masterHeaders, { status: 'published' })).status, 409, 'Mantra audio without complete rights must remain private');
+
   const mantraList = async (headers) => (await (await request('/scriptures/mantras', 'GET', headers)).json()).data;
   const createdMantras = [];
   for (const [slug, tier] of [['tier-free', 'public'], ['tier-paid', 'premium'], ['tier-sangha', 'sangha']]) {
@@ -192,6 +215,22 @@ test('sacred-content CMS gates drafts, enforces Master Admin and paid tiers, and
   assert.equal((await (await request('/pujas', 'GET')).json()).data.some((item) => item.slug === puja.slug), false);
   assert.equal((await (await request('/pujas', 'GET', premiumHeaders)).json()).data.some((item) => item.slug === puja.slug), true);
 
+  const undocumentedPujaPdf = await request(`${sacredAdmin}/puja-procedures`, 'POST', masterHeaders, {
+    ...completePuja('rights-unknown-puja-pdf'), pdfUrl: 'https://example.test/unverified-puja.pdf', pdfRights: { basis: 'unknown' },
+  });
+  assert.equal(undocumentedPujaPdf.status, 201);
+  const undocumentedPujaPdfDraft = (await undocumentedPujaPdf.json()).data;
+  const blockedPujaPdfPublish = await request(`${sacredAdmin}/puja-procedures/${undocumentedPujaPdfDraft._id}/review`, 'PATCH', masterHeaders, { status: 'published' });
+  assert.equal(blockedPujaPdfPublish.status, 409, 'a linked Puja PDF without complete rights must not publish');
+
+  const undocumentedStepMantra = await request(`${sacredAdmin}/puja-procedures`, 'POST', masterHeaders, {
+    ...completePuja('rights-unknown-step-mantra'),
+    steps: [{ stepNumber: 1, title: { en: 'Step' }, sanskritMantra: 'Unverified step mantra', mantraRights: { basis: 'unknown' }, instruction: { en: 'Test-only step.' } }],
+  });
+  assert.equal(undocumentedStepMantra.status, 201);
+  const undocumentedStepMantraDraft = (await undocumentedStepMantra.json()).data;
+  assert.equal((await request(`${sacredAdmin}/puja-procedures/${undocumentedStepMantraDraft._id}/review`, 'PATCH', masterHeaders, { status: 'published' })).status, 409, 'a step mantra without rights must not publish');
+
   const scriptureBody = {
     slug: 'sacred-test-scripture', title: { en: 'Test-only verified record' }, tradition: 'Smriti', classification: 'Other',
     description: { en: 'Test metadata, not a real Scripture description.' }, totalChapters: 1, totalVerses: 1,
@@ -210,7 +249,8 @@ test('sacred-content CMS gates drafts, enforces Master Admin and paid tiers, and
 
   const shlokaBody = {
     scriptureSlug: 'sacred-test-scripture', chapterNumber: 1, verseNumber: 1,
-    sanskritDevanagari: 'परीक्षणश्लोकः', transliterationIAST: 'parīkṣaṇaślokaḥ',
+    sanskritDevanagari: 'परीक्षणश्लोकः', sanskritRights: { basis: 'original', translator: 'Test fixture editor' },
+    transliterationIAST: 'parīkṣaṇaślokaḥ', transliterationRights: { basis: 'original', translator: 'Test fixture editor' },
     translation: { en: 'Test-only translation; not scripture.' }, translationRights: { basis: 'original', translator: 'Test fixture editor' },
     sourceReferences: ['Test fixture reference only.'], accessPolicy: { anyOf: ['sangha'] },
   };
@@ -235,6 +275,13 @@ test('sacred-content CMS gates drafts, enforces Master Admin and paid tiers, and
   const unlicensedVerse = (await unlicensedVerseResponse.json()).data;
   const blockedUnlicensedPublish = await request(`${sacredAdmin}/shlokas/${unlicensedVerse._id}/review`, 'PATCH', masterHeaders, { status: 'published' });
   assert.equal(blockedUnlicensedPublish.status, 409, 'unlicensed or undocumented translations cannot be published');
+  const unverifiedSanskritResponse = await request(`${sacredAdmin}/shlokas`, 'POST', masterHeaders, {
+    ...shlokaBody, verseNumber: 3, sanskritRights: { basis: 'unknown' },
+  });
+  assert.equal(unverifiedSanskritResponse.status, 201);
+  const unverifiedSanskrit = (await unverifiedSanskritResponse.json()).data;
+  const blockedSanskritPublish = await request(`${sacredAdmin}/shlokas/${unverifiedSanskrit._id}/review`, 'PATCH', masterHeaders, { status: 'published' });
+  assert.equal(blockedSanskritPublish.status, 409, 'unverified Sanskrit source text must not publish');
   const orphanChapterEdit = await request(`${sacredAdmin}/scriptures/${scripture._id}`, 'PATCH', masterHeaders, { chapters: [] });
   assert.equal(orphanChapterEdit.status, 409, 'chapter metadata cannot be removed while verses reference it');
 

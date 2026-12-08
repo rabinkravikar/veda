@@ -39,15 +39,11 @@ export const ROLE_PERMISSIONS = {
   ],
   [ROLES.CONTENT_EDITOR]: [
     'create_articles',
-    'edit_articles',
-    'manage_calendar',
-    'create_pujas',
+    'edit_own_articles',
   ],
   [ROLES.VEDIC_SCHOLAR]: [
-    'create_scriptures',
-    'verify_shlokas',
-    'create_mantras',
     'create_articles',
+    'edit_own_articles',
   ],
   [ROLES.PANDIT]: [
     'manage_own_profile',

@@ -69,7 +69,7 @@ export default function Navbar() {
   };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-gold-500/35 bg-ivory-50/95 backdrop-blur-md">
+    <header onKeyDown={(event) => { if (event.key === 'Escape') setOpenDropdown(null); }} className="sticky top-0 z-40 border-b border-gold-500/35 bg-ivory-50/95 backdrop-blur-md">
       <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6 lg:px-8">
         {/* Brand */}
         <Link to="/" className="flex items-center gap-3">
@@ -105,15 +105,21 @@ export default function Navbar() {
             className="relative"
             onMouseEnter={() => setOpenDropdown('knowledge')}
             onMouseLeave={() => setOpenDropdown(null)}
+            onFocus={() => setOpenDropdown('knowledge')}
+            onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setOpenDropdown(null); }}
           >
             <button
               type="button"
+              aria-haspopup="true"
+              aria-expanded={openDropdown === 'knowledge'}
+              aria-controls="knowledge-navigation-menu"
+              onClick={() => setOpenDropdown('knowledge')}
               className="flex items-center gap-1 py-2 text-sm font-medium text-earth-800 hover:text-maroon-800 cursor-pointer"
             >
               {t('nav.scriptures')} <ChevronDown className="h-3.5 w-3.5" />
             </button>
             {openDropdown === 'knowledge' && (
-              <div className="absolute left-0 top-full w-60 rounded-2xl border border-gold-500/40 bg-ivory-50 p-2 shadow-xl">
+              <div id="knowledge-navigation-menu" className="absolute left-0 top-full w-60 rounded-2xl border border-gold-500/40 bg-ivory-50 p-2 shadow-xl">
                 {knowledgeLinks.map((item) => (
                   <NavLink
                     key={item.to}
@@ -161,15 +167,21 @@ export default function Navbar() {
             className="relative"
             onMouseEnter={() => setOpenDropdown('services')}
             onMouseLeave={() => setOpenDropdown(null)}
+            onFocus={() => setOpenDropdown('services')}
+            onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setOpenDropdown(null); }}
           >
             <button
               type="button"
+              aria-haspopup="true"
+              aria-expanded={openDropdown === 'services'}
+              aria-controls="services-navigation-menu"
+              onClick={() => setOpenDropdown('services')}
               className="flex items-center gap-1 py-2 text-sm font-medium text-earth-800 hover:text-maroon-800 cursor-pointer"
             >
               {t('nav.astrology')} & More <ChevronDown className="h-3.5 w-3.5" />
             </button>
             {openDropdown === 'services' && (
-              <div className="absolute left-0 top-full w-60 rounded-2xl border border-gold-500/40 bg-ivory-50 p-2 shadow-xl">
+              <div id="services-navigation-menu" className="absolute left-0 top-full w-60 rounded-2xl border border-gold-500/40 bg-ivory-50 p-2 shadow-xl">
                 {sacredServicesLinks.map((item) => (
                   <NavLink
                     key={item.to}

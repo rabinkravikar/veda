@@ -818,4 +818,5 @@ export const memoryStore = {
   paymentRecords: [],
   membershipAdminAuditLogs: [],
   activityLogs: [],
+  contactInquiries: [],
 };

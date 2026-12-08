@@ -2,13 +2,26 @@ import mongoose from 'mongoose';
 import { createLocalizedTextSchema } from './plugins/localized.schema.js';
 import { createAccessPolicySchema } from './plugins/access-policy.schema.js';
 
+const contentRightsSchema = new mongoose.Schema({
+  basis: { type: String, enum: ['unknown', 'original', 'public_domain', 'licensed'], default: 'unknown' },
+  translator: { type: String, trim: true, default: '' },
+  rightsHolder: { type: String, trim: true, default: '' },
+  sourceReference: { type: String, trim: true, default: '' },
+  publicDomainBasis: { type: String, trim: true, default: '' },
+  licenseName: { type: String, trim: true, default: '' },
+  licenseUrl: { type: String, trim: true, default: '' },
+  permissionReference: { type: String, trim: true, default: '' },
+}, { _id: false });
+
 const knowledgeLessonSchema = new mongoose.Schema({
   id: { type: String, trim: true, maxlength: 120 },
   title: { type: String, trim: true, maxlength: 300 },
   summary: { type: String, maxlength: 4000, default: '' },
   durationMinutes: { type: Number, min: 0, max: 10000, default: 0 },
   videoUrl: { type: String, maxlength: 2000, default: '' },
+  videoRights: { type: contentRightsSchema, default: () => ({}) },
   audioUrl: { type: String, maxlength: 2000, default: '' },
+  audioRights: { type: contentRightsSchema, default: () => ({}) },
   references: [{ type: String, trim: true, maxlength: 2000 }],
 }, { _id: false });
 const knowledgeDetailsSchema = new mongoose.Schema({
@@ -36,8 +49,11 @@ const knowledgeDetailsSchema = new mongoose.Schema({
   references: [{ type: String, trim: true, maxlength: 2000 }],
   media: {
     imageUrl: { type: String, maxlength: 2000, default: '' },
+    imageRights: { type: contentRightsSchema, default: () => ({}) },
     videoUrl: { type: String, maxlength: 2000, default: '' },
+    videoRights: { type: contentRightsSchema, default: () => ({}) },
     audioUrl: { type: String, maxlength: 2000, default: '' },
+    audioRights: { type: contentRightsSchema, default: () => ({}) },
   },
   practiceClassification: { type: String, enum: ['scholarly', 'initiation_restricted', 'tradition_dependent'], default: 'scholarly' },
   initiationNotice: { type: createLocalizedTextSchema({ requiredEn: false }), default: () => ({}) },
@@ -73,10 +89,13 @@ const articleSchema = new mongoose.Schema(
     knowledgeDetails: { type: knowledgeDetailsSchema, default: () => ({}) },
     author: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     authorName: { type: String, default: '' },
+    sourceReferences: { type: [String], default: [] },
+    contentRights: { type: contentRightsSchema, default: () => ({}) },
     reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     verifiedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     isScholarVerified: { type: Boolean, default: false },
     coverImage: { type: String, default: '' },
+    coverImageRights: { type: contentRightsSchema, default: () => ({}) },
     tags: [{ type: String, trim: true }],
     readingTimeMinutes: { type: Number, default: 6 },
     status: {

@@ -4,28 +4,20 @@ import { useDispatch, useSelector } from 'react-redux';
 import { Calendar } from 'lucide-react';
 import Navbar from '../components/common/Navbar.jsx';
 import Footer from '../components/common/Footer.jsx';
+import ToastRegion from '../components/common/ToastRegion.jsx';
 import { fetchHomeEssentials } from '../features/knowledge/knowledgeSlice.js';
-import { clearToast } from '../features/ui/uiSlice.js';
 import { useTranslation } from '../i18n/index.js';
 
 export default function MainLayout() {
   const dispatch = useDispatch();
   const { l } = useTranslation();
   const { todayPanchanga } = useSelector((state) => state.knowledge);
-  const { toast } = useSelector((state) => state.ui);
 
   useEffect(() => {
     if (!todayPanchanga) {
       dispatch(fetchHomeEssentials());
     }
   }, [dispatch, todayPanchanga]);
-
-  useEffect(() => {
-    if (toast) {
-      const timer = setTimeout(() => dispatch(clearToast()), 4500);
-      return () => clearTimeout(timer);
-    }
-  }, [toast, dispatch]);
 
   return (
     <div className="flex min-h-screen flex-col bg-ivory-50 text-earth-800">
@@ -51,12 +43,7 @@ export default function MainLayout() {
       </div>
 
       <Navbar />
-
-      {toast && (
-        <div className="fixed bottom-5 right-5 z-50 max-w-sm rounded-2xl border border-gold-500/50 bg-maroon-900 px-5 py-3.5 text-sm text-ivory-50 shadow-xl">
-          {toast.message}
-        </div>
-      )}
+      <ToastRegion />
 
       <main className="flex-1">
         <Outlet />

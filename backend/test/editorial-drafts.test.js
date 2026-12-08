@@ -1,0 +1,72 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { test } from 'node:test';
+import app from '../src/app.js';
+import { assertValidMongoArticleDraftId } from '../src/controllers/knowledge.controller.js';
+import { initializeLocalStore } from '../src/utils/localStore.js';
+import { memoryStore } from '../src/utils/seedData.js';
+import { signAccessToken } from '../src/utils/jwt.js';
+
+test('Mongo draft IDs are rejected as client errors before a cast query', () => {
+  assert.throws(() => assertValidMongoArticleDraftId('not-an-object-id'), (error) => error.statusCode === 400 && /Invalid article draft ID/.test(error.message));
+  assert.doesNotThrow(() => assertValidMongoArticleDraftId('507f1f77bcf86cd799439011'));
+});
+
+test('content editors can create and edit only their own private article drafts', async (t) => {
+  const directory = mkdtempSync(path.join(os.tmpdir(), 'veda-editorial-api-'));
+  process.env.VEDA_LOCAL_DB_PATH = path.join(directory, 'editorial.sqlite');
+  initializeLocalStore();
+  const users = [
+    { _id: 'editorial-editor-a', fullName: 'Editor A', email: 'editor-a@example.test', role: 'content_editor', isActive: true },
+    { _id: 'editorial-editor-b', fullName: 'Editor B', email: 'editor-b@example.test', role: 'vedic_scholar', isActive: true },
+    { _id: 'editorial-reader', fullName: 'Reader', email: 'reader@example.test', role: 'user', isActive: true },
+    { _id: 'editorial-admin', fullName: 'Administrator', email: 'admin@example.test', role: 'admin', isActive: true },
+  ];
+  memoryStore.users.push(...users);
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise((resolve, reject) => { server.once('listening', resolve); server.once('error', reject); });
+  const base = `http://127.0.0.1:${server.address().port}/api/v1`;
+  const headers = (user) => ({ authorization: `Bearer ${signAccessToken({ _id: user._id, email: user.email, role: user.role, fullName: user.fullName })}`, 'content-type': 'application/json' });
+  const article = {
+    slug: 'owned-editorial-draft', title: { en: 'Owned Draft' }, summary: { en: 'Private draft summary.' }, body: { en: 'Private draft body.' },
+    moduleType: 'blog', tags: [], readingTimeMinutes: 3, accessPolicy: { anyOf: ['public'] },
+  };
+  const publishedByEditor = { _id: 'editorial-published-owned', slug: 'editorial-published-owned', author: users[0]._id, status: 'published', title: { en: 'Previously published article' } };
+  const archivedByEditor = { _id: 'editorial-archived-owned', slug: 'editorial-archived-owned', author: users[0]._id, status: 'archived', title: { en: 'Archived article' } };
+  memoryStore.articles.push(publishedByEditor, archivedByEditor);
+  let createdId;
+  t.after(async () => {
+    await new Promise((resolve) => server.close(resolve));
+    memoryStore.users = memoryStore.users.filter((user) => !users.includes(user));
+    memoryStore.articles = memoryStore.articles.filter((item) => ![article.slug, publishedByEditor.slug, archivedByEditor.slug].includes(item.slug));
+    rmSync(directory, { recursive: true, force: true });
+  });
+
+  const denied = await fetch(`${base}/knowledge/articles/drafts`, { method: 'POST', headers: headers(users[2]), body: JSON.stringify(article) });
+  assert.equal(denied.status, 403);
+  const created = await fetch(`${base}/knowledge/articles/drafts`, { method: 'POST', headers: headers(users[0]), body: JSON.stringify(article) });
+  assert.equal(created.status, 201);
+  const draft = (await created.json()).data;
+  createdId = draft._id;
+  assert.equal(draft.author, users[0]._id);
+  assert.equal(draft.status, 'draft');
+
+  const ownList = await fetch(`${base}/knowledge/articles/drafts/mine`, { headers: headers(users[0]) });
+  const ownDrafts = (await ownList.json()).data;
+  assert.equal(ownDrafts.some((item) => item._id === createdId), true);
+  assert.equal(ownDrafts.some((item) => item._id === publishedByEditor._id || item._id === archivedByEditor._id), false);
+  const otherList = await fetch(`${base}/knowledge/articles/drafts/mine`, { headers: headers(users[1]) });
+  assert.equal((await otherList.json()).data.length, 0);
+  const crossEdit = await fetch(`${base}/knowledge/articles/drafts/${createdId}`, { method: 'PATCH', headers: headers(users[1]), body: JSON.stringify({ summary: { en: 'Attempted cross-account edit.' } }) });
+  assert.equal(crossEdit.status, 404);
+  const ownEdit = await fetch(`${base}/knowledge/articles/drafts/${createdId}`, { method: 'PATCH', headers: headers(users[0]), body: JSON.stringify({ summary: { en: 'Updated private draft.' } }) });
+  assert.equal(ownEdit.status, 200);
+  assert.equal((await ownEdit.json()).data.status, 'draft');
+  const editorPublish = await fetch(`${base}/admin/articles/${createdId}/review`, { method: 'PATCH', headers: headers(users[0]), body: JSON.stringify({ status: 'published' }) });
+  assert.equal(editorPublish.status, 403);
+  const stillPrivate = await fetch(`${base}/knowledge/articles/${article.slug}`);
+  assert.equal(stillPrivate.status, 404);
+  assert.ok(createdId);
+});

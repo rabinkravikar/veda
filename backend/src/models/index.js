@@ -21,3 +21,4 @@ export { JyotishaReport } from './JyotishaReport.model.js';
 export { NumerologyConfig } from './NumerologyConfig.model.js';
 export { JyotishaConfig } from './JyotishaConfig.model.js';
 export { ConsultationConfig, CONSULTATION_CATEGORIES } from './ConsultationConfig.model.js';
+export { ContactInquiry } from './ContactInquiry.model.js';

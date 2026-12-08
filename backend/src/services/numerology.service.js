@@ -148,6 +148,16 @@ const numberDetails = (number, label, calculation, numberContent = {}) => ({
   ...numberContent,
 });
 
+const isValidGregorianBirthDate = (value) => {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split('-').map(Number);
+  if (year < 1 || month < 1 || month > 12) return false;
+  const leapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const daysInMonth = [31, leapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  if (day < 1 || day > daysInMonth[month - 1]) return false;
+  return value <= new Date().toISOString().slice(0, 10);
+};
+
 const birthNumbers = (dateOfBirth) => {
   const [year, month, day] = dateOfBirth.split('-');
   const dayValue = Number(day);
@@ -192,8 +202,9 @@ const compatibilityFor = (primaryDate, comparisonDate) => {
 };
 
 export const calculateVedicNumerology = ({ fullName = '', dateOfBirth, comparisonDateOfBirth = '' }, config = getDefaultNumerologyConfig()) => {
-  if (typeof dateOfBirth !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(dateOfBirth)) {
-    throw new TypeError('A valid Gregorian date of birth is required.');
+  if (!isValidGregorianBirthDate(dateOfBirth)) throw new TypeError('A real Gregorian date of birth on or before today is required.');
+  if (comparisonDateOfBirth && !isValidGregorianBirthDate(comparisonDateOfBirth)) {
+    throw new TypeError('A real Gregorian comparison date of birth on or before today is required.');
   }
   const letterValues = config?.conventionId === 'admin_custom_v1'
     ? config.letterValues

@@ -5,13 +5,15 @@ import morgan from 'morgan';
 import rateLimit from 'express-rate-limit';
 import { env } from './config/env.js';
 import apiRoutes from './routes/index.js';
-import { persistLocalStore } from './utils/localStore.js';
+import { isLocalStoreEnabled, persistLocalStore } from './utils/localStore.js';
+import { recordLocalMutationActivity } from './services/activity-log.service.js';
 import {
   notFoundMiddleware,
   errorHandlerMiddleware,
 } from './middleware/error.middleware.js';
 
 const app = express();
+app.set('trust proxy', env.trustProxyHops);
 
 app.use(helmet());
 app.use(
@@ -25,6 +27,18 @@ app.use(express.urlencoded({ extended: true }));
 app.use((req, res, next) => {
   res.once('finish', () => {
     try {
+      if (env.nodeEnv !== 'test' && isLocalStoreEnabled() && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
+        const segments = req.path.split('/').filter(Boolean);
+        const apiSegments = segments[0] === 'api' && segments[1] === 'v1' ? segments.slice(2) : [];
+        if (apiSegments.length) {
+          recordLocalMutationActivity({
+            method: req.method,
+            routeGroup: apiSegments[0],
+            actorRole: req.user?.role,
+            statusCode: res.statusCode,
+          });
+        }
+      }
       persistLocalStore();
     } catch (error) {
       console.error('[DB] Failed to persist local state:', error.message);

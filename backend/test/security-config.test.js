@@ -7,7 +7,7 @@ import { test } from 'node:test';
 const backendRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const loadEnv = (overrides) => spawnSync(
   process.execPath,
-  ['--input-type=module', '-e', "await import('./src/config/env.js')"],
+  ['--input-type=module', '-e', "const { env } = await import('./src/config/env.js'); process.stdout.write(String(env.trustProxyHops))"],
   {
     cwd: backendRoot,
     encoding: 'utf8',
@@ -34,4 +34,18 @@ test('backend rejects missing or legacy JWT secrets outside test mode', () => {
 
   const testOnly = loadEnv({ NODE_ENV: 'test', JWT_SECRET: '' });
   assert.equal(testOnly.status, 0, testOnly.stderr);
+});
+
+test('proxy trust defaults to zero and accepts only an explicit non-negative integer hop count', () => {
+  const defaultConfig = loadEnv({ NODE_ENV: 'test', JWT_SECRET: '', TRUST_PROXY_HOPS: '' });
+  assert.equal(defaultConfig.status, 0, defaultConfig.stderr);
+  assert.equal(defaultConfig.stdout, '0');
+
+  const configured = loadEnv({ NODE_ENV: 'test', JWT_SECRET: '', TRUST_PROXY_HOPS: '2' });
+  assert.equal(configured.status, 0, configured.stderr);
+  assert.equal(configured.stdout, '2');
+
+  const invalid = loadEnv({ NODE_ENV: 'test', JWT_SECRET: '', TRUST_PROXY_HOPS: '1.5' });
+  assert.notEqual(invalid.status, 0);
+  assert.match(invalid.stderr, /TRUST_PROXY_HOPS must be a non-negative integer/);
 });

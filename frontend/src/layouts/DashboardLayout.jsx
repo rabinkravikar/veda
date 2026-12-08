@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import Navbar from '../components/common/Navbar.jsx';
 import Footer from '../components/common/Footer.jsx';
+import ToastRegion from '../components/common/ToastRegion.jsx';
 
 export default function DashboardLayout() {
   const { user } = useSelector((state) => state.auth);
@@ -35,6 +36,7 @@ export default function DashboardLayout() {
   return (
     <div className="flex min-h-screen flex-col bg-ivory-50">
       <Navbar />
+      <ToastRegion />
       <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-8 px-4 py-8 sm:px-6 lg:flex-row lg:px-8">
         <aside className="w-full shrink-0 lg:w-68">
           <div className="sacred-manuscript-card rounded-2xl p-5">

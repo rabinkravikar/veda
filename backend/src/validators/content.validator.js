@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ACCESS_REQUIREMENTS } from '../models/plugins/access-policy.schema.js';
+import { rightsSchema } from './sacred-content.validator.js';
 
 const slugSchema = z.string().trim().toLowerCase().min(3).max(160).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Slug may contain lowercase letters, numbers, and single hyphens only');
 const localizedTextSchema = z.object({
@@ -22,7 +23,7 @@ const contentPathSchema = z.object({
   topic: z.string().max(120).optional(),
 }).strict();
 const coverImageSchema = z.string().max(2000).refine(
-  (value) => !value || value.startsWith('/') || /^https:\/\//i.test(value),
+  (value) => !value || (value.startsWith('/') && !value.startsWith('//')) || /^https:\/\//i.test(value),
   'Cover image must use HTTPS or a local absolute path'
 );
 const seoSchema = z.object({
@@ -66,8 +67,11 @@ const knowledgeDetailsSchema = z.object({
   references: knowledgeListSchema,
   media: z.object({
     imageUrl: knowledgeMediaUrl,
+    imageRights: rightsSchema.optional().default({}),
     videoUrl: knowledgeMediaUrl,
+    videoRights: rightsSchema.optional().default({}),
     audioUrl: knowledgeMediaUrl,
+    audioRights: rightsSchema.optional().default({}),
   }).strict().optional().default({}),
   practiceClassification: z.enum(['scholarly', 'initiation_restricted', 'tradition_dependent']).optional().default('scholarly'),
   initiationNotice: knowledgeLocalizedSchema.optional().default({}),
@@ -80,7 +84,9 @@ const knowledgeDetailsSchema = z.object({
       summary: z.string().max(4000).optional().default(''),
       durationMinutes: z.number().int().min(0).max(10000).optional().default(0),
       videoUrl: knowledgeMediaUrl,
+      videoRights: rightsSchema.optional().default({}),
       audioUrl: knowledgeMediaUrl,
+      audioRights: rightsSchema.optional().default({}),
       references: knowledgeListSchema,
     }).strict()).max(200).optional().default([]),
   }).strict().optional().default({}),
@@ -96,9 +102,12 @@ export const createArticleSchema = z.object({
   categoryLabel: z.string().max(120).optional().default('Sanatana Dharma'),
   contentPath: contentPathSchema.optional().default({}),
   knowledgeDetails: knowledgeDetailsSchema.optional().default({}),
+  sourceReferences: z.array(z.string().trim().min(1).max(2000)).max(200).optional().default([]),
+  contentRights: rightsSchema.optional().default({}),
   tags: z.array(z.string().max(80)).max(50).optional().default([]),
   readingTimeMinutes: z.number().int().min(1).max(120).optional().default(6),
   coverImage: coverImageSchema.optional().default(''),
+  coverImageRights: rightsSchema.optional().default({}),
   accessPolicy: accessPolicySchema.optional().default({ anyOf: ['public'] }),
   seo: seoSchema.optional(),
 });
@@ -113,9 +122,12 @@ export const updateArticleSchema = z.object({
   categoryLabel: z.string().max(120).optional(),
   contentPath: contentPathSchema.optional(),
   knowledgeDetails: knowledgeDetailsSchema.optional(),
+  sourceReferences: z.array(z.string().trim().min(1).max(2000)).max(200).optional(),
+  contentRights: rightsSchema.optional(),
   tags: z.array(z.string().max(80)).max(50).optional(),
   readingTimeMinutes: z.number().int().min(1).max(120).optional(),
   coverImage: coverImageSchema.optional(),
+  coverImageRights: rightsSchema.optional(),
   accessPolicy: accessPolicySchema.optional(),
   seo: seoSchema.optional(),
 }).strict();

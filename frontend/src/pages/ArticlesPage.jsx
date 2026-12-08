@@ -9,14 +9,22 @@ export default function ArticlesPage() {
   const { l } = useTranslation();
   const [articles, setArticles] = useState([]);
   const [filter, setFilter] = useState('all');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
+    let active = true;
     const params = filter === 'all' ? {} : { moduleType: filter };
+    setLoading(true);
+    setError('');
     contentService
       .getArticles(params)
-      .then((res) => setArticles(res.data || []))
-      .catch(() => {});
-  }, [filter]);
+      .then((res) => { if (active) setArticles(res.data || []); })
+      .catch((err) => { if (active) setError(err.message || 'Articles could not be loaded. Please try again.'); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [filter, reloadKey]);
 
   const tabs = [
     { id: 'all', label: 'All Spiritual Essays' },
@@ -51,7 +59,10 @@ export default function ArticlesPage() {
         ))}
       </div>
 
-      <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
+      {loading && <p className="rounded-xl border border-gold-500/30 bg-ivory-100 p-5 text-sm text-earth-700" role="status">Loading reviewed articles…</p>}
+      {error && <div className="rounded-xl border border-red-300 bg-red-50 p-5 text-sm text-red-900" role="alert"><p>{error}</p><button type="button" onClick={() => setReloadKey((value) => value + 1)} className="mt-3 rounded-lg border border-red-700 px-3 py-1.5 text-xs font-semibold hover:bg-red-100">Retry</button></div>}
+
+      {!loading && !error && <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
         {articles.map((art) => (
           <article
             key={art._id || art.slug}
@@ -85,7 +96,7 @@ export default function ArticlesPage() {
           </article>
         ))}
         {articles.length === 0 && <p className="rounded-xl border border-gold-500/30 bg-ivory-100 p-5 text-sm text-earth-700 md:col-span-2">No reviewed articles are currently published. Unattributed seed essays remain private drafts.</p>}
-      </div>
+      </div>}
     </div>
   );
 }
