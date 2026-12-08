@@ -8,6 +8,7 @@ import { ApiResponse } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { memoryStore } from '../utils/seedData.js';
 import { persistLocalStore } from '../utils/localStore.js';
+import { notifyNewConversationMessage } from '../services/notification.service.js';
 
 const idOf = (value) => String(value?._id ?? value?.id ?? value ?? '');
 const isMongoId = (value) => /^[0-9a-fA-F]{24}$/.test(String(value || ''));
@@ -224,5 +225,22 @@ export const createConversationMessage = asyncHandler(async (req, res) => {
 
   const output = toMessage(message);
   emitToConversation(idOf(conversation._id), 'conversation:message', output);
-  return res.status(201).json(new ApiResponse(201, output, 'Message sent.'));
+  const recipientIds = [...new Set((conversation.participants || []).map(idOf).filter((participantId) => participantId && participantId !== String(req.user.id)))];
+  let recipientNotificationStatus = recipientIds.length ? 'stored' : 'not_applicable';
+  if (recipientIds.length) {
+    const results = await Promise.allSettled(recipientIds.map((recipient) =>
+      notifyNewConversationMessage({ recipient, conversationId: idOf(conversation._id) })
+    ));
+    const storedCount = results.filter((result) => result.status === 'fulfilled' && Boolean(result.value)).length;
+    recipientNotificationStatus = storedCount === recipientIds.length ? 'stored' : storedCount === 0 ? 'failed' : 'partial';
+    if (recipientNotificationStatus === 'failed' || recipientNotificationStatus === 'partial') {
+      console.error('[notifications] One or more chat message notices could not be persisted.');
+    }
+  }
+  const responseMessage = recipientNotificationStatus === 'failed'
+    ? 'Message sent, but the recipient notification could not be saved.'
+    : recipientNotificationStatus === 'partial'
+      ? 'Message sent, but one or more recipient notifications could not be saved.'
+      : 'Message sent.';
+  return res.status(201).json(new ApiResponse(201, output, responseMessage, { recipientNotificationStatus }));
 });

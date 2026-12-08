@@ -40,6 +40,18 @@ export const createInAppNotification = async ({ recipient, type = 'system', titl
   return record;
 };
 
+export const notifyNewConversationMessage = async ({ recipient, conversationId }) => {
+  const safeConversationId = idOf(conversationId);
+  if (!safeConversationId) return null;
+  return createInAppNotification({
+    recipient,
+    type: 'message',
+    title: localized('New conversation message', 'संवादमा नयाँ सन्देश'),
+    message: localized('You have a new message in your conversation.', 'तपाईंको संवादमा नयाँ सन्देश छ।'),
+    actionUrl: `/dashboard/chat/${encodeURIComponent(safeConversationId)}`,
+  });
+};
+
 export const notifyQueueAssignment = async ({ kind, record, practitionerAccount, practitionerName }) => {
   const isConsultation = kind === 'consultation';
   const type = isConsultation ? 'consultation_update' : 'booking_update';

@@ -14,6 +14,7 @@ export default function ChatPage() {
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
+  const [notificationWarning, setNotificationWarning] = useState('');
   const endRef = useRef(null);
   const currentUserId = useMemo(() => String(user?._id || user?.id || ''), [user]);
 
@@ -63,11 +64,15 @@ export default function ChatPage() {
     if (!content || sending) return;
     setSending(true);
     setError('');
+    setNotificationWarning('');
     try {
       const res = await chatService.sendMessage(id, content);
       const message = res.data;
       setMessages((existing) => existing.some((item) => item.id === message.id) ? existing : [...existing, message]);
       setDraft('');
+      if (['failed', 'partial'].includes(res.meta?.recipientNotificationStatus)) {
+        setNotificationWarning(res.message || 'Message sent, but the recipient notification could not be saved.');
+      }
     } catch (err) {
       setError(err.message || 'Message could not be sent.');
     } finally {
@@ -111,6 +116,7 @@ export default function ChatPage() {
       </div>
 
       {error && <p role="alert" className="mb-3 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
+      {notificationWarning && <p role="status" className="mb-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{notificationWarning}</p>}
       <form onSubmit={submit} className="border-t border-gold-500/30 pt-4">
         <label htmlFor="chat-message" className="mb-1 block text-xs font-semibold text-earth-700">Text message</label>
         <div className="flex items-end gap-2">
