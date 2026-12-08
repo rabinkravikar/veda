@@ -117,6 +117,8 @@ test('birth time conversion rejects daylight-saving gaps and duplicated local cl
 test('local Jyotisha calculation returns documented chart foundations and nested Dasha periods', () => {
   const result = calculateVedicKundali(chartInput, new Date('2026-12-08T00:00:00.000Z'));
   const data = result.featureData;
+  const alternateLayoutData = calculateVedicKundali({ ...chartInput, chartLayout: 'south_indian' }, new Date('2026-12-08T00:00:00.000Z')).featureData;
+  assert.deepEqual(alternateLayoutData, data, 'North/South display layout must not change planetary or divisional calculations');
   assert.equal(result.success, true);
   assert.equal(data.planetaryPositions.length, 9);
   assert.equal(data.d1Chart.division, 'D1');

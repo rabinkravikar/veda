@@ -1,12 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import { Activity, Compass, LockKeyhole, Sparkles } from 'lucide-react';
+import { Activity, Compass, Sparkles } from 'lucide-react';
 import SectionHeader from '../components/common/SectionHeader.jsx';
 import MandalaDivider from '../components/common/MandalaDivider.jsx';
 import { contentService } from '../services/contentService.js';
 import { authService } from '../services/authService.js';
 import { hasVerifiedJyotishaSettings } from '../services/configurationGuards.js';
+import { getNorthIndianChartCells, getSouthIndianChartCells } from '../utils/kundali-chart-layout.js';
 
 const CITY_PRESETS = {
   Kathmandu: { birthCity: 'Kathmandu', birthCountry: 'Nepal', latitude: 27.7172, longitude: 85.324, elevationMeters: 1400, timeZone: 'Asia/Kathmandu' },
@@ -24,24 +25,37 @@ const EMPTY_BIRTH = {
   name: '', dateOfBirth: '', birthDateCalendar: 'ad', exactBirthTime: '', birthCountry: 'Nepal', birthCity: 'Kathmandu',
   latitude: 27.7172, longitude: 85.324, elevationMeters: 1400, timeZone: 'Asia/Kathmandu',
 };
-const NORTH_POSITIONS = [[1, 2], [1, 1], [2, 1], [3, 1], [4, 1], [4, 2], [4, 3], [4, 4], [3, 4], [2, 4], [1, 4], [1, 3]];
-const SOUTH_POSITIONS = [[1, 1], [1, 2], [1, 3], [1, 4], [2, 4], [3, 4], [4, 4], [4, 3], [4, 2], [4, 1], [3, 1], [2, 1]];
-const RASHIS = ['Mesha', 'Vrishabha', 'Mithuna', 'Karka', 'Simha', 'Kanya', 'Tula', 'Vrischika', 'Dhanu', 'Makara', 'Kumbha', 'Meena'];
+const VARGA_LABELS = { D1: 'D1 Rashi', D2: 'D2 Hora', D3: 'D3 Drekkana', D4: 'D4 Chaturthamsa', D7: 'D7 Saptamsha', D9: 'D9 Navamsha', D10: 'D10 Dashamsha', D12: 'D12 Dwadashamsha' };
 const planetaryOrder = ['Sun', 'Moon', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Rahu', 'Ketu'];
 const fieldClass = 'mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm text-earth-900';
 
+const splitPlanetLines = (planets) => {
+  const values = Array.isArray(planets) && planets.length ? planets : ['—'];
+  return Array.from({ length: Math.ceil(values.length / 2) }, (_, index) => values.slice(index * 2, index * 2 + 2).join(' '));
+};
+
 function ChartGrid({ chart, layout }) {
   if (!chart) return null;
-  const positions = layout === 'south_indian' ? SOUTH_POSITIONS : NORTH_POSITIONS;
-  const houses = [...chart.houses].sort((a, b) => a.house - b.house);
+  if (layout === 'south_indian') {
+    const cells = getSouthIndianChartCells(chart);
+    return (
+      <div role="img" aria-label={`${chart.division || 'D1'} South Indian fixed-rashi chart`} className="mx-auto grid aspect-square w-full max-w-[34rem] grid-cols-4 grid-rows-4 overflow-hidden rounded-xl border-2 border-maroon-800 bg-ivory-50">
+        {cells.map((cell) => <div key={cell.rashiNumber} style={{ gridRow: cell.row, gridColumn: cell.column }} className="flex min-h-0 flex-col justify-between border border-maroon-800/50 p-1 text-[9px] leading-tight sm:p-2 sm:text-xs"><span className="font-bold text-maroon-800">Rashi {cell.rashiNumber}</span><span className="text-earth-700">{cell.sign || 'Unavailable'}</span><span className="font-semibold text-earth-700">{cell.house ? `House ${cell.house}${cell.isLagna ? ' · Lagna' : ''}` : 'House unavailable'}</span><span className="break-words font-semibold text-saffron-800">{cell.planets.join(', ') || '—'}</span></div>)}
+        <div aria-hidden="true" style={{ gridRow: '2 / 4', gridColumn: '2 / 4' }} className="pointer-events-none flex flex-col items-center justify-center bg-gold-100/50 text-center text-xs font-semibold text-earth-700"><span>South Indian</span><span>{chart.division || 'D1'} · Whole-sign</span></div>
+      </div>
+    );
+  }
+
+  const cells = getNorthIndianChartCells(chart);
   return (
-    <div className="mx-auto grid aspect-square w-full max-w-[34rem] grid-cols-4 grid-rows-4 overflow-hidden rounded-xl border-2 border-maroon-800 bg-ivory-50">
-      {houses.map((house, index) => {
-        const [row, column] = positions[index];
-        return <div key={house.house} style={{ gridRow: row, gridColumn: column }} className="flex min-h-0 flex-col justify-between border border-maroon-800/50 p-1.5 text-[10px] sm:p-2 sm:text-xs"><span className="font-bold text-maroon-800">House {house.house}{house.isLagna ? ' · Lagna' : ''}</span><span className="text-earth-700">{house.sign}</span><span className="break-words font-semibold text-saffron-800">{house.planets.join(', ') || '—'}</span></div>;
+    <svg role="img" aria-label={`${chart.division || 'D1'} North Indian diamond chart`} viewBox="0 0 400 400" className="mx-auto block aspect-square w-full max-w-[34rem] rounded-xl" xmlns="http://www.w3.org/2000/svg">
+      <title>{chart.division || 'D1'} North Indian diamond chart · whole-sign houses</title>
+      {cells.map((cell) => <polygon key={`cell-${cell.house}`} points={cell.points} fill="#fffdf7" stroke="#6f2c27" strokeWidth="1.6" />)}
+      {cells.map((cell) => {
+        const planets = splitPlanetLines(cell.planets);
+        return <text key={`label-${cell.house}`} x={cell.center.x} textAnchor="middle" fontFamily="system-ui, sans-serif" fill="#54221e"><tspan x={cell.center.x} y={cell.center.y - 17} fontSize="10" fontWeight="700">H{cell.house}{cell.isLagna ? ' · Lagna' : ''}</tspan><tspan x={cell.center.x} y={cell.center.y - 2} fontSize="11">{cell.sign || 'Unavailable'}</tspan>{planets.map((line, index) => <tspan key={`${cell.house}-${index}`} x={cell.center.x} y={cell.center.y + 14 + index * 12} fontSize="9" fontWeight="600">{line}</tspan>)}</text>;
       })}
-      <div style={{ gridRow: '2 / 4', gridColumn: '2 / 4' }} className="flex items-center justify-center bg-gold-100/50 text-center text-xs font-semibold text-earth-700">{layout === 'north_indian' ? 'North Indian' : 'South Indian'}<br />D1 · Whole-sign</div>
-    </div>
+    </svg>
   );
 }
 
@@ -55,6 +69,7 @@ export default function AstrologyPage() {
   const [birth, setBirth] = useState(EMPTY_BIRTH);
   const [cityPreset, setCityPreset] = useState('Kathmandu');
   const [layout, setLayout] = useState('north_indian');
+  const [selectedChartKey, setSelectedChartKey] = useState('d1Chart');
   const [access, setAccess] = useState(null);
   const [settings, setSettings] = useState(null);
   const [result, setResult] = useState(null);
@@ -146,6 +161,13 @@ export default function AstrologyPage() {
   const data = result?.featureData || {};
   const featureLabels = settings?.featureLabels || {};
   const d1 = data.d1Chart;
+  const chartOptions = [
+    { key: 'd1Chart', title: VARGA_LABELS.D1, chart: data.d1Chart },
+    { key: 'd9Chart', title: VARGA_LABELS.D9, chart: data.d9Chart },
+    { key: 'd10Chart', title: VARGA_LABELS.D10, chart: data.d10Chart },
+    ...(data.extendedDivisionalCharts || []).map((chart) => ({ key: chart.division, title: VARGA_LABELS[chart.division] || `${chart.division} chart`, chart })),
+  ].filter((option) => option.chart);
+  const selectedChartOption = chartOptions.find((option) => option.key === selectedChartKey) || chartOptions[0];
   const planetaryPositions = data.planetaryPositions || [];
   const dasha = data.vimshottariDasha;
 
@@ -181,10 +203,8 @@ export default function AstrologyPage() {
               <label className="col-span-2 text-xs font-semibold text-earth-800">Exact local birth time<input required type="time" step="60" value={birth.exactBirthTime} onChange={(event) => updateBirth('exactBirthTime', event.target.value)} className={fieldClass} /></label>
             </div>
             <p className="text-[11px] leading-relaxed text-earth-600">AD↔BS conversion uses @sbmdkl/nepali-date-converter 2.0.5 (MIT): AD conversion table 1921-04-13–2040-12-31; BS input 1978-01-01–2099-12-31. AD dates outside the BS table can still be calculated, but no BS equivalent is shown.</p>
-            <label className="block text-xs font-semibold text-earth-800">Chart display
-              <select value={layout} onChange={(event) => setLayout(event.target.value)} className={fieldClass}><option value="north_indian">North Indian</option><option value="south_indian">South Indian</option></select>
-            </label>
             <p className="text-[11px] leading-relaxed text-earth-600">Calculation method: Drik-style local astronomical approximation only. Surya Siddhanta is not implemented or selectable; this engine is not independently ephemeris-certified.</p>
+            <button type="submit" disabled={loading || loadingAccess || !settingsLoaded || settings?.isVisible === false} className="w-full rounded-xl bg-maroon-800 px-5 py-3 text-sm font-semibold text-white hover:bg-maroon-900 disabled:opacity-60">{loading ? 'Calculating locally…' : 'Calculate Kundali'}</button>
             <button type="submit" disabled={loading || loadingAccess || !settingsLoaded || settings?.isVisible === false} className="w-full rounded-xl bg-maroon-800 px-5 py-3 text-sm font-semibold text-white hover:bg-maroon-900 disabled:opacity-60">{loading ? 'Calculating locally…' : 'Calculate Kundali'}</button>
             {error && <p role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-900">{error}</p>}
             {settingsError && <div role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-900"><p>{settingsError} Calculation remains disabled until the visibility setting can be verified.</p><button type="button" onClick={() => setConfigurationAttempt((attempt) => attempt + 1)} className="mt-2 font-semibold underline">Retry connection</button></div>}
@@ -201,18 +221,14 @@ export default function AstrologyPage() {
         </section>
 
         <section className="space-y-6 lg:col-span-7">
-          {!result && <div className="sacred-manuscript-card rounded-2xl p-6 text-sm leading-relaxed text-earth-700"><h2 className="font-sacred text-2xl font-bold text-maroon-900">What the local calculator supports</h2><p className="mt-2">Basic sidereal planetary positions, Rashi, Nakshatra/Pada, approximate Lagna, whole-sign D1 and an introductory non-predictive explanation are calculated locally. D9/D10, extended vargas, Dasha, current transit positions and whole-sign aspects are returned only when their configured assignment allows them.</p><p className="mt-3">This is not a substitute for an ephemeris-certified professional chart. The calculation documents its approximation and conventions beside every result.</p></div>}
+          {!result && <div className="sacred-manuscript-card rounded-2xl p-6 text-sm leading-relaxed text-earth-700"><h2 className="font-sacred text-2xl font-bold text-maroon-900">What the local calculator supports</h2><p className="mt-2">The current local engine computes D1, D2, D3, D4, D7, D9, D10, and D12 only; unsupported vargas such as D16–D60 are not generated. D9/D10, extended vargas, Vimshottari periods, current transit positions, and whole-sign aspects appear only when their configured assignment allows them. This engine does not make personalized predictions.</p><p className="mt-3">North and South chart previews use the same calculated data; changing layout changes only the presentation. Results are not a substitute for an ephemeris-certified professional chart, and the calculation discloses its approximations and conventions.</p></div>}
 
           {result && <>
             {data.birthSummary && <section className="sacred-manuscript-card rounded-2xl p-5 sm:p-6"><div className="flex flex-wrap items-start justify-between gap-2"><div><h2 className="font-sacred text-2xl font-bold text-maroon-900">Janma Kundali summary</h2><p className="mt-1 text-xs text-earth-700">{data.birthSummary.name || 'Birth chart'} · Selected DOB: {data.birthSummary.birthDateOriginal} {data.birthSummary.birthDateCalendar?.toUpperCase() || 'AD'} · AD: {data.birthSummary.birthDateGregorian || data.birthSummary.birthDate} · BS: {data.birthSummary.birthDateBikramSambat || 'outside converter range'} · {data.birthSummary.localBirthTime} · {data.birthSummary.city}, {data.birthSummary.country} · {data.birthSummary.coordinates?.latitude}, {data.birthSummary.coordinates?.longitude} ({data.birthSummary.timeZone}) · Conversion: {data.birthSummary.birthDateConversionStatus} · {data.birthSummary.birthDateConversionSource}</p></div><span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-900">Local calculation</span></div><div className="mt-4 grid gap-3 sm:grid-cols-2"><div className="rounded-xl bg-ivory-200/50 p-3"><span className="text-xs text-earth-600">Lagna</span><p className="font-semibold text-maroon-900">{data.birthSummary.lagna.sign} · {data.birthSummary.lagna.degreeInSign}°</p><p className="text-xs text-earth-700">{data.birthSummary.lagna.nakshatra}, Pada {data.birthSummary.lagna.pada}</p></div><div className="rounded-xl bg-ivory-200/50 p-3"><span className="text-xs text-earth-600">Moon Rashi & Janma Nakshatra</span><p className="font-semibold text-maroon-900">{data.birthSummary.moonRashi || '—'}</p><p className="text-xs text-earth-700">{data.birthSummary.moonNakshatra?.name}, Pada {data.birthSummary.moonNakshatra?.pada}</p></div></div><p className="mt-3 text-xs text-earth-700">Ayanamsha: {data.birthSummary.ayanamsha.name} · {data.birthSummary.ayanamsha.degrees}°</p></section>}
 
-            {d1 && <section className="sacred-manuscript-card rounded-2xl p-5 sm:p-6"><div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-sacred text-2xl font-bold text-maroon-900">D1 Rashi chart</h2><p className="text-xs text-earth-600">{layout === 'north_indian' ? 'North Indian' : 'South Indian'} display · Whole-sign houses</p></div><select aria-label="Chart layout" value={layout} onChange={(event) => setLayout(event.target.value)} className="rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-xs"><option value="north_indian">North Indian</option><option value="south_indian">South Indian</option></select></div><div className="mt-4"><ChartGrid chart={d1} layout={layout} /></div></section>}
+            {d1 && <section className="sacred-manuscript-card rounded-2xl p-5 sm:p-6"><div className="flex flex-wrap items-end justify-between gap-3"><div><h2 className="font-sacred text-2xl font-bold text-maroon-900">Kundali chart preview</h2><p className="text-xs text-earth-600">{selectedChartOption?.title || 'D1 Rashi'} · {layout === 'north_indian' ? 'North Indian diamond' : 'South Indian fixed-rashi'} layout</p></div><div className="grid gap-2 sm:grid-cols-2"><label className="text-xs font-semibold text-earth-800">Calculated chart<select aria-label="Calculated chart preview" value={selectedChartOption?.key || 'd1Chart'} onChange={(event) => setSelectedChartKey(event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm">{chartOptions.map((option) => <option key={option.key} value={option.key}>{option.title}</option>)}</select></label><label className="text-xs font-semibold text-earth-800">Display style<select aria-label="Chart display style" value={layout} onChange={(event) => setLayout(event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm"><option value="north_indian">North Indian</option><option value="south_indian">South Indian</option></select></label></div></div><p className="mt-3 text-[11px] text-earth-600">Changing the layout only changes chart presentation, not calculated planetary positions. The selector lists only charts returned by current server-side feature access.</p><div className="mt-4"><ChartGrid chart={selectedChartOption?.chart || d1} layout={layout} /></div></section>}
 
             {planetaryPositions.length > 0 && <section className="sacred-manuscript-card overflow-hidden rounded-2xl p-5 sm:p-6"><h2 className="font-sacred text-2xl font-bold text-maroon-900">Planetary positions</h2><div className="mt-3 overflow-x-auto"><table className="w-full min-w-[34rem] text-left text-xs"><thead><tr className="border-b border-gold-500/30 text-maroon-900"><th className="py-2">Graha</th><th>Sidereal longitude</th><th>Rashi</th><th>Degree</th><th>Nakshatra / Pada</th><th>House</th></tr></thead><tbody className="divide-y divide-gold-500/15">{[...planetaryPositions].sort((a, b) => planetaryOrder.indexOf(a.name) - planetaryOrder.indexOf(b.name)).map((planet) => <tr key={planet.name}><td className="py-2 font-semibold">{planet.name}</td><td>{planet.longitude}°</td><td>{planet.sign}</td><td>{planet.degreeInSign}°</td><td>{planet.nakshatra} · {planet.pada}</td><td>{planet.house}</td></tr>)}</tbody></table></div></section>}
-
-            <div className="grid gap-4 sm:grid-cols-2">{[['d9Chart', 'D9 Navamsha'], ['d10Chart', 'D10 Dashamsha']].map(([key, title]) => <section key={key} className="sacred-manuscript-card rounded-2xl p-5"><h3 className="font-sacred text-xl font-bold text-maroon-900">{title}</h3>{data[key] ? <><p className="mt-1 text-xs text-earth-700">Ascendant: {data[key].ascendantSign}</p><div className="mt-2 flex flex-wrap gap-1">{data[key].placements.map((item) => <span key={item.planet} className="rounded-lg bg-ivory-200/60 px-2 py-1 text-[11px] text-earth-800">{item.planet}: {item.sign}</span>)}</div></> : <p className="mt-2 flex items-center gap-1 text-xs text-earth-600"><LockKeyhole className="h-3.5 w-3.5" />{accessItems[key]?.assignment === 'disabled' ? 'Disabled by administrator.' : 'Requires the configured paid assignment and verified membership.'}</p>}</section>)}</div>
-
-            {data.extendedDivisionalCharts && <section className="sacred-manuscript-card rounded-2xl p-5"><h2 className="font-sacred text-2xl font-bold text-maroon-900">Additional divisional charts</h2><div className="mt-3 grid gap-3 sm:grid-cols-2">{data.extendedDivisionalCharts.map((chart) => <div key={chart.division} className="rounded-xl bg-ivory-50 p-3"><h3 className="font-semibold text-maroon-900">{chart.division} · Lagna {chart.ascendantSign}</h3><p className="mt-1 text-xs text-earth-700">{chart.placements.map((item) => `${item.planet}: ${item.sign}`).join(' · ')}</p></div>)}</div></section>}
 
             {dasha && <section className="sacred-manuscript-card rounded-2xl p-5"><h2 className="font-sacred text-2xl font-bold text-maroon-900">Vimshottari Dasha</h2><p className="mt-1 text-xs text-earth-700">Birth Mahadasha: {dasha.birthMahadashaLord} · balance {dasha.birthMahadashaBalanceYears} years</p>{dasha.current ? <div className="mt-3 grid gap-2 sm:grid-cols-3">{[['Maha', dasha.current.mahadasha], ['Antar', dasha.current.antardasha], ['Pratyantar', dasha.current.pratyantardasha]].map(([label, period]) => <div key={label} className="rounded-xl bg-ivory-200/50 p-3"><span className="text-xs text-earth-600">Current {label} Dasha</span><p className="font-semibold text-maroon-900">{period.lord}</p><p className="text-[10px] text-earth-600">{period.start.slice(0, 10)} – {period.end.slice(0, 10)}</p></div>)}</div> : <p className="mt-2 text-sm text-earth-700">No current period fell in the calculator’s generated date range.</p>}<p className="mt-3 text-[11px] text-earth-600">{dasha.calculationConvention}</p></section>}
 
