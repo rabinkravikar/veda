@@ -1,5 +1,6 @@
 import { isMongoConnected } from '../config/db.js';
 import { ALL_ROLES, ROLES } from '../config/roles.js';
+import { ActivityEvent } from '../models/ActivityEvent.model.js';
 import { ApiError } from '../utils/ApiError.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
@@ -7,6 +8,7 @@ import { ACTIVITY_RETENTION_DAYS, pruneLocalActivityLogs } from '../services/act
 import { memoryStore } from '../utils/seedData.js';
 
 const MAX_PAGE_SIZE = 100;
+const ACTIVITY_RETENTION_MS = ACTIVITY_RETENTION_DAYS * 24 * 60 * 60 * 1000;
 const ALLOWED_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const ALLOWED_ACTIVITY_ROLES = new Set([...ALL_ROLES, 'scholar', 'anonymous']);
 const ALLOWED_OUTCOMES = new Set(['success', 'denied_or_failed']);
@@ -75,52 +77,108 @@ const readEnumFilter = (value, field, allowed) => {
   return normalized;
 };
 
+const readActivityFilters = (query) => {
+  const from = readDate(query.from, 'from', 'start');
+  const to = readDate(query.to, 'to', 'end');
+  if (from !== null && to !== null && from > to) throw badQuery('date range', 'The start date must be on or before the end date.');
+
+  const actorRole = readEnumFilter(query.actorRole, 'actorRole', ALLOWED_ACTIVITY_ROLES);
+  const outcome = readEnumFilter(query.outcome, 'outcome', ALLOWED_OUTCOMES);
+  const routeGroup = query.routeGroup === undefined || query.routeGroup === ''
+    ? ''
+    : String(query.routeGroup).trim().toLowerCase();
+  if (routeGroup && !SAFE_ROUTE.test(routeGroup)) throw badQuery('routeGroup', 'Use a valid module name.');
+  const type = query.type === undefined || query.type === '' ? '' : String(query.type).trim().toLowerCase();
+  if (type && !/^(post|put|patch|delete):[a-z][a-z0-9_-]{0,40}$/.test(type)) throw badQuery('type', 'Use a valid event type.');
+  const search = query.search === undefined ? '' : String(query.search).trim().toLowerCase();
+  if (search.length > 80 || /[\u0000-\u001f\u007f]/.test(search)) throw badQuery('search', 'Use at most 80 printable characters.');
+  return { from, to, actorRole, outcome, routeGroup, type, search };
+};
+
+const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+export const buildMongoActivityFilter = (filters = {}, now = new Date()) => {
+  const nowMs = now instanceof Date ? now.getTime() : new Date(now).getTime();
+  const cutoffMs = nowMs - ACTIVITY_RETENTION_MS;
+  const fromMs = filters.from === null || filters.from === undefined ? cutoffMs : Math.max(filters.from, cutoffMs);
+  const createdAt = { $gte: new Date(fromMs) };
+  if (filters.to !== null && filters.to !== undefined) createdAt.$lte = new Date(filters.to);
+  const mongoFilter = { createdAt };
+  if (filters.actorRole) mongoFilter.actorRole = filters.actorRole;
+  if (filters.outcome) mongoFilter.outcome = filters.outcome;
+  if (filters.routeGroup) mongoFilter.routeGroup = filters.routeGroup;
+  if (filters.type) {
+    const [method, routeGroup] = filters.type.split(':');
+    mongoFilter.method = method.toUpperCase();
+    mongoFilter.routeGroup = routeGroup;
+  }
+  if (filters.search) {
+    const pattern = new RegExp(escapeRegex(filters.search), 'i');
+    mongoFilter.$or = ['_id', 'type', 'routeGroup', 'actorRole', 'actorId', 'outcome'].map((field) => ({ [field]: pattern }));
+  }
+  return mongoFilter;
+};
+
+export const readMongoActivityPage = async ({ filters, page, pageSize, ActivityEventModel = ActivityEvent, now = new Date() }) => {
+  const mongoFilter = buildMongoActivityFilter(filters, now);
+  const [documents, totalItems] = await Promise.all([
+    ActivityEventModel.find(mongoFilter)
+      .sort({ createdAt: -1, _id: -1 })
+      .skip((page - 1) * pageSize)
+      .limit(pageSize)
+      .lean(),
+    ActivityEventModel.countDocuments(mongoFilter),
+  ]);
+  return {
+    items: documents.map(projectSafeActivityEvent).filter(Boolean),
+    totalItems,
+  };
+};
+
+const filterLocalActivityEvents = (events, filters) => {
+  let items = events.map(projectSafeActivityEvent).filter(Boolean);
+  if (filters.from !== null) items = items.filter((item) => Date.parse(item.createdAt) >= filters.from);
+  if (filters.to !== null) items = items.filter((item) => Date.parse(item.createdAt) <= filters.to);
+  if (filters.actorRole) items = items.filter((item) => item.actorRole === filters.actorRole);
+  if (filters.outcome) items = items.filter((item) => item.outcome === filters.outcome);
+  if (filters.routeGroup) items = items.filter((item) => item.routeGroup === filters.routeGroup);
+  if (filters.type) items = items.filter((item) => item.type === filters.type);
+  if (filters.search) items = items.filter((item) => [item.id, item.type, item.routeGroup, item.actorRole, item.actorId, item.outcome]
+    .some((value) => String(value || '').toLowerCase().includes(filters.search)));
+  items.sort((left, right) => Date.parse(right.createdAt) - Date.parse(left.createdAt) || right.id.localeCompare(left.id));
+  return items;
+};
+
 export const getAdminActivityHistory = asyncHandler(async (req, res) => {
   if (req.user?.role !== ROLES.SUPER_ADMIN) {
     throw new ApiError(403, 'Master Admin access is required.', [], 'FORBIDDEN');
   }
-  if (isMongoConnected()) {
-    throw new ApiError(503, 'Persistent activity history is not configured for MongoDB mode. The current audit feed is available only from the local activity buffer.', [], 'ACTIVITY_HISTORY_UNAVAILABLE');
-  }
 
   const page = readInteger(req.query.page, 'page', 1);
   const pageSize = readInteger(req.query.pageSize, 'pageSize', 25, { maximum: MAX_PAGE_SIZE });
-  const from = readDate(req.query.from, 'from', 'start');
-  const to = readDate(req.query.to, 'to', 'end');
-  if (from !== null && to !== null && from > to) throw badQuery('date range', 'The start date must be on or before the end date.');
+  const filters = readActivityFilters(req.query);
+  let items;
+  let totalItems;
+  let source;
 
-  const actorRole = readEnumFilter(req.query.actorRole, 'actorRole', ALLOWED_ACTIVITY_ROLES);
-  const outcome = readEnumFilter(req.query.outcome, 'outcome', ALLOWED_OUTCOMES);
-  const routeGroup = req.query.routeGroup === undefined || req.query.routeGroup === ''
-    ? ''
-    : String(req.query.routeGroup).trim().toLowerCase();
-  if (routeGroup && !SAFE_ROUTE.test(routeGroup)) throw badQuery('routeGroup', 'Use a valid module name.');
-  const type = req.query.type === undefined || req.query.type === '' ? '' : String(req.query.type).trim().toLowerCase();
-  if (type && !/^(post|put|patch|delete):[a-z][a-z0-9_-]{0,40}$/.test(type)) throw badQuery('type', 'Use a valid event type.');
-  const search = req.query.search === undefined ? '' : String(req.query.search).trim().toLowerCase();
-  if (search.length > 80 || /[\u0000-\u001f\u007f]/.test(search)) throw badQuery('search', 'Use at most 80 printable characters.');
+  if (isMongoConnected()) {
+    ({ items, totalItems } = await readMongoActivityPage({ filters, page, pageSize }));
+    source = 'mongodb';
+  } else {
+    pruneLocalActivityLogs();
+    const filtered = filterLocalActivityEvents(memoryStore.activityLogs || [], filters);
+    totalItems = filtered.length;
+    const start = (page - 1) * pageSize;
+    items = filtered.slice(start, start + pageSize);
+    source = 'local-mutation-buffer';
+  }
 
-  pruneLocalActivityLogs();
-  let items = (memoryStore.activityLogs || []).map(projectSafeActivityEvent).filter(Boolean);
-  if (from !== null) items = items.filter((item) => Date.parse(item.createdAt) >= from);
-  if (to !== null) items = items.filter((item) => Date.parse(item.createdAt) <= to);
-  if (actorRole) items = items.filter((item) => item.actorRole === actorRole);
-  if (outcome) items = items.filter((item) => item.outcome === outcome);
-  if (routeGroup) items = items.filter((item) => item.routeGroup === routeGroup);
-  if (type) items = items.filter((item) => item.type === type);
-  if (search) items = items.filter((item) => [item.id, item.type, item.routeGroup, item.actorRole, item.actorId, item.outcome].some((value) => String(value || '').toLowerCase().includes(search)));
-  items.sort((left, right) => Date.parse(right.createdAt) - Date.parse(left.createdAt) || right.id.localeCompare(left.id));
-
-  const totalItems = items.length;
   const totalPages = Math.ceil(totalItems / pageSize);
-  const start = (page - 1) * pageSize;
-  items = items.slice(start, start + pageSize);
-
   return res.json(new ApiResponse(200, {
     items,
     pagination: { page, pageSize, totalItems, totalPages },
-    source: 'local-mutation-buffer',
+    source,
     retentionDays: ACTIVITY_RETENTION_DAYS,
-    coverage: 'POST, PUT, PATCH and DELETE API requests only; login, report views/downloads, guest activity and MongoDB audit storage are not included.',
+    coverage: 'Authenticated POST, PUT, PATCH and DELETE API mutations are recorded except authentication endpoints, public contact submissions, non-persistent Jyotisha/numerology calculations and AI-generation requests; read-only routes, reports/downloads and guest requests are excluded. No request bodies, query strings, IP addresses or credentials are stored. Mongo writes retry three times; persistent failures are logged and may leave an event missing.',
   }));
 });

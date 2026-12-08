@@ -1,6 +1,7 @@
 import { isMongoConnected } from '../config/db.js';
 import { ROLES } from '../config/roles.js';
 import {
+  ActivityEvent,
   Article,
   Booking,
   Consultation,
@@ -16,6 +17,7 @@ import { ApiError } from '../utils/ApiError.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { memoryStore } from '../utils/seedData.js';
+import { ACTIVITY_RETENTION_DAYS } from '../services/activity-log.service.js';
 
 const unavailable = (reason) => ({ value: null, unavailable: true, reason });
 const countBy = (items, field) => items.reduce((result, item) => {
@@ -59,7 +61,7 @@ const aggregateAnonymousContent = (users) => {
   };
 };
 
-const summarize = ({ users, memberships, bookings, consultations, payments, content, activityLogs }) => {
+const summarize = ({ users, memberships, bookings, consultations, payments, content, activityLogs, activityStats }) => {
   const succeeded = payments.filter((payment) => payment?.status === 'succeeded');
   const refunded = payments.filter((payment) => payment?.status === 'refunded');
   const revenueByCurrency = {};
@@ -118,9 +120,9 @@ const summarize = ({ users, memberships, bookings, consultations, payments, cont
     contentPurchases: unavailable('No content-purchase ledger or entitlement payment reference is stored/configured.'),
     popularSearches: unavailable('Search queries are not collected or stored.'),
     renewalTracking: unavailable('Membership renewal history/events are not stored; current membership fields do not prove renewals.'),
-    activity: activityLogs.length
+    activity: activityStats || (activityLogs.length
       ? { storedEvents: activityLogs.length, byType: countBy(activityLogs, 'type') }
-      : unavailable('No activity log records are stored.'),
+      : unavailable('No activity log records are stored.')),
   };
 };
 
@@ -147,7 +149,8 @@ const loadAnalyticsRecords = async () => {
     };
   }
 
-  const [users, memberships, bookings, consultations, payments, articleCount, publishedArticles, scriptureCount, shlokaCount, mantraCount, pujaCount] = await Promise.all([
+  const activityCutoff = new Date(Date.now() - ACTIVITY_RETENTION_DAYS * 24 * 60 * 60 * 1000);
+  const [users, memberships, bookings, consultations, payments, articleCount, publishedArticles, scriptureCount, shlokaCount, mantraCount, pujaCount, activityByType] = await Promise.all([
     User.find({}).select('role isVerified isActive readingHistory bookmarks').lean(),
     Membership.find({}).select('status planSlug paymentStatus').lean(),
     Booking.find({}).select('status paymentStatus').lean(),
@@ -159,7 +162,15 @@ const loadAnalyticsRecords = async () => {
     Shloka.countDocuments({}),
     Mantra.countDocuments({}),
     PujaProcedure.countDocuments({}),
+    ActivityEvent.aggregate([
+      { $match: { createdAt: { $gte: activityCutoff } } },
+      { $group: { _id: '$type', count: { $sum: 1 } } },
+    ]),
   ]);
+  const activityStats = {
+    storedEvents: activityByType.reduce((sum, group) => sum + group.count, 0),
+    byType: Object.fromEntries(activityByType.map((group) => [group._id, group.count])),
+  };
   return {
     users,
     memberships,
@@ -172,6 +183,7 @@ const loadAnalyticsRecords = async () => {
       publishedArticles,
     },
     activityLogs: [],
+    activityStats,
   };
 };
 
@@ -198,11 +210,17 @@ const toCsv = (analytics) => {
   Object.entries(analytics.revenue.byCurrency).forEach(([currency, amount]) => add('revenue', 'verifiedSucceededPaymentsAmount', amount, currency));
   Object.entries(analytics.revenue.bookingByCurrency).forEach(([currency, amount]) => add('bookingRevenue', 'verifiedSucceededPaymentsAmount', amount, currency));
   Object.entries(analytics.revenue.consultationByCurrency).forEach(([currency, amount]) => add('consultationRevenue', 'verifiedSucceededPaymentsAmount', amount, currency));
-  const unavailableSections = ['subscriptionRevenue', 'refunds', 'contentPurchases', 'popularSearches', 'renewalTracking', 'activity'];
+  const unavailableSections = ['subscriptionRevenue', 'refunds', 'contentPurchases', 'popularSearches', 'renewalTracking'];
   unavailableSections.forEach((section) => {
     const item = analytics[section];
     if (item?.unavailable) add(section, 'unavailable', '', '', item.reason);
   });
+  if (analytics.activity?.unavailable) {
+    add('activity', 'unavailable', '', '', analytics.activity.reason);
+  } else {
+    add('activity', 'storedEvents', analytics.activity.storedEvents);
+    Object.entries(analytics.activity.byType).forEach(([type, count]) => add('activity', 'byType', count, type));
+  }
   return `${rows.map((row) => row.map(csvCell).join(',')).join('\n')}\n`;
 };
 

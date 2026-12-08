@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import { env } from './env.js';
 import { initializeLocalStore } from '../utils/localStore.js';
+import { ActivityEvent } from '../models/ActivityEvent.model.js';
 import { JyotishaReport } from '../models/JyotishaReport.model.js';
 
 let dbState = {
@@ -28,7 +29,7 @@ export const connectDB = async ({ mongodbUri = env.mongodbUri, serverSelectionTi
 
   try {
     await mongoose.connect(mongodbUri, { serverSelectionTimeoutMS });
-    await JyotishaReport.createIndexes();
+    await Promise.all([JyotishaReport.createIndexes(), ActivityEvent.createIndexes()]);
     dbState = {
       connected: true,
       mode: 'mongodb-atlas',

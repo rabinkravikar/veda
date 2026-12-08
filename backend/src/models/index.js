@@ -4,6 +4,7 @@ export { ContentTaxonomyNode } from './ContentTaxonomyNode.model.js';
 export { ContentEntitlement } from './ContentEntitlement.model.js';
 export { Article } from './Article.model.js';
 export { ArticleRevision } from './ArticleRevision.model.js';
+export { ActivityEvent } from './ActivityEvent.model.js';
 export { HomepageModuleOrderRevision } from './HomepageModuleOrderRevision.model.js';
 export { NavigationConfigRevision } from './NavigationConfigRevision.model.js';
 export { Scripture } from './Scripture.model.js';

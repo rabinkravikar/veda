@@ -1,0 +1,18 @@
+import mongoose from 'mongoose';
+
+const ACTIVITY_RETENTION_SECONDS = 90 * 24 * 60 * 60;
+
+const activityEventSchema = new mongoose.Schema({
+  _id: { type: String, required: true, immutable: true, maxlength: 128 },
+  type: { type: String, required: true, immutable: true, maxlength: 50, match: /^(post|put|patch|delete):[a-z][a-z0-9_-]{0,40}$/ },
+  method: { type: String, required: true, immutable: true, enum: ['POST', 'PUT', 'PATCH', 'DELETE'] },
+  routeGroup: { type: String, required: true, immutable: true, maxlength: 41, match: /^[a-z][a-z0-9_-]{0,40}$/i },
+  actorRole: { type: String, required: true, immutable: true, maxlength: 40 },
+  actorId: { type: String, immutable: true, maxlength: 128, match: /^[A-Za-z0-9_-]{1,128}$/ },
+  outcome: { type: String, required: true, immutable: true, enum: ['success', 'denied_or_failed'] },
+  createdAt: { type: Date, required: true, immutable: true, default: Date.now },
+}, { timestamps: false, versionKey: false, strict: 'throw' });
+
+activityEventSchema.index({ createdAt: 1 }, { expireAfterSeconds: ACTIVITY_RETENTION_SECONDS });
+
+export const ActivityEvent = mongoose.models.ActivityEvent || mongoose.model('ActivityEvent', activityEventSchema);

@@ -68,3 +68,32 @@ test('analytics counts only succeeded payments, separates currencies, and CSV co
     memoryStore.paymentRecords = memoryStore.paymentRecords.filter((item) => ![succeededUsd, succeededInr, pending, failed, refunded].includes(item));
   }
 });
+
+test('analytics summarizes audit-event types without exposing actor or request data', async (t) => {
+  const previous = memoryStore.activityLogs;
+  memoryStore.activityLogs = [{
+    _id: 'activity-analytics-1', type: 'patch:articles', method: 'PATCH', routeGroup: 'articles',
+    actorRole: 'super_admin', actorId: 'private-actor-id', outcome: 'success', createdAt: new Date().toISOString(),
+    body: { email: 'private@example.test' }, ip: '192.0.2.8',
+  }];
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise((resolve, reject) => { server.once('listening', resolve); server.once('error', reject); });
+  t.after(async () => {
+    memoryStore.activityLogs = previous;
+    await new Promise((resolve) => server.close(resolve));
+  });
+  const base = `http://127.0.0.1:${server.address().port}/api/v1/admin`;
+  const headers = { authorization: `Bearer ${signAccessToken({ _id: 'analytics-audit-master', email: 'master@example.test', role: 'super_admin', fullName: 'Master' })}` };
+
+  const response = await fetch(`${base}/analytics`, { headers });
+  assert.equal(response.status, 200);
+  const data = (await response.json()).data;
+  assert.deepEqual(data.activity, { storedEvents: 1, byType: { 'patch:articles': 1 } });
+  assert.doesNotMatch(JSON.stringify(data), /private-actor-id|private@example\.test|192\.0\.2\.8/);
+
+  const csvResponse = await fetch(`${base}/analytics.csv`, { headers });
+  const csv = await csvResponse.text();
+  assert.match(csv, /storedEvents/);
+  assert.match(csv, /patch:articles/);
+  assert.doesNotMatch(csv, /private-actor-id|private@example\.test|192\.0\.2\.8/);
+});

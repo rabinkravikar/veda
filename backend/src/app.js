@@ -5,8 +5,7 @@ import morgan from 'morgan';
 import rateLimit from 'express-rate-limit';
 import { env } from './config/env.js';
 import apiRoutes from './routes/index.js';
-import { isLocalStoreEnabled, persistLocalStore } from './utils/localStore.js';
-import { recordLocalMutationActivity } from './services/activity-log.service.js';
+import { activityAuditMiddleware } from './middleware/activity-audit.middleware.js';
 import {
   notFoundMiddleware,
   errorHandlerMiddleware,
@@ -24,29 +23,7 @@ app.use(
 );
 app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true }));
-app.use((req, res, next) => {
-  res.once('finish', () => {
-    try {
-      if (env.nodeEnv !== 'test' && isLocalStoreEnabled() && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
-        const segments = req.path.split('/').filter(Boolean);
-        const apiSegments = segments[0] === 'api' && segments[1] === 'v1' ? segments.slice(2) : [];
-        if (apiSegments.length) {
-          recordLocalMutationActivity({
-            method: req.method,
-            routeGroup: apiSegments[0],
-            actorRole: req.user?.role,
-            actorId: req.user?.id,
-            statusCode: res.statusCode,
-          });
-        }
-      }
-      persistLocalStore();
-    } catch (error) {
-      console.error('[DB] Failed to persist local state:', error.message);
-    }
-  });
-  next();
-});
+app.use(activityAuditMiddleware);
 
 if (env.nodeEnv !== 'test') {
   app.use(morgan('dev'));
