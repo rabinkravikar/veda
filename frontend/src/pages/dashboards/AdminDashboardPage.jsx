@@ -10,6 +10,7 @@ import AdminGovernancePanel from './AdminGovernancePanel.jsx';
 import AdminMembershipPanel from './AdminMembershipPanel.jsx';
 import AdminNumerologyPanel from './AdminNumerologyPanel.jsx';
 import AdminJyotishaPanel from './AdminJyotishaPanel.jsx';
+import AdminAIInterpretationPanel from './AdminAIInterpretationPanel.jsx';
 import AdminContentPanel from './AdminContentPanel.jsx';
 import AdminTaxonomyPanel from './AdminTaxonomyPanel.jsx';
 import AdminContentEntitlementPanel from './AdminContentEntitlementPanel.jsx';
@@ -140,6 +141,7 @@ export default function AdminDashboardPage() {
       {user?.role === 'super_admin' && <AdminMembershipPanel />}
       {user?.role === 'super_admin' && <AdminNumerologyPanel />}
       {user?.role === 'super_admin' && <AdminJyotishaPanel />}
+      {user?.role === 'super_admin' && <AdminAIInterpretationPanel />}
       {user?.role === 'super_admin' && <AdminAnalyticsPanel />}
       {user?.role === 'super_admin' && <AdminContactInquiriesPanel />}
       {user?.role === 'super_admin' && <AdminContentEntitlementPanel currentUserId={user?._id || user?.id} />}

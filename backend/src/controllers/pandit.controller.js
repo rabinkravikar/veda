@@ -6,7 +6,7 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 import { memoryStore } from '../utils/seedData.js';
 
 export const getPandits = asyncHandler(async (req, res) => {
-  const { type, language, mode, country, stateProvince, city, area, specialization, category, available, q } = req.query;
+  const { type, language, mode, country, stateProvince, city, area, sampradaya, specialization, category, available, q } = req.query;
 
   let items = isMongoConnected()
     ? await PanditProfile.find({ verificationStatus: 'verified' })
@@ -31,6 +31,7 @@ export const getPandits = asyncHandler(async (req, res) => {
   if (stateProvince) items = items.filter((p) => contains(p.location?.stateProvince, stateProvince));
   if (city) items = items.filter((p) => contains(p.location?.city, city));
   if (area) items = items.filter((p) => contains(p.location?.localArea, area));
+  if (sampradaya) items = items.filter((p) => contains(p.sampradaya, String(sampradaya).trim().slice(0, 100)));
   if (available === 'true' || available === '1') items = items.filter((p) => p.acceptingBookings === true);
   if (specialization) items = items.filter((p) => p.specializations?.some((item) => contains(item, specialization)));
   if (category) items = items.filter((p) => (p.servicesOffered || []).some((service) =>

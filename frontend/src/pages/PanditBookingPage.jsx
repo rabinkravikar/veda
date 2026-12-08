@@ -21,7 +21,7 @@ const localDateString = (timezone) => {
   }
 };
 
-const EMPTY_FILTERS = { q: '', type: '', country: '', stateProvince: '', city: '', area: '', language: '', specialization: '', mode: '', category: '', available: '' };
+const EMPTY_FILTERS = { q: '', type: '', country: '', stateProvince: '', city: '', area: '', sampradaya: '', language: '', specialization: '', mode: '', category: '', available: '' };
 
 export default function PanditBookingPage() {
   const [searchParams] = useSearchParams();

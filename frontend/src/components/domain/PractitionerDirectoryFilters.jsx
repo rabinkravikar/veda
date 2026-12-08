@@ -13,6 +13,7 @@ export default function PractitionerDirectoryFilters({ filters, setFilters, onSu
   const change = (key) => (event) => setFilters((current) => ({ ...current, [key]: event.target.value }));
   const distinct = (values) => [...new Set(values.map((value) => String(value || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
   const locations = locationProfiles.map((profile) => profile.location || {});
+  const traditions = distinct(locationProfiles.map((profile) => profile.sampradaya));
   const countries = distinct(locations.map((location) => location.country));
   const states = distinct(locations.filter((location) => !filters.country || location.country === filters.country).map((location) => location.stateProvince));
   const cities = distinct(locations.filter((location) => (!filters.country || location.country === filters.country) && (!filters.stateProvince || location.stateProvince === filters.stateProvince)).map((location) => location.city));
@@ -72,6 +73,13 @@ export default function PractitionerDirectoryFilters({ filters, setFilters, onSu
         <label className="text-xs font-semibold text-earth-800">
           Specialization
           <input value={filters.specialization} onChange={change('specialization')} maxLength={100} placeholder="e.g. Griha Pravesh" className={CONTROL_CLASS} />
+        </label>
+        <label className="text-xs font-semibold text-earth-800">
+          Sampradaya / tradition
+          <select value={filters.sampradaya} onChange={change('sampradaya')} className={CONTROL_CLASS}>
+            <option value="">Any tradition</option>
+            {traditions.map((value) => <option key={value} value={value}>{value}</option>)}
+          </select>
         </label>
         {showServiceCategories && <label className="text-xs font-semibold text-earth-800">Ritual category
           <select value={filters.category} onChange={change('category')} className={CONTROL_CLASS}><option value="">All ritual categories</option>{serviceCategoryOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>

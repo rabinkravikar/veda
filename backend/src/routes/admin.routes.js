@@ -18,6 +18,7 @@ import { getAdminNumerologySettings, patchAdminNumerologySettings } from '../con
 import { getAdminJyotishaSettings, patchAdminJyotishaSettings } from '../controllers/jyotisha.controller.js';
 import { getConsultationSettings, updateConsultationSettings } from '../controllers/consultation-config.controller.js';
 import { downloadAdminAnalyticsCsv, getAdminAnalytics } from '../controllers/admin-analytics.controller.js';
+import { getAdminAIInterpretationStatus, generateAdminAIInterpretation } from '../controllers/admin-ai-interpretation.controller.js';
 import {
   getAdminMembershipData,
   updateMembershipPlan,
@@ -60,6 +61,8 @@ const router = Router();
 
 router.use(authenticate, authorizeRoles(...ADMIN_ROLES));
 router.get('/overview', getAdminOverview);
+router.get('/ai-interpretation/status', authorizeRoles(...MASTER_ADMIN_ROLES), getAdminAIInterpretationStatus);
+router.post('/ai-interpretation/generate', authorizeRoles(...MASTER_ADMIN_ROLES), generateAdminAIInterpretation);
 router.get('/queues', getAdminQueues);
 router.get('/bookings', (req, res, next) => { req.query.kind = 'booking'; return getAdminQueues(req, res, next); });
 router.get('/consultations', (req, res, next) => { req.query.kind = 'consultation'; return getAdminQueues(req, res, next); });

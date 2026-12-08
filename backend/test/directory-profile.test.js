@@ -41,7 +41,7 @@ const profiles = [
   },
   {
     _id: 'directory-filter-unverified', displayName: 'Unapproved Profile', practitionerType: 'pandit',
-    title: { en: 'Vedic Priest' }, bio: { en: 'Vedic rituals' }, languagesSpoken: ['Nepali'],
+    title: { en: 'Vedic Priest' }, bio: { en: 'Vedic rituals' }, sampradaya: 'Smarta', languagesSpoken: ['Nepali'],
     specializations: ['Griha Pravesh'], location: { city: 'Dubai', country: 'United Arab Emirates', supportsOnline: true },
     verificationStatus: 'pending',
   },
@@ -59,6 +59,8 @@ test('practitioner directory filters verified profiles by type, location, langua
 
     assert.deepEqual(await getIds({ type: 'pandit', country: 'United Arab Emirates', city: 'dubai', language: 'nepali', mode: 'online' }), ['directory-filter-pandit']);
     assert.deepEqual(await getIds({ type: 'acharya', specialization: 'scriptural' }), ['directory-filter-acharya']);
+    assert.deepEqual(await getIds({ sampradaya: 'smarta' }), ['directory-filter-pandit']);
+    assert.deepEqual(await getIds({ sampradaya: 'Vaidika' }), ['directory-filter-acharya']);
     assert.deepEqual(await getIds({ q: 'Vedic rituals' }), ['directory-filter-pandit']);
     assert.deepEqual(await getIds({ mode: 'in_person', country: 'United Arab Emirates' }), ['directory-filter-pandit']);
     assert.equal((await getIds({ q: 'unapproved profile' })).length, 0);

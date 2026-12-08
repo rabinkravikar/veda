@@ -6,7 +6,7 @@ import PractitionerDirectoryFilters from '../components/domain/PractitionerDirec
 import ConsultationInquiryPanel from '../components/domain/ConsultationInquiryPanel.jsx';
 import { bookingService } from '../services/bookingService.js';
 
-const EMPTY_FILTERS = { q: '', type: '', country: '', stateProvince: '', city: '', area: '', language: '', specialization: '', mode: '', category: '', available: '' };
+const EMPTY_FILTERS = { q: '', type: '', country: '', stateProvince: '', city: '', area: '', sampradaya: '', language: '', specialization: '', mode: '', category: '', available: '' };
 
 export default function ConsultationPage() {
   const [specialists, setSpecialists] = useState([]);
