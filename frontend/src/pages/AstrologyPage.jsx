@@ -65,10 +65,13 @@ function AccessBadge({ item }) {
   return <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${item.available ? 'bg-emerald-100 text-emerald-900' : item.assignment === 'disabled' ? 'bg-slate-100 text-slate-700' : 'bg-amber-100 text-amber-950'}`}>{item.available ? 'Available' : item.assignment === 'disabled' ? 'Disabled' : 'Membership required'}</span>;
 }
 
-function JyotishaReportPreview({ report, language, onLanguageChange }) {
+function JyotishaReportPreview({ report, language, onLanguageChange, layout }) {
+  const [selectedVargaDivision, setSelectedVargaDivision] = useState('D1');
   const copy = getJyotishaReportCopy(language);
   const t = (value) => localizeReportText(value, language);
   const birth = report.birth;
+  const divisionalCharts = report.divisionalCharts || [];
+  const selectedVarga = divisionalCharts.find((chart) => chart.division === selectedVargaDivision) || divisionalCharts[0];
   const dateValue = (value) => value || copy.notProvided;
   const coordinates = birth.coordinates ? `${birth.coordinates.latitude}, ${birth.coordinates.longitude}` : copy.notReturned;
   const ayanamsha = birth.ayanamsha
@@ -112,6 +115,12 @@ function JyotishaReportPreview({ report, language, onLanguageChange }) {
         <h3 className="font-semibold text-maroon-900">{copy.section1}</h3>
         <dl className="mt-3 grid gap-2 sm:grid-cols-2">{rows.map(([label, value]) => <div key={label} className="rounded-lg bg-ivory-200/50 p-3"><dt className="text-[11px] font-medium text-earth-600">{label}</dt><dd className="mt-1 break-words text-sm font-semibold text-earth-900">{value}</dd></div>)}</dl>
       </div>
+      {divisionalCharts.length > 0 && <div>
+        <div className="flex flex-wrap items-end justify-between gap-2"><h3 className="font-semibold text-maroon-900">{copy.section2}</h3><span className="text-xs text-earth-600">{report.divisionalChartAvailability.count}/16 {copy.vargaCount}</span></div>
+        <p className="mt-2 text-xs leading-relaxed text-earth-700">{copy.vargaLimitation}</p>
+        <label className="mt-3 block max-w-sm text-xs font-semibold text-earth-800">{copy.selectVarga}<select aria-label={copy.selectVarga} value={selectedVarga?.division || ''} onChange={(event) => setSelectedVargaDivision(event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm">{divisionalCharts.map((chart) => <option key={chart.division} value={chart.division}>{chart.division}</option>)}</select></label>
+        <div className="mt-3"><ChartGrid chart={selectedVarga} layout={layout} /></div>
+      </div>}
       <div>
         <h3 className="font-semibold text-maroon-900">{copy.planetaryPositions}</h3>
         {report.planetaryPositions.length ? <div className="mt-2 overflow-x-auto"><table className="w-full min-w-[35rem] text-left text-xs"><thead><tr className="border-b border-gold-500/30 text-maroon-900"><th className="py-2">{copy.graha}</th><th>{copy.longitude}</th><th>{copy.rashi}</th><th>{copy.degree}</th><th>{copy.nakshatra}</th><th>{copy.house}</th></tr></thead><tbody className="divide-y divide-gold-500/15">{[...report.planetaryPositions].sort((a, b) => planetaryOrder.indexOf(a.name) - planetaryOrder.indexOf(b.name)).map((planet, index) => <tr key={`${planet.name || 'graha'}-${index}`}><td className="py-2 font-semibold">{planet.name || copy.notReturned}</td><td>{planet.longitude == null ? copy.notReturned : `${planet.longitude}°`}</td><td>{planet.sign || copy.notReturned}</td><td>{planet.degreeInSign == null ? copy.notReturned : `${planet.degreeInSign}°`}</td><td>{planet.nakshatra || copy.notReturned}{planet.pada == null ? '' : ` · ${planet.pada}`}</td><td>{planet.house == null ? copy.notReturned : planet.house}</td></tr>)}</tbody></table></div> : <p className="mt-2 rounded-lg bg-amber-50 p-3 text-xs text-amber-950">{copy.noPositions}</p>}
@@ -124,7 +133,7 @@ function JyotishaReportPreview({ report, language, onLanguageChange }) {
       <div className="rounded-xl border border-amber-300 bg-amber-50 p-4"><h3 className="text-sm font-semibold text-amber-950">{copy.unavailableFields}</h3><p className="mt-1 text-xs leading-relaxed text-amber-950">{t(report.unavailableFields)}</p></div>
       <div>
         <h3 className="font-semibold text-maroon-900">{copy.unavailableSections}</h3>
-        <div className="mt-2 space-y-2">{report.unavailableSections.map((section) => <article key={section.number} className="rounded-lg border border-gold-500/20 bg-white/70 p-3"><h4 className="text-xs font-semibold text-earth-900">{t({ en: `Section ${section.number} · ${section.title.en}`, ne: `खण्ड ${section.number} · ${section.title.ne}` })} <span className="font-normal text-amber-800">— {copy.sectionUnavailable}</span></h4><p className="mt-1 text-xs leading-relaxed text-earth-700">{t(section.reason)}</p></article>)}</div>
+        <div className="mt-2 space-y-2">{report.unavailableSections.map((section) => <article key={section.number} className="rounded-lg border border-gold-500/20 bg-white/70 p-3"><h4 className="text-xs font-semibold text-earth-900">{t({ en: `Section ${section.number} · ${section.title.en}`, ne: `खण्ड ${section.number} · ${section.title.ne}` })} <span className="font-normal text-amber-800">— {section.status === 'not_returned' ? copy.notReturned : copy.sectionUnavailable}</span></h4><p className="mt-1 text-xs leading-relaxed text-earth-700">{t(section.reason)}</p></article>)}</div>
       </div>
       <p className="border-t border-gold-500/20 pt-3 text-[11px] leading-relaxed text-earth-600">{copy.disclaimer}</p>
     </section>
@@ -302,7 +311,7 @@ export default function AstrologyPage() {
 
             {planetaryPositions.length > 0 && <section className="sacred-manuscript-card overflow-hidden rounded-2xl p-5 sm:p-6"><h2 className="font-sacred text-2xl font-bold text-maroon-900">Planetary positions</h2><div className="mt-3 overflow-x-auto"><table className="w-full min-w-[34rem] text-left text-xs"><thead><tr className="border-b border-gold-500/30 text-maroon-900"><th className="py-2">Graha</th><th>Sidereal longitude</th><th>Rashi</th><th>Degree</th><th>Nakshatra / Pada</th><th>House</th></tr></thead><tbody className="divide-y divide-gold-500/15">{[...planetaryPositions].sort((a, b) => planetaryOrder.indexOf(a.name) - planetaryOrder.indexOf(b.name)).map((planet) => <tr key={planet.name}><td className="py-2 font-semibold">{planet.name}</td><td>{planet.longitude}°</td><td>{planet.sign}</td><td>{planet.degreeInSign}°</td><td>{planet.nakshatra} · {planet.pada}</td><td>{planet.house}</td></tr>)}</tbody></table></div></section>}
 
-            {reportPreview && (reportData.birthSummary || savedReport) && <JyotishaReportPreview report={reportPreview} language={reportLanguage} onLanguageChange={setReportLanguage} />}
+            {reportPreview && (reportData.birthSummary || savedReport) && <JyotishaReportPreview report={reportPreview} language={reportLanguage} onLanguageChange={setReportLanguage} layout={savedReport?.chartLayout || layout} />}
 
             {dasha && <section className="sacred-manuscript-card rounded-2xl p-5"><h2 className="font-sacred text-2xl font-bold text-maroon-900">Vimshottari Dasha</h2><p className="mt-1 text-xs text-earth-700">Birth Mahadasha: {dasha.birthMahadashaLord} · balance {dasha.birthMahadashaBalanceYears} years</p>{dasha.current ? <div className="mt-3 grid gap-2 sm:grid-cols-3">{[['Maha', dasha.current.mahadasha], ['Antar', dasha.current.antardasha], ['Pratyantar', dasha.current.pratyantardasha]].map(([label, period]) => <div key={label} className="rounded-xl bg-ivory-200/50 p-3"><span className="text-xs text-earth-600">Current {label} Dasha</span><p className="font-semibold text-maroon-900">{period.lord}</p><p className="text-[10px] text-earth-600">{period.start.slice(0, 10)} – {period.end.slice(0, 10)}</p></div>)}</div> : <p className="mt-2 text-sm text-earth-700">No current period fell in the calculator’s generated date range.</p>}<p className="mt-3 text-[11px] text-earth-600">{dasha.calculationConvention}</p></section>}
 

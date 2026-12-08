@@ -8,6 +8,18 @@ import {
   localizeReportText,
 } from '../src/utils/jyotisha-report-preview.js';
 
+const chartSignOrder = ['Mesha', 'Vrishabha', 'Mithuna', 'Karka', 'Simha', 'Kanya', 'Tula', 'Vrischika', 'Dhanu', 'Makara', 'Kumbha', 'Meena'];
+const chartPlanetOrder = ['Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn', 'Rahu', 'Ketu'];
+const chartFor = (division) => ({
+  division,
+  ascendantSignIndex: 0,
+  ascendantSign: chartSignOrder[0],
+  ascendantDegreeInVarga: 12.34,
+  houses: chartSignOrder.map((sign, index) => ({ house: index + 1, signIndex: index, sign, isLagna: index === 0, planets: chartPlanetOrder[index] ? [chartPlanetOrder[index]] : [], extra: 'strip me' })),
+  placements: [{ planet: 'Sun', longitude: 111, interpretation: 'must not be shown' }],
+  extra: 'strip me',
+});
+const vargaOrder = ['D1', 'D2', 'D3', 'D4', 'D7', 'D9', 'D10', 'D12', 'D16', 'D20', 'D24', 'D27', 'D30', 'D40', 'D45', 'D60'];
 const sample = {
   birthSummary: {
     name: 'Example',
@@ -28,14 +40,14 @@ const sample = {
     moonNakshatra: { name: 'Rohini', pada: 2 },
     untrustedExtra: 'must not enter the preview',
   },
-  d1Chart: { division: 'D1' },
+  d1Chart: chartFor('D1'),
   planetaryPositions: [{
     name: 'Sun', longitude: 280.5, sign: 'Capricorn', degreeInSign: 10.5,
     nakshatra: 'Shravana', pada: 1, house: 10, dignity: 'invented-field', extra: 'must be stripped',
   }],
 };
 const bavTotals = { Sun: 48, Moon: 49, Mars: 39, Mercury: 54, Jupiter: 56, Venus: 52, Saturn: 39 };
-const signOrder = ['Mesha', 'Vrishabha', 'Mithuna', 'Karka', 'Simha', 'Kanya', 'Tula', 'Vrischika', 'Dhanu', 'Makara', 'Kumbha', 'Meena'];
+const signOrder = chartSignOrder;
 const validAshtakavarga = () => {
   const bhinnaAshtakavarga = Object.entries(bavTotals).map(([planet, total], rowIndex) => {
     const bySign = Array(12).fill(Math.floor(total / 12));
@@ -61,6 +73,9 @@ test('Section 1 uses returned birth and chart values and strips unrelated calcul
   assert.equal(report.birth.conversionSource, '@sbmdkl/nepali-date-converter 2.0.5');
   assert.deepEqual(report.birth.coordinates, { latitude: 27.7172, longitude: 85.324 });
   assert.equal(report.hasD1Chart, true);
+  assert.deepEqual(report.divisionalCharts.map((chart) => chart.division), ['D1']);
+  assert.deepEqual(report.divisionalChartAvailability, { count: 1, total: 16, complete: false });
+  assert.equal(report.unavailableSections.some((section) => section.number === 2), false);
   assert.deepEqual(report.planetaryPositions[0], {
     name: 'Sun', longitude: 280.5, sign: 'Capricorn', degreeInSign: 10.5,
     nakshatra: 'Shravana', pada: 1, house: 10,
@@ -72,9 +87,9 @@ test('Section 1 uses returned birth and chart values and strips unrelated calcul
   assert.equal('remedies' in report, false);
 });
 
-test('Sections 2–11 are all explicit not-configured states with reasons in both languages', () => {
+test('Sections without a returned divisional chart remain explicit not-configured states in both languages', () => {
   const report = buildJyotishaReportPreview(sample, {}, '2026-12-08T12:00:00.000Z');
-  assert.deepEqual(report.unavailableSections.map((section) => section.number), [2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+  assert.deepEqual(report.unavailableSections.map((section) => section.number), [3, 4, 5, 6, 7, 8, 9, 10, 11]);
   assert.ok(report.unavailableSections.every((section) => section.status === 'not_configured'));
   assert.ok(report.unavailableSections.every((section) => section.title.en && section.title.ne && section.reason.en && section.reason.ne));
   assert.match(report.unavailableFields.en, /not available/i);
@@ -84,12 +99,58 @@ test('Sections 2–11 are all explicit not-configured states with reasons in bot
 test('missing server fields remain absent instead of being fabricated', () => {
   const report = buildJyotishaReportPreview({}, {}, '2026-12-08T12:00:00.000Z');
   assert.equal(report.hasD1Chart, false);
+  assert.deepEqual(report.divisionalCharts, []);
+  assert.deepEqual(report.divisionalChartAvailability, { count: 0, total: 16, complete: false });
+  assert.deepEqual(report.unavailableSections.map((section) => section.number), [2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+  assert.equal(report.unavailableSections[0].status, 'not_returned');
+  assert.ok(report.unavailableSections.slice(1).every((section) => section.status === 'not_configured'));
   assert.deepEqual(report.planetaryPositions, []);
   assert.equal(report.birth.name, null);
   assert.equal(report.birth.gregorianDate, null);
   assert.equal(report.birth.bikramSambatDate, null);
   assert.equal(report.birth.coordinates, null);
   assert.equal(report.ashtakavarga, null);
+});
+
+test('all sixteen returned vargas are projected in order as placements-only chart layouts', () => {
+  const charts = vargaOrder.map(chartFor);
+  const report = buildJyotishaReportPreview({
+    d1Chart: charts[0],
+    d9Chart: charts[5],
+    d10Chart: charts[6],
+    extendedDivisionalCharts: charts.filter((chart) => !['D1', 'D9', 'D10'].includes(chart.division)),
+  }, {});
+  assert.deepEqual(report.divisionalCharts.map((chart) => chart.division), vargaOrder);
+  assert.deepEqual(report.divisionalChartAvailability, { count: 16, total: 16, complete: true });
+  assert.deepEqual(report.divisionalCharts[0], {
+    division: 'D1',
+    ascendantSignIndex: 0,
+    ascendantSign: 'Mesha',
+    houses: chartSignOrder.map((sign, index) => ({ house: index + 1, signIndex: index, sign, isLagna: index === 0, planets: chartPlanetOrder[index] ? [chartPlanetOrder[index]] : [] })),
+  });
+  assert.equal(report.divisionalCharts.some((chart) => Object.hasOwn(chart, 'placements')), false);
+  assert.equal(report.divisionalCharts.some((chart) => Object.hasOwn(chart.houses[0], 'extra')), false);
+  assert.equal(report.unavailableSections.some((section) => section.number === 2), false);
+  assert.equal(report.predictions, undefined);
+  assert.equal(report.interpretations, undefined);
+});
+
+test('malformed, mismatched, duplicate, and unlisted chart payloads fail closed', () => {
+  const malformedD1 = chartFor('D1');
+  malformedD1.houses[0].signIndex = 5;
+  const d9 = chartFor('D9');
+  const incompleteD10 = chartFor('D10');
+  incompleteD10.houses[0].planets.pop();
+  const report = buildJyotishaReportPreview({
+    d1Chart: malformedD1,
+    d9Chart: d9,
+    d10Chart: incompleteD10,
+    extendedDivisionalCharts: [chartFor('D9'), chartFor('D2'), chartFor('D80')],
+  }, {});
+  assert.deepEqual(report.divisionalCharts.map((chart) => chart.division), ['D2', 'D9']);
+  assert.equal(report.hasD1Chart, false);
+  assert.equal(report.divisionalChartAvailability.complete, false);
+  assert.equal(report.unavailableSections.some((section) => section.number === 2), false);
 });
 
 test('BAV/SAV report projection keeps only validated numeric rows and discloses the selected source variant', () => {
@@ -106,7 +167,7 @@ test('BAV/SAV report projection keeps only validated numeric rows and discloses 
   assert.equal(report.ashtakavarga.contributors, undefined);
   assert.equal(report.ashtakavarga.interpretation, undefined);
   assert.equal(report.predictions, undefined);
-  assert.match(JYOTISHA_REPORT_UNAVAILABLE_SECTIONS[0].reason.en, /maps all 16 requested vargas/i);
+  assert.match(JYOTISHA_REPORT_UNAVAILABLE_SECTIONS[0].reason.en, /No valid divisional chart layout was returned/i);
 });
 
 test('malformed or mismatched BAV/SAV data fails closed in the report preview', () => {
@@ -133,6 +194,8 @@ test('language choices and common labels are present for English, Nepali, and bi
     assert.ok(copy.title);
     assert.ok(copy.reportLanguage);
     assert.ok(copy.disclaimer);
+    assert.ok(copy.section2);
+    assert.ok(copy.vargaLimitation);
   }
   assert.equal(JYOTISHA_REPORT_UNAVAILABLE_SECTIONS.length, 10);
 });

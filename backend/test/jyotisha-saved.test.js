@@ -58,6 +58,9 @@ const send = (path, { token, method = 'GET', body } = {}) => fetch(`${apiRoot}${
     assert.equal(created.chartLayout, 'north_indian');
     assert.ok(created.featureData.birthSummary);
     assert.ok(created.featureData.d1Chart);
+    assert.equal(created.featureData.d9Chart, undefined, 'D9 is not saved without current feature access');
+    assert.equal(created.featureData.d10Chart, undefined, 'D10 is not saved without current feature access');
+    assert.equal(created.featureData.extendedDivisionalCharts, undefined, 'extended vargas are not saved without current feature access');
     assert.ok(created.featureData.birthSummary.birthDateConversionStatus);
     assert.match(created.featureData.birthSummary.birthDateConversionSource, /nepali-date-converter/);
     assert.ok(Array.isArray(created.featureData.planetaryPositions));
@@ -85,6 +88,43 @@ const send = (path, { token, method = 'GET', body } = {}) => fetch(`${apiRoot}${
     assert.equal((await send(`/users/jyotisha-reports/${created._id}`, { token: tokenFor(owner), method: 'DELETE' })).status, 200);
     assert.equal((await send(`/users/jyotisha-reports/${bsCreated._id}`, { token: tokenFor(owner), method: 'DELETE' })).status, 200);
     assert.deepEqual((await (await send('/users/jyotisha-reports', { token: tokenFor(owner) })).json()).data, []);
+  } finally {
+    memoryStore.users.splice(0, memoryStore.users.length, ...previousUsers);
+    memoryStore.jyotishaReports.splice(0, memoryStore.jyotishaReports.length, ...previousReports);
+    memoryStore.jyotishaConfigs.splice(0, memoryStore.jyotishaConfigs.length, ...previousConfigs);
+  }
+});
+
+test('saved divisional charts cover D1–D60 only when authorized and are re-filtered on read', async () => {
+  const previousUsers = [...memoryStore.users];
+  const previousReports = [...memoryStore.jyotishaReports];
+  const previousConfigs = [...memoryStore.jyotishaConfigs];
+  const owner = { _id: 'saved-varga-owner', email: 'varga-owner@example.test', role: 'user', fullName: 'Varga Owner', isActive: true };
+  memoryStore.users.push(owner);
+  memoryStore.jyotishaReports.splice(0, memoryStore.jyotishaReports.length);
+  memoryStore.jyotishaConfigs.splice(0, memoryStore.jyotishaConfigs.length, {
+    configKey: 'default', isVisible: true,
+    featureAccess: { d1Chart: 'free', d9Chart: 'free', d10Chart: 'free', extendedVargas: 'free' },
+  });
+  try {
+    const token = tokenFor(owner);
+    const response = await send('/users/jyotisha-reports', { token, method: 'POST', body: input });
+    assert.equal(response.status, 201);
+    const created = (await response.json()).data;
+    const divisions = [created.featureData.d1Chart.division, ...created.featureData.extendedDivisionalCharts.map((chart) => chart.division)];
+    divisions.splice(5, 0, created.featureData.d9Chart.division);
+    divisions.splice(6, 0, created.featureData.d10Chart.division);
+    assert.deepEqual(divisions, ['D1', 'D2', 'D3', 'D4', 'D7', 'D9', 'D10', 'D12', 'D16', 'D20', 'D24', 'D27', 'D30', 'D40', 'D45', 'D60']);
+    assert.equal(created.featureData.extendedDivisionalCharts.length, 13);
+
+    memoryStore.jyotishaConfigs[0].featureAccess.d9Chart = 'paid';
+    memoryStore.jyotishaConfigs[0].featureAccess.d10Chart = 'paid';
+    memoryStore.jyotishaConfigs[0].featureAccess.extendedVargas = 'paid';
+    const restricted = (await (await send('/users/jyotisha-reports', { token })).json()).data[0];
+    assert.ok(restricted.featureData.d1Chart, 'free D1 remains available');
+    assert.equal(restricted.featureData.d9Chart, undefined);
+    assert.equal(restricted.featureData.d10Chart, undefined);
+    assert.equal(restricted.featureData.extendedDivisionalCharts, undefined);
   } finally {
     memoryStore.users.splice(0, memoryStore.users.length, ...previousUsers);
     memoryStore.jyotishaReports.splice(0, memoryStore.jyotishaReports.length, ...previousReports);

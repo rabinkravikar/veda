@@ -36,6 +36,11 @@ const reportView = (record, available) => {
       : plain.featureData.planetaryPositions.map(({ house, ...planet }) => planet);
   }
   if (available('d1Chart') && plain.featureData?.d1Chart) featureData.d1Chart = plain.featureData.d1Chart;
+  if (available('d9Chart') && plain.featureData?.d9Chart) featureData.d9Chart = plain.featureData.d9Chart;
+  if (available('d10Chart') && plain.featureData?.d10Chart) featureData.d10Chart = plain.featureData.d10Chart;
+  if (available('extendedVargas') && Array.isArray(plain.featureData?.extendedDivisionalCharts)) {
+    featureData.extendedDivisionalCharts = plain.featureData.extendedDivisionalCharts;
+  }
   if (available('ashtakavarga') && plain.featureData?.ashtakavarga) featureData.ashtakavarga = plain.featureData.ashtakavarga;
   return {
     _id: plain._id,
@@ -75,6 +80,9 @@ export const createMyJyotishaReport = asyncHandler(async (req, res) => {
     birthSummary: calculated.featureData.birthSummary,
     d1Chart: calculated.featureData.d1Chart,
   };
+  if (available('d9Chart')) savedFeatureData.d9Chart = calculated.featureData.d9Chart;
+  if (available('d10Chart')) savedFeatureData.d10Chart = calculated.featureData.d10Chart;
+  if (available('extendedVargas')) savedFeatureData.extendedDivisionalCharts = calculated.featureData.extendedDivisionalCharts;
   if (available('basicPlanetaryPositions')) {
     savedFeatureData.planetaryPositions = available('bhavaAndGrahaDrishti')
       ? calculated.featureData.planetaryPositions

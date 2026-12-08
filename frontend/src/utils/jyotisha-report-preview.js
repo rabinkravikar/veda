@@ -9,6 +9,10 @@ const copy = Object.freeze({
   partial: { en: 'Partial foundation preview · local approximation', ne: 'आंशिक आधारभूत पूर्वावलोकन · स्थानीय अनुमान' },
   reportLanguage: { en: 'Report language', ne: 'प्रतिवेदनको भाषा' },
   section1: { en: 'Section 1 · Birth details and D1 Kundali', ne: 'खण्ड १ · जन्म विवरण र D1 कुण्डली' },
+  section2: { en: 'Section 2 · Divisional chart placements', ne: 'खण्ड २ · वर्ग कुण्डलीका स्थिति' },
+  selectVarga: { en: 'Select a returned chart', ne: 'प्राप्त कुण्डली छनोट गर्नुहोस्' },
+  vargaCount: { en: 'chart layouts returned', ne: 'कुण्डली विन्यास प्राप्त' },
+  vargaLimitation: { en: 'These are numeric sign/house layouts only. They inherit the local astronomical approximation; no divisional interpretation, Karaka or strength analysis, Vargottama claim, prediction, or advice is generated. Charts absent from this report were not returned under its current server-side feature access.', ne: 'यी संख्यात्मक राशि/भाव विन्यास मात्र हुन्। यी स्थानीय खगोलीय अनुमानमा आधारित छन्; वर्ग व्याख्या, कारक वा बल विश्लेषण, वर्गोत्तम दाबी, भविष्यवाणी वा सल्लाह उत्पन्न गरिएको छैन। यस प्रतिवेदनमा नभएका कुण्डली हालको सर्भर सुविधा-पहुँचअनुसार प्राप्त भएका थिएनन्।' },
   reportDate: { en: 'Preview date', ne: 'पूर्वावलोकन मिति' },
   name: { en: 'Name', ne: 'नाम' },
   selectedBirthDate: { en: 'Selected birth date', ne: 'चयन गरिएको जन्म मिति' },
@@ -48,7 +52,7 @@ const copy = Object.freeze({
 });
 
 export const JYOTISHA_REPORT_UNAVAILABLE_SECTIONS = Object.freeze([
-  { number: 2, title: { en: 'Sixteen divisional charts', ne: 'सोह्र वर्ग कुण्डली' }, reason: { en: 'The local calculator maps all 16 requested vargas, but the saved-report template does not yet include that full chart section. Returned charts remain subject to server-side feature access and local-ephemeris limitations.', ne: 'स्थानीय गणकले अनुरोधित १६ वटै वर्ग कुण्डलीको राशि-म्यापिङ गर्छ, तर सुरक्षित प्रतिवेदनको ढाँचामा त्यो पूर्ण खण्ड अझै समावेश छैन। प्राप्त कुण्डली सर्भर सुविधा-पहुँच र स्थानीय खगोलीय गणनाका सीमामा निर्भर छन्।' } },
+  { number: 2, title: { en: 'Sixteen divisional charts', ne: 'सोह्र वर्ग कुण्डली' }, reason: { en: 'No valid divisional chart layout was returned in this saved report. The local calculator maps the requested vargas, but chart availability still follows current server-side feature access and the local astronomical approximation; interpretations are not generated.', ne: 'यस सुरक्षित प्रतिवेदनमा कुनै मान्य वर्ग कुण्डली विन्यास प्राप्त भएन। स्थानीय गणकले अनुरोधित वर्गहरू म्याप गर्छ, तर उपलब्धता हालको सर्भर सुविधा-पहुँच र स्थानीय खगोलीय अनुमानमा निर्भर हुन्छ; व्याख्या उत्पन्न गरिँदैन।' } },
   { number: 3, title: { en: 'Core life summary', ne: 'जीवनको मूल सारांश' }, reason: { en: 'No verified Atmakaraka or personalized life-summary interpretation is available.', ne: 'प्रमाणित आत्मकारक वा व्यक्तिगत जीवन-सारांश व्याख्या उपलब्ध छैन।' } },
   { number: 4, title: { en: 'Dasha timeline', ne: 'दशा समयरेखा' }, reason: { en: 'The local Vimshottari periods are not independently ephemeris-certified; complete requested timelines and additional systems are unavailable.', ne: 'स्थानीय विम्शोत्तरी अवधि स्वतन्त्र रूपमा प्रमाणित छैनन्; अनुरोधित पूर्ण समयरेखा र थप प्रणाली उपलब्ध छैनन्।' } },
   { number: 5, title: { en: 'Life story by age', ne: 'उमेरअनुसार जीवन-वृत्तान्त' }, reason: { en: 'Age-based life events, opportunities, or challenges are not generated.', ne: 'उमेरअनुसार जीवनका घटना, अवसर वा चुनौतीहरू उत्पन्न गरिँदैनन्।' } },
@@ -69,6 +73,45 @@ const BAV_PLANETS = Object.freeze(['Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 
 const BAV_TOTALS = Object.freeze({ Sun: 48, Moon: 49, Mars: 39, Mercury: 54, Jupiter: 56, Venus: 52, Saturn: 39 });
 const SARVA_TOTAL = 337;
 const EXPECTED_RULE_VERSION = 'parashari-sign-based-bav-v1-house4-variant';
+const VARGA_ORDER = Object.freeze(['D1', 'D2', 'D3', 'D4', 'D7', 'D9', 'D10', 'D12', 'D16', 'D20', 'D24', 'D27', 'D30', 'D40', 'D45', 'D60']);
+const EXTENDED_VARGA_ORDER = Object.freeze(VARGA_ORDER.filter((division) => !['D1', 'D9', 'D10'].includes(division)));
+const RASHI_NAMES = Object.freeze(['Mesha', 'Vrishabha', 'Mithuna', 'Karka', 'Simha', 'Kanya', 'Tula', 'Vrischika', 'Dhanu', 'Makara', 'Kumbha', 'Meena']);
+const PLANET_NAMES = Object.freeze(['Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn', 'Rahu', 'Ketu']);
+
+const projectDivisionalChart = (source, expectedDivision) => {
+  if (!source || source.division !== expectedDivision || !Array.isArray(source.houses) || source.houses.length !== 12) return null;
+  const ascendantSignIndex = source.ascendantSignIndex;
+  if (!Number.isInteger(ascendantSignIndex) || ascendantSignIndex < 0 || ascendantSignIndex > 11 || source.ascendantSign !== RASHI_NAMES[ascendantSignIndex]) return null;
+  const houses = [];
+  for (let index = 0; index < 12; index += 1) {
+    const sourceHouse = source.houses[index];
+    const signIndex = (ascendantSignIndex + index) % 12;
+    if (sourceHouse?.house !== index + 1 || sourceHouse.signIndex !== signIndex || sourceHouse.sign !== RASHI_NAMES[signIndex] || sourceHouse.isLagna !== (index === 0)) return null;
+    if (!Array.isArray(sourceHouse.planets) || !sourceHouse.planets.every((planet) => PLANET_NAMES.includes(planet)) || new Set(sourceHouse.planets).size !== sourceHouse.planets.length) return null;
+    houses.push({ house: index + 1, signIndex, sign: RASHI_NAMES[signIndex], isLagna: index === 0, planets: [...sourceHouse.planets] });
+  }
+  const chartPlanets = houses.flatMap((house) => house.planets);
+  if (chartPlanets.length !== PLANET_NAMES.length || PLANET_NAMES.some((planet) => chartPlanets.filter((found) => found === planet).length !== 1)) return null;
+  return { division: expectedDivision, ascendantSignIndex, ascendantSign: RASHI_NAMES[ascendantSignIndex], houses };
+};
+
+const buildDivisionalChartPreviews = (featureData) => {
+  const validByDivision = new Map();
+  const add = (source, division) => {
+    if (validByDivision.has(division)) return;
+    const projected = projectDivisionalChart(source, division);
+    if (projected) validByDivision.set(division, projected);
+  };
+  add(featureData?.d1Chart, 'D1');
+  add(featureData?.d9Chart, 'D9');
+  add(featureData?.d10Chart, 'D10');
+  if (Array.isArray(featureData?.extendedDivisionalCharts)) {
+    for (const chart of featureData.extendedDivisionalCharts) {
+      if (EXTENDED_VARGA_ORDER.includes(chart?.division)) add(chart, chart.division);
+    }
+  }
+  return VARGA_ORDER.flatMap((division) => validByDivision.has(division) ? [validByDivision.get(division)] : []);
+};
 
 const buildAshtakavargaPreview = (source) => {
   if (!source || source.version !== EXPECTED_RULE_VERSION) return null;
@@ -119,6 +162,7 @@ export const getJyotishaReportCopy = (language = 'en_ne') => Object.fromEntries(
 
 export const buildJyotishaReportPreview = (featureData, engine, generatedAt = new Date().toISOString()) => {
   const summary = featureData?.birthSummary || {};
+  const divisionalCharts = buildDivisionalChartPreviews(featureData);
   const coordinates = summary.coordinates && Number.isFinite(summary.coordinates.latitude) && Number.isFinite(summary.coordinates.longitude)
     ? { latitude: summary.coordinates.latitude, longitude: summary.coordinates.longitude }
     : null;
@@ -161,10 +205,14 @@ export const buildJyotishaReportPreview = (featureData, engine, generatedAt = ne
         ? { name: summary.moonNakshatra.name || null, pada: Number.isInteger(summary.moonNakshatra.pada) ? summary.moonNakshatra.pada : null }
         : null,
     },
-    hasD1Chart: Boolean(featureData?.d1Chart),
+    hasD1Chart: divisionalCharts.some((chart) => chart.division === 'D1'),
+    divisionalCharts,
+    divisionalChartAvailability: { count: divisionalCharts.length, total: VARGA_ORDER.length, complete: divisionalCharts.length === VARGA_ORDER.length },
     planetaryPositions,
     ashtakavarga: buildAshtakavargaPreview(featureData?.ashtakavarga),
     unavailableFields: JYOTISHA_REPORT_UNAVAILABLE_FIELDS,
-    unavailableSections: JYOTISHA_REPORT_UNAVAILABLE_SECTIONS.map((section) => ({ ...section, status: 'not_configured' })),
+    unavailableSections: JYOTISHA_REPORT_UNAVAILABLE_SECTIONS
+      .filter((section) => section.number !== 2 || divisionalCharts.length === 0)
+      .map((section) => ({ ...section, status: section.number === 2 ? 'not_returned' : 'not_configured' })),
   };
 };
