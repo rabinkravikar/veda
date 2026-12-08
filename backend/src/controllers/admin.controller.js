@@ -291,6 +291,10 @@ export const updateUserRole = asyncHandler(async (req, res) => {
       if (existingMasters > 0) throw new ApiError(409, 'A Master Admin already exists; another cannot be created through this route.');
     }
     account.role = role;
+    if (role !== ROLES.ADMIN && account.adminAccess) {
+      account.adminAccess = undefined;
+      account.markModified('adminAccess');
+    }
     if (previousRole !== role) incrementAuthVersion(account);
     await account.save();
     if (previousRole !== role) disconnectUserSockets(account._id);
@@ -307,6 +311,7 @@ export const updateUserRole = asyncHandler(async (req, res) => {
   }
   const previousRole = account.role;
   account.role = role;
+  if (role !== ROLES.ADMIN) delete account.adminAccess;
   if (previousRole !== role) incrementAuthVersion(account);
   persistLocalStore();
   if (previousRole !== role) disconnectUserSockets(account._id);

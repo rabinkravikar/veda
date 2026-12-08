@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { ADMIN_DASHBOARD_NAVIGATION, getAdminDashboardNavigation } from '../src/pages/dashboards/adminDashboardNavigation.js';
+import { ADMIN_DASHBOARD_NAVIGATION, getAdminDashboardNavigation, hasAdminPermission } from '../src/pages/dashboards/adminDashboardNavigation.js';
 import { buildMobileNavigationLinks, DEFAULT_NAVIGATION_STRUCTURE, NAVIGATION_ORDER_IDS, isValidNavigationStructure, normalizeNavigationStructure, orderNavigationItems } from '../src/utils/navigationStructure.js';
 import { NAVIGATION_ORDER_IDS as BACKEND_NAVIGATION_ORDER_IDS } from '../../backend/src/config/navigation-structure.js';
 
@@ -63,7 +63,17 @@ test('Admin navigation exposes only panels available to each existing dashboard 
   assert.ok(!adminIds.includes('admin-ai-interpretation'));
   assert.ok(!adminIds.includes('admin-navigation-structure'));
   assert.ok(masterIds.includes('admin-navigation-structure'));
+  assert.ok(masterIds.includes('admin-access-control'));
   assert.deepEqual(practitionerIds, []);
+});
+
+test('explicit admin assignments filter navigation and require both permission and workspace', () => {
+  const assignment = { workspaces: ['articles'], permissions: ['content.articles.read'] };
+  assert.deepEqual(getAdminDashboardNavigation('admin', assignment).map((item) => item.id), ['admin-articles']);
+  assert.equal(hasAdminPermission('admin', assignment, 'content.articles.read', 'articles'), true);
+  assert.equal(hasAdminPermission('admin', assignment, 'content.articles.edit', 'articles'), false);
+  assert.equal(hasAdminPermission('admin', assignment, 'content.articles.read', 'overview'), false);
+  assert.ok(getAdminDashboardNavigation('admin').some((item) => item.id === 'admin-queues'), 'unassigned admin keeps legacy role navigation');
 });
 
 test('public navigation config accepts only complete permutations and preserves all fixed items on fallback', () => {

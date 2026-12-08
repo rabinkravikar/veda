@@ -1,0 +1,107 @@
+export const ADMIN_ACCESS_WORKSPACES = Object.freeze([
+  { id: 'overview', label: 'Admin overview' },
+  { id: 'queues', label: 'Bookings and consultations' },
+  { id: 'articles', label: 'Articles and knowledge CMS' },
+  { id: 'access-control', label: 'Role and access control' },
+  { id: 'practitioners', label: 'Practitioner profiles' },
+  { id: 'users', label: 'Account administration' },
+  { id: 'taxonomy', label: 'Content taxonomy' },
+  { id: 'sacred-content', label: 'Sacred content' },
+  { id: 'entitlements', label: 'Content access grants' },
+  { id: 'homepage', label: 'Homepage configuration' },
+  { id: 'navigation', label: 'Site navigation' },
+  { id: 'memberships', label: 'Membership administration' },
+  { id: 'numerology', label: 'Numerology configuration' },
+  { id: 'astrology', label: 'Astrology configuration' },
+  { id: 'consultations', label: 'Consultation configuration' },
+  { id: 'analytics', label: 'Analytics' },
+  { id: 'activity', label: 'Activity history' },
+  { id: 'ai-interpretation', label: 'AI interpretation (Master Admin)' },
+  { id: 'scripture-imports', label: 'Scripture imports (Master Admin)' },
+]);
+
+const permission = (id, workspaceId, label, description = '') => ({ id, workspaceId, label, description });
+
+export const ADMIN_ACCESS_PERMISSIONS = Object.freeze([
+  permission('admin.overview.read', 'overview', 'View overview and directory'),
+  permission('admin.queues.read', 'queues', 'View booking and consultation queues'),
+  permission('admin.queues.manage', 'queues', 'Update queue status and practitioner assignment'),
+  permission('content.articles.read', 'articles', 'Read articles and revisions'),
+  permission('content.articles.create', 'articles', 'Create articles'),
+  permission('content.articles.edit', 'articles', 'Edit articles'),
+  permission('content.articles.review', 'articles', 'Review and publish articles'),
+  permission('content.articles.delete', 'articles', 'Delete unpublished articles'),
+  permission('admin.access.manage', 'access-control', 'Assign admin workspaces and permissions'),
+  permission('admin.practitioners.manage', 'practitioners', 'Create, edit, and verify practitioner profiles'),
+  permission('admin.users.manage', 'users', 'Manage account roles and status'),
+  permission('content.taxonomy.manage', 'taxonomy', 'Manage content taxonomy'),
+  permission('content.sacred-content.manage', 'sacred-content', 'Manage scriptures, mantras, shlokas, bhajans, and puja procedures'),
+  permission('content.entitlements.manage', 'entitlements', 'Grant or revoke individual content access'),
+  permission('content.homepage.manage', 'homepage', 'Configure homepage module order'),
+  permission('content.navigation.manage', 'navigation', 'Configure public navigation'),
+  permission('admin.memberships.manage', 'memberships', 'Manage membership plans and subscriber status'),
+  permission('admin.numerology.manage', 'numerology', 'Manage Numerology settings'),
+  permission('admin.astrology.manage', 'astrology', 'Manage Jyotisha settings'),
+  permission('admin.consultations.manage', 'consultations', 'Manage consultation settings'),
+  permission('admin.analytics.read', 'analytics', 'View analytics'),
+  permission('admin.activity.read', 'activity', 'View activity history'),
+  permission('admin.ai-interpretation.manage', 'ai-interpretation', 'Manage AI interpretation tools'),
+  permission('admin.scripture-imports.manage', 'scripture-imports', 'Run verified scripture imports'),
+]);
+
+// Existing route-level Master Admin guards remain the upper bound for the admin role.
+export const ADMIN_ROLE_ASSIGNABLE_PERMISSION_IDS = Object.freeze([
+  'admin.overview.read',
+  'admin.queues.read',
+  'admin.queues.manage',
+  'content.articles.read',
+  'content.articles.create',
+  'content.articles.edit',
+  'content.articles.review',
+  'content.articles.delete',
+]);
+
+const pathMatches = (path, expression) => expression.test(path);
+
+export const getAdminAccessRequirement = (method, rawPath) => {
+  const verb = String(method || '').toUpperCase();
+  const path = `/${String(rawPath || '').split('?')[0].replace(/^\/+|\/+$/g, '')}`;
+
+  if (path === '/overview' && verb === 'GET') return { permissionId: 'admin.overview.read', workspaceId: 'overview' };
+  if (['/queues', '/bookings', '/consultations'].includes(path) && verb === 'GET') return { permissionId: 'admin.queues.read', workspaceId: 'queues' };
+  if ((path === '/queues' || pathMatches(path, /^\/queues\/[^/]+\/[^/]+$/) || pathMatches(path, /^\/(?:bookings|consultations)\/[^/]+$/)) && verb === 'PATCH') return { permissionId: 'admin.queues.manage', workspaceId: 'queues' };
+
+  if (path === '/articles' && verb === 'GET') return { permissionId: 'content.articles.read', workspaceId: 'articles' };
+  if (path === '/articles' && verb === 'POST') return { permissionId: 'content.articles.create', workspaceId: 'articles' };
+  if (pathMatches(path, /^\/articles\/[^/]+\/revisions$/) && verb === 'GET') return { permissionId: 'content.articles.read', workspaceId: 'articles' };
+  if (pathMatches(path, /^\/articles\/[^/]+\/review$/) && verb === 'PATCH') return { permissionId: 'content.articles.review', workspaceId: 'articles' };
+  if (pathMatches(path, /^\/articles\/[^/]+$/) && verb === 'PATCH') return { permissionId: 'content.articles.edit', workspaceId: 'articles' };
+  if (pathMatches(path, /^\/articles\/[^/]+$/) && verb === 'DELETE') return { permissionId: 'content.articles.delete', workspaceId: 'articles' };
+
+  if (path === '/access-control/catalog' && verb === 'GET') return { permissionId: 'admin.access.manage', workspaceId: 'access-control' };
+  if (path === '/access-control/accounts' && verb === 'GET') return { permissionId: 'admin.access.manage', workspaceId: 'access-control' };
+  if (pathMatches(path, /^\/access-control\/accounts\/[^/]+$/) && verb === 'PUT') return { permissionId: 'admin.access.manage', workspaceId: 'access-control' };
+
+  if (pathMatches(path, /^\/pandits(?:\/[^/]+(?:\/verify)?)?$/) && ['POST', 'PATCH'].includes(verb)) return { permissionId: 'admin.practitioners.manage', workspaceId: 'practitioners' };
+  if (pathMatches(path, /^\/users\/[^/]+\/(?:role|status)$/) && verb === 'PATCH') return { permissionId: 'admin.users.manage', workspaceId: 'users' };
+  if (path === '/taxonomy' && ['GET', 'POST'].includes(verb)) return { permissionId: 'content.taxonomy.manage', workspaceId: 'taxonomy' };
+  if (path === '/taxonomy/reorder' && verb === 'PATCH') return { permissionId: 'content.taxonomy.manage', workspaceId: 'taxonomy' };
+  if (pathMatches(path, /^\/taxonomy\/[^/]+$/) && ['PATCH', 'DELETE'].includes(verb)) return { permissionId: 'content.taxonomy.manage', workspaceId: 'taxonomy' };
+  if (pathMatches(path, /^\/content-entitlements(?:\/users|\/items)?$/) && ['GET', 'POST'].includes(verb)) return { permissionId: 'content.entitlements.manage', workspaceId: 'entitlements' };
+  if (pathMatches(path, /^\/content-entitlements\/[^/]+\/revoke$/) && verb === 'PATCH') return { permissionId: 'content.entitlements.manage', workspaceId: 'entitlements' };
+  if (path === '/homepage/module-order' && ['GET', 'PATCH'].includes(verb)) return { permissionId: 'content.homepage.manage', workspaceId: 'homepage' };
+  if (path === '/navigation/config' && ['GET', 'PATCH'].includes(verb)) return { permissionId: 'content.navigation.manage', workspaceId: 'navigation' };
+  if (path === '/memberships' && verb === 'GET' || pathMatches(path, /^\/(?:membership-plans\/[^/]+|memberships\/[^/]+)$/) && verb === 'PATCH') return { permissionId: 'admin.memberships.manage', workspaceId: 'memberships' };
+  if (path === '/numerology-settings' && ['GET', 'PATCH'].includes(verb)) return { permissionId: 'admin.numerology.manage', workspaceId: 'numerology' };
+  if (path === '/jyotisha-settings' && ['GET', 'PATCH'].includes(verb)) return { permissionId: 'admin.astrology.manage', workspaceId: 'astrology' };
+  if (path === '/consultation-settings' && ['GET', 'PATCH'].includes(verb)) return { permissionId: 'admin.consultations.manage', workspaceId: 'consultations' };
+  if ((path === '/analytics' || path === '/analytics.csv') && verb === 'GET') return { permissionId: 'admin.analytics.read', workspaceId: 'analytics' };
+  if (path === '/activity' && verb === 'GET') return { permissionId: 'admin.activity.read', workspaceId: 'activity' };
+  if (pathMatches(path, /^\/ai-interpretation\/(?:status|generate)$/) && ['GET', 'POST'].includes(verb)) return { permissionId: 'admin.ai-interpretation.manage', workspaceId: 'ai-interpretation' };
+  if (path === '/scripture-imports/bhagavad-gita-sanskrit' && verb === 'POST') return { permissionId: 'admin.scripture-imports.manage', workspaceId: 'scripture-imports' };
+  if (pathMatches(path, /^\/sacred\/(?:scriptures|mantras|bhajans|shlokas|puja-procedures)(?:\/[^/]+(?:\/(?:review|rights-review|revisions))?)?$/)) {
+    if (['GET', 'POST', 'PATCH', 'DELETE'].includes(verb)) return { permissionId: 'content.sacred-content.manage', workspaceId: 'sacred-content' };
+  }
+
+  return null;
+};

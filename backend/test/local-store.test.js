@@ -182,3 +182,41 @@ if (!notice) throw new Error('Notification was not created');`;
     rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test('SQLite local snapshot persists explicit admin workspace assignments without rewriting legacy users', () => {
+  const directory = mkdtempSync(path.join(os.tmpdir(), 'veda-admin-access-persistence-'));
+  const databasePath = path.join(directory, 'access.sqlite');
+  try {
+    const localStoreUrl = new URL('../src/utils/localStore.js', import.meta.url).href;
+    const accessServiceUrl = new URL('../src/services/admin-access.service.js', import.meta.url).href;
+    const seedDataUrl = new URL('../src/utils/seedData.js', import.meta.url).href;
+    const script = `import { initializeLocalStore } from ${JSON.stringify(localStoreUrl)};
+import { assignAdminAccess } from ${JSON.stringify(accessServiceUrl)};
+import { memoryStore } from ${JSON.stringify(seedDataUrl)};
+initializeLocalStore();
+const legacy = { _id: 'legacy-unassigned-admin', fullName: 'Legacy Admin', email: 'legacy@example.test', role: 'admin', isActive: true };
+const scoped = { _id: 'scoped-admin-persist', fullName: 'Scoped Admin', email: 'scoped@example.test', role: 'admin', isActive: true };
+memoryStore.users.push(legacy, scoped);
+await assignAdminAccess({ accountId: scoped._id, actorId: 'master-persist-id', workspaceIds: ['articles'], permissionIds: ['content.articles.read'] });`;
+    const run = spawnSync(process.execPath, ['--input-type=module', '-e', script], {
+      cwd: backendRoot,
+      encoding: 'utf8',
+      env: { ...process.env, NODE_ENV: 'test', MONGODB_URI: '', VEDA_LOCAL_DB_PATH: databasePath },
+    });
+    assert.equal(run.status, 0, `assignment persistence process failed: ${run.stderr || run.stdout}`);
+
+    const database = new DatabaseSync(databasePath);
+    const snapshot = JSON.parse(database.prepare('SELECT payload FROM application_state WHERE id = 1').get().payload);
+    database.close();
+    const legacyUser = snapshot.users.find((item) => item._id === 'legacy-unassigned-admin');
+    const scopedUser = snapshot.users.find((item) => item._id === 'scoped-admin-persist');
+    assert.ok(legacyUser);
+    assert.equal(legacyUser.adminAccess, undefined, 'legacy account stays unassigned and keeps role defaults');
+    assert.deepEqual(scopedUser.adminAccess.permissions, ['content.articles.read']);
+    assert.deepEqual(scopedUser.adminAccess.workspaces, ['articles']);
+    assert.equal(scopedUser.adminAccess.assignedBy, 'master-persist-id');
+    assert.ok(scopedUser.adminAccess.updatedAt);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});

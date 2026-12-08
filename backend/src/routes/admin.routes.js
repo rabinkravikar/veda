@@ -62,10 +62,17 @@ import { importBhagavadGitaSanskrit } from '../controllers/scripture-import.cont
 import { scriptureImportConfirmationSchema } from '../validators/scripture-import.validator.js';
 import { updateHomepageModuleOrderSchema } from '../validators/homepage-module-order.validator.js';
 import { updateNavigationConfigSchema } from '../validators/navigation-config.validator.js';
+import { getAdminAccessControlAccounts, getAdminAccessControlCatalog, getCurrentAdminAccess, updateAdminAccessAssignment } from '../controllers/admin-access.controller.js';
+import { adminAccessAssignmentSchema } from '../validators/admin-access.validator.js';
+import { enforceAssignedAdminAccess } from '../middleware/admin-access.middleware.js';
 
 const router = Router();
 
-router.use(authenticate, authorizeRoles(...ADMIN_ROLES));
+router.get('/access-control/me', authenticate, authorizeRoles(...ADMIN_ROLES), getCurrentAdminAccess);
+router.use(authenticate, authorizeRoles(...ADMIN_ROLES), enforceAssignedAdminAccess);
+router.get('/access-control/catalog', authorizeRoles(...MASTER_ADMIN_ROLES), getAdminAccessControlCatalog);
+router.get('/access-control/accounts', authorizeRoles(...MASTER_ADMIN_ROLES), getAdminAccessControlAccounts);
+router.put('/access-control/accounts/:id', authorizeRoles(...MASTER_ADMIN_ROLES), validateRequest(adminAccessAssignmentSchema), updateAdminAccessAssignment);
 router.get('/overview', getAdminOverview);
 router.get('/ai-interpretation/status', authorizeRoles(...MASTER_ADMIN_ROLES), getAdminAIInterpretationStatus);
 router.post('/ai-interpretation/generate', authorizeRoles(...MASTER_ADMIN_ROLES), generateAdminAIInterpretation);

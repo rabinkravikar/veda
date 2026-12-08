@@ -3,6 +3,13 @@ import bcrypt from 'bcryptjs';
 import { ALL_ROLES, ROLES } from '../config/roles.js';
 import { SUPPORTED_LANGUAGES } from './plugins/localized.schema.js';
 
+const adminAccessSchema = new mongoose.Schema({
+  permissions: [{ type: String, maxlength: 80 }],
+  workspaces: [{ type: String, maxlength: 80 }],
+  assignedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+  updatedAt: { type: Date, default: Date.now },
+}, { _id: false });
+
 const userSchema = new mongoose.Schema(
   {
     fullName: { type: String, required: true, trim: true, maxlength: 120 },
@@ -34,6 +41,7 @@ const userSchema = new mongoose.Schema(
       default: ROLES.USER,
       index: true,
     },
+    adminAccess: { type: adminAccessSchema, default: undefined },
     preferredLanguage: {
       type: String,
       enum: SUPPORTED_LANGUAGES,

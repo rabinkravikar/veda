@@ -8,7 +8,7 @@ import { memoryStore } from '../utils/seedData.js';
 const accountForToken = async (id) => {
   if (isMongoConnected()) {
     if (!/^[0-9a-fA-F]{24}$/.test(String(id))) return null;
-    return User.findById(id).select('email role fullName isActive authVersion').lean();
+    return User.findById(id).select('email role fullName isActive authVersion adminAccess').lean();
   }
   return memoryStore.users.find((user) => String(user._id) === String(id)) || null;
 };
@@ -18,6 +18,10 @@ const applyTokenUser = (payload, account = null) => ({
   email: account?.email || payload.email,
   role: account?.role || payload.role,
   fullName: account?.fullName || payload.fullName,
+  adminAccess: account?.adminAccess ? {
+    permissions: Array.isArray(account.adminAccess.permissions) ? [...account.adminAccess.permissions] : [],
+    workspaces: Array.isArray(account.adminAccess.workspaces) ? [...account.adminAccess.workspaces] : [],
+  } : undefined,
 });
 
 export const authenticate = async (req, _res, next) => {
