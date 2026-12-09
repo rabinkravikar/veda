@@ -7,6 +7,7 @@ import {
   getLinkedPlanetData,
   getLinkedSignData,
   getNakshatraData,
+  getReturnedChartSelection,
   getReturnedVargaCharts,
 } from '../src/utils/jyotisha-explorer-data.js';
 
@@ -120,6 +121,12 @@ test('direct selector options contain only returned items and link each item to 
     { name: 'Bharani', planets: ['Moon'], moon: true, lagna: false },
   ]);
   assert.deepEqual(getExplorerSelectorData({}).charts, []);
+});
+
+test('chart-switch selection resets to an item returned in that chart and clears when no house is returned', () => {
+  assert.deepEqual(getReturnedChartSelection(fixture.d9Chart), { type: 'house', house: 7, division: 'D9' });
+  assert.equal(getReturnedChartSelection({ division: 'D20', houses: [] }), null);
+  assert.equal(getReturnedChartSelection(null), null);
 });
 
 test('planet lookups connect natal data, all returned vargas, current transit, current dasha, and same returned Nakshatra', () => {

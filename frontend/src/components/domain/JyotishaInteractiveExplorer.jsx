@@ -10,6 +10,7 @@ import {
   getLinkedSignData,
   getAgeIndexedDashaTimeline,
   getExplorerSelectorData,
+  getReturnedChartSelection,
   getNakshatraData,
 } from '../../utils/jyotisha-explorer-data.js';
 
@@ -214,8 +215,7 @@ export default function JyotishaInteractiveExplorer({ featureData, engine, chart
     const chart = charts.find((item) => item.division === targetDivision);
     if (!chart) return;
     setDivision(targetDivision);
-    const firstReturnedHouse = chart.houses.find((house) => Number.isInteger(house?.house));
-    setSelection(firstReturnedHouse ? { type: 'house', house: firstReturnedHouse.house, division: targetDivision } : null);
+    setSelection(getReturnedChartSelection(chart));
   };
 
   if (!charts.length) return <div className="space-y-4"><section className="sacred-manuscript-card rounded-2xl p-5"><h2 className="font-sacred text-xl font-bold text-maroon-900">Interactive chart exploration</h2><p className="mt-2 text-xs text-earth-700">No divisional chart layout was returned under the current server-side feature access. No chart has been inferred.</p></section><JyotishaCareerEvidence evidence={careerEvidence} selection={selection} onOpenHouse={openHouseInExplorer} onOpenPlanet={openPlanetInExplorer} onOpenNakshatra={(nakshatra) => setSelection({ type: 'nakshatra', nakshatra })} onOpenDivision={openDivisionInExplorer} savedSnapshot={savedSnapshot} language={language} /><JyotishaRelationshipEvidence evidence={relationshipEvidence} selection={selection} onOpenHouse={openHouseInExplorer} onOpenPlanet={openPlanetInExplorer} onOpenDivision={openDivisionInExplorer} savedSnapshot={savedSnapshot} language={language} /></div>;
@@ -240,7 +240,7 @@ export default function JyotishaInteractiveExplorer({ featureData, engine, chart
       <p className="text-[10px] leading-relaxed text-earth-600">The lists show only returned values. Selecting an item opens connected values found in the returned charts; no missing placement is calculated here.</p>
     </div>
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      <label className="text-xs font-semibold text-earth-800">Returned divisional chart<select aria-label="Explorer divisional chart" value={currentChart?.division || ''} onChange={(event) => setDivision(event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm">{charts.map((chart) => <option key={chart.division} value={chart.division}>{chart.division}</option>)}</select></label>
+      <label className="text-xs font-semibold text-earth-800">Returned divisional chart<select aria-label="Explorer divisional chart" value={currentChart?.division || ''} onChange={(event) => openDivisionInExplorer(event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm">{charts.map((chart) => <option key={chart.division} value={chart.division}>{chart.division}</option>)}</select></label>
       <label className="text-xs font-semibold text-earth-800">Display layout<select aria-label="Explorer chart layout" value={displayLayout} onChange={(event) => selectLayout(event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm"><option value="north_indian">North Indian</option><option value="south_indian">South Indian</option></select></label>
       <div className="rounded-lg bg-ivory-100 p-3 text-xs"><span className="text-[10px] text-earth-600">Returned charts</span><p className="mt-1 font-semibold text-maroon-900">{charts.map((chart) => chart.division).join(' · ')}</p></div>
       <div className="rounded-lg bg-ivory-100 p-3 text-xs"><span className="text-[10px] text-earth-600">Calculation source</span><p className="mt-1 font-semibold text-maroon-900">{displayValue(engine?.calculationMethod || featureData?.birthSummary?.calculationMethod)}</p></div>

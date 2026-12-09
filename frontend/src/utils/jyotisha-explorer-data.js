@@ -114,6 +114,12 @@ export const getExplorerSelectorData = (featureData) => {
   };
 };
 
+export const getReturnedChartSelection = (chart) => {
+  if (!chart || !Array.isArray(chart.houses)) return null;
+  const firstReturnedHouse = chart.houses.find((house) => Number.isInteger(house?.house));
+  return firstReturnedHouse ? { type: 'house', house: firstReturnedHouse.house, division: chart.division } : null;
+};
+
 export const getLinkedPlanetData = (featureData, planetName) => {
   if (!planetName) return null;
   const natal = Array.isArray(featureData?.planetaryPositions)

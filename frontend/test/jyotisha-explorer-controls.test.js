@@ -15,6 +15,8 @@ test('interactive explorer exposes touch-sized selectors and direct links to ret
   assert.match(source, />Nakshatra<\/h4>/);
   assert.match(source, /min-h-\[44px\]/);
   assert.match(source, /onClick=\{\(\) => openDivisionInExplorer\(chart\.division\)\}/);
+  assert.match(source, /setSelection\(getReturnedChartSelection\(chart\)\)/);
+  assert.match(source, /onChange=\{\(event\) => openDivisionInExplorer\(event\.target\.value\)\}/);
   assert.match(source, /onClick=\{\(\) => openHouseInExplorer\(house\.house, house\.division\)\}/);
   assert.match(source, /href="#jyotisha-career-evidence"/);
   assert.match(source, /href="#age-indexed-vimshottari"/);
