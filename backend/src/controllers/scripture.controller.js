@@ -98,11 +98,31 @@ const localizedValues = (value) => {
 };
 
 const publicBhajanProjection = (item) => {
-  const publicItem = typeof item?.toObject === 'function'
+  const source = typeof item?.toObject === 'function'
     ? item.toObject({ depopulate: true, getters: false, virtuals: false })
-    : { ...item };
-  delete publicItem.internalNotes;
-  return publicItem;
+    : item || {};
+  return {
+    _id: source._id,
+    slug: typeof source.slug === 'string' ? source.slug : '',
+    title: source.title,
+    subtitle: source.subtitle,
+    description: source.description,
+    deity: source.deity,
+    bhajanType: source.bhajanType,
+    bhajanCategory: typeof source.bhajanCategory === 'string' ? source.bhajanCategory : 'Other Bhajan',
+    occasion: source.occasion,
+    singer: source.singer,
+    composer: source.composer,
+    lyrics: source.lyrics,
+    transliterationIAST: source.transliterationIAST,
+    meaning: source.meaning,
+    sourceReferences: Array.isArray(source.sourceReferences) ? source.sourceReferences.filter((value) => typeof value === 'string') : [],
+    audioUrl: source.audioUrl,
+    videoUrl: source.videoUrl,
+    coverImage: source.coverImage,
+    pdfUrl: source.pdfUrl,
+    tags: Array.isArray(source.tags) ? source.tags.filter((value) => typeof value === 'string') : [],
+  };
 };
 
 export const getMantras = asyncHandler(async (req, res) => {
@@ -127,19 +147,22 @@ export const getMantras = asyncHandler(async (req, res) => {
 });
 
 export const getBhajans = asyncHandler(async (req, res) => {
-  const { bhajanType, deity, q } = req.query;
+  const { bhajanType, bhajanCategory, deity, q } = req.query;
   let items = isMongoConnected()
-    ? (await Bhajan.find({ status: 'published' }).sort({ updatedAt: -1 }).limit(2000).lean()).filter(isReviewedBhajan).map(publicBhajanProjection)
-    : memoryStore.bhajans.filter(isReviewedBhajan).map(publicBhajanProjection);
+    ? (await Bhajan.find({ status: 'published' }).sort({ updatedAt: -1 }).limit(2000).lean()).filter(isReviewedBhajan)
+    : memoryStore.bhajans.filter(isReviewedBhajan);
   if (bhajanType) items = items.filter((item) => String(item.bhajanType || '').toLowerCase() === String(bhajanType).toLowerCase());
+  if (bhajanCategory) items = items.filter((item) => String(item.bhajanCategory || 'Other Bhajan').toLowerCase() === String(bhajanCategory).toLowerCase());
   if (deity) items = items.filter((item) => String(item.deity || '').toLowerCase().includes(String(deity).toLowerCase()));
   if (q) {
     const needle = String(q).toLowerCase();
     items = items.filter((item) => [
       ...localizedValues(item.title), ...localizedValues(item.meaning),
-      item.deity, item.bhajanType, item.occasion, item.composer, item.lyrics,
+      item.deity, item.bhajanType, item.bhajanCategory, item.occasion, item.singer, item.composer, item.lyrics,
+      ...localizedValues(item.subtitle), ...localizedValues(item.description),
       item.transliterationIAST, ...(item.tags || []), ...(item.sourceReferences || []),
     ].some((value) => String(value || '').toLowerCase().includes(needle)));
   }
-  return res.json(new ApiResponse(200, await filterAccessibleContent(items, req.user, { contentType: 'bhajan' })));
+  const accessible = await filterAccessibleContent(items, req.user, { contentType: 'bhajan' });
+  return res.json(new ApiResponse(200, accessible.map(publicBhajanProjection)));
 });

@@ -33,6 +33,7 @@ import {
 } from '../controllers/sacred-content.controller.js';
 import { getAdminContentRevisionHistory } from '../controllers/content-revision.controller.js';
 import { authenticate, authorizeRoles } from '../middleware/auth.middleware.js';
+import { ADMIN_ACCESS_ROLES } from '../config/admin-access.js';
 import { validateRequest } from '../middleware/validate.middleware.js';
 import {
   createBhajanSchema,
@@ -50,7 +51,7 @@ import {
 } from '../validators/sacred-content.validator.js';
 
 const router = Router();
-router.use(authenticate, authorizeRoles('super_admin'));
+router.use(authenticate, authorizeRoles(...ADMIN_ACCESS_ROLES));
 router.get('/:collection/:id/revisions', getAdminContentRevisionHistory);
 router.get('/scriptures', getAdminScriptures);
 router.post('/scriptures', validateRequest(createScriptureSchema), createAdminScripture);

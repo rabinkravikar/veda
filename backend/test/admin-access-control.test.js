@@ -22,42 +22,89 @@ const send = (base, path, { token, method = 'GET', body } = {}) => fetch(`${base
 
 test('Master Admin can assign an admin account to a limited workspace and permission set', async () => {
   const previousUsers = [...memoryStore.users];
+  const previousArticles = [...memoryStore.articles];
+  const previousArticleRevisions = [...(memoryStore.articleRevisions || [])];
   const master = { _id: 'access-test-master', email: 'access-master@example.test', fullName: 'Access Master', role: 'super_admin', isActive: true, adminAccess: { permissions: [], workspaces: [] } };
   const legacyAdmin = { _id: 'access-test-legacy-admin', email: 'legacy-admin@example.test', fullName: 'Legacy Admin', role: 'admin', isActive: true };
   const scopedAdmin = { _id: 'access-test-scoped-admin', email: 'scoped-admin@example.test', fullName: 'Scoped Admin', role: 'admin', isActive: true };
   const member = { _id: 'access-test-member', email: 'member@example.test', fullName: 'Member', role: 'user', isActive: true };
-  memoryStore.users.push(master, legacyAdmin, scopedAdmin, member);
+  const astrologer = { _id: 'access-test-astrologer', email: 'astrologer@example.test', fullName: 'Astrologer Editor', role: 'astrologer', isActive: true };
+  memoryStore.users.push(master, legacyAdmin, scopedAdmin, member, astrologer);
+  memoryStore.articles.push(
+    { _id: 'access-astro-news', slug: 'access-astro-news', title: { en: 'Astrology news' }, newsLane: 'astrology_news', moduleType: 'blog', status: 'draft' },
+    { _id: 'access-religious-news', slug: 'access-religious-news', title: { en: 'Religious news' }, newsLane: 'religious_news', moduleType: 'blog', status: 'draft' },
+    { _id: 'access-astrology-knowledge', slug: 'access-astrology-knowledge', title: { en: 'Astrology knowledge' }, moduleType: 'astrology_knowledge', status: 'draft' },
+  );
   try {
     const masterToken = tokenFor(master);
     const legacyToken = tokenFor(legacyAdmin);
     const scopedToken = tokenFor(scopedAdmin);
+    const astrologerToken = tokenFor(astrologer);
 
     await withServer(async (base) => {
       assert.equal((await send(base, '/admin/overview', { token: masterToken })).status, 200, 'Master Admin bypasses an empty personal assignment');
-      assert.equal((await send(base, '/admin/overview', { token: legacyToken })).status, 200, 'unassigned admins retain legacy access');
-      assert.equal((await send(base, '/admin/articles', { token: legacyToken })).status, 200, 'unassigned admin content access remains unchanged');
+      assert.equal((await send(base, '/admin/overview', { token: legacyToken })).status, 403, 'unassigned admins are denied by default');
+      assert.equal((await send(base, '/admin/articles', { token: legacyToken })).status, 403, 'unassigned admin content access is denied until assigned');
 
       const catalogResponse = await send(base, '/admin/access-control/catalog', { token: masterToken });
       assert.equal(catalogResponse.status, 200);
       const catalog = (await catalogResponse.json()).data;
-      assert.deepEqual(catalog.workspaces.map((item) => item.id), ['overview', 'queues', 'articles']);
+      assert.deepEqual(catalog.workspaces.map((item) => item.id), ['overview', 'queues', 'articles', 'astrology-knowledge', 'astrology-news', 'religious-news', 'sacred-content']);
       assert.ok(catalog.permissions.some((item) => item.id === 'content.articles.read'));
+      assert.ok(catalog.permissions.some((item) => item.id === 'content.astrology-news.read'));
+      assert.ok(catalog.permissions.some((item) => item.id === 'content.religious-news.read'));
       assert.ok(!catalog.permissions.some((item) => item.id === 'admin.users.manage'), 'ordinary admin cannot be granted Master Admin-only powers');
 
       const assigned = await send(base, `/admin/access-control/accounts/${scopedAdmin._id}`, {
         token: masterToken,
         method: 'PUT',
-        body: { workspaceIds: ['articles'], permissionIds: ['content.articles.read'] },
+        body: { workspaceIds: ['articles'], permissionIds: ['content.articles.read', 'content.articles.create'] },
       });
       assert.equal(assigned.status, 200);
       const assignedAccount = (await assigned.json()).data;
       assert.equal(assignedAccount.adminAccess.assignedBy, master._id);
-      assert.deepEqual(assignedAccount.adminAccess.permissions, ['content.articles.read']);
+      assert.deepEqual(assignedAccount.adminAccess.permissions, ['content.articles.read', 'content.articles.create']);
 
-      assert.equal((await send(base, '/admin/articles', { token: scopedToken })).status, 200, 'assigned article workspace works without reissuing token');
+      const generalArticles = await send(base, '/admin/articles', { token: scopedToken });
+      assert.equal(generalArticles.status, 200, 'assigned article workspace works without reissuing token');
+      const generalArticleIds = (await generalArticles.json()).data.map((item) => item._id);
+      assert.ok(!generalArticleIds.includes('access-astro-news') && !generalArticleIds.includes('access-religious-news') && !generalArticleIds.includes('access-astrology-knowledge'), 'general Articles access cannot list other workspaces');
+      const generalDraft = { slug: 'access-general-create', title: { en: 'General draft' }, body: { en: 'Test-only draft.' } };
+      const createdGeneralDraft = await send(base, '/admin/articles', { token: scopedToken, method: 'POST', body: generalDraft });
+      assert.equal(createdGeneralDraft.status, 201, await createdGeneralDraft.clone().text());
+      const crossScopeDraft = await send(base, '/admin/articles', { token: scopedToken, method: 'POST', body: { ...generalDraft, slug: 'access-general-cross-lane', newsLane: 'astrology_news' } });
+      assert.equal(crossScopeDraft.status, 403, 'the general Articles assignment cannot create Astrology News');
       assert.equal((await send(base, '/admin/overview', { token: scopedToken })).status, 403, 'missing permission blocks overview');
       assert.equal((await send(base, '/admin/queues', { token: scopedToken })).status, 403, 'missing workspace blocks queues');
       assert.equal((await send(base, '/admin/unmapped-route', { token: scopedToken })).status, 403, 'unmapped admin routes fail closed for assigned accounts');
+
+      const scopedAstrologerAssignment = await send(base, `/admin/access-control/accounts/${astrologer._id}`, {
+        token: masterToken, method: 'PUT', body: { workspaceIds: ['astrology-news'], permissionIds: ['content.astrology-news.read', 'content.astrology-news.create'] },
+      });
+      assert.equal(scopedAstrologerAssignment.status, 200, await scopedAstrologerAssignment.clone().text());
+      const astrologyRecords = await send(base, '/admin/articles?newsLane=astrology_news', { token: astrologerToken });
+      assert.equal(astrologyRecords.status, 200);
+      assert.deepEqual((await astrologyRecords.json()).data.map((item) => item._id), ['access-astro-news']);
+      const astrologerDraft = { slug: 'access-astrology-news-create', title: { en: 'Astrology News draft' }, body: { en: 'Test-only draft.' }, newsLane: 'astrology_news' };
+      const createdAstrologyDraft = await send(base, '/admin/articles', { token: astrologerToken, method: 'POST', body: astrologerDraft });
+      assert.equal(createdAstrologyDraft.status, 201, await createdAstrologyDraft.clone().text());
+      const crossLaneDraft = await send(base, '/admin/articles', { token: astrologerToken, method: 'POST', body: { ...astrologerDraft, slug: 'access-religious-news-create', newsLane: 'religious_news' } });
+      assert.equal(crossLaneDraft.status, 403, 'an Astrology News assignment cannot create Religious News');
+      const otherLaneRecords = await send(base, '/admin/articles?newsLane=religious_news', { token: astrologerToken });
+      assert.deepEqual((await otherLaneRecords.json()).data, [], 'the astrologer cannot view religious news assigned to another team');
+      const crossLaneWrite = await send(base, '/admin/articles/access-religious-news', { token: astrologerToken, method: 'PATCH', body: { title: { en: 'Cross-lane attempt' } } });
+      assert.equal(crossLaneWrite.status, 403, 'write actions require their own assigned scope/action');
+      const scopedKnowledgeAssignment = await send(base, `/admin/access-control/accounts/${astrologer._id}`, {
+        token: masterToken, method: 'PUT', body: { workspaceIds: ['astrology-knowledge'], permissionIds: ['content.astrology-knowledge.read', 'content.astrology-knowledge.edit'] },
+      });
+      assert.equal(scopedKnowledgeAssignment.status, 200);
+      const crossWorkspaceMove = await send(base, '/admin/articles/access-astrology-knowledge', { token: astrologerToken, method: 'PATCH', body: { moduleType: 'blog' } });
+      assert.equal(crossWorkspaceMove.status, 403, 'an edit cannot move a scoped article into a workspace the editor cannot edit');
+      const sacredContentAssignment = await send(base, `/admin/access-control/accounts/${astrologer._id}`, {
+        token: masterToken, method: 'PUT', body: { workspaceIds: ['sacred-content'], permissionIds: ['content.sacred-content.manage'] },
+      });
+      assert.equal(sacredContentAssignment.status, 200, await sacredContentAssignment.clone().text());
+      assert.equal((await send(base, '/admin/sacred/bhajans', { token: astrologerToken })).status, 200, 'assigned astrologer can use the sacred-content workspace');
 
       const queueAssignment = await send(base, `/admin/access-control/accounts/${scopedAdmin._id}`, {
         token: masterToken,
@@ -96,12 +143,16 @@ test('Master Admin can assign an admin account to a limited workspace and permis
       const changedRole = await send(base, `/admin/users/${scopedAdmin._id}/role`, {
         token: masterToken,
         method: 'PATCH',
-        body: { role: 'user' },
+        body: { role: 'astrologer' },
       });
       assert.equal(changedRole.status, 200);
-      assert.equal(scopedAdmin.adminAccess, undefined, 'role downgrade clears the saved assignment');
+      assert.equal(scopedAdmin.role, 'astrologer');
+      assert.equal(scopedAdmin.adminAccess, undefined, 'role downgrade clears permissions the new role cannot receive');
+      assert.equal((await send(base, '/admin/queues', { token: tokenFor(scopedAdmin) })).status, 403, 'the downgraded account cannot retain queue access');
     });
   } finally {
     memoryStore.users.splice(0, memoryStore.users.length, ...previousUsers);
+    memoryStore.articles.splice(0, memoryStore.articles.length, ...previousArticles);
+    memoryStore.articleRevisions = previousArticleRevisions;
   }
 });

@@ -19,6 +19,7 @@ test('administrator CMS drafts, review, publication, access rules, hierarchy edi
   const admin = {
     _id: 'cms-admin-fixture', fullName: 'CMS Administrator', email: 'cms-admin@example.test',
     role: 'admin', passwordHash: 'test-only-not-a-real-secret', memberships: [],
+    adminAccess: { permissions: ['content.articles.read', 'content.articles.create', 'content.articles.edit', 'content.articles.review', 'content.articles.delete', 'content.astrology-knowledge.read', 'content.astrology-knowledge.create', 'content.astrology-knowledge.edit', 'content.astrology-knowledge.review', 'content.astrology-knowledge.delete'], workspaces: ['articles', 'astrology-knowledge'] },
   };
   const editor = {
     _id: 'cms-editor-fixture', fullName: 'CMS Editor', email: 'cms-editor@example.test',

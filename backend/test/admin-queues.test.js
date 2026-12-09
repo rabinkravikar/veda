@@ -13,7 +13,9 @@ test('admin queues preserve payment state, enforce transitions, and only assign 
   });
   t.after(() => new Promise((resolve) => server.close(resolve)));
   const base = `http://127.0.0.1:${server.address().port}/api/v1/admin`;
-  const adminToken = signAccessToken({ _id: 'queue-test-admin', email: 'admin@example.test', role: 'admin', fullName: 'Queue Admin' });
+  const previousUsers = [...memoryStore.users];
+  const adminAccount = { _id: 'queue-test-admin', email: 'admin@example.test', role: 'admin', fullName: 'Queue Admin', isActive: true, adminAccess: { permissions: ['admin.queues.read', 'admin.queues.manage'], workspaces: ['queues'] } };
+  const adminToken = signAccessToken({ _id: adminAccount._id, email: adminAccount.email, role: adminAccount.role, fullName: adminAccount.fullName });
   const headers = { authorization: `Bearer ${adminToken}`, 'content-type': 'application/json' };
   const account = { _id: 'queue-test-practitioner', fullName: 'Verified Practitioner', email: 'practitioner@example.test', role: 'pandit' };
   const profile = { _id: 'queue-test-profile', user: account._id, displayName: 'Verified Practitioner', practitionerType: 'pandit', verificationStatus: 'verified' };
@@ -46,6 +48,9 @@ test('admin queues preserve payment state, enforce transitions, and only assign 
     _id: 'queue-test-payment', referenceType: 'Consultation',
     referenceId: paidConsultation._id, status: 'succeeded',
   };
+  const existingAdmin = memoryStore.users.find((item) => String(item._id) === adminAccount._id);
+  if (existingAdmin) Object.assign(existingAdmin, adminAccount);
+  else memoryStore.users.push(adminAccount);
   memoryStore.users.push(account);
   memoryStore.pandits.push(profile, unverifiedProfile);
   memoryStore.bookings.push(booking);
@@ -53,8 +58,12 @@ test('admin queues preserve payment state, enforce transitions, and only assign 
   memoryStore.paymentRecords.push(verifiedPayment);
 
   try {
+    const accessMe = await fetch(`${base}/access-control/me`, { headers });
+    assert.equal(accessMe.status, 200, await accessMe.clone().text());
+    const currentAccess = (await accessMe.json()).data;
+    assert.deepEqual(currentAccess.adminAccess?.permissions, ['admin.queues.read', 'admin.queues.manage'], JSON.stringify(currentAccess));
     const consultationQueue = await fetch(`${base}/queues?kind=consultation`, { headers });
-    assert.equal(consultationQueue.status, 200);
+    assert.equal(consultationQueue.status, 200, await consultationQueue.clone().text());
     const consultationRecords = (await consultationQueue.json()).data.consultations;
     assert.equal(consultationRecords.find((item) => item._id === unpaidConsultation._id).paymentVerified, false);
     assert.equal(consultationRecords.find((item) => item._id === paidConsultation._id).paymentVerified, true);
@@ -103,6 +112,6 @@ test('admin queues preserve payment state, enforce transitions, and only assign 
     memoryStore.consultations = memoryStore.consultations.filter((item) => item !== unpaidConsultation && item !== paidConsultation);
     memoryStore.paymentRecords = memoryStore.paymentRecords.filter((item) => item !== verifiedPayment);
     memoryStore.pandits = memoryStore.pandits.filter((item) => item !== profile && item !== unverifiedProfile);
-    memoryStore.users = memoryStore.users.filter((item) => item !== account);
+    memoryStore.users.splice(0, memoryStore.users.length, ...previousUsers);
   }
 });

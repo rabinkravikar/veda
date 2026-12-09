@@ -22,15 +22,18 @@ test('Mongo mutation persistence stores only the allowlisted event metadata', as
   let stored;
   const fakeModel = { create: async (event) => { stored = { ...event }; return stored; } };
   const event = await recordMongoMutationActivity({
-    method: 'PATCH', routeGroup: 'articles', actorRole: 'super_admin', actorId: 'master-admin-1',
+    method: 'PATCH', routeGroup: 'articles', actorRole: 'super_admin', actorId: 'master-admin-1', actorName: 'Master Admin', action: 'updated', resourceType: 'article', resourceId: 'article-1', changedFields: ['title', 'passwordHash'],
     statusCode: 204, at: new Date('2026-12-08T12:00:00.000Z'), body: { password: 'private' },
     query: { token: 'private' }, ip: '192.0.2.10',
   }, fakeModel);
 
   assert.equal(event._id, stored._id);
-  assert.deepEqual(Object.keys(stored).sort(), ['_id', 'actorId', 'actorRole', 'createdAt', 'method', 'outcome', 'routeGroup', 'type'].sort());
+  assert.deepEqual(Object.keys(stored).sort(), ['_id', 'actorId', 'actorName', 'actorRole', 'action', 'changedFields', 'createdAt', 'method', 'outcome', 'resourceId', 'resourceType', 'routeGroup', 'type'].sort());
   assert.equal(stored.type, 'patch:articles');
   assert.equal(stored.actorId, 'master-admin-1');
+  assert.equal(stored.actorName, 'Master Admin');
+  assert.deepEqual(stored.changedFields, ['title']);
+  assert.equal(stored.resourceId, 'article-1');
   assert.equal(stored.createdAt, '2026-12-08T12:00:00.000Z');
   assert.doesNotMatch(JSON.stringify(stored), /password|private|token|192\.0\.2\.10/);
 });
@@ -75,7 +78,7 @@ test('Mongo activity query is retention-bounded, filterable, paginated, and proj
   assert.equal(result.totalItems, 13);
   assert.deepEqual(result.items, [{
     id: 'activity_mongo_1', type: 'patch:articles', method: 'PATCH', routeGroup: 'articles',
-    actorRole: 'super_admin', actorId: 'master-admin-1', outcome: 'success', createdAt: '2026-12-08T12:00:00.000Z',
+    actorRole: 'super_admin', actorId: 'master-admin-1', actorName: '', action: '', resourceType: '', resourceId: null, changedFields: [], outcome: 'success', createdAt: '2026-12-08T12:00:00.000Z',
   }]);
   assert.doesNotMatch(JSON.stringify(result), /private@example\.test|password|192\.0\.2\.2/);
 });

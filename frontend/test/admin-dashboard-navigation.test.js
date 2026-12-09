@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { ADMIN_DASHBOARD_NAVIGATION, getAdminDashboardNavigation, hasAdminPermission } from '../src/pages/dashboards/adminDashboardNavigation.js';
+import { ADMIN_DASHBOARD_NAVIGATION, getAdminDashboardNavigation, hasAdminArticleAction, hasAdminPermission } from '../src/pages/dashboards/adminDashboardNavigation.js';
 import { buildMobileNavigationLinks, DEFAULT_NAVIGATION_STRUCTURE, NAVIGATION_ORDER_IDS, isValidNavigationStructure, normalizeNavigationStructure, orderNavigationItems } from '../src/utils/navigationStructure.js';
 import { NAVIGATION_ORDER_IDS as BACKEND_NAVIGATION_ORDER_IDS } from '../../backend/src/config/navigation-structure.js';
 
@@ -54,10 +54,7 @@ test('Admin navigation exposes only panels available to each existing dashboard 
   const masterIds = getAdminDashboardNavigation('super_admin').map((item) => item.id);
   const practitionerIds = getAdminDashboardNavigation('astrologer').map((item) => item.id);
 
-  assert.deepEqual(adminIds, [
-    'admin-overview', 'admin-queues', 'admin-practitioner-reviews', 'admin-user-directory',
-    'admin-governance', 'admin-articles',
-  ]);
+  assert.deepEqual(adminIds, [], 'unassigned admins see no privileged workspace by default');
   assert.equal(masterIds.length, ADMIN_DASHBOARD_NAVIGATION.length);
   assert.ok(masterIds.includes('admin-ai-interpretation'));
   assert.ok(!adminIds.includes('admin-ai-interpretation'));
@@ -73,7 +70,28 @@ test('explicit admin assignments filter navigation and require both permission a
   assert.equal(hasAdminPermission('admin', assignment, 'content.articles.read', 'articles'), true);
   assert.equal(hasAdminPermission('admin', assignment, 'content.articles.edit', 'articles'), false);
   assert.equal(hasAdminPermission('admin', assignment, 'content.articles.read', 'overview'), false);
-  assert.ok(getAdminDashboardNavigation('admin').some((item) => item.id === 'admin-queues'), 'unassigned admin keeps legacy role navigation');
+  assert.deepEqual(getAdminDashboardNavigation('admin'), [], 'unassigned admin does not retain legacy privileged navigation');
+  const astrologyNewsAssignment = { workspaces: ['astrology-news'], permissions: ['content.astrology-news.read'] };
+  assert.deepEqual(getAdminDashboardNavigation('astrologer', astrologyNewsAssignment).map((item) => item.id), ['admin-articles'], 'lane-only assignments expose the scoped editorial workspace');
+  const sacredContentAssignment = { workspaces: ['sacred-content'], permissions: ['content.sacred-content.manage'] };
+  assert.deepEqual(getAdminDashboardNavigation('astrologer', sacredContentAssignment).map((item) => item.id), ['admin-sacred-content'], 'assigned astrologers see the sacred-content workspace they can manage');
+  assert.deepEqual(getAdminDashboardNavigation('content_editor', { workspaces: ['sacred-content'], permissions: [] }), [], 'workspace presence without its permission does not reveal sacred-content navigation');
+});
+
+test('article actions require the exact record workspace, not a generic Articles permission fallback', () => {
+  const generalOnly = {
+    workspaces: ['articles', 'astrology-news'],
+    permissions: ['content.articles.read', 'content.articles.edit', 'content.astrology-news.read'],
+  };
+  assert.equal(hasAdminArticleAction('admin', generalOnly, { moduleType: 'blog' }, 'edit'), true);
+  assert.equal(hasAdminArticleAction('admin', generalOnly, { newsLane: 'astrology_news', moduleType: 'blog' }, 'edit'), false);
+  assert.equal(hasAdminArticleAction('admin', generalOnly, { newsLane: 'religious_news', moduleType: 'blog' }, 'edit'), false);
+  assert.equal(hasAdminArticleAction('admin', generalOnly, { moduleType: 'astrology_knowledge' }, 'edit'), false);
+  const astrologyEditor = {
+    ...generalOnly,
+    permissions: [...generalOnly.permissions, 'content.astrology-news.edit'],
+  };
+  assert.equal(hasAdminArticleAction('astrologer', astrologyEditor, { newsLane: 'astrology_news' }, 'edit'), true);
 });
 
 test('public navigation config accepts only complete permutations and preserves all fixed items on fallback', () => {

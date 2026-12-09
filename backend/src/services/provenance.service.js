@@ -60,10 +60,14 @@ export const bhajanPublicationGaps = (item) => {
   const gaps = [];
   if (!(item.sourceReferences || []).some((source) => String(source || '').trim())) gaps.push('source reference(s)');
   if (!hasText(item.lyrics)) gaps.push('lyrics');
+  if (hasText(item.subtitle) && !rightsAreComplete(item.subtitleRights)) gaps.push('complete subtitle rights');
+  if (hasText(item.description) && !rightsAreComplete(item.descriptionRights)) gaps.push('complete description rights');
   if (!rightsAreComplete(item.lyricsRights)) gaps.push('complete lyrics rights and attribution');
   if (hasText(item.transliterationIAST) && !rightsAreComplete(item.transliterationRights)) gaps.push('complete transliteration rights');
   if (hasText(item.meaning) && !rightsAreComplete(item.meaningRights)) gaps.push('complete meaning/translation rights');
   appendAssetGap(gaps, item.audioUrl, item.audioRights, 'Bhajan audio');
+  appendAssetGap(gaps, item.videoUrl, item.videoRights, 'Bhajan video');
+  appendAssetGap(gaps, item.coverImage, item.coverImageRights, 'the cover image');
   appendAssetGap(gaps, item.pdfUrl, item.pdfRights, 'the linked Bhajan PDF');
   return [...new Set(gaps)];
 };

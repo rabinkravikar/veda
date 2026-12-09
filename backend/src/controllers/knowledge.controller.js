@@ -8,6 +8,7 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 import { memoryStore } from '../utils/seedData.js';
 import { canAccessContent, filterAccessibleContent } from '../services/access.service.js';
 import { EDITORIAL_ROLES } from '../config/roles.js';
+import { assertAdminArticlePermission, hasAdminArticlePermission } from '../services/article-workspace-access.service.js';
 import { persistLocalStore } from '../utils/localStore.js';
 import { ensureArticleRevisionBaseline, recordArticleRevision } from '../services/article-revision.service.js';
 import {
@@ -29,6 +30,9 @@ const PUBLIC_LOCALES = ['en', 'ne', 'hi', 'sa'];
 const PUBLIC_ACCESS_TAGS = new Set(['public', 'free', 'premium', 'sangha', 'restricted', 'individual_purchase']);
 const NEWS_LANES = new Set(['religious_news', 'astrology_news']);
 const safeLocalizedText = (value) => Object.fromEntries(PUBLIC_LOCALES.map((locale) => [locale, typeof value?.[locale] === 'string' ? value[locale] : '']));
+const safeLocalizedOrLegacyText = (value) => typeof value === 'string'
+  ? { en: value, ne: '', hi: '', sa: '' }
+  : safeLocalizedText(value);
 const safeStringList = (value) => Array.isArray(value) ? value.filter((entry) => typeof entry === 'string') : [];
 const PUBLIC_KNOWLEDGE_TEXT_FIELDS = ['historicalBackground', 'philosophicalFoundations', 'upasana', 'sampradaya', 'guruShishya', 'introduction', 'detailedExplanation', 'instructions', 'benefits', 'limitations', 'precautions'];
 const PUBLIC_KNOWLEDGE_LIST_FIELDS = ['scripturalSources', 'deitySystems', 'mantras', 'yantras', 'rituals', 'references'];
@@ -47,12 +51,12 @@ const sanitizePublicKnowledgeDetails = (details = {}) => {
   safeDetails.media = Object.fromEntries(['imageUrl', 'videoUrl', 'audioUrl'].map((key) => [key, typeof media[key] === 'string' ? media[key] : '']));
   const course = details.course || {};
   safeDetails.course = {
-    title: typeof course.title === 'string' ? course.title : '',
+    title: safeLocalizedOrLegacyText(course.title),
     format: ['none', 'course', 'guided_session', 'lesson'].includes(course.format) ? course.format : 'none',
     lessons: Array.isArray(course.lessons) ? course.lessons.map((lesson) => ({
       id: typeof lesson?.id === 'string' ? lesson.id : '',
-      title: typeof lesson?.title === 'string' ? lesson.title : '',
-      summary: typeof lesson?.summary === 'string' ? lesson.summary : '',
+      title: safeLocalizedOrLegacyText(lesson?.title),
+      summary: safeLocalizedOrLegacyText(lesson?.summary),
       durationMinutes: Number.isFinite(Number(lesson?.durationMinutes)) ? Number(lesson.durationMinutes) : 0,
       videoUrl: typeof lesson?.videoUrl === 'string' ? lesson.videoUrl : '',
       audioUrl: typeof lesson?.audioUrl === 'string' ? lesson.audioUrl : '',
@@ -193,7 +197,13 @@ export const getArticleBySlug = asyncHandler(async (req, res) => {
 });
 
 export const createArticle = asyncHandler(async (req, res) => {
-  if (!EDITORIAL_ROLES.includes(req.user.role)) throw new ApiError(403, 'Only an authorized editorial account can create article drafts.');
+  if (!EDITORIAL_ROLES.includes(req.user.role) && req.user.role !== 'astrologer') {
+    throw new ApiError(403, 'Only an authorized editorial account with the required workspace permission can create article drafts.');
+  }
+  assertAdminArticlePermission(req.user, {
+    newsLane: req.body.newsLane || null,
+    moduleType: req.body.moduleType || 'blog',
+  }, 'create');
   const normalizedSlug = String(req.body.slug || '').trim().toLowerCase();
   const duplicate = isMongoConnected()
     ? await Article.exists({ slug: normalizedSlug })
@@ -236,7 +246,8 @@ export const getMyArticleDrafts = asyncHandler(async (req, res) => {
   const items = isMongoConnected()
     ? await Article.find({ author: req.user.id, status: 'draft' }).sort({ updatedAt: -1 }).limit(200).lean()
     : memoryStore.articles.filter((article) => String(article.author) === String(req.user.id) && article.status === 'draft');
-  return res.json(new ApiResponse(200, items));
+  const visibleItems = items.filter((article) => ['content_editor', 'vedic_scholar'].includes(req.user.role) || hasAdminArticlePermission(req.user, article, 'read'));
+  return res.json(new ApiResponse(200, visibleItems));
 });
 
 export const updateMyArticleDraft = asyncHandler(async (req, res) => {
@@ -249,6 +260,8 @@ export const updateMyArticleDraft = asyncHandler(async (req, res) => {
     : memoryStore.articles.find((item) => String(item._id) === String(req.params.id) && String(item.author) === String(req.user.id));
   if (!article) throw new ApiError(404, 'Your article draft was not found.');
   if (article.status !== 'draft') throw new ApiError(409, 'Only unpublished drafts can be edited by their author; ask an administrator to return this article to draft.');
+  const roleBasedEditorialContributor = ['content_editor', 'vedic_scholar'].includes(req.user.role);
+  if (!roleBasedEditorialContributor) assertAdminArticlePermission(req.user, article, 'edit');
   if (article.newsLane && Object.hasOwn(updates, 'moduleType') && updates.moduleType !== 'blog') {
     throw new ApiError(409, 'News-lane articles must remain in the blog base module.');
   }
@@ -270,6 +283,9 @@ export const updateMyArticleDraft = asyncHandler(async (req, res) => {
     : memoryStore.articles.some((item) => item.slug === nextSlug && String(item._id) !== String(article._id));
   if (duplicate) throw new ApiError(409, 'That article slug is already in use.');
   if (updates.contentPath) updates.contentPath = { ...(article.contentPath?.toObject?.() || article.contentPath || {}), ...updates.contentPath };
+  if (!roleBasedEditorialContributor) {
+    assertAdminArticlePermission(req.user, { ...(article.toObject?.() || article), ...updates }, 'edit');
+  }
   await ensureArticleRevisionBaseline(article, req.user);
   Object.assign(article, updates);
   article.reviewedBy = null;

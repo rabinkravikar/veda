@@ -14,7 +14,7 @@ const normalizeDate = (value) => {
   return Number.isFinite(date.getTime()) ? date : new Date();
 };
 
-const buildMutationActivityEvent = ({ method, routeGroup, actorRole, actorId, statusCode, at = new Date() } = {}) => {
+const buildMutationActivityEvent = ({ method, routeGroup, actorRole, actorId, actorName, action, resourceType, resourceId, changedFields, statusCode, at = new Date() } = {}) => {
   const normalizedMethod = String(method || '').toUpperCase();
   if (!ALLOWED_METHODS.has(normalizedMethod)) return null;
   const safeRouteGroup = /^[a-z][a-z0-9_-]{0,40}$/i.test(String(routeGroup || '')) ? String(routeGroup).toLowerCase() : 'other';
@@ -30,6 +30,14 @@ const buildMutationActivityEvent = ({ method, routeGroup, actorRole, actorId, st
     createdAt: normalizeDate(at).toISOString(),
   };
   if (safeActorId) event.actorId = safeActorId;
+  const safeActorName = String(actorName || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 160);
+  if (safeActorName) event.actorName = safeActorName;
+  if (/^[a-z][a-z0-9_-]{0,39}$/.test(String(action || ''))) event.action = String(action);
+  if (typeof resourceType === 'string' && /^[a-z][a-z0-9_-]{0,79}$/i.test(resourceType)) event.resourceType = resourceType.toLowerCase();
+  if (typeof resourceId === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(resourceId)) event.resourceId = resourceId;
+  if (Array.isArray(changedFields)) {
+    event.changedFields = [...new Set(changedFields.filter((field) => typeof field === 'string' && /^[A-Za-z][A-Za-z0-9_.-]{0,79}$/.test(field) && !/(password|secret|token|authorization|card|cvv|otp)/i.test(field)))].slice(0, 30);
+  }
   return event;
 };
 

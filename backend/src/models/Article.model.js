@@ -15,8 +15,8 @@ const contentRightsSchema = new mongoose.Schema({
 
 const knowledgeLessonSchema = new mongoose.Schema({
   id: { type: String, trim: true, maxlength: 120 },
-  title: { type: String, trim: true, maxlength: 300 },
-  summary: { type: String, maxlength: 4000, default: '' },
+  title: { type: mongoose.Schema.Types.Mixed },
+  summary: { type: mongoose.Schema.Types.Mixed, default: '' },
   durationMinutes: { type: Number, min: 0, max: 10000, default: 0 },
   videoUrl: { type: String, maxlength: 2000, default: '' },
   videoRights: { type: contentRightsSchema, default: () => ({}) },
@@ -58,7 +58,7 @@ const knowledgeDetailsSchema = new mongoose.Schema({
   practiceClassification: { type: String, enum: ['scholarly', 'initiation_restricted', 'tradition_dependent'], default: 'scholarly' },
   initiationNotice: { type: createLocalizedTextSchema({ requiredEn: false }), default: () => ({}) },
   course: {
-    title: { type: String, trim: true, maxlength: 300, default: '' },
+    title: { type: mongoose.Schema.Types.Mixed, default: '' },
     format: { type: String, enum: ['none', 'course', 'guided_session', 'lesson'], default: 'none' },
     lessons: { type: [knowledgeLessonSchema], default: [] },
   },

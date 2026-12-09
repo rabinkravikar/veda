@@ -82,7 +82,7 @@ export default function AdminAccessControlPanel({ currentMasterAdminId = '' }) {
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div>
         <h2 className="font-sacred text-2xl font-bold text-maroon-900">Admin workspaces & permissions</h2>
-        <p className="mt-1 max-w-3xl text-sm text-earth-700">Choose the workspaces and actions an ordinary admin can use. The API enforces each saved assignment; existing Master Admin-only actions remain reserved for Master Admin.</p>
+        <p className="mt-1 max-w-3xl text-sm text-earth-700">Choose the workspaces and actions each eligible staff account can use. The API enforces every saved assignment; unassigned accounts cannot access mapped admin workspaces, and Master Admin-only actions remain reserved for Master Admin.</p>
         <p className="mt-2 break-all text-xs text-earth-600"><strong>Master Admin ID:</strong> {currentMasterAdminId || 'Not available'}</p>
       </div>
       <button type="button" onClick={load} disabled={loading || saving} className="rounded-lg border border-gold-500/40 px-3 py-2 text-xs font-semibold text-maroon-900 disabled:opacity-50">Refresh accounts</button>
@@ -90,15 +90,15 @@ export default function AdminAccessControlPanel({ currentMasterAdminId = '' }) {
 
     {error && <p role="alert" className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-900">{error}</p>}
     {loading ? <p className="text-sm text-earth-600">Loading admin accounts and assignment options…</p> : <>
-      {!accounts.length ? <p className="rounded-lg bg-ivory-100 p-4 text-sm text-earth-700">No ordinary admin accounts are available. Assign the admin role to a real account in People & Roles first.</p> : <>
-        <label className="block max-w-2xl text-sm font-semibold text-earth-800">Admin account
+      {!accounts.length ? <p className="rounded-lg bg-ivory-100 p-4 text-sm text-earth-700">No eligible staff accounts are available. Assign an admin, content editor, Vedic scholar, or astrologer role to a real account first.</p> : <>
+        <label className="block max-w-2xl text-sm font-semibold text-earth-800">Eligible staff account
           <select value={selectedId} onChange={(event) => setSelectedId(event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2">
-            {accounts.map((account) => <option key={account._id} value={account._id}>{account.fullName} · {account.email} {account.isActive ? '' : '· Suspended'}</option>)}
+            {accounts.map((account) => <option key={account._id} value={account._id}>{account.fullName} · {account.role} · {account.email} {account.isActive ? '' : '· Suspended'}</option>)}
           </select>
         </label>
         {selectedAccount && <div className="rounded-lg border border-gold-500/25 bg-ivory-100 p-3 text-xs text-earth-700">
           <p><strong>Account ID:</strong> <span className="break-all">{selectedAccount._id}</span></p>
-          {selectedAccount.adminAccess ? <p className="mt-1">Personal assignment saved{selectedAccount.adminAccess.updatedAt ? ` · updated ${new Date(selectedAccount.adminAccess.updatedAt).toLocaleString()}` : ''}{selectedAccount.adminAccess.assignedBy ? ` · assigned by ${selectedAccount.adminAccess.assignedBy}` : ''}.</p> : <p className="mt-1">No personal assignment is stored; the account currently uses its existing role-based defaults. Saving an empty assignment will deny all mapped admin workspaces.</p>}
+          {selectedAccount.adminAccess ? <p className="mt-1">Personal assignment saved{selectedAccount.adminAccess.updatedAt ? ` · updated ${new Date(selectedAccount.adminAccess.updatedAt).toLocaleString()}` : ''}{selectedAccount.adminAccess.assignedBy ? ` · assigned by ${selectedAccount.adminAccess.assignedBy}` : ''}.</p> : <p className="mt-1">No personal assignment is stored; mapped admin workspaces are denied until a Master Admin saves explicit permissions.</p>}
         </div>}
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {permissionsByWorkspace.map((workspace) => {

@@ -61,6 +61,6 @@ test('Jyotisha Knowledge uses the editorial Article module and a direct public r
   assert.match(navbar, /id: 'jyotisha-knowledge', to: '\/jyotisha-knowledge'/);
   assert.ok(adminPanel.includes("const NEWS_LANES = [['religious_news', 'Religious News'], ['astrology_news', 'Astrology News']];"));
   assert.ok(adminPanel.includes('/admin/articles?newsLane=${encodeURIComponent(laneFilter)}'));
-  assert.ok(adminPanel.includes('disabled={Boolean(editingId)}'));
+  assert.match(adminPanel, /disabled=\{Boolean\(editingId\) \|\| \(!canCreateAllArticles && !manageableNewsLanes.length\)\}/, 'existing news lanes remain immutable while the editor only exposes assigned scopes');
   assert.ok(adminPanel.includes('{ newsLane: draft.newsLane || null }'));
 });

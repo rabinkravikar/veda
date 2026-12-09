@@ -37,6 +37,7 @@ const knowledgeLocalizedSchema = z.object({
   hi: z.string().max(20000).optional().default(''),
   sa: z.string().max(20000).optional().default(''),
 }).strict();
+const knowledgeLocalizedMetadataSchema = knowledgeLocalizedSchema.refine((value) => Object.values(value).some((part) => part.trim()), 'Provide text in at least one supported language.');
 const knowledgeListSchema = z.array(z.string().trim().min(1).max(2000)).max(200).optional().default([]);
 const knowledgeMediaUrl = z.string().max(2000).refine(
   (value) => !value || (value.startsWith('/') && !value.startsWith('//')) || /^https:\/\//i.test(value),
@@ -76,12 +77,12 @@ const knowledgeDetailsSchema = z.object({
   practiceClassification: z.enum(['scholarly', 'initiation_restricted', 'tradition_dependent']).optional().default('scholarly'),
   initiationNotice: knowledgeLocalizedSchema.optional().default({}),
   course: z.object({
-    title: z.string().max(300).optional().default(''),
+    title: z.union([z.string().max(300), knowledgeLocalizedMetadataSchema]).optional().default(''),
     format: z.enum(['none', 'course', 'guided_session', 'lesson']).optional().default('none'),
     lessons: z.array(z.object({
       id: z.string().trim().min(1).max(120),
-      title: z.string().trim().min(1).max(300),
-      summary: z.string().max(4000).optional().default(''),
+      title: z.union([z.string().trim().min(1).max(300), knowledgeLocalizedMetadataSchema]),
+      summary: z.union([z.string().max(4000), knowledgeLocalizedSchema]).optional().default(''),
       durationMinutes: z.number().int().min(0).max(10000).optional().default(0),
       videoUrl: knowledgeMediaUrl,
       videoRights: rightsSchema.optional().default({}),

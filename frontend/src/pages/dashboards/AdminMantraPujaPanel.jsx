@@ -54,10 +54,10 @@ const makeDraft = (kind) => {
     recommendedCount: 108, initiationStatus: 'not_reviewed', initiationNote: blankLocalized(), initiationNoteRights: blankRights(), accessPolicy: { anyOf: ['public'] },
   };
   if (kind === 'bhajan') return {
-    slug: '', title: blankLocalized(), deity: '', bhajanType: '', occasion: '', composer: '',
+    slug: '', title: blankLocalized(), subtitle: blankLocalized(), subtitleRights: blankRights(), description: blankLocalized(), descriptionRights: blankRights(), deity: '', bhajanType: '', bhajanCategory: 'Other Bhajan', occasion: '', singer: '', composer: '',
     internalNotes: '',
     lyrics: '', lyricsRights: blankRights(), transliterationIAST: '', transliterationRights: blankRights(),
-    meaning: blankLocalized(), meaningRights: blankRights(), sourceReferences: [], audioUrl: '', audioRights: blankRights(),
+    meaning: blankLocalized(), meaningRights: blankRights(), sourceReferences: [], audioUrl: '', audioRights: blankRights(), videoUrl: '', videoRights: blankRights(), coverImage: '', coverImageRights: blankRights(),
     pdfUrl: '', pdfRights: blankRights(), tags: [], accessPolicy: { anyOf: ['public'] },
   };
   if (kind === 'shloka') return {
@@ -141,7 +141,7 @@ function SamagriListEditor({ value, onChange }) {
   </section>;
 }
 
-export default function AdminMantraPujaPanel() {
+export default function AdminMantraPujaPanel({ isMasterAdmin = false }) {
   const [kind, setKind] = useState('mantra');
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -339,7 +339,7 @@ export default function AdminMantraPujaPanel() {
   return (
     <section className="sacred-manuscript-card space-y-6 rounded-2xl p-5 sm:p-6">
       <header>
-        <h2 className="font-sacred text-2xl font-bold text-maroon-900">Master Admin · Scripture, Mantra, Bhajan, Shloka & Puja CMS</h2>
+        <h2 className="font-sacred text-2xl font-bold text-maroon-900">{isMasterAdmin ? 'Master Admin' : 'Assigned Admin'} · Scripture, Mantra, Bhajan, Shloka & Puja CMS</h2>
         <p className="mt-1 text-sm leading-relaxed text-earth-700">Create unlimited content records, edit every entry field, assign Free/Paid/Sangha/manual individual-purchase access, and keep rights review separate from publication. Material text/source edits reset rights approval; publication still requires a distinct review action. Paid membership requires an active, payment-verified membership; automated checkout is not configured.</p>
       </header>
 
@@ -347,7 +347,7 @@ export default function AdminMantraPujaPanel() {
         {KINDS.map((item) => <button key={item.id} type="button" role="tab" aria-selected={kind === item.id} onClick={() => setKind(item.id)} className={`rounded-xl px-4 py-2 text-sm font-semibold ${kind === item.id ? 'bg-maroon-800 text-white' : 'border border-gold-500/40 bg-ivory-50 text-maroon-900'}`}>{item.label}</button>)}
       </div>
 
-      {kind === 'scripture' && <div className="rounded-xl border border-amber-300 bg-amber-50 p-4"><h3 className="text-sm font-bold text-amber-950">Pinned Sanskrit Bhagavad Gita source package</h3><p className="mt-1 text-xs leading-relaxed text-amber-950">Imports only the checked-in Sanskrit Devanagari source as 18 chapters and 700 private drafts. Wikisource revision, attribution, and CC BY-SA provenance are retained; item-level rights review remains pending. No IAST, translations, meanings, Bhavartha, or commentary are supplied.</p><button type="button" onClick={importBhagavadGitaDraft} disabled={importingScripture || loading} className="mt-3 rounded-lg bg-maroon-800 px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">{importingScripture ? 'Importing…' : 'Import fixed package as drafts'}</button></div>}
+      {isMasterAdmin && kind === 'scripture' && <div className="rounded-xl border border-amber-300 bg-amber-50 p-4"><h3 className="text-sm font-bold text-amber-950">Pinned Sanskrit Bhagavad Gita source package</h3><p className="mt-1 text-xs leading-relaxed text-amber-950">Imports only the checked-in Sanskrit Devanagari source as 18 chapters and 700 private drafts. Wikisource revision, attribution, and CC BY-SA provenance are retained; item-level rights review remains pending. No IAST, translations, meanings, Bhavartha, or commentary are supplied.</p><button type="button" onClick={importBhagavadGitaDraft} disabled={importingScripture || loading} className="mt-3 rounded-lg bg-maroon-800 px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">{importingScripture ? 'Importing…' : 'Import fixed package as drafts'}</button></div>}
 
       {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
       {notice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">{notice}</p>}
@@ -359,7 +359,7 @@ export default function AdminMantraPujaPanel() {
           {(kind === 'mantra' || kind === 'puja' || kind === 'bhajan') && <>
             <div className="grid gap-3 sm:grid-cols-2"><Input label="Slug" value={draft.slug} required onChange={(value) => setField('slug', value)} placeholder="lowercase-hyphenated-slug" /><Input label="Deity" value={draft.deity} required onChange={(value) => setField('deity', value)} /></div>
             <LocalizedEditor label="Entry title" value={draft.title} onChange={(language, value) => setLocalized('title', language, value)} requiredEnglish />
-            {kind === 'bhajan' ? <div className="grid gap-3 sm:grid-cols-2"><Input label="Bhajan category / type (shown in public filters)" value={draft.bhajanType} required maxLength={120} onChange={(value) => setField('bhajanType', value)} placeholder="e.g. Aarti, Chalisa, Kirtan" /><Input label="Occasion / use" value={draft.occasion} onChange={(value) => setField('occasion', value)} /><Input label="Composer / author (if established)" value={draft.composer} onChange={(value) => setField('composer', value)} /></div> : <label className="block text-xs font-semibold text-earth-800">Category<select required value={draft.category} onChange={(event) => setField('category', event.target.value)} className={FIELD_CLASS}>{(kind === 'mantra' ? MANTRA_CATEGORIES : PUJA_CATEGORIES).map((category) => <option key={category}>{category}</option>)}</select></label>}
+            {kind === 'bhajan' ? <div className="grid gap-3 sm:grid-cols-2"><Input label="Bhajan form / type (shown in public filters)" value={draft.bhajanType} required maxLength={120} onChange={(value) => setField('bhajanType', value)} placeholder="e.g. Aarti, Chalisa, Kirtan" /><Input label="Language category (standard suggestions; add more as needed)" value={draft.bhajanCategory} required maxLength={120} list="bhajan-language-categories" onChange={(value) => setField('bhajanCategory', value)} /><datalist id="bhajan-language-categories"><option value="Nepali Bhajan" /><option value="Hindi Bhajan" /><option value="Other Bhajan" /></datalist><Input label="Occasion / use" value={draft.occasion} onChange={(value) => setField('occasion', value)} /><Input label="Singer / performer" value={draft.singer} onChange={(value) => setField('singer', value)} /><Input label="Composer / author (if established)" value={draft.composer} onChange={(value) => setField('composer', value)} /></div> : <label className="block text-xs font-semibold text-earth-800">Category<select required value={draft.category} onChange={(event) => setField('category', event.target.value)} className={FIELD_CLASS}>{(kind === 'mantra' ? MANTRA_CATEGORIES : PUJA_CATEGORIES).map((category) => <option key={category}>{category}</option>)}</select></label>}
           </>}
 
           {kind === 'scripture' && <>
@@ -396,6 +396,10 @@ export default function AdminMantraPujaPanel() {
           </>}
 
           {kind === 'bhajan' && <>
+            <LocalizedEditor label="Subtitle" value={draft.subtitle} onChange={(language, value) => setLocalized('subtitle', language, value)} />
+            <RightsEditor label="Subtitle" value={draft.subtitleRights} onChange={(value) => setField('subtitleRights', value)} />
+            <LocalizedEditor label="Description / devotional context" value={draft.description} onChange={(language, value) => setLocalized('description', language, value)} rows={4} />
+            <RightsEditor label="Description" value={draft.descriptionRights} onChange={(value) => setField('descriptionRights', value)} />
             <label className="block text-xs font-semibold text-earth-800">Internal notes · Master Admin only<textarea rows={4} maxLength={4000} value={draft.internalNotes} onChange={(event) => setField('internalNotes', event.target.value)} className={FIELD_CLASS} /><span className="mt-1 block font-normal text-earth-600">Private editorial context only; never shown in the public Bhajan library and separate from rights-review notes.</span></label>
             <label className="block text-xs font-semibold text-earth-800">Bhajan lyrics<textarea rows="8" value={draft.lyrics} onChange={(event) => setField('lyrics', event.target.value)} className={FIELD_CLASS} /></label>
             <RightsEditor label="Lyrics / original text" value={draft.lyricsRights} onChange={(value) => setField('lyricsRights', value)} />
@@ -404,9 +408,9 @@ export default function AdminMantraPujaPanel() {
             <LocalizedEditor label="Meaning / translation" value={draft.meaning} onChange={(language, value) => setLocalized('meaning', language, value)} />
             <RightsEditor label="Meaning / translation" value={draft.meaningRights} onChange={(value) => setField('meaningRights', value)} />
             <div className="grid gap-3 md:grid-cols-2"><ArrayEditor field="sourceReferences" value={arrayText.sourceReferences} onChange={(value) => updateArray('sourceReferences', value)} /><ArrayEditor field="tags" value={arrayText.tags} onChange={(value) => updateArray('tags', value)} /></div>
-            <div className="grid gap-3 sm:grid-cols-2"><Input label="Audio URL (HTTPS or local path)" value={draft.audioUrl} onChange={(value) => setField('audioUrl', value)} /><Input label="PDF URL (HTTPS or local path)" value={draft.pdfUrl} onChange={(value) => setField('pdfUrl', value)} /></div>
-            <div className="grid gap-3 md:grid-cols-2"><RightsEditor label="Linked audio" value={draft.audioRights} onChange={(value) => setField('audioRights', value)} /><RightsEditor label="Linked PDF" value={draft.pdfRights} onChange={(value) => setField('pdfRights', value)} /></div>
-            <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">Types are free-form so Master Admin can add Bhajans for any deity and introduce new forms without a developer change. Upload/storage is not configured; only existing asset links can be entered. Source, rights review and publication remain separate checks.</p>
+            <div className="grid gap-3 sm:grid-cols-2"><Input label="Audio URL (HTTPS or local path)" value={draft.audioUrl} onChange={(value) => setField('audioUrl', value)} /><Input label="Video URL (HTTPS or local path)" value={draft.videoUrl} onChange={(value) => setField('videoUrl', value)} /><Input label="Cover image URL (HTTPS or local path)" value={draft.coverImage} onChange={(value) => setField('coverImage', value)} /><Input label="PDF URL (HTTPS or local path)" value={draft.pdfUrl} onChange={(value) => setField('pdfUrl', value)} /></div>
+            <div className="grid gap-3 md:grid-cols-2"><RightsEditor label="Linked audio" value={draft.audioRights} onChange={(value) => setField('audioRights', value)} /><RightsEditor label="Linked video" value={draft.videoRights} onChange={(value) => setField('videoRights', value)} /><RightsEditor label="Cover image" value={draft.coverImageRights} onChange={(value) => setField('coverImageRights', value)} /><RightsEditor label="Linked PDF" value={draft.pdfRights} onChange={(value) => setField('pdfRights', value)} /></div>
+            <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">Bhajan types are free-form, so admins can introduce devotional categories without a code release. Upload/storage is not configured; only existing asset links can be entered. Source, rights review and publication remain separate checks.</p>
           </>}
 
           {kind === 'shloka' && <>

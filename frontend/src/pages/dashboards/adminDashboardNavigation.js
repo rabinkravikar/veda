@@ -15,20 +15,34 @@ export const ADMIN_DASHBOARD_NAVIGATION = Object.freeze([
   { id: 'admin-activity-history', label: 'Activity history', roles: ['super_admin'] },
   { id: 'admin-contact-inquiries', label: 'Contact inquiries', roles: ['super_admin'] },
   { id: 'admin-content-entitlements', label: 'Individual access grants', roles: ['super_admin'] },
-  { id: 'admin-sacred-content', label: 'Mantra, Shloka & Puja CMS', roles: ['super_admin'] },
+  { id: 'admin-sacred-content', label: 'Sacred content CMS', roles: ['admin', 'content_editor', 'vedic_scholar', 'astrologer', 'super_admin'] },
   { id: 'admin-taxonomy', label: 'Content taxonomy', roles: ['super_admin'] },
   { id: 'admin-homepage-order', label: 'Homepage module order', roles: ['super_admin'] },
   { id: 'admin-navigation-structure', label: 'Header, dropdown & sidebar menus', roles: ['super_admin'] },
-  { id: 'admin-articles', label: 'Articles & knowledge CMS', roles: ['admin', 'super_admin'] },
+  { id: 'admin-articles', label: 'Articles & knowledge CMS', roles: ['admin', 'content_editor', 'vedic_scholar', 'astrologer', 'super_admin'] },
 ]);
 
 export function hasAdminPermission(role, adminAccess, permissionId, workspaceId) {
-  if (role === 'super_admin' || adminAccess == null) return true;
+  if (role === 'super_admin') return true;
+  if (!adminAccess || typeof adminAccess !== 'object') return false;
   return Array.isArray(adminAccess.permissions)
     && adminAccess.permissions.includes(permissionId)
     && Array.isArray(adminAccess.workspaces)
     && adminAccess.workspaces.includes(workspaceId);
 }
+
+export const getArticleWorkspaceScope = (article = {}) => article.newsLane === 'astrology_news'
+  ? ['content.astrology-news', 'astrology-news']
+  : article.newsLane === 'religious_news'
+    ? ['content.religious-news', 'religious-news']
+    : article.moduleType === 'astrology_knowledge'
+      ? ['content.astrology-knowledge', 'astrology-knowledge']
+      : ['content.articles', 'articles'];
+
+export const hasAdminArticleAction = (role, adminAccess, article, action) => {
+  const [permissionPrefix, workspaceId] = getArticleWorkspaceScope(article);
+  return hasAdminPermission(role, adminAccess, `${permissionPrefix}.${action}`, workspaceId);
+};
 
 const REQUIRED_ACCESS = {
   'admin-overview': ['admin.overview.read', 'overview'],
@@ -37,12 +51,22 @@ const REQUIRED_ACCESS = {
   'admin-user-directory': ['admin.overview.read', 'overview'],
   'admin-governance': ['admin.overview.read', 'overview'],
   'admin-articles': ['content.articles.read', 'articles'],
+  'admin-sacred-content': ['content.sacred-content.manage', 'sacred-content'],
 };
 
 export function getAdminDashboardNavigation(role, adminAccess = undefined) {
   return ADMIN_DASHBOARD_NAVIGATION.filter((item) => {
     if (!item.roles.includes(role)) return false;
     const required = REQUIRED_ACCESS[item.id];
+    if (item.id === 'admin-articles') return canReadAnyArticleWorkspace(role, adminAccess);
     return !required || hasAdminPermission(role, adminAccess, required[0], required[1]);
+  });
+}
+
+export function canReadAnyArticleWorkspace(role, adminAccess) {
+  if (role === 'super_admin') return true;
+  return ['articles', 'astrology-knowledge', 'astrology-news', 'religious-news'].some((scope) => {
+    const prefix = scope === 'articles' ? 'content.articles' : `content.${scope}`;
+    return adminAccess?.workspaces?.includes(scope) && adminAccess?.permissions?.includes(`${prefix}.read`);
   });
 }

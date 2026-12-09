@@ -65,6 +65,11 @@ export const projectSafeActivityEvent = (event) => {
     routeGroup,
     actorRole,
     actorId: normalizeActorId(event?.actorId),
+    actorName: typeof event?.actorName === 'string' ? event.actorName.replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 160) : '',
+    action: /^[a-z][a-z0-9_-]{0,39}$/.test(String(event?.action || '')) ? String(event.action) : '',
+    resourceType: SAFE_ROUTE.test(String(event?.resourceType || '')) ? String(event.resourceType).toLowerCase() : '',
+    resourceId: normalizeActorId(event?.resourceId),
+    changedFields: Array.isArray(event?.changedFields) ? event.changedFields.filter((field) => typeof field === 'string' && /^[A-Za-z][A-Za-z0-9_.-]{0,79}$/.test(field)).slice(0, 30) : [],
     outcome,
     createdAt,
   };
@@ -114,7 +119,7 @@ export const buildMongoActivityFilter = (filters = {}, now = new Date()) => {
   }
   if (filters.search) {
     const pattern = new RegExp(escapeRegex(filters.search), 'i');
-    mongoFilter.$or = ['_id', 'type', 'routeGroup', 'actorRole', 'actorId', 'outcome'].map((field) => ({ [field]: pattern }));
+    mongoFilter.$or = ['_id', 'type', 'routeGroup', 'actorRole', 'actorId', 'actorName', 'action', 'resourceType', 'resourceId', 'changedFields', 'outcome'].map((field) => ({ [field]: pattern }));
   }
   return mongoFilter;
 };
@@ -143,7 +148,7 @@ const filterLocalActivityEvents = (events, filters) => {
   if (filters.outcome) items = items.filter((item) => item.outcome === filters.outcome);
   if (filters.routeGroup) items = items.filter((item) => item.routeGroup === filters.routeGroup);
   if (filters.type) items = items.filter((item) => item.type === filters.type);
-  if (filters.search) items = items.filter((item) => [item.id, item.type, item.routeGroup, item.actorRole, item.actorId, item.outcome]
+  if (filters.search) items = items.filter((item) => [item.id, item.type, item.routeGroup, item.actorRole, item.actorId, item.actorName, item.action, item.resourceType, item.resourceId, ...(item.changedFields || []), item.outcome]
     .some((value) => String(value || '').toLowerCase().includes(filters.search)));
   items.sort((left, right) => Date.parse(right.createdAt) - Date.parse(left.createdAt) || right.id.localeCompare(left.id));
   return items;
@@ -179,6 +184,6 @@ export const getAdminActivityHistory = asyncHandler(async (req, res) => {
     pagination: { page, pageSize, totalItems, totalPages },
     source,
     retentionDays: ACTIVITY_RETENTION_DAYS,
-    coverage: 'Authenticated POST, PUT, PATCH and DELETE API mutations are recorded except authentication endpoints, public contact submissions, non-persistent Jyotisha/numerology calculations and AI-generation requests; read-only routes, reports/downloads and guest requests are excluded. No request bodies, query strings, IP addresses or credentials are stored. Mongo writes retry three times; persistent failures are logged and may leave an event missing.',
+    coverage: 'Successful logins/logout and authenticated POST, PUT, PATCH and DELETE API mutations are recorded except public contact submissions, non-persistent Jyotisha/numerology calculations and AI-generation requests; read-only routes, reports/downloads and guest requests are excluded. Actor, action, record reference and changed field names are retained; request values, query strings, IP addresses and credentials are never stored. Mongo writes retry three times; persistent failures are logged and may leave an event missing.',
   }));
 });

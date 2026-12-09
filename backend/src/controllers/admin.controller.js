@@ -2,6 +2,7 @@ import { isMongoConnected, getDbStatus } from '../config/db.js';
 import { disconnectUserSockets } from '../config/socket.js';
 import { randomUUID } from 'node:crypto';
 import { ALL_ROLES, ROLES } from '../config/roles.js';
+import { ADMIN_ASSIGNABLE_ROLES } from '../config/admin-access.js';
 import { User, PanditProfile, Booking, Consultation, Article } from '../models/index.js';
 import { ApiError } from '../utils/ApiError.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
@@ -15,6 +16,8 @@ import { persistLocalStore } from '../utils/localStore.js';
 import { articlePublicationGaps } from '../services/provenance.service.js';
 import { getActiveTaxonomyTopic } from '../services/content-taxonomy.service.js';
 import { ensureArticleRevisionBaseline, recordArticleRevision } from '../services/article-revision.service.js';
+import { assertAdminArticlePermission, hasAdminArticlePermission } from '../services/article-workspace-access.service.js';
+import { validateAdminAccessAssignment } from '../services/admin-access.service.js';
 import { notifyAccountRoleChanged, notifyAccountStatusChanged, notifyQueueAssignment, notifyQueueStatusChange } from '../services/notification.service.js';
 
 const withoutPrivateNotes = (record) => {
@@ -274,6 +277,29 @@ export const updatePractitioner = asyncHandler(async (req, res) => {
   return res.json(new ApiResponse(200, profile, 'Practitioner profile updated.'));
 });
 
+const reconcileAdminAccessForRole = (account, role, isMongo = false) => {
+  if (!account?.adminAccess) return;
+  let shouldClear = !ADMIN_ASSIGNABLE_ROLES.includes(role);
+  if (!shouldClear && role !== 'admin') {
+    try {
+      validateAdminAccessAssignment({
+        workspaceIds: account.adminAccess.workspaces,
+        permissionIds: account.adminAccess.permissions,
+        accountRole: role,
+      });
+    } catch {
+      shouldClear = true;
+    }
+  }
+  if (!shouldClear) return;
+  if (isMongo) {
+    account.adminAccess = undefined;
+    account.markModified('adminAccess');
+  } else {
+    delete account.adminAccess;
+  }
+};
+
 export const updateUserRole = asyncHandler(async (req, res) => {
   const { role } = req.body;
   if (!ALL_ROLES.includes(role)) throw new ApiError(400, 'Unsupported account role.');
@@ -291,10 +317,7 @@ export const updateUserRole = asyncHandler(async (req, res) => {
       if (existingMasters > 0) throw new ApiError(409, 'A Master Admin already exists; another cannot be created through this route.');
     }
     account.role = role;
-    if (role !== ROLES.ADMIN && account.adminAccess) {
-      account.adminAccess = undefined;
-      account.markModified('adminAccess');
-    }
+    reconcileAdminAccessForRole(account, role, true);
     if (previousRole !== role) incrementAuthVersion(account);
     await account.save();
     if (previousRole !== role) disconnectUserSockets(account._id);
@@ -311,7 +334,7 @@ export const updateUserRole = asyncHandler(async (req, res) => {
   }
   const previousRole = account.role;
   account.role = role;
-  if (role !== ROLES.ADMIN) delete account.adminAccess;
+  reconcileAdminAccessForRole(account, role);
   if (previousRole !== role) incrementAuthVersion(account);
   persistLocalStore();
   if (previousRole !== role) disconnectUserSockets(account._id);
@@ -372,7 +395,8 @@ export const getAdminArticles = asyncHandler(async (req, res) => {
   const items = isMongoConnected()
     ? await Article.find(query).populate('author', 'fullName email').populate('reviewedBy', 'fullName email').sort({ updatedAt: -1 }).limit(500)
     : memoryStore.articles.filter((article) => !query.newsLane || article.newsLane === query.newsLane);
-  return res.json(new ApiResponse(200, items));
+  const scopedItems = items.filter((article) => hasAdminArticlePermission(req.user, article, 'read'));
+  return res.json(new ApiResponse(200, scopedItems));
 });
 
 export const reviewArticle = asyncHandler(async (req, res) => {
@@ -382,6 +406,7 @@ export const reviewArticle = asyncHandler(async (req, res) => {
     if (!/^[0-9a-fA-F]{24}$/.test(String(req.params.id))) throw new ApiError(400, 'Invalid article id.');
     const article = await Article.findById(req.params.id);
     if (!article) throw new ApiError(404, 'Article not found.');
+    assertAdminArticlePermission(req.user, article, 'review');
     if (status === 'published' && !article.author) throw new ApiError(409, 'An article needs a linked real author account before it can be published.');
     if (status === 'published') { const gaps = articlePublicationGaps(article); if (gaps.length) throw new ApiError(409, `Article publication is blocked until you record ${gaps.join(' and ')}.`); }
     await ensureArticleRevisionBaseline(article, req.user);
@@ -395,6 +420,7 @@ export const reviewArticle = asyncHandler(async (req, res) => {
   }
   const article = memoryStore.articles.find((item) => String(item._id) === String(req.params.id));
   if (!article) throw new ApiError(404, 'Article not found.');
+  assertAdminArticlePermission(req.user, article, 'review');
   if (status === 'published' && !article.author) throw new ApiError(409, 'An article needs a linked real author account before it can be published.');
   if (status === 'published') { const gaps = articlePublicationGaps(article); if (gaps.length) throw new ApiError(409, `Article publication is blocked until you record ${gaps.join(' and ')}.`); }
   await ensureArticleRevisionBaseline(article, req.user);
@@ -438,7 +464,9 @@ export const updateAdminArticle = asyncHandler(async (req, res) => {
     if (!/^[0-9a-fA-F]{24}$/.test(String(req.params.id))) throw new ApiError(400, 'Invalid article id.');
     const article = await Article.findById(req.params.id);
     if (!article) throw new ApiError(404, 'Article not found.');
+    assertAdminArticlePermission(req.user, article, 'edit');
     validateNewsArticleModuleType(article, updates);
+    assertAdminArticlePermission(req.user, { ...(article.toObject?.() || article), ...updates }, 'edit');
     await validateArticleTaxonomyAssignment(updates, article);
     if (updates.slug && updates.slug !== article.slug && await Article.exists({ slug: updates.slug })) throw new ApiError(409, 'That article slug is already in use.');
     if (updates.contentPath) updates.contentPath = { ...(article.contentPath?.toObject?.() || article.contentPath || {}), ...updates.contentPath };
@@ -456,7 +484,9 @@ export const updateAdminArticle = asyncHandler(async (req, res) => {
   }
   const article = memoryStore.articles.find((item) => String(item._id) === String(req.params.id));
   if (!article) throw new ApiError(404, 'Article not found.');
+  assertAdminArticlePermission(req.user, article, 'edit');
   validateNewsArticleModuleType(article, updates);
+  assertAdminArticlePermission(req.user, { ...article, ...updates }, 'edit');
   await validateArticleTaxonomyAssignment(updates, article);
   if (updates.slug && updates.slug !== article.slug && memoryStore.articles.some((item) => item.slug === updates.slug)) throw new ApiError(409, 'That article slug is already in use.');
   if (updates.contentPath) updates.contentPath = { ...(article.contentPath || {}), ...updates.contentPath };
@@ -478,6 +508,7 @@ export const deleteAdminArticle = asyncHandler(async (req, res) => {
     if (!/^[0-9a-fA-F]{24}$/.test(String(req.params.id))) throw new ApiError(400, 'Invalid article id.');
     const article = await Article.findById(req.params.id);
     if (!article) throw new ApiError(404, 'Article not found.');
+    assertAdminArticlePermission(req.user, article, 'delete');
     if (article.status === 'published') throw new ApiError(409, 'Archive a published article before deleting it.');
     await ensureArticleRevisionBaseline(article, req.user);
     await recordArticleRevision({ article, actor: req.user, action: 'deleted' });
@@ -487,6 +518,7 @@ export const deleteAdminArticle = asyncHandler(async (req, res) => {
   const index = memoryStore.articles.findIndex((item) => String(item._id) === String(req.params.id));
   if (index < 0) throw new ApiError(404, 'Article not found.');
   const article = memoryStore.articles[index];
+  assertAdminArticlePermission(req.user, article, 'delete');
   if (article.status === 'published') throw new ApiError(409, 'Archive the published article before deleting it.');
   await ensureArticleRevisionBaseline(article, req.user);
   const [deleted] = memoryStore.articles.splice(index, 1);

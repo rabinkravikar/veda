@@ -34,7 +34,8 @@ import { createArticleSchema, updateArticleSchema } from '../validators/content.
 import { numerologyConfigUpdateSchema } from '../validators/numerology.validator.js';
 import { jyotishaConfigUpdateSchema } from '../validators/panchanga-jyotisha.validator.js';
 import sacredContentAdminRoutes from './sacred-content.routes.js';
-import { ADMIN_ROLES, MASTER_ADMIN_ROLES } from '../config/roles.js';
+import { MASTER_ADMIN_ROLES } from '../config/roles.js';
+import { ADMIN_ACCESS_ROLES } from '../config/admin-access.js';
 import {
   createContentTaxonomyNode,
   deleteContentTaxonomyNode,
@@ -68,8 +69,8 @@ import { enforceAssignedAdminAccess } from '../middleware/admin-access.middlewar
 
 const router = Router();
 
-router.get('/access-control/me', authenticate, authorizeRoles(...ADMIN_ROLES), getCurrentAdminAccess);
-router.use(authenticate, authorizeRoles(...ADMIN_ROLES), enforceAssignedAdminAccess);
+router.get('/access-control/me', authenticate, authorizeRoles(...ADMIN_ACCESS_ROLES), getCurrentAdminAccess);
+router.use(authenticate, authorizeRoles(...ADMIN_ACCESS_ROLES), enforceAssignedAdminAccess);
 router.get('/access-control/catalog', authorizeRoles(...MASTER_ADMIN_ROLES), getAdminAccessControlCatalog);
 router.get('/access-control/accounts', authorizeRoles(...MASTER_ADMIN_ROLES), getAdminAccessControlAccounts);
 router.put('/access-control/accounts/:id', authorizeRoles(...MASTER_ADMIN_ROLES), validateRequest(adminAccessAssignmentSchema), updateAdminAccessAssignment);
@@ -97,9 +98,9 @@ router.get('/content-entitlements/users', authorizeRoles(...MASTER_ADMIN_ROLES),
 router.get('/content-entitlements/items', authorizeRoles(...MASTER_ADMIN_ROLES), getGrantableContentItems);
 router.post('/content-entitlements', authorizeRoles(...MASTER_ADMIN_ROLES), validateRequest(createContentEntitlementSchema), createManualContentEntitlement);
 router.patch('/content-entitlements/:id/revoke', authorizeRoles(...MASTER_ADMIN_ROLES), validateRequest(revokeContentEntitlementSchema), revokeManualContentEntitlement);
-router.get('/articles', getAdminArticles);
-router.get('/articles/:id/revisions', authorizeRoles(...MASTER_ADMIN_ROLES), getAdminArticleRevisionHistory);
-router.get('/homepage/module-order', authorizeRoles(...MASTER_ADMIN_ROLES), getMasterAdminHomepageModuleOrder);
+  router.get('/articles', getAdminArticles);
+  router.get('/articles/:id/revisions', getAdminArticleRevisionHistory);
+  router.get('/homepage/module-order', authorizeRoles(...MASTER_ADMIN_ROLES), getMasterAdminHomepageModuleOrder);
 router.patch('/homepage/module-order', authorizeRoles(...MASTER_ADMIN_ROLES), validateRequest(updateHomepageModuleOrderSchema), patchMasterAdminHomepageModuleOrder);
 router.get('/navigation/config', authorizeRoles(...MASTER_ADMIN_ROLES), getMasterAdminNavigationConfig);
 router.patch('/navigation/config', authorizeRoles(...MASTER_ADMIN_ROLES), validateRequest(updateNavigationConfigSchema), patchMasterAdminNavigationConfig);

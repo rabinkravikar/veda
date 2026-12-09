@@ -23,6 +23,7 @@ test('content editors can create and edit only their own private article drafts'
     { _id: 'editorial-editor-b', fullName: 'Editor B', email: 'editor-b@example.test', role: 'vedic_scholar', isActive: true },
     { _id: 'editorial-reader', fullName: 'Reader', email: 'reader@example.test', role: 'user', isActive: true },
     { _id: 'editorial-admin', fullName: 'Administrator', email: 'admin@example.test', role: 'admin', isActive: true },
+    { _id: 'editorial-astrologer', fullName: 'Astrologer Editor', email: 'astrologer-editor@example.test', role: 'astrologer', isActive: true, adminAccess: { workspaces: ['astrology-knowledge'], permissions: ['content.astrology-knowledge.read', 'content.astrology-knowledge.create', 'content.astrology-knowledge.edit'] } },
   ];
   memoryStore.users.push(...users);
   const server = app.listen(0, '127.0.0.1');
@@ -33,6 +34,7 @@ test('content editors can create and edit only their own private article drafts'
     slug: 'owned-editorial-draft', title: { en: 'Owned Draft' }, summary: { en: 'Private draft summary.' }, body: { en: 'Private draft body.' },
     moduleType: 'blog', tags: [], readingTimeMinutes: 3, accessPolicy: { anyOf: ['public'] },
   };
+  const astrologyDraft = { ...article, slug: 'owned-astrology-knowledge-draft', moduleType: 'astrology_knowledge' };
   const publishedByEditor = { _id: 'editorial-published-owned', slug: 'editorial-published-owned', author: users[0]._id, status: 'published', title: { en: 'Previously published article' } };
   const archivedByEditor = { _id: 'editorial-archived-owned', slug: 'editorial-archived-owned', author: users[0]._id, status: 'archived', title: { en: 'Archived article' } };
   memoryStore.articles.push(publishedByEditor, archivedByEditor);
@@ -40,7 +42,7 @@ test('content editors can create and edit only their own private article drafts'
   t.after(async () => {
     await new Promise((resolve) => server.close(resolve));
     memoryStore.users = memoryStore.users.filter((user) => !users.includes(user));
-    memoryStore.articles = memoryStore.articles.filter((item) => ![article.slug, publishedByEditor.slug, archivedByEditor.slug].includes(item.slug));
+    memoryStore.articles = memoryStore.articles.filter((item) => ![article.slug, astrologyDraft.slug, publishedByEditor.slug, archivedByEditor.slug].includes(item.slug));
     rmSync(directory, { recursive: true, force: true });
   });
 
@@ -68,5 +70,14 @@ test('content editors can create and edit only their own private article drafts'
   assert.equal(editorPublish.status, 403);
   const stillPrivate = await fetch(`${base}/knowledge/articles/${article.slug}`);
   assert.equal(stillPrivate.status, 404);
+  const astrologerCreated = await fetch(`${base}/knowledge/articles/drafts`, { method: 'POST', headers: headers(users[4]), body: JSON.stringify(astrologyDraft) });
+  assert.equal(astrologerCreated.status, 201, await astrologerCreated.clone().text());
+  const astrologerDraftId = (await astrologerCreated.json()).data._id;
+  const astrologerDrafts = await fetch(`${base}/knowledge/articles/drafts/mine`, { headers: headers(users[4]) });
+  assert.ok((await astrologerDrafts.json()).data.some((item) => item._id === astrologerDraftId), 'assigned Jyotisha workspace can list its own draft');
+  const deniedGeneralDraft = await fetch(`${base}/knowledge/articles/drafts`, { method: 'POST', headers: headers(users[4]), body: JSON.stringify({ ...article, slug: 'unassigned-general-draft' }) });
+  assert.equal(deniedGeneralDraft.status, 403, 'the Jyotisha assignment cannot create a general article draft');
+  const astrologerEdit = await fetch(`${base}/knowledge/articles/drafts/${astrologerDraftId}`, { method: 'PATCH', headers: headers(users[4]), body: JSON.stringify({ summary: { en: 'Updated by assigned astrologer.' } }) });
+  assert.equal(astrologerEdit.status, 200, 'assigned Jyotisha workspace can edit its own draft');
   assert.ok(createdId);
 });

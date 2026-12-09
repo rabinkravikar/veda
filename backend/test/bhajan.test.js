@@ -15,9 +15,15 @@ const future = new Date(Date.now() + 30 * 86400000).toISOString();
 const completeBhajan = (slug, accessTier = 'public') => ({
   slug,
   title: { en: `Reviewed ${slug}`, ne: `समीक्षित ${slug}` },
+  subtitle: { en: 'Test subtitle only', ne: 'परीक्षण उपशीर्षक' },
+  subtitleRights: { basis: 'original', translator: 'Test fixture editor' },
+  description: { en: 'Test-only description.' },
+  descriptionRights: { basis: 'original', translator: 'Test fixture editor' },
   deity: 'Fixture deity',
   bhajanType: 'Test devotional form',
+  bhajanCategory: 'Nepali Bhajan',
   occasion: 'API fixture only',
+  singer: 'Test fixture singer',
   composer: 'Test fixture editor',
   internalNotes: '',
   lyrics: 'Fixture lyrics only; not devotional or scriptural text.',
@@ -29,6 +35,10 @@ const completeBhajan = (slug, accessTier = 'public') => ({
   sourceReferences: ['Test fixture source only; not a real citation.'],
   audioUrl: '',
   audioRights: { basis: 'unknown' },
+  videoUrl: '',
+  videoRights: { basis: 'unknown' },
+  coverImage: '',
+  coverImageRights: { basis: 'unknown' },
   pdfUrl: '',
   pdfRights: { basis: 'unknown' },
   tags: ['fixture'],
@@ -124,6 +134,18 @@ test('Bhajan CMS requires reviewed provenance and enforces the existing publicat
   assert.equal((await rightsReview(unlicensedAudio)).status, 200);
   assert.equal((await publish(unlicensedAudio)).status, 409, 'an audio asset without documented rights cannot publish');
 
+  const unlicensedVideo = await create({
+    ...completeBhajan('unlicensed-video'), videoUrl: 'https://example.test/video.mp4', videoRights: { basis: 'unknown' },
+  });
+  assert.equal((await rightsReview(unlicensedVideo)).status, 200);
+  assert.equal((await publish(unlicensedVideo)).status, 409, 'a video asset without documented rights cannot publish');
+
+  const unlicensedDescription = await create({
+    ...completeBhajan('unlicensed-description'), description: { en: 'Unreviewed description.' }, descriptionRights: { basis: 'unknown' },
+  });
+  assert.equal((await rightsReview(unlicensedDescription)).status, 200);
+  assert.equal((await publish(unlicensedDescription)).status, 409, 'a description without documented rights cannot publish');
+
   const premiumBhajan = await create(completeBhajan('premium-fixture', 'premium'));
   assert.equal((await rightsReview(premiumBhajan)).status, 200);
   const published = await publish(premiumBhajan);
@@ -136,11 +158,21 @@ test('Bhajan CMS requires reviewed provenance and enforces the existing publicat
 
   const publicBhajan = await create({ ...completeBhajan('public-fixture'), internalNotes: 'Private editorial context before publication.' });
   assert.equal((await rightsReview(publicBhajan)).status, 200);
-  assert.equal((await publish(publicBhajan)).status, 200);
+  const publicBhajanPublication = await publish(publicBhajan);
+  assert.equal(publicBhajanPublication.status, 200);
+  const publishedPublicRecord = (await publicBhajanPublication.json()).data;
   const publicEntry = (await publicList()).find((item) => item._id === publicBhajan._id);
   assert.ok(publicEntry, 'reviewed public Bhajan is visible');
   assert.equal(publicEntry.internalNotes, undefined, 'private notes are excluded from public responses');
-  const originalFingerprint = publicEntry.rightsReview.contentFingerprint;
+  assert.equal(publicEntry.rightsReview, undefined, 'rights-review metadata is not part of the public Bhajan DTO');
+  assert.equal(publicEntry.accessPolicy, undefined, 'public responses do not expose access policies or allowlists');
+  assert.equal(publicEntry.status, undefined, 'administrative publication state is not exposed publicly');
+  assert.equal(publicEntry.lyricsRights, undefined, 'administrative rights declarations are not exposed publicly');
+  assert.deepEqual(publicEntry.subtitle, { en: 'Test subtitle only', ne: 'परीक्षण उपशीर्षक', hi: '', sa: '' });
+  assert.equal(publicEntry.bhajanCategory, 'Nepali Bhajan');
+  assert.equal(publicEntry.singer, 'Test fixture singer');
+  assert.equal(publicEntry.description.en, 'Test-only description.');
+  const originalFingerprint = publishedPublicRecord.rightsReview.contentFingerprint;
   const notesEdit = await request(`${sacredAdmin}/bhajans/${publicBhajan._id}`, 'PATCH', masterHeaders, {
     ...completeBhajan('public-fixture'),
     internalNotes: 'Updated private editorial context.',
@@ -154,10 +186,12 @@ test('Bhajan CMS requires reviewed provenance and enforces the existing publicat
   const publicAfterNotesEdit = (await publicList()).find((item) => item._id === publicBhajan._id);
   assert.ok(publicAfterNotesEdit, 'notes-only edit does not remove the published Bhajan');
   assert.equal(publicAfterNotesEdit.internalNotes, undefined);
+  assert.equal(publicAfterNotesEdit.rightsReview, undefined);
+  assert.equal(publicAfterNotesEdit.accessPolicy, undefined);
   const adminList = await request(`${sacredAdmin}/bhajans`, 'GET', masterHeaders);
   assert.equal(adminList.status, 200);
   assert.equal((await adminList.json()).data.find((item) => item._id === publicBhajan._id).internalNotes, 'Updated private editorial context.', 'Master Admin can retrieve internal notes');
-  const filtered = await publicList(undefined, '?bhajanType=Test%20devotional%20form&deity=Fixture&q=public-fixture');
+  const filtered = await publicList(undefined, '?bhajanType=Test%20devotional%20form&bhajanCategory=Nepali%20Bhajan&deity=Fixture&q=public-fixture');
   assert.deepEqual(filtered.map((item) => item.slug), ['public-fixture'], 'type, deity and text search should compose');
 
   const restricted = await create({
@@ -169,6 +203,10 @@ test('Bhajan CMS requires reviewed provenance and enforces the existing publicat
   assert.equal((await publicList()).some((item) => item._id === restricted._id), false, 'restricted Bhajan is hidden from anonymous readers');
   assert.equal((await publicList(premiumHeaders)).some((item) => item._id === restricted._id), false, 'premium access does not bypass a per-user restriction');
   assert.equal((await publicList(freeHeaders)).some((item) => item._id === restricted._id), true, 'the explicitly allowed account may access restricted content');
+  const allowedRestrictedEntry = (await publicList(freeHeaders)).find((item) => item._id === restricted._id);
+  assert.equal(allowedRestrictedEntry.accessPolicy, undefined, 'the restricted reader receives the content without any account-ID allowlist');
+  assert.equal(allowedRestrictedEntry.rightsReview, undefined, 'the restricted reader does not receive rights-review actor metadata');
+  assert.equal(JSON.stringify(allowedRestrictedEntry).includes(freeReader._id), false, 'no user ID from the restricted allowlist appears in the public response');
 
   const edit = await request(`${sacredAdmin}/bhajans/${publicBhajan._id}`, 'PATCH', masterHeaders, { bhajanType: 'Updated devotional form' });
   assert.equal(edit.status, 200);

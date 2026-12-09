@@ -15,7 +15,7 @@ const getApiSegments = (pathname) => {
 
 const isExcludedMutation = (segments) => {
   const [routeGroup, resource, action] = segments;
-  if (routeGroup === 'auth') return true;
+  if (routeGroup === 'auth' && !['login', 'logout'].includes(resource)) return true;
   if (routeGroup === 'contact' && segments.length === 1) return true;
   if (routeGroup === 'jyotisha' && resource === 'calculate') return true;
   if (routeGroup === 'calendar' && resource === 'numerology' && ['calculate', 'advanced'].includes(action)) return true;
@@ -41,8 +41,9 @@ export const createActivityAuditMiddleware = ({
       const method = String(req.method || '').toUpperCase();
       const segments = getApiSegments(req.path);
       const routeGroup = segments[0];
-      const actorRole = req.user?.role;
-      const actorId = typeof req.user?.id === 'string' ? req.user.id.trim() : '';
+      const actor = req.auditActor || req.user || {};
+      const actorRole = actor.role;
+      const actorId = String(actor.id || actor._id || '').trim();
       const authenticatedActor = AUDITABLE_ROLES.has(actorRole) && SAFE_ACTOR_ID.test(actorId);
 
       if (nodeEnv !== 'test'
@@ -50,7 +51,15 @@ export const createActivityAuditMiddleware = ({
         && segments.length > 0
         && !isExcludedMutation(segments)
         && authenticatedActor) {
-        const activity = { method, routeGroup, actorRole, actorId, statusCode: res.statusCode };
+        const action = routeGroup === 'auth' ? (segments[1] === 'login' ? 'login' : 'logout')
+          : method === 'POST' ? 'created' : method === 'DELETE' ? 'deleted'
+            : (String(req.path || '').includes('/review') && req.body?.status === 'published') ? 'published'
+              : (String(req.path || '').includes('/review') && req.body?.status === 'archived') ? 'archived'
+                : method === 'PATCH' || method === 'PUT' ? 'updated' : 'changed';
+        const resourceType = routeGroup === 'admin' && segments[1] === 'sacred' ? segments[2] : (segments[1] || routeGroup);
+        const resourceId = typeof req.params?.id === 'string' ? req.params.id : '';
+        const changedFields = Object.keys(req.body || {}).filter((key) => !/(password|secret|token|authorization|card|cvv|otp)/i.test(key));
+        const activity = { method, routeGroup, actorRole, actorId, actorName: actor.fullName || actor.name, action, resourceType, resourceId, changedFields, statusCode: res.statusCode };
         if (mongoConnected()) {
           try {
             await recordMongo(activity);

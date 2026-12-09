@@ -49,7 +49,7 @@ const tierName = (tier, copy) => ({
 const textOf = (value) => typeof value === 'string' ? value : Object.values(value || {}).filter((part) => typeof part === 'string').join(' ');
 const articleSearchText = (article) => [
   textOf(article.title), textOf(article.summary), textOf(article.body), article.categoryLabel,
-  ...Object.values(article.contentPath || {}), ...(article.tags || []),
+  ...Object.values(article.contentPath || {}), ...(article.taxonomyPath || []).flatMap((node) => Object.values(node.name || {})), ...(article.tags || []),
   textOf(article.knowledgeDetails?.historicalBackground), textOf(article.knowledgeDetails?.philosophicalFoundations),
   ...(article.knowledgeDetails?.scripturalSources || []), ...(article.knowledgeDetails?.references || []),
 ].join(' ').toLocaleLowerCase();
@@ -78,18 +78,18 @@ export default function KnowledgeModulePage({ eyebrow, title, subtitle, moduleTy
     if (topics.length) return topics;
     const found = new Map();
     for (const article of articles) {
-      for (const topic of [article.categoryLabel, ...Object.values(article.contentPath || {}), ...(article.tags || [])]) {
+      for (const topic of [article.categoryLabel, ...Object.values(article.contentPath || {}), ...(article.taxonomyPath || []).map((node) => l(node.name)), ...(article.tags || [])]) {
         if (typeof topic !== 'string' || !topic.trim()) continue;
         const key = topic.trim().toLocaleLowerCase();
         if (!found.has(key)) found.set(key, topic.trim());
       }
     }
     return [...found.values()].sort((left, right) => left.localeCompare(right));
-  }, [articles, topics]);
+  }, [articles, topics, l]);
 
   const filtered = useMemo(() => articles.filter((article) => {
     const matchesQuery = !query.trim() || articleSearchText(article).includes(query.trim().toLocaleLowerCase());
-    const topicFields = [article.categoryLabel, ...Object.values(article.contentPath || {}), ...(article.tags || [])]
+    const topicFields = [article.categoryLabel, ...Object.values(article.contentPath || {}), ...(article.taxonomyPath || []).flatMap((node) => Object.values(node.name || {})), ...(article.tags || [])]
       .filter(Boolean).join(' ').toLocaleLowerCase();
     const matchesTopic = !selectedTopic || topicFields.includes(selectedTopic.toLocaleLowerCase());
     return matchesQuery && matchesTopic;
@@ -123,12 +123,12 @@ export default function KnowledgeModulePage({ eyebrow, title, subtitle, moduleTy
           return <article key={article._id || article.slug} className="sacred-manuscript-card overflow-hidden rounded-2xl">
             {image && <img src={image} alt="" loading="lazy" className="max-h-64 w-full object-cover" />}
             <div className="p-5 sm:p-6">
-              <div className="flex flex-wrap gap-2 text-[11px] font-semibold"><span className="rounded-full bg-saffron-100 px-2.5 py-1 text-saffron-800">{article.categoryLabel || article.contentPath?.topic || ui.knowledgeEntry}</span><span className="rounded-full bg-maroon-800/10 px-2.5 py-1 text-maroon-800">{label}</span><span className="rounded-full bg-ivory-200 px-2.5 py-1 text-earth-700">{ui.access}: {tiers.join(' / ')}</span></div>
-              {Object.values(article.contentPath || {}).filter(Boolean).length > 0 && <p className="mt-3 text-xs text-earth-600">{Object.values(article.contentPath).filter(Boolean).join(' · ')}</p>}
+              <div className="flex flex-wrap gap-2 text-[11px] font-semibold"><span className="rounded-full bg-saffron-100 px-2.5 py-1 text-saffron-800">{article.categoryLabel || (article.taxonomyPath || []).map((node) => l(node.name)).filter(Boolean).slice(-1)[0] || article.contentPath?.topic || ui.knowledgeEntry}</span><span className="rounded-full bg-maroon-800/10 px-2.5 py-1 text-maroon-800">{label}</span><span className="rounded-full bg-ivory-200 px-2.5 py-1 text-earth-700">{ui.access}: {tiers.join(' / ')}</span></div>
+              {(article.taxonomyPath || []).length > 0 ? <p className="mt-3 text-xs text-earth-600">{article.taxonomyPath.map((node) => l(node.name)).filter(Boolean).join(' · ')}</p> : Object.values(article.contentPath || {}).filter(Boolean).length > 0 && <p className="mt-3 text-xs text-earth-600">{Object.values(article.contentPath).filter(Boolean).join(' · ')}</p>}
               <h3 className="mt-3 font-sacred text-2xl font-bold text-maroon-900"><Link to={`/articles/${encodeURIComponent(article.slug)}`} className="hover:text-saffron-700">{l(article.title)}</Link></h3>
               {article.summary && <p className="mt-2 text-sm leading-relaxed text-earth-700">{l(article.summary)}</p>}
               {details.scripturalSources?.length > 0 && <p className="mt-3 text-xs text-earth-600"><strong>{ui.sources}:</strong> {details.scripturalSources.slice(0, 3).join(' · ')}</p>}
-              {details.course?.format && details.course.format !== 'none' && <p className="mt-3 text-xs font-semibold text-maroon-800">{courseFormat} · {lessonCount} {lessonCount === 1 ? ui.lesson : ui.lessons} · {ui.courseAvailabilityNote}</p>}
+              {details.course?.format && details.course.format !== 'none' && <p className="mt-3 text-xs font-semibold text-maroon-800">{details.course.title && <>{l(details.course.title)} · </>}{courseFormat} · {lessonCount} {lessonCount === 1 ? ui.lesson : ui.lessons} · {ui.courseAvailabilityNote}</p>}
               <Link to={`/articles/${encodeURIComponent(article.slug)}`} className="mt-5 inline-flex rounded-lg bg-maroon-800 px-4 py-2 text-sm font-semibold text-white hover:bg-saffron-600">{ui.openReviewedEntry}</Link>
             </div>
           </article>;

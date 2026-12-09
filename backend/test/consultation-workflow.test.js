@@ -56,6 +56,7 @@ test('consultation configuration, assignment, privacy, and provider-dependent sa
   const unpaidId = 'consultation-unpaid-case-test';
   const paymentId = 'consultation-payment-test';
 
+  const admin = { _id: adminId, fullName: 'Assigned Queue Reader', email: `${adminId}@example.test`, role: 'admin', isActive: true, adminAccess: { permissions: ['admin.queues.read'], workspaces: ['queues'] } };
   const astrologer = { _id: astrologerId, fullName: 'Test Jyotishi', email: `${astrologerId}@example.test`, role: 'astrologer' };
   const otherAstrologer = { _id: otherAstrologerId, fullName: 'Other Jyotishi', email: `${otherAstrologerId}@example.test`, role: 'astrologer' };
   const profile = { _id: profileId, user: astrologerId, displayName: 'Test Jyotishi', practitionerType: 'astrologer', verificationStatus: 'verified' };
@@ -86,7 +87,7 @@ test('consultation configuration, assignment, privacy, and provider-dependent sa
     practitionerId: '',
   };
   const payment = { _id: paymentId, referenceType: 'Consultation', referenceId: consultationId, status: 'succeeded' };
-  memoryStore.users.push(astrologer, otherAstrologer);
+  memoryStore.users.push(admin, astrologer, otherAstrologer);
   memoryStore.pandits.push(profile, otherProfile);
   memoryStore.consultations.push(paidCase, unpaidCase);
   memoryStore.paymentRecords.push(payment);

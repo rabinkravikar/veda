@@ -116,7 +116,7 @@ export default function AppRouter() {
           <Route
             path="admin"
             element={
-              <ProtectedRoute allowedRoles={['admin', 'super_admin']}>
+              <ProtectedRoute allowedRoles={['admin', 'content_editor', 'vedic_scholar', 'astrologer', 'super_admin']}>
                 <AdminDashboardPage />
               </ProtectedRoute>
             }

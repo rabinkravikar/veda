@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import app from '../src/app.js';
 import { memoryStore } from '../src/utils/seedData.js';
 import { initializeLocalStore } from '../src/utils/localStore.js';
+import { ensureArticleRevisionBaseline } from '../src/services/article-revision.service.js';
 import { signAccessToken } from '../src/utils/jwt.js';
 
 const legacyArticle = {
@@ -16,6 +17,7 @@ const legacyArticle = {
   summary: { en: 'Legacy summary' },
   body: { en: 'Legacy content before history was enabled.' },
   moduleType: 'blog',
+  newsLane: 'astrology_news',
   categoryLabel: 'Test only',
   author: 'legacy-author-id',
   authorName: 'Legacy Author',
@@ -29,7 +31,7 @@ const legacyArticle = {
   updatedAt: '2026-01-01T00:00:00.000Z',
 };
 
-test('article revisions preserve old content, enforce Master Admin reads, and survive deletion and SQLite migration', async (t) => {
+test('article revisions preserve old content, enforce assigned workspace reads, and survive deletion and SQLite migration', async (t) => {
   const directory = mkdtempSync(path.join(os.tmpdir(), 'veda-article-revisions-'));
   const databasePath = path.join(directory, 'revisions.sqlite');
   process.env.VEDA_LOCAL_DB_PATH = databasePath;
@@ -53,12 +55,19 @@ test('article revisions preserve old content, enforce Master Admin reads, and su
   const ordinaryAdmin = {
     _id: 'revision-admin-fixture', fullName: 'Ordinary Admin', email: 'revision-admin@example.test',
     role: 'admin', isActive: true, authVersion: 0,
+    adminAccess: { workspaces: ['astrology-news'], permissions: ['content.astrology-news.read'] },
+  };
+  const unrelatedNewsAdmin = {
+    _id: 'revision-religious-admin-fixture', fullName: 'Religious News Reader', email: 'revision-religious-admin@example.test',
+    role: 'admin', isActive: true, authVersion: 0,
+    adminAccess: { workspaces: ['religious-news'], permissions: ['content.religious-news.read'] },
   };
   const reader = {
     _id: 'revision-reader-fixture', fullName: 'Revision Reader', email: 'revision-reader@example.test',
     role: 'user', isActive: true, authVersion: 0,
   };
-  memoryStore.users.push(master, ordinaryAdmin, reader);
+  memoryStore.users.push(master, ordinaryAdmin, unrelatedNewsAdmin, reader);
+  await ensureArticleRevisionBaseline(legacyArticle, master);
 
   const server = app.listen(0, '127.0.0.1');
   await new Promise((resolve, reject) => {
@@ -72,11 +81,12 @@ test('article revisions preserve old content, enforce Master Admin reads, and su
   });
   const masterHeaders = headersFor(master);
   const adminHeaders = headersFor(ordinaryAdmin);
+  const unrelatedNewsHeaders = headersFor(unrelatedNewsAdmin);
   const readerHeaders = headersFor(reader);
 
   t.after(async () => {
     await new Promise((resolve) => server.close(resolve));
-    memoryStore.users = memoryStore.users.filter((user) => ![master, ordinaryAdmin, reader].includes(user));
+    memoryStore.users = memoryStore.users.filter((user) => ![master, ordinaryAdmin, unrelatedNewsAdmin, reader].includes(user));
     memoryStore.articles = memoryStore.articles.filter((article) => article._id !== legacyArticle._id && article.slug !== 'revision-created-test');
     memoryStore.articleRevisions = memoryStore.articleRevisions.filter((revision) => revision.articleId !== legacyArticle._id && revision.snapshot?.slug !== 'revision-created-test');
     rmSync(directory, { recursive: true, force: true });
@@ -85,7 +95,10 @@ test('article revisions preserve old content, enforce Master Admin reads, and su
   const anonymousHistory = await fetch(`${base}/admin/articles/${legacyArticle._id}/revisions`);
   assert.equal(anonymousHistory.status, 401);
   const ordinaryAdminHistory = await fetch(`${base}/admin/articles/${legacyArticle._id}/revisions`, { headers: adminHeaders });
-  assert.equal(ordinaryAdminHistory.status, 403, 'history is restricted to Master Admin, not all administrator roles');
+  assert.equal(ordinaryAdminHistory.status, 200, 'an assigned Astrology News reader can view revisions for that lane');
+  assert.ok((await ordinaryAdminHistory.json()).data.length > 0);
+  const unrelatedNewsHistory = await fetch(`${base}/admin/articles/${legacyArticle._id}/revisions`, { headers: unrelatedNewsHeaders });
+  assert.equal(unrelatedNewsHistory.status, 403, 'a Religious News reader cannot view Astrology News revisions');
   const readerHistory = await fetch(`${base}/admin/articles/${legacyArticle._id}/revisions`, { headers: readerHeaders });
   assert.equal(readerHistory.status, 403, 'ordinary users cannot read editorial snapshots');
 

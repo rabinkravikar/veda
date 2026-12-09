@@ -34,8 +34,10 @@ test('mutation recorder keeps only a validated opaque actor ID', () => {
   const previous = memoryStore.activityLogs;
   memoryStore.activityLogs = [];
   try {
-    const safe = recordLocalMutationActivity({ method: 'PATCH', routeGroup: 'users', actorRole: 'admin', actorId: 'user-123', statusCode: 200 });
+    const safe = recordLocalMutationActivity({ method: 'PATCH', routeGroup: 'users', actorRole: 'admin', actorId: 'user-123', actorName: 'Admin User', action: 'updated', resourceType: 'user', resourceId: 'target-1', changedFields: ['email', 'status'], statusCode: 200 });
     assert.equal(safe.actorId, 'user-123');
+    assert.equal(safe.actorName, 'Admin User');
+    assert.deepEqual(safe.changedFields, ['email', 'status']);
     const unsafe = recordLocalMutationActivity({ method: 'PATCH', routeGroup: 'users', actorRole: 'admin', actorId: 'private@example.test', statusCode: 200 });
     assert.equal(Object.hasOwn(unsafe, 'actorId'), false);
   } finally {
@@ -60,7 +62,7 @@ test('activity history is restricted to the Super Admin and returns sanitized st
       assert.equal(payload.data.items.length, 1);
       assert.deepEqual(payload.data.items[0], {
         id: 'activity-owner-1', type: 'patch:users', method: 'PATCH', routeGroup: 'users',
-        actorRole: 'user', actorId: 'user-1', outcome: 'success', createdAt: '2026-12-08T14:00:00.000Z',
+        actorRole: 'user', actorId: 'user-1', actorName: '', action: '', resourceType: '', resourceId: null, changedFields: [], outcome: 'success', createdAt: '2026-12-08T14:00:00.000Z',
       });
       assert.equal(payload.data.retentionDays, 90);
       assert.equal(payload.data.source, 'local-mutation-buffer');

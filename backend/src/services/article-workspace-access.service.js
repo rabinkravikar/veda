@@ -1,0 +1,42 @@
+import { ApiError } from '../utils/ApiError.js';
+
+const ARTICLE_ACCESS_SCOPES = Object.freeze({
+  articles: { workspaceId: 'articles', permissionPrefix: 'content.articles' },
+  astrology_knowledge: { workspaceId: 'astrology-knowledge', permissionPrefix: 'content.astrology-knowledge' },
+  astrology_news: { workspaceId: 'astrology-news', permissionPrefix: 'content.astrology-news' },
+  religious_news: { workspaceId: 'religious-news', permissionPrefix: 'content.religious-news' },
+});
+
+export const getArticleAccessScope = (article = {}) => {
+  if (article.newsLane === 'astrology_news') return ARTICLE_ACCESS_SCOPES.astrology_news;
+  if (article.newsLane === 'religious_news') return ARTICLE_ACCESS_SCOPES.religious_news;
+  if (article.moduleType === 'astrology_knowledge') return ARTICLE_ACCESS_SCOPES.astrology_knowledge;
+  return ARTICLE_ACCESS_SCOPES.articles;
+};
+
+export const hasAdminArticlePermission = (user, article, action) => {
+  if (user?.role === 'super_admin') return true;
+  if (action === 'create' && ['content_editor', 'vedic_scholar'].includes(user?.role)) return true;
+  const access = user?.adminAccess;
+  if (!access || !Array.isArray(access.permissions) || !Array.isArray(access.workspaces)) return false;
+  const scope = getArticleAccessScope(article);
+  return access.permissions.includes(`${scope.permissionPrefix}.${action}`) && access.workspaces.includes(scope.workspaceId);
+};
+
+export const assertAdminArticlePermission = (user, article, action) => {
+  if (!hasAdminArticlePermission(user, article, action)) {
+    throw new ApiError(403, 'This account is not assigned to the article module or action.', [], 'ADMIN_WORKSPACE_FORBIDDEN');
+  }
+};
+
+export const canReadAnyAdminArticle = (user) => user?.role === 'super_admin' ||
+  ['articles', 'astrology-knowledge', 'astrology-news', 'religious-news'].some((workspaceId) => {
+    const prefix = workspaceId === 'articles' ? 'content.articles' : `content.${workspaceId}`;
+    return user?.adminAccess?.workspaces?.includes(workspaceId) && user?.adminAccess?.permissions?.includes(`${prefix}.read`);
+  });
+
+export const hasAnyAdminArticlePermission = (user, action) => user?.role === 'super_admin' ||
+  ['articles', 'astrology-knowledge', 'astrology-news', 'religious-news'].some((workspaceId) => {
+    const prefix = workspaceId === 'articles' ? 'content.articles' : `content.${workspaceId}`;
+    return user?.adminAccess?.workspaces?.includes(workspaceId) && user?.adminAccess?.permissions?.includes(`${prefix}.${action}`);
+  });

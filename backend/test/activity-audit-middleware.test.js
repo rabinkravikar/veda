@@ -6,7 +6,7 @@ import { createActivityAuditMiddleware } from '../src/middleware/activity-audit.
 const withAuditServer = async (middleware, callback) => {
   const app = express();
   app.use((req, _res, next) => {
-    if (req.get('x-test-actor') === 'yes') req.user = { id: 'admin-audit-1', role: 'super_admin' };
+    if (req.get('x-test-actor') === 'yes') req.user = { id: 'admin-audit-1', role: 'super_admin', fullName: 'Audit Admin' };
     next();
   });
   app.use(middleware);
@@ -48,10 +48,13 @@ test('application audit middleware records authenticated mutations but excludes 
     assert.equal((await post(`${base}/api/v1/admin/ai-interpretation/generate`, true)).status, 202, 'AI generation requests are excluded');
   });
 
-  assert.equal(events.length, 1);
+  assert.equal(events.length, 3, 'authenticated admin mutations and successful login/logout are recorded');
   assert.deepEqual(events[0], {
-    method: 'POST', routeGroup: 'admin', actorRole: 'super_admin', actorId: 'admin-audit-1', statusCode: 202,
+    method: 'POST', routeGroup: 'admin', actorRole: 'super_admin', actorId: 'admin-audit-1', actorName: 'Audit Admin', action: 'created', resourceType: 'articles', resourceId: '', changedFields: [], statusCode: 202,
   });
+  assert.equal(events[1].routeGroup, 'auth');
+  assert.equal(events[1].action, 'login');
+  assert.equal(events[2].action, 'logout');
 });
 
 test('Mongo audit failure is best-effort after response and produces an operational warning', async () => {

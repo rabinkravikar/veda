@@ -1,7 +1,13 @@
+export const ADMIN_ACCESS_ROLES = Object.freeze(['super_admin', 'admin', 'content_editor', 'vedic_scholar', 'astrologer']);
+export const ADMIN_ASSIGNABLE_ROLES = Object.freeze(['admin', 'content_editor', 'vedic_scholar', 'astrologer']);
+
 export const ADMIN_ACCESS_WORKSPACES = Object.freeze([
   { id: 'overview', label: 'Admin overview' },
   { id: 'queues', label: 'Bookings and consultations' },
   { id: 'articles', label: 'Articles and knowledge CMS' },
+  { id: 'astrology-knowledge', label: 'Astrology knowledge content' },
+  { id: 'astrology-news', label: 'Astrology news' },
+  { id: 'religious-news', label: 'Religious news' },
   { id: 'access-control', label: 'Role and access control' },
   { id: 'practitioners', label: 'Practitioner profiles' },
   { id: 'users', label: 'Account administration' },
@@ -31,6 +37,9 @@ export const ADMIN_ACCESS_PERMISSIONS = Object.freeze([
   permission('content.articles.edit', 'articles', 'Edit articles'),
   permission('content.articles.review', 'articles', 'Review and publish articles'),
   permission('content.articles.delete', 'articles', 'Delete unpublished articles'),
+  ...['read', 'create', 'edit', 'review', 'delete'].map((action) => permission(`content.astrology-knowledge.${action}`, 'astrology-knowledge', `${action[0].toUpperCase()}${action.slice(1)} Jyotisha knowledge`)),
+  ...['read', 'create', 'edit', 'review', 'delete'].map((action) => permission(`content.astrology-news.${action}`, 'astrology-news', `${action[0].toUpperCase()}${action.slice(1)} Astrology News`)),
+  ...['read', 'create', 'edit', 'review', 'delete'].map((action) => permission(`content.religious-news.${action}`, 'religious-news', `${action[0].toUpperCase()}${action.slice(1)} Religious News`)),
   permission('admin.access.manage', 'access-control', 'Assign admin workspaces and permissions'),
   permission('admin.practitioners.manage', 'practitioners', 'Create, edit, and verify practitioner profiles'),
   permission('admin.users.manage', 'users', 'Manage account roles and status'),
@@ -59,6 +68,8 @@ export const ADMIN_ROLE_ASSIGNABLE_PERMISSION_IDS = Object.freeze([
   'content.articles.edit',
   'content.articles.review',
   'content.articles.delete',
+  ...['astrology-knowledge', 'astrology-news', 'religious-news'].flatMap((scope) => ['read', 'create', 'edit', 'review', 'delete'].map((action) => `content.${scope}.${action}`)),
+  'content.sacred-content.manage',
 ]);
 
 const pathMatches = (path, expression) => expression.test(path);
@@ -71,7 +82,12 @@ export const getAdminAccessRequirement = (method, rawPath) => {
   if (['/queues', '/bookings', '/consultations'].includes(path) && verb === 'GET') return { permissionId: 'admin.queues.read', workspaceId: 'queues' };
   if ((path === '/queues' || pathMatches(path, /^\/queues\/[^/]+\/[^/]+$/) || pathMatches(path, /^\/(?:bookings|consultations)\/[^/]+$/)) && verb === 'PATCH') return { permissionId: 'admin.queues.manage', workspaceId: 'queues' };
 
-  if (path === '/articles' && verb === 'GET') return { permissionId: 'content.articles.read', workspaceId: 'articles' };
+  const articleAction = path === '/articles' && verb === 'GET' ? 'read' : path === '/articles' && verb === 'POST' ? 'create' : pathMatches(path, /^\/articles\/[^/]+\/revisions$/) && verb === 'GET' ? 'read' : pathMatches(path, /^\/articles\/[^/]+\/review$/) && verb === 'PATCH' ? 'review' : pathMatches(path, /^\/articles\/[^/]+$/) && verb === 'PATCH' ? 'edit' : pathMatches(path, /^\/articles\/[^/]+$/) && verb === 'DELETE' ? 'delete' : '';
+  if (articleAction) {
+    const scopes = ['articles', 'astrology-knowledge', 'astrology-news', 'religious-news'];
+    return { anyOf: scopes.map((scope) => ({ permissionId: `content.${scope}.${articleAction}`, workspaceId: scope })) };
+  }
+  if (pathMatches(path, /^\/sacred\/(?:scriptures|mantras|bhajans|shlokas|puja-procedures)(?:\/[^/]+(?:\/(?:review|rights-review|revisions))?)?$/) && ['GET', 'POST', 'PATCH', 'DELETE'].includes(verb)) return { permissionId: 'content.sacred-content.manage', workspaceId: 'sacred-content' };
   if (path === '/articles' && verb === 'POST') return { permissionId: 'content.articles.create', workspaceId: 'articles' };
   if (pathMatches(path, /^\/articles\/[^/]+\/revisions$/) && verb === 'GET') return { permissionId: 'content.articles.read', workspaceId: 'articles' };
   if (pathMatches(path, /^\/articles\/[^/]+\/review$/) && verb === 'PATCH') return { permissionId: 'content.articles.review', workspaceId: 'articles' };

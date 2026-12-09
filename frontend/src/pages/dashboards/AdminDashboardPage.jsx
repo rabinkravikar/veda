@@ -23,7 +23,7 @@ import AdminActivityHistoryPanel from './AdminActivityHistoryPanel.jsx';
 import AdminContactInquiriesPanel from './AdminContactInquiriesPanel.jsx';
 import AdminHomepageModuleOrderPanel from './AdminHomepageModuleOrderPanel.jsx';
 import AdminNavigationConfigPanel from './AdminNavigationConfigPanel.jsx';
-import { getAdminDashboardNavigation, hasAdminPermission } from './adminDashboardNavigation.js';
+import { canReadAnyArticleWorkspace, getAdminDashboardNavigation, hasAdminPermission } from './adminDashboardNavigation.js';
 
 export default function AdminDashboardPage() {
   const dispatch = useDispatch();
@@ -36,11 +36,11 @@ export default function AdminDashboardPage() {
   const [queueSearch, setQueueSearch] = useState('');
   const [queueBusy, setQueueBusy] = useState(false);
   const [effectiveAdminAccess, setEffectiveAdminAccess] = useState(user?.adminAccess ?? null);
-  const [accessLoaded, setAccessLoaded] = useState(user?.role !== 'admin');
+  const [accessLoaded, setAccessLoaded] = useState(user?.role === 'super_admin');
   const [overviewError, setOverviewError] = useState('');
 
   useEffect(() => {
-    if (user?.role !== 'admin') {
+    if (user?.role === 'super_admin') {
       setEffectiveAdminAccess(null);
       setAccessLoaded(true);
       return undefined;
@@ -57,7 +57,7 @@ export default function AdminDashboardPage() {
   const canViewOverview = hasAdminPermission(user?.role, effectiveAdminAccess, 'admin.overview.read', 'overview');
   const canViewQueues = hasAdminPermission(user?.role, effectiveAdminAccess, 'admin.queues.read', 'queues');
   const canManageQueues = hasAdminPermission(user?.role, effectiveAdminAccess, 'admin.queues.manage', 'queues');
-  const canViewArticles = hasAdminPermission(user?.role, effectiveAdminAccess, 'content.articles.read', 'articles');
+  const canViewArticles = canReadAnyArticleWorkspace(user?.role, effectiveAdminAccess);
 
   const loadOverview = () => {
     setOverviewError('');
@@ -193,11 +193,11 @@ export default function AdminDashboardPage() {
       {user?.role === 'super_admin' && <div id="admin-activity-history" className="scroll-mt-6"><AdminActivityHistoryPanel /></div>}
       {user?.role === 'super_admin' && <div id="admin-contact-inquiries" className="scroll-mt-6"><AdminContactInquiriesPanel /></div>}
       {user?.role === 'super_admin' && <div id="admin-content-entitlements" className="scroll-mt-6"><AdminContentEntitlementPanel currentUserId={user?._id || user?.id} /></div>}
-      {user?.role === 'super_admin' && <div id="admin-sacred-content" className="scroll-mt-6"><AdminMantraPujaPanel /></div>}
+      {hasAdminPermission(user?.role, effectiveAdminAccess, 'content.sacred-content.manage', 'sacred-content') && <div id="admin-sacred-content" className="scroll-mt-6"><AdminMantraPujaPanel isMasterAdmin={user?.role === 'super_admin'} /></div>}
       {user?.role === 'super_admin' && <div id="admin-taxonomy" className="scroll-mt-6"><AdminTaxonomyPanel /></div>}
       {user?.role === 'super_admin' && <div id="admin-homepage-order" className="scroll-mt-6"><AdminHomepageModuleOrderPanel /></div>}
       {user?.role === 'super_admin' && <div id="admin-navigation-structure" className="scroll-mt-6"><AdminNavigationConfigPanel /></div>}
-      {['admin', 'super_admin'].includes(user?.role) && canViewArticles && <div id="admin-articles" className="scroll-mt-6"><AdminContentPanel adminAccess={effectiveAdminAccess} isMasterAdmin={user?.role === 'super_admin'} /></div>}
+      {canViewArticles && <div id="admin-articles" className="scroll-mt-6"><AdminContentPanel adminAccess={effectiveAdminAccess} isMasterAdmin={user?.role === 'super_admin'} /></div>}
     </div>
   );
 }

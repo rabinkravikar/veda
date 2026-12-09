@@ -149,6 +149,7 @@ export const login = asyncHandler(async (req, res) => {
     }
     user.lastLoginAt = new Date();
     await user.save();
+    req.auditActor = { id: String(user._id), role: user.role, fullName: user.fullName };
     const token = signAccessToken(user);
     return res.status(200).json(
       new ApiResponse(200, { user: sanitizeUser(user), accessToken: token }, 'Signed in successfully')
@@ -166,6 +167,7 @@ export const login = asyncHandler(async (req, res) => {
   }
   user.lastLoginAt = new Date().toISOString();
   persistLocalStore();
+  req.auditActor = { id: String(user._id), role: user.role, fullName: user.fullName };
   const token = signAccessToken(user);
   return res.status(200).json(
     new ApiResponse(200, { user: sanitizeUser(user), accessToken: token }, 'Signed in successfully')
