@@ -98,6 +98,7 @@ const articleSchema = new mongoose.Schema(
     approvedAt: { type: Date },
     publishedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     publishedAt: { type: Date },
+    publicationDate: { type: String, trim: true, default: '', match: /^\d{4}-\d{2}-\d{2}$/ },
     verifiedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     isScholarVerified: { type: Boolean, default: false },
     coverImage: { type: String, default: '' },

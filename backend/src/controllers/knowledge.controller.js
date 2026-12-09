@@ -34,6 +34,19 @@ const safeLocalizedOrLegacyText = (value) => typeof value === 'string'
   ? { en: value, ne: '', hi: '', sa: '' }
   : safeLocalizedText(value);
 const safeStringList = (value) => Array.isArray(value) ? value.filter((entry) => typeof entry === 'string') : [];
+const publicPublicationDate = (article) => {
+  const value = typeof article?.publicationDate === 'string' ? article.publicationDate : '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    const [year, month, day] = value.split('-').map(Number);
+    const parsed = new Date(0);
+    parsed.setUTCHours(0, 0, 0, 0);
+    parsed.setUTCFullYear(year, month - 1, day);
+    if (year >= 1 && parsed.getUTCFullYear() === year && parsed.getUTCMonth() === month - 1 && parsed.getUTCDate() === day) return value;
+  }
+  if (!NEWS_LANES.has(article?.newsLane) || !article?.publishedAt) return '';
+  const publishedAt = new Date(article.publishedAt);
+  return Number.isNaN(publishedAt.getTime()) ? '' : publishedAt.toISOString().slice(0, 10);
+};
 const PUBLIC_KNOWLEDGE_TEXT_FIELDS = ['historicalBackground', 'philosophicalFoundations', 'upasana', 'sampradaya', 'guruShishya', 'introduction', 'detailedExplanation', 'instructions', 'benefits', 'limitations', 'precautions'];
 const PUBLIC_KNOWLEDGE_LIST_FIELDS = ['scripturalSources', 'deitySystems', 'mantras', 'yantras', 'rituals', 'references'];
 const sanitizePublicKnowledgeDetails = (details = {}) => {
@@ -92,6 +105,7 @@ const sanitizePublicArticle = (output) => {
     sourceReferences: safeStringList(output.sourceReferences),
     tags: safeStringList(output.tags),
     readingTimeMinutes: Number.isFinite(Number(output.readingTimeMinutes)) ? Number(output.readingTimeMinutes) : 6,
+    publicationDate: publicPublicationDate(output),
     coverImage: typeof output.coverImage === 'string' ? output.coverImage : '',
     authorName,
     reviewedBy: Boolean(output.reviewedBy),
@@ -143,6 +157,7 @@ const sanitizeArticleForDelivery = (article, taxonomyNodes = []) => {
     },
     authorName: typeof output.authorName === 'string' ? output.authorName : (typeof output.author?.fullName === 'string' ? output.author.fullName : ''),
     reviewedBy: Boolean(output.reviewedBy),
+    publicationDate: publicPublicationDate(output),
     readingTimeMinutes: Number.isFinite(Number(output.readingTimeMinutes)) ? Number(output.readingTimeMinutes) : 6,
     accessPolicy: { anyOf: accessTags.length ? accessTags : ['public'] },
   };
@@ -251,7 +266,7 @@ export const getMyArticleDrafts = asyncHandler(async (req, res) => {
 });
 
 export const updateMyArticleDraft = asyncHandler(async (req, res) => {
-  const allowedFields = ['slug', 'title', 'subtitle', 'summary', 'body', 'moduleType', 'categoryLabel', 'taxonomyTopicId', 'contentPath', 'knowledgeDetails', 'sourceReferences', 'contentRights', 'tags', 'readingTimeMinutes', 'coverImage', 'coverImageRights', 'accessPolicy', 'seo'];
+  const allowedFields = ['slug', 'title', 'subtitle', 'summary', 'body', 'moduleType', 'categoryLabel', 'taxonomyTopicId', 'contentPath', 'knowledgeDetails', 'sourceReferences', 'contentRights', 'tags', 'readingTimeMinutes', 'publicationDate', 'coverImage', 'coverImageRights', 'accessPolicy', 'seo'];
   const updates = Object.fromEntries(allowedFields.filter((key) => req.body[key] !== undefined).map((key) => [key, req.body[key]]));
   if (!Object.keys(updates).length) throw new ApiError(400, 'No editable article fields were supplied.');
   if (isMongoConnected()) assertValidMongoArticleDraftId(req.params.id);

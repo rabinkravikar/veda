@@ -6,7 +6,7 @@ import { persistLocalStore } from '../utils/localStore.js';
 const SNAPSHOT_FIELDS = [
   'slug', 'title', 'subtitle', 'summary', 'body', 'moduleType', 'newsLane', 'category', 'categoryLabel',
   'taxonomyTopicId', 'contentPath', 'knowledgeDetails', 'author', 'authorName', 'sourceReferences',
-  'contentRights', 'reviewedBy', 'approvedBy', 'approvedAt', 'publishedBy', 'publishedAt', 'verifiedBy', 'isScholarVerified', 'coverImage', 'coverImageRights',
+  'contentRights', 'reviewedBy', 'approvedBy', 'approvedAt', 'publishedBy', 'publishedAt', 'publicationDate', 'verifiedBy', 'isScholarVerified', 'coverImage', 'coverImageRights',
   'tags', 'readingTimeMinutes', 'status', 'viewsCount', 'accessPolicy', 'seo', 'createdAt', 'updatedAt',
 ];
 const REFERENCE_FIELDS = new Set(['category', 'author', 'reviewedBy', 'approvedBy', 'publishedBy', 'verifiedBy']);

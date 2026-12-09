@@ -11,4 +11,5 @@ test('sacred-content CMS exposes server-backed read-only revisions for existing 
   assert.match(panel, /Read-only revision history/);
   assert.match(panel, /Restoring a version is not available/);
   assert.match(panel, /historyError/);
+  assert.match(panel, /status === 'archived' && !window\.confirm\(/, 'archiving asks for confirmation before changing public visibility');
 });

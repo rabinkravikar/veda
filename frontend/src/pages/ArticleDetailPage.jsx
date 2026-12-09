@@ -4,6 +4,7 @@ import { useSelector } from 'react-redux';
 import { ArrowLeft, CheckCircle2, Clock, PlayCircle, ShieldAlert } from 'lucide-react';
 import { contentService } from '../services/contentService.js';
 import { useTranslation } from '../i18n/index.js';
+import { formatPublicationDate } from '../utils/publicationDate.js';
 
 const tierName = (tier) => ({ public: 'Free', free: 'Free', premium: 'Paid', sangha: 'Sangha', restricted: 'Restricted', individual_purchase: 'Individual purchase' }[tier] || tier);
 const localProgressKey = (slug) => `veda-dharma-course-progress:${slug}`;
@@ -93,7 +94,7 @@ function KnowledgeDetails({ details, classification, l }) {
 
 export default function ArticleDetailPage() {
   const { slug } = useParams();
-  const { l, t } = useTranslation();
+  const { l, t, language } = useTranslation();
   const isAuthenticated = useSelector((state) => state.auth.isAuthenticated);
   const [article, setArticle] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -133,7 +134,7 @@ export default function ArticleDetailPage() {
     <article className="sacred-manuscript-card mt-6 overflow-hidden rounded-2xl">
       {image && <img src={image} alt="" className="max-h-[28rem] w-full object-cover" />}
       <div className="p-6 sm:p-10">
-        <div className="flex flex-wrap items-center gap-2 text-xs text-earth-600"><span className="rounded-full bg-saffron-500/15 px-3 py-1 font-semibold text-saffron-700">{categoryLabel}</span><span className="inline-flex items-center gap-1"><Clock className="h-3.5 w-3.5" /> {article.readingTimeMinutes || 6} min read</span><span className="rounded-full bg-ivory-200 px-3 py-1 font-semibold text-earth-700">Access: {tiers.join(' / ')}</span>{article.reviewedBy && <span className="inline-flex items-center gap-1 font-semibold text-emerald-800"><CheckCircle2 className="h-3.5 w-3.5" /> Admin-reviewed</span>}</div>
+        <div className="flex flex-wrap items-center gap-2 text-xs text-earth-600"><span className="rounded-full bg-saffron-500/15 px-3 py-1 font-semibold text-saffron-700">{categoryLabel}</span>{article.publicationDate && <time dateTime={article.publicationDate} className="rounded-full bg-ivory-200 px-3 py-1">{formatPublicationDate(article.publicationDate, language)}</time>}<span className="inline-flex items-center gap-1"><Clock className="h-3.5 w-3.5" /> {article.readingTimeMinutes || 6} min read</span><span className="rounded-full bg-ivory-200 px-3 py-1 font-semibold text-earth-700">Access: {tiers.join(' / ')}</span>{article.reviewedBy && <span className="inline-flex items-center gap-1 font-semibold text-emerald-800"><CheckCircle2 className="h-3.5 w-3.5" /> Admin-reviewed</span>}</div>
         {hierarchy.length > 0 && <p className="mt-4 text-xs text-earth-600">{hierarchy.join(' · ')}</p>}
         <h1 className="mt-4 font-sacred text-3xl font-bold leading-tight text-maroon-900 sm:text-4xl">{l(article.title)}</h1>
         {article.subtitle && <p className="mt-3 text-lg font-medium text-earth-600">{l(article.subtitle)}</p>}

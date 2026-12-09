@@ -75,7 +75,8 @@ const getMutationAction = ({ routeGroup, segments, method, path, body, statusCod
 const getTransitionChangedFields = (path) => {
   const route = String(path || '').toLowerCase();
   if (route.endsWith('/approve')) return ['status', 'reviewedBy', 'approvedBy', 'approvedAt', 'publishedBy', 'publishedAt', 'isScholarVerified', 'verifiedBy'];
-  if (route.endsWith('/publish') || route.endsWith('/unpublish')) return ['status', 'publishedBy', 'publishedAt'];
+  if (route.endsWith('/publish')) return ['status', 'publishedBy', 'publishedAt'];
+  if (route.endsWith('/unpublish')) return ['status', 'publishedBy', 'publishedAt'];
   return [];
 };
 
@@ -115,8 +116,12 @@ export const createActivityAuditMiddleware = ({
         const resourceType = roleTemplateMutation ? 'role_templates' : permissionMutation ? 'permissions'
           : routeGroup === 'admin' && segments[1] === 'sacred' ? segments[2] : (segments[1] || routeGroup);
         const parameterId = typeof req.params?.id === 'string' && SAFE_RESOURCE_ID.test(req.params.id) ? req.params.id : '';
-        const resourceId = parameterId || res.locals?.auditResourceId || '';
-        const changedFields = res.statusCode >= 400 ? [] : [...new Set([...Object.keys(req.body || {}), ...getTransitionChangedFields(req.path)])]
+        const taxonomyReorderIds = req.path.endsWith('/taxonomy/reorder')
+          ? [req.body?.parentId, ...(Array.isArray(req.body?.orderedIds) ? req.body.orderedIds : [])]
+          : [];
+        const requestResourceId = taxonomyReorderIds.find((value) => typeof value === 'string' && SAFE_RESOURCE_ID.test(value)) || '';
+        const resourceId = parameterId || res.locals?.auditResourceId || requestResourceId;
+        const changedFields = res.statusCode >= 400 ? [] : [...new Set([...Object.keys(req.body || {}), ...getTransitionChangedFields(req.path), ...(res.locals?.auditChangedFields || [])])]
           .filter((key) => !/(password|secret|token|authorization|card|cvv|otp)/i.test(key));
         const activity = { method, routeGroup, actorRole, actorId, actorName: actor.fullName || actor.name, action, resourceType, resourceId, changedFields, statusCode: res.statusCode };
         if (mongoConnected()) {

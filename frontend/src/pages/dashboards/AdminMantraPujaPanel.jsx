@@ -272,6 +272,7 @@ export default function AdminMantraPujaPanel({ isMasterAdmin = false }) {
   };
 
   const review = async (record, status) => {
+    if (status === 'archived' && !window.confirm(`Archive this ${kind} entry “${recordLabel(kind, record)}”? It will no longer appear publicly. You can return it to draft later.`)) return;
     setError(''); setNotice('');
     try {
       await apiClient.patch(`${ENDPOINTS[kind]}/${encodeURIComponent(record._id)}/review`, { status });

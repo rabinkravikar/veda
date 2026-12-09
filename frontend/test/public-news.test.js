@@ -25,6 +25,8 @@ test('Religion News and Astrology News have distinct public routes and lane-spec
   assert.match(articlesPage, /articlesPage\.\$\{lanePageKey\}/);
   assert.match(articleDetail, /article\.newsLane === 'religious_news'/);
   assert.match(articleDetail, /article\.newsLane === 'astrology_news'/);
+  assert.match(articlesPage, /art\.publicationDate/);
+  assert.match(articleDetail, /article\.publicationDate/);
   assert.match(articleDetail, /to=\{articleListPath\}/);
 });
 

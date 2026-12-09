@@ -444,6 +444,10 @@ export const publishArticle = asyncHandler(async (req, res) => {
   if (!article.author) throw new ApiError(409, 'An article needs a linked real author account before it can be published.');
   const gaps = articlePublicationGaps(article);
   if (gaps.length) throw new ApiError(409, `Article publication is blocked until you record ${gaps.join(' and ')}.`);
+  if (article.newsLane && !article.publicationDate) {
+    article.publicationDate = new Date().toISOString().slice(0, 10);
+    res.locals.auditChangedFields = ['publicationDate'];
+  }
   article.status = 'published';
   article.publishedBy = req.user.id;
   article.publishedAt = new Date();
@@ -487,7 +491,7 @@ export const reviewArticle = asyncHandler(async (req, res) => {
 });
 
 
-const adminArticleFields = ['slug', 'title', 'subtitle', 'summary', 'body', 'moduleType', 'categoryLabel', 'taxonomyTopicId', 'contentPath', 'knowledgeDetails', 'sourceReferences', 'contentRights', 'tags', 'readingTimeMinutes', 'coverImage', 'coverImageRights', 'accessPolicy', 'seo'];
+const adminArticleFields = ['slug', 'title', 'subtitle', 'summary', 'body', 'moduleType', 'categoryLabel', 'taxonomyTopicId', 'contentPath', 'knowledgeDetails', 'sourceReferences', 'contentRights', 'tags', 'readingTimeMinutes', 'publicationDate', 'coverImage', 'coverImageRights', 'accessPolicy', 'seo'];
 
 const validateNewsArticleModuleType = (article, updates) => {
   if (article.newsLane && Object.hasOwn(updates, 'moduleType') && updates.moduleType !== 'blog') {

@@ -13,11 +13,12 @@ const withAuditServer = async (middleware, callback) => {
   app.use(middleware);
   app.patch('/api/v1/admin/articles/:id/review', (req, res) => res.status(req.body.status === 'published' ? 409 : 200).json({ data: { _id: req.params.id, status: req.body.status } }));
   app.patch('/api/v1/admin/articles/:id/approve', (req, res) => res.status(200).json({ data: { _id: req.params.id, status: 'approved' } }));
-  app.patch('/api/v1/admin/articles/:id/publish', (req, res) => res.status(200).json({ data: { _id: req.params.id, status: 'published' } }));
+  app.patch('/api/v1/admin/articles/:id/publish', (req, res) => { res.locals.auditChangedFields = ['publicationDate']; return res.status(200).json({ data: { _id: req.params.id, status: 'published' } }); });
   app.patch('/api/v1/admin/articles/:id/unpublish', (req, res) => res.status(200).json({ data: { _id: req.params.id, status: 'approved' } }));
   app.post('/api/v1/admin/access-control/templates', (_req, res) => res.status(201).json({ data: { _id: 'role-template-created' } }));
   app.put('/api/v1/admin/access-control/templates/:id', (req, res) => res.status(200).json({ data: { _id: req.params.id } }));
   app.delete('/api/v1/admin/access-control/templates/:id', (req, res) => res.status(200).json({ data: { _id: req.params.id } }));
+  app.patch('/api/v1/admin/taxonomy/reorder', (_req, res) => res.status(200).json({ data: [{ _id: 'taxonomy-section-first' }, { _id: 'taxonomy-section-second' }] }));
   app.post('/api/v1/:routeGroup/:resource?/:action?', (req, res) => {
     if (req.path === '/api/v1/admin/articles') return res.status(201).json({ data: { _id: 'created-article-1' } });
     if (req.path === '/api/v1/auth/login') return res.status(200).json({ data: { user: { _id: 'login-user-1' } } });
@@ -72,6 +73,7 @@ test('application audit middleware records authenticated mutations but excludes 
     assert.equal((await mutate('POST', `${base}/api/v1/admin/access-control/templates`, { name: 'News reviewer' })).status, 201);
     assert.equal((await mutate('PUT', `${base}/api/v1/admin/access-control/templates/role-template-updated`, { name: 'News publisher' })).status, 200);
     assert.equal((await mutate('DELETE', `${base}/api/v1/admin/access-control/templates/role-template-deleted`, {})).status, 200);
+    assert.equal((await mutate('PATCH', `${base}/api/v1/admin/taxonomy/reorder`, { level: 'section', parentId: null, orderedIds: ['taxonomy-section-first', 'taxonomy-section-second'] })).status, 200);
     assert.equal((await post(`${base}/api/v1/contact`, true)).status, 202, 'public contact submissions are excluded even with optional identity');
     assert.equal((await post(`${base}/api/v1/jyotisha/calculate`, true)).status, 202, 'Jyotisha calculation requests are excluded');
     assert.equal((await post(`${base}/api/v1/calendar/numerology/calculate`, true)).status, 202, 'basic numerology calculation requests are excluded');
@@ -79,7 +81,7 @@ test('application audit middleware records authenticated mutations but excludes 
     assert.equal((await post(`${base}/api/v1/admin/ai-interpretation/generate`, true)).status, 202, 'AI generation requests are excluded');
   });
 
-  assert.equal(events.length, 10, 'authenticated mutations, publication transitions, role-template changes, and successful login/logout are recorded');
+  assert.equal(events.length, 11, 'authenticated mutations, publication transitions, taxonomy reorders, role-template changes, and successful login/logout are recorded');
   assert.deepEqual(events[0], {
     method: 'POST', routeGroup: 'admin', actorRole: 'super_admin', actorId: 'admin-audit-1', actorName: 'Audit Admin', action: 'created', resourceType: 'articles', resourceId: 'created-article-1', changedFields: [], statusCode: 201,
   });
@@ -95,7 +97,7 @@ test('application audit middleware records authenticated mutations but excludes 
   assert.equal(events[4].resourceId, 'article-approve-1');
   assert.deepEqual(events[4].changedFields, ['status', 'reviewedBy', 'approvedBy', 'approvedAt', 'publishedBy', 'publishedAt', 'isScholarVerified', 'verifiedBy']);
   assert.equal(events[5].action, 'published');
-  assert.deepEqual(events[5].changedFields, ['status', 'publishedBy', 'publishedAt']);
+  assert.deepEqual(events[5].changedFields, ['status', 'publishedBy', 'publishedAt', 'publicationDate']);
   assert.equal(events[6].action, 'unpublished');
   assert.deepEqual(events[6].changedFields, ['status', 'publishedBy', 'publishedAt']);
   assert.equal(events[7].action, 'role_template_created');
@@ -107,6 +109,9 @@ test('application audit middleware records authenticated mutations but excludes 
   assert.equal(events[9].action, 'role_template_deleted');
   assert.equal(events[9].resourceType, 'role_templates');
   assert.equal(events[9].resourceId, 'role-template-deleted');
+  assert.equal(events[10].resourceType, 'taxonomy');
+  assert.equal(events[10].resourceId, 'taxonomy-section-first', 'a root reorder references one affected taxonomy record when no parent exists');
+  assert.deepEqual(events[10].changedFields, ['level', 'parentId', 'orderedIds']);
 });
 
 test('Mongo audit failure is best-effort after response and produces an operational warning', async () => {

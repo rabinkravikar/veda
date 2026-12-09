@@ -4,6 +4,7 @@ import SectionHeader from '../components/common/SectionHeader.jsx';
 import { contentService } from '../services/contentService.js';
 import { Link } from 'react-router-dom';
 import { useTranslation } from '../i18n/index.js';
+import { formatPublicationDate } from '../utils/publicationDate.js';
 
 const ARTICLE_FILTERS = [
   ['all', 'general.all'],
@@ -95,6 +96,7 @@ export default function ArticlesPage({ newsLane = null }) {
                 <Link to={`/articles/${encodeURIComponent(art.slug)}`} className="hover:text-saffron-700">{l(art.title)}</Link>
               </h3>
               <p className="mt-2 text-sm font-medium text-earth-600">{l(art.summary)}</p>
+              {art.publicationDate && <time dateTime={art.publicationDate} className="mt-3 block text-xs text-earth-600">{formatPublicationDate(art.publicationDate, language)}</time>}
             </div>
 
             <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-gold-500/25 pt-4 text-xs text-earth-600">
