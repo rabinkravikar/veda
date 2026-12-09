@@ -32,8 +32,18 @@ const calendarEventSchema = new mongoose.Schema(
       },
     ],
     isAuspiciousMuhurta: { type: Boolean, default: false },
+    // A missing status is reserved for legacy records and does not imply publication on its own.
+    status: { type: String, enum: ['draft', 'approved', 'published', 'archived'], index: true },
     sourceVerified: { type: Boolean, default: false, index: true },
     sourceCitation: { type: String, default: '' },
+    createdBy: { type: String, default: '' },
+    updatedBy: { type: String, default: '' },
+    approvedBy: { type: String, default: '' },
+    approvedAt: { type: Date, default: null },
+    publishedBy: { type: String, default: '' },
+    publishedAt: { type: Date, default: null },
+    archivedBy: { type: String, default: '' },
+    archivedAt: { type: Date, default: null },
   },
   { timestamps: true }
 );

@@ -44,9 +44,11 @@ const getMutationAction = ({ routeGroup, segments, method, path, body, statusCod
   const route = String(path || '').toLowerCase();
   const status = String(body?.status || '').toLowerCase();
   if (route.includes('/rights-review')) return 'rights_reviewed';
+  if (route.includes('/calendar-events/') && route.endsWith('/approve')) return statusCode >= 400 ? 'approval_rejected' : 'approved';
   if (route.endsWith('/approve')) return 'approved';
   if (route.endsWith('/unpublish')) return 'unpublished';
   if (route.endsWith('/publish')) return 'published';
+  if (route.endsWith('/archive')) return 'archived';
   if (route.includes('/review')) {
     if (status === 'published') return statusCode >= 400 ? 'publication_rejected' : 'published';
     if (status === 'approved') return 'approved';
@@ -74,7 +76,9 @@ const getMutationAction = ({ routeGroup, segments, method, path, body, statusCod
 
 const getTransitionChangedFields = (path) => {
   const route = String(path || '').toLowerCase();
+  if (route.includes('/calendar-events/') && route.endsWith('/approve')) return ['status', 'sourceVerified', 'approvedBy', 'approvedAt'];
   if (route.endsWith('/approve')) return ['status', 'reviewedBy', 'approvedBy', 'approvedAt', 'publishedBy', 'publishedAt', 'isScholarVerified', 'verifiedBy'];
+  if (route.endsWith('/archive')) return ['status', 'archivedBy', 'archivedAt'];
   if (route.endsWith('/publish')) return ['status', 'publishedBy', 'publishedAt'];
   if (route.endsWith('/unpublish')) return ['status', 'publishedBy', 'publishedAt'];
   return [];

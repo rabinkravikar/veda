@@ -9,6 +9,7 @@ import { NAVIGATION_ORDER_IDS as BACKEND_NAVIGATION_ORDER_IDS } from '../../back
 const adminDashboardPath = new URL('../src/pages/dashboards/AdminDashboardPage.jsx', import.meta.url);
 const sacredContentPanelPath = new URL('../src/pages/dashboards/AdminMantraPujaPanel.jsx', import.meta.url);
 const astrologyContentPanelPath = new URL('../src/pages/dashboards/AdminContentPanel.jsx', import.meta.url);
+const calendarEventsPanelPath = new URL('../src/pages/dashboards/AdminCalendarEventsPanel.jsx', import.meta.url);
 const navbarPath = new URL('../src/components/common/Navbar.jsx', import.meta.url);
 const dashboardLayoutPath = new URL('../src/layouts/DashboardLayout.jsx', import.meta.url);
 const authSlicePath = new URL('../src/features/auth/authSlice.js', import.meta.url);
@@ -18,12 +19,22 @@ const authSlicePath = new URL('../src/features/auth/authSlice.js', import.meta.u
   assert.equal(new Set(ids).size, ids.length, 'navigation IDs must not collide');
   assert.ok(ADMIN_DASHBOARD_NAVIGATION.every((item) => item.label && item.roles.length > 0));
 
-  const [source, astrologySource] = await Promise.all([readFile(adminDashboardPath, 'utf8'), readFile(astrologyContentPanelPath, 'utf8')]);
+  const [source, astrologySource, calendarEventsSource] = await Promise.all([readFile(adminDashboardPath, 'utf8'), readFile(astrologyContentPanelPath, 'utf8'), readFile(calendarEventsPanelPath, 'utf8')]);
   for (const id of ids) {
-    const targetSource = id === 'admin-astrology-management' ? astrologySource : source;
+    const targetSource = id === 'admin-astrology-management' ? astrologySource : id === 'admin-calendar-events' ? calendarEventsSource : source;
     assert.ok(targetSource.includes(`id="${id}"`), `missing target for ${id}`);
   }
   assert.match(source, /href=\{`#\$\{item\.id\}`\}/, 'links should use the matching stable target ID');
+});
+
+test('calendar lifecycle console is mounted for Super Admin and requires source review to publish', async () => {
+  const [dashboard, panel] = await Promise.all([readFile(adminDashboardPath, 'utf8'), readFile(calendarEventsPanelPath, 'utf8')]);
+  assert.match(dashboard, /user\?\.role === 'super_admin' && <AdminCalendarEventsPanel \/>/);
+  assert.match(panel, /apiClient\.get\('\/admin\/calendar-events'\)/);
+  assert.match(panel, /confirmSourceReviewed: true/);
+  assert.match(panel, /confirmPublication: true/);
+  assert.match(panel, /status !== 'published'/);
+  assert.match(panel, /secure storage is configured/);
 });
 
 test('frontend navigation IDs and groups match the backend-enforced allowlist exactly', () => {

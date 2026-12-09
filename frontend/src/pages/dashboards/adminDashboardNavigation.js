@@ -11,6 +11,7 @@ export const ADMIN_DASHBOARD_NAVIGATION = Object.freeze([
   { id: 'admin-numerology', label: 'Numerology settings', roles: ['super_admin'] },
   { id: 'admin-jyotisha', label: 'Jyotisha settings', roles: ['super_admin'] },
   { id: 'admin-astrology-management', label: 'Astrology management', roles: ['admin', 'content_editor', 'vedic_scholar', 'astrologer', 'super_admin'] },
+  { id: 'admin-calendar-events', label: 'Calendar events', roles: ['super_admin'] },
   { id: 'admin-ai-interpretation', label: 'AI interpretation status', roles: ['super_admin'] },
   { id: 'admin-analytics', label: 'Analytics', roles: ['super_admin'] },
   { id: 'admin-activity-history', label: 'Activity history', roles: ['super_admin'] },

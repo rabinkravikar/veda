@@ -15,6 +15,8 @@ const withAuditServer = async (middleware, callback) => {
   app.patch('/api/v1/admin/articles/:id/approve', (req, res) => res.status(200).json({ data: { _id: req.params.id, status: 'approved' } }));
   app.patch('/api/v1/admin/articles/:id/publish', (req, res) => { res.locals.auditChangedFields = ['publicationDate']; return res.status(200).json({ data: { _id: req.params.id, status: 'published' } }); });
   app.patch('/api/v1/admin/articles/:id/unpublish', (req, res) => res.status(200).json({ data: { _id: req.params.id, status: 'approved' } }));
+  app.post('/api/v1/admin/calendar-events/:id/approve', (req, res) => res.status(200).json({ data: { _id: req.params.id, status: 'approved' } }));
+  app.post('/api/v1/admin/calendar-events/:id/archive', (req, res) => res.status(200).json({ data: { _id: req.params.id, status: 'archived' } }));
   app.post('/api/v1/admin/access-control/templates', (_req, res) => res.status(201).json({ data: { _id: 'role-template-created' } }));
   app.put('/api/v1/admin/access-control/templates/:id', (req, res) => res.status(200).json({ data: { _id: req.params.id } }));
   app.delete('/api/v1/admin/access-control/templates/:id', (req, res) => res.status(200).json({ data: { _id: req.params.id } }));
@@ -74,6 +76,8 @@ test('application audit middleware records authenticated mutations but excludes 
     assert.equal((await mutate('PUT', `${base}/api/v1/admin/access-control/templates/role-template-updated`, { name: 'News publisher' })).status, 200);
     assert.equal((await mutate('DELETE', `${base}/api/v1/admin/access-control/templates/role-template-deleted`, {})).status, 200);
     assert.equal((await mutate('PATCH', `${base}/api/v1/admin/taxonomy/reorder`, { level: 'section', parentId: null, orderedIds: ['taxonomy-section-first', 'taxonomy-section-second'] })).status, 200);
+    assert.equal((await mutate('POST', `${base}/api/v1/admin/calendar-events/calendar-event-approval-1/approve`, {})).status, 200);
+    assert.equal((await mutate('POST', `${base}/api/v1/admin/calendar-events/calendar-event-archive-1/archive`, {})).status, 200);
     assert.equal((await post(`${base}/api/v1/contact`, true)).status, 202, 'public contact submissions are excluded even with optional identity');
     assert.equal((await post(`${base}/api/v1/jyotisha/calculate`, true)).status, 202, 'Jyotisha calculation requests are excluded');
     assert.equal((await post(`${base}/api/v1/calendar/numerology/calculate`, true)).status, 202, 'basic numerology calculation requests are excluded');
@@ -81,7 +85,7 @@ test('application audit middleware records authenticated mutations but excludes 
     assert.equal((await post(`${base}/api/v1/admin/ai-interpretation/generate`, true)).status, 202, 'AI generation requests are excluded');
   });
 
-  assert.equal(events.length, 11, 'authenticated mutations, publication transitions, taxonomy reorders, role-template changes, and successful login/logout are recorded');
+  assert.equal(events.length, 13, 'authenticated mutations, approval/publication/archive transitions, taxonomy reorders, role-template changes, and successful login/logout are recorded');
   assert.deepEqual(events[0], {
     method: 'POST', routeGroup: 'admin', actorRole: 'super_admin', actorId: 'admin-audit-1', actorName: 'Audit Admin', action: 'created', resourceType: 'articles', resourceId: 'created-article-1', changedFields: [], statusCode: 201,
   });
@@ -112,6 +116,14 @@ test('application audit middleware records authenticated mutations but excludes 
   assert.equal(events[10].resourceType, 'taxonomy');
   assert.equal(events[10].resourceId, 'taxonomy-section-first', 'a root reorder references one affected taxonomy record when no parent exists');
   assert.deepEqual(events[10].changedFields, ['level', 'parentId', 'orderedIds']);
+  assert.equal(events[11].action, 'approved');
+  assert.equal(events[11].resourceType, 'calendar-events');
+  assert.equal(events[11].resourceId, 'calendar-event-approval-1');
+  assert.deepEqual(events[11].changedFields, ['status', 'sourceVerified', 'approvedBy', 'approvedAt']);
+  assert.equal(events[12].action, 'archived');
+  assert.equal(events[12].resourceType, 'calendar-events');
+  assert.equal(events[12].resourceId, 'calendar-event-archive-1');
+  assert.deepEqual(events[12].changedFields, ['status', 'archivedBy', 'archivedAt']);
 });
 
 test('Mongo audit failure is best-effort after response and produces an operational warning', async () => {

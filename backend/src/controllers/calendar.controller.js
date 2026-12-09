@@ -60,7 +60,8 @@ export const getCalendarEvents = asyncHandler(async (req, res) => {
   });
   let items;
   if (isMongoConnected()) {
-    const filter = { sourceVerified: true };
+    // Keep old source-verified records public, but expose only explicitly published new records.
+    const filter = { sourceVerified: true, $or: [{ status: 'published' }, { status: { $exists: false } }] };
     if (startDate || endDate) filter.gregorianDate = {
       ...(startDate ? { $gte: startDate } : {}),
       ...(endDate ? { $lte: endDate } : {}),
@@ -68,7 +69,8 @@ export const getCalendarEvents = asyncHandler(async (req, res) => {
     if (observance) filter.specialObservances = observance;
     items = await CalendarEvent.find(filter).sort({ gregorianDate: 1 });
   } else {
-    items = filterByDate(memoryStore.calendarEvents.filter((event) => event.sourceVerified === true));
+    items = filterByDate(memoryStore.calendarEvents.filter((event) => event.sourceVerified === true
+      && (event.status === undefined || event.status === 'published')));
   }
   return res.json(new ApiResponse(200, items));
 });

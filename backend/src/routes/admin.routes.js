@@ -17,6 +17,16 @@ import {
   verifyPractitioner,
 } from '../controllers/admin.controller.js';
 import { createArticle } from '../controllers/knowledge.controller.js';
+import {
+  archiveAdminCalendarEvent,
+  approveAdminCalendarEvent,
+  createAdminCalendarEvent,
+  deleteAdminCalendarEvent,
+  getAdminCalendarEvents,
+  publishAdminCalendarEvent,
+  unpublishAdminCalendarEvent,
+  updateAdminCalendarEvent,
+} from '../controllers/admin-calendar-event.controller.js';
 import { getAdminArticleRevisionHistory } from '../controllers/article-revision.controller.js';
 import { getMasterAdminHomepageModuleOrder, patchMasterAdminHomepageModuleOrder } from '../controllers/homepage-module-order.controller.js';
 import { getMasterAdminNavigationConfig, patchMasterAdminNavigationConfig } from '../controllers/navigation-config.controller.js';
@@ -34,6 +44,7 @@ import {
 import { authenticate, authorizeRoles } from '../middleware/auth.middleware.js';
 import { validateRequest } from '../middleware/validate.middleware.js';
 import { createArticleSchema, updateArticleSchema } from '../validators/content.validator.js';
+import { approveCalendarEventSchema, createCalendarEventSchema, publishCalendarEventSchema, updateCalendarEventSchema } from '../validators/calendar-event-admin.validator.js';
 import { numerologyConfigUpdateSchema } from '../validators/numerology.validator.js';
 import { jyotishaConfigUpdateSchema } from '../validators/panchanga-jyotisha.validator.js';
 import sacredContentAdminRoutes from './sacred-content.routes.js';
@@ -95,6 +106,14 @@ router.patch('/pandits/:id', authorizeRoles(...MASTER_ADMIN_ROLES), updatePracti
 router.patch('/pandits/:id/verify', authorizeRoles(...MASTER_ADMIN_ROLES), verifyPractitioner);
 router.patch('/users/:id/role', authorizeRoles(...MASTER_ADMIN_ROLES), updateUserRole);
 router.patch('/users/:id/status', authorizeRoles(...MASTER_ADMIN_ROLES), updateUserStatus);
+router.get('/calendar-events', authorizeRoles(...MASTER_ADMIN_ROLES), getAdminCalendarEvents);
+router.post('/calendar-events', authorizeRoles(...MASTER_ADMIN_ROLES), validateRequest(createCalendarEventSchema), createAdminCalendarEvent);
+router.patch('/calendar-events/:id', authorizeRoles(...MASTER_ADMIN_ROLES), validateRequest(updateCalendarEventSchema), updateAdminCalendarEvent);
+router.post('/calendar-events/:id/approve', authorizeRoles(...MASTER_ADMIN_ROLES), validateRequest(approveCalendarEventSchema), approveAdminCalendarEvent);
+router.post('/calendar-events/:id/publish', authorizeRoles(...MASTER_ADMIN_ROLES), validateRequest(publishCalendarEventSchema), publishAdminCalendarEvent);
+router.post('/calendar-events/:id/unpublish', authorizeRoles(...MASTER_ADMIN_ROLES), unpublishAdminCalendarEvent);
+router.post('/calendar-events/:id/archive', authorizeRoles(...MASTER_ADMIN_ROLES), archiveAdminCalendarEvent);
+router.delete('/calendar-events/:id', authorizeRoles(...MASTER_ADMIN_ROLES), deleteAdminCalendarEvent);
 router.get('/taxonomy', authorizeRoles(...MASTER_ADMIN_ROLES), getAdminContentTaxonomy);
 router.post('/taxonomy', authorizeRoles(...MASTER_ADMIN_ROLES), validateRequest(createContentTaxonomyNodeSchema), createContentTaxonomyNode);
 router.patch('/taxonomy/reorder', authorizeRoles(...MASTER_ADMIN_ROLES), validateRequest(reorderContentTaxonomySchema), reorderContentTaxonomySiblings);

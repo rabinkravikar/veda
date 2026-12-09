@@ -15,6 +15,7 @@ import AdminJyotishaPanel from './AdminJyotishaPanel.jsx';
 import AdminAIInterpretationPanel from './AdminAIInterpretationPanel.jsx';
 import AdminContentPanel from './AdminContentPanel.jsx';
 import AdminTaxonomyPanel from './AdminTaxonomyPanel.jsx';
+import AdminCalendarEventsPanel from './AdminCalendarEventsPanel.jsx';
 import AdminContentEntitlementPanel from './AdminContentEntitlementPanel.jsx';
 import AdminMantraPujaPanel from './AdminMantraPujaPanel.jsx';
 import AdminPractitionerManager from './AdminPractitionerManager.jsx';
@@ -182,6 +183,7 @@ export default function AdminDashboardPage() {
       {user?.role === 'super_admin' && <div id="admin-memberships" className="scroll-mt-6"><AdminMembershipPanel /></div>}
       {user?.role === 'super_admin' && <div id="admin-numerology" className="scroll-mt-6"><AdminNumerologyPanel /></div>}
       {user?.role === 'super_admin' && <div id="admin-jyotisha" className="scroll-mt-6"><AdminJyotishaPanel /></div>}
+      {user?.role === 'super_admin' && <AdminCalendarEventsPanel />}
       {user?.role === 'super_admin' && <div id="admin-ai-interpretation" className="scroll-mt-6"><AdminAIInterpretationPanel /></div>}
       {user?.role === 'super_admin' && <div id="admin-analytics" className="scroll-mt-6"><AdminAnalyticsPanel /></div>}
       {user?.role === 'super_admin' && <div id="admin-activity-history" className="scroll-mt-6"><AdminActivityHistoryPanel /></div>}
