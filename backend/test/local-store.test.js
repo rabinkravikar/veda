@@ -55,7 +55,7 @@ test('SQLite legacy migration preserves every saved record regardless of legacy-
       { _id: 'owner-puja', slug: 'nitya-panchopachara-puja', status: 'published', steps: ['preserve slug collision'] },
     ],
     shlokas: [{ _id: 'shl_gita_2_47', status: 'draft', sanskrit: 'preserve record' }],
-    bhajans: [{ _id: 'legacy-bhajan', slug: 'preserve-bhajan', status: 'draft', lyrics: 'preserve record' }],
+    bhajans: [{ _id: 'legacy-bhajan', slug: 'preserve-bhajan', status: 'draft', lyrics: 'preserve record' }, { _id: 'reviewed-bhajan', slug: 'already-reviewed-bhajan', status: 'published', rightsReview: { status: 'reviewed', reviewerId: 'human-reviewer', sourceEdition: 'Existing edition' } }],
   };
   db.prepare('INSERT INTO application_state (id, payload, updated_at) VALUES (1, ?, ?)').run(JSON.stringify(snapshot), new Date().toISOString());
   db.close();
@@ -75,8 +75,8 @@ test('SQLite legacy migration preserves every saved record regardless of legacy-
     const migrated = JSON.parse(result.payload);
     migratedDb.close();
 
-    assert.equal(migrated._localStateVersion, 18);
-    for (const key of ['users', 'pandits', 'memberships', 'bookings', 'consultations', 'notifications', 'calendarEvents', 'paymentRecords', 'activityLogs', 'numerologyReports', 'jyotishaReports', 'numerologyConfigs', 'articles', 'bhajans']) {
+    assert.equal(migrated._localStateVersion, 19);
+    for (const key of ['users', 'pandits', 'memberships', 'bookings', 'consultations', 'notifications', 'calendarEvents', 'paymentRecords', 'activityLogs', 'numerologyReports', 'jyotishaReports', 'numerologyConfigs', 'articles']) {
       assert.deepEqual(migrated[key], snapshot[key], `${key} records must remain unchanged`);
     }
     assert.deepEqual(migrated.users.map((user) => user._id), ['u_superadmin_1', 'owner-user-real']);
@@ -102,6 +102,12 @@ test('SQLite legacy migration preserves every saved record regardless of legacy-
     assert.equal(migrated.articles.find((article) => article._id === 'art_1').author, 'demo-author');
     assert.equal(migrated.articles.find((article) => article._id === 'art_1').verifiedBy, 'demo-reviewer');
     assert.equal(migrated.articles.find((article) => article._id === 'owner-article').status, 'published');
+    const bhajansWithoutReview = migrated.bhajans.map(({ rightsReview, ...record }) => record);
+    const originalBhajansWithoutReview = snapshot.bhajans.map(({ rightsReview, ...record }) => record);
+    assert.deepEqual(bhajansWithoutReview, originalBhajansWithoutReview, 'Bhajan content, IDs, and publication state stay unchanged');
+    assert.equal(migrated.bhajans[0].rightsReview.status, 'pending');
+    assert.equal(migrated.bhajans[0].rightsReview.history[0].actorId, 'system:migration-v19');
+    assert.deepEqual(migrated.bhajans[1].rightsReview, snapshot.bhajans[1].rightsReview, 'an existing human rights-review record is preserved exactly');
     for (const collection of ['scriptures', 'mantras', 'pujas', 'shlokas']) {
       const withoutRightsReview = migrated[collection].map(({ rightsReview, ...record }) => record);
       assert.deepEqual(withoutRightsReview, snapshot[collection], `${collection} content and pre-existing publication fields must be preserved`);

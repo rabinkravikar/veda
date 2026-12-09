@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 
-export const initializePendingRightsReview = (snapshot) => {
+const initializePendingRightsReviewFor = (snapshot, collections, migrationActor) => {
   const migratedAt = new Date().toISOString();
-  for (const collection of ['scriptures', 'shlokas', 'mantras', 'pujas']) {
+  for (const collection of collections) {
     if (!Array.isArray(snapshot[collection])) continue;
     for (const item of snapshot[collection]) {
       if (!item || typeof item !== 'object' || item.rightsReview) continue;
@@ -18,7 +18,7 @@ export const initializePendingRightsReview = (snapshot) => {
           eventId: randomUUID(),
           eventType: 'created',
           status: 'pending',
-          actorId: 'system:migration-v12',
+          actorId: migrationActor,
           at: migratedAt,
           sourceEdition: '',
           licenseBasis: '',
@@ -30,4 +30,12 @@ export const initializePendingRightsReview = (snapshot) => {
       };
     }
   }
+};
+
+export const initializePendingRightsReview = (snapshot) => {
+  initializePendingRightsReviewFor(snapshot, ['scriptures', 'shlokas', 'mantras', 'pujas'], 'system:migration-v12');
+};
+
+export const initializePendingBhajanRightsReview = (snapshot) => {
+  initializePendingRightsReviewFor(snapshot, ['bhajans'], 'system:migration-v19');
 };

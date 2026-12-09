@@ -58,6 +58,10 @@ export const projectSafeActivityEvent = (event) => {
   if (!id) return null;
   const actorRole = ALLOWED_ACTIVITY_ROLES.has(String(event?.actorRole || '')) ? String(event.actorRole) : 'unknown';
   const outcome = ALLOWED_OUTCOMES.has(String(event?.outcome || '')) ? String(event.outcome) : 'unknown';
+  const assetReferenceIsValid = /^[a-f0-9-]{36}$/i.test(String(event?.assetId || ''))
+    && SAFE_ID.test(String(event?.targetRecordType || ''))
+    && SAFE_ID.test(String(event?.targetRecordId || ''))
+    && /^[A-Za-z][A-Za-z0-9_.-]{0,79}$/.test(String(event?.targetField || ''));
   return {
     id,
     type: `${method.toLowerCase()}:${routeGroup}`,
@@ -69,6 +73,12 @@ export const projectSafeActivityEvent = (event) => {
     action: /^[a-z][a-z0-9_-]{0,39}$/.test(String(event?.action || '')) ? String(event.action) : '',
     resourceType: SAFE_ROUTE.test(String(event?.resourceType || '')) ? String(event.resourceType).toLowerCase() : '',
     resourceId: normalizeActorId(event?.resourceId),
+    ...(assetReferenceIsValid ? {
+      assetId: String(event.assetId),
+      targetRecordType: String(event.targetRecordType).toLowerCase(),
+      targetRecordId: String(event.targetRecordId),
+      targetField: String(event.targetField),
+    } : {}),
     changedFields: Array.isArray(event?.changedFields) ? event.changedFields.filter((field) => typeof field === 'string' && /^[A-Za-z][A-Za-z0-9_.-]{0,79}$/.test(field)).slice(0, 30) : [],
     outcome,
     createdAt,
@@ -119,7 +129,7 @@ export const buildMongoActivityFilter = (filters = {}, now = new Date()) => {
   }
   if (filters.search) {
     const pattern = new RegExp(escapeRegex(filters.search), 'i');
-    mongoFilter.$or = ['_id', 'type', 'routeGroup', 'actorRole', 'actorId', 'actorName', 'action', 'resourceType', 'resourceId', 'changedFields', 'outcome'].map((field) => ({ [field]: pattern }));
+    mongoFilter.$or = ['_id', 'type', 'routeGroup', 'actorRole', 'actorId', 'actorName', 'action', 'resourceType', 'resourceId', 'assetId', 'targetRecordType', 'targetRecordId', 'targetField', 'changedFields', 'outcome'].map((field) => ({ [field]: pattern }));
   }
   return mongoFilter;
 };
@@ -148,7 +158,7 @@ const filterLocalActivityEvents = (events, filters) => {
   if (filters.outcome) items = items.filter((item) => item.outcome === filters.outcome);
   if (filters.routeGroup) items = items.filter((item) => item.routeGroup === filters.routeGroup);
   if (filters.type) items = items.filter((item) => item.type === filters.type);
-  if (filters.search) items = items.filter((item) => [item.id, item.type, item.routeGroup, item.actorRole, item.actorId, item.actorName, item.action, item.resourceType, item.resourceId, ...(item.changedFields || []), item.outcome]
+  if (filters.search) items = items.filter((item) => [item.id, item.type, item.routeGroup, item.actorRole, item.actorId, item.actorName, item.action, item.resourceType, item.resourceId, item.assetId, item.targetRecordType, item.targetRecordId, item.targetField, ...(item.changedFields || []), item.outcome]
     .some((value) => String(value || '').toLowerCase().includes(filters.search)));
   items.sort((left, right) => Date.parse(right.createdAt) - Date.parse(left.createdAt) || right.id.localeCompare(left.id));
   return items;

@@ -44,6 +44,16 @@ test('sacred-content routes map to module-specific actions while retaining share
   }
 });
 
+test('sacred category-option reads use exact Mantra/Puja workspace grants', () => {
+  for (const moduleId of ['mantras', 'puja-procedures']) {
+    const requirement = getAdminAccessRequirement('GET', `/sacred/category-options/${moduleId}`);
+    assert.deepEqual(requirement.anyOf.map((item) => item.permissionId), [
+      `content.${moduleId}.read`, `content.${moduleId}.create`, `content.${moduleId}.edit`, `content.${moduleId}.manage`,
+      'content.sacred-content.read', 'content.sacred-content.create', 'content.sacred-content.edit', 'content.sacred-content.manage',
+    ]);
+  }
+  assert.equal(getAdminAccessRequirement('GET', '/sacred/category-options/bhajans'), null);
+});
 test('sacred taxonomy topic-option reads use exact workspace grants', () => {
   for (const moduleId of ['scriptures', 'mantras', 'bhajans', 'shlokas', 'puja-procedures']) {
     const requirement = getAdminAccessRequirement('GET', `/sacred/taxonomy-topics/${moduleId}`);

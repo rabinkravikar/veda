@@ -4,6 +4,7 @@ import { hasAdminSacredContentAction } from './adminDashboardNavigation.js';
 import AdminContentListControls from '../../components/admin/AdminContentListControls.jsx';
 import { appendSamagriListItem, MAX_SAMAGRI_ITEMS, moveSamagriListItem, parseSamagriListText, patchSamagriListItem, removeSamagriListItem, serializeSamagriList } from '../../utils/samagriListEditor.js';
 import { buildBhajanCategoryChoices } from '../../utils/bhajanCategories.js';
+import { buildWorkspaceScopedSacredCategoryChoices } from '../../utils/sacredCategories.js';
 import LocalMediaUpload from '../../components/common/LocalMediaUpload.jsx';
 
 const FIELD_CLASS = 'mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm text-earth-900';
@@ -169,8 +170,9 @@ export default function AdminMantraPujaPanel({ isMasterAdmin = false, role = 'ad
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [editingId, setEditingId] = useState('');
-  const [draft, setDraft] = useState(() => makeDraft('mantra'));
-  const [arrayText, setArrayText] = useState(() => blankArrayText('mantra'));
+  const [draft, setDraft] = useState(() => makeDraft(kind));
+  const [draftKind, setDraftKind] = useState(() => kind);
+  const [arrayText, setArrayText] = useState(() => blankArrayText(kind));
   const [importingScripture, setImportingScripture] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -185,12 +187,27 @@ export default function AdminMantraPujaPanel({ isMasterAdmin = false, role = 'ad
   const [taxonomyLoading, setTaxonomyLoading] = useState(false);
   const [taxonomyError, setTaxonomyError] = useState('');
   const [managedBhajanCategories, setManagedBhajanCategories] = useState([]);
+  const [managedSacredCategories, setManagedSacredCategories] = useState([]);
+  const [managedSacredCategoriesWorkspaceId, setManagedSacredCategoriesWorkspaceId] = useState('');
+  const [managedSacredCategoriesLoading, setManagedSacredCategoriesLoading] = useState(false);
+  const [managedSacredCategoriesError, setManagedSacredCategoriesError] = useState('');
   const [bhajanCategoriesLoading, setBhajanCategoriesLoading] = useState(false);
   const [bhajanCategoriesError, setBhajanCategoriesError] = useState('');
   const listRequestSequence = useRef(0);
   const taxonomyRequestSequence = useRef(0);
   const bhajanCategoryRequestSequence = useRef(0);
+  const sacredCategoryRequestSequence = useRef(0);
 
+  const sacredCategoryWorkspaceId = KINDS.find((item) => item.id === kind)?.workspaceId || '';
+  const draftCategoryWorkspaceId = KINDS.find((item) => item.id === draftKind)?.workspaceId || '';
+  const sacredCategoryOptions = useMemo(() => buildWorkspaceScopedSacredCategoryChoices({
+    legacyCategories: kind === 'mantra' ? MANTRA_CATEGORIES : PUJA_CATEGORIES,
+    managedCategories: managedSacredCategories,
+    managedWorkspaceId: managedSacredCategoriesWorkspaceId,
+    workspaceId: sacredCategoryWorkspaceId,
+    existingValue: draft.category,
+    existingWorkspaceId: draftCategoryWorkspaceId,
+  }), [kind, managedSacredCategories, managedSacredCategoriesWorkspaceId, sacredCategoryWorkspaceId, draft.category, draftCategoryWorkspaceId]);
   const bhajanCategoryOptions = useMemo(
     () => buildBhajanCategoryChoices(managedBhajanCategories, draft.bhajanCategory),
     [managedBhajanCategories, draft.bhajanCategory],
@@ -229,6 +246,7 @@ export default function AdminMantraPujaPanel({ isMasterAdmin = false, role = 'ad
     setRevisionHistory([]);
     setHistoryError('');
     setDraft(makeDraft(kind));
+    setDraftKind(kind);
     setArrayText(blankArrayText(kind));
     setError('');
     setNotice('');
@@ -258,6 +276,22 @@ export default function AdminMantraPujaPanel({ isMasterAdmin = false, role = 'ad
   }, [kind, canRead, canCreate, canEdit]);
 
   useEffect(() => {
+    const requestId = ++sacredCategoryRequestSequence.current;
+    setManagedSacredCategories([]);
+    setManagedSacredCategoriesWorkspaceId('');
+    if (!['mantra', 'puja'].includes(kind) || !(canRead || canCreate || canEdit)) {
+      setManagedSacredCategoriesError(''); setManagedSacredCategoriesLoading(false);
+      return () => { if (sacredCategoryRequestSequence.current === requestId) sacredCategoryRequestSequence.current += 1; };
+    }
+    const workspaceId = sacredCategoryWorkspaceId;
+    setManagedSacredCategoriesLoading(true); setManagedSacredCategoriesError('');
+    apiClient.get(`/admin/sacred/category-options/${workspaceId}`)
+      .then((response) => { if (sacredCategoryRequestSequence.current === requestId) { setManagedSacredCategories(Array.isArray(response?.data) ? response.data : []); setManagedSacredCategoriesWorkspaceId(workspaceId); } })
+      .catch((requestError) => { if (sacredCategoryRequestSequence.current === requestId) { setManagedSacredCategories([]); setManagedSacredCategoriesWorkspaceId(''); setManagedSacredCategoriesError(requestError.message || 'Managed categories could not be loaded.'); } })
+      .finally(() => { if (sacredCategoryRequestSequence.current === requestId) setManagedSacredCategoriesLoading(false); });
+    return () => { if (sacredCategoryRequestSequence.current === requestId) sacredCategoryRequestSequence.current += 1; };
+  }, [kind, canRead, canCreate, canEdit, sacredCategoryWorkspaceId]);
+  useEffect(() => {
     const requestId = ++bhajanCategoryRequestSequence.current;
     if (kind !== 'bhajan' || !(canRead || canCreate || canEdit)) {
       setManagedBhajanCategories([]); setBhajanCategoriesError(''); setBhajanCategoriesLoading(false);
@@ -277,11 +311,12 @@ export default function AdminMantraPujaPanel({ isMasterAdmin = false, role = 'ad
   const localUpload = (field, label, accept) => editingId && canEdit
     ? <LocalMediaUpload key={`${kind}-${field}`} recordType={kind} recordId={editingId} field={field} label={label} accept={accept} onUploaded={(url) => setField(field, url)} />
     : null;
-  const resetEditor = () => { setEditingId(''); setDraft(makeDraft(kind)); setArrayText(blankArrayText(kind)); setError(''); setNotice(''); };
+  const resetEditor = () => { setEditingId(''); setDraft(makeDraft(kind)); setDraftKind(kind); setArrayText(blankArrayText(kind)); setError(''); setNotice(''); };
 
   const editRecord = (record) => {
     setEditingId(record._id);
     setDraft({ ...makeDraft(kind), ...record, accessPolicy: { anyOf: record.accessPolicy?.anyOf?.length ? [...record.accessPolicy.anyOf] : ['public'] } });
+    setDraftKind(kind);
     setArrayText(Object.fromEntries(ARRAY_FIELDS[kind].map((field) => [field, JSON.stringify(record[field] || [], null, 2)])));
     setError('');
     setNotice('');
@@ -451,15 +486,17 @@ export default function AdminMantraPujaPanel({ isMasterAdmin = false, role = 'ad
 
       {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
       {notice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">{notice}</p>}
+      {managedSacredCategoriesLoading && ['mantra', 'puja'].includes(kind) && <p role="status" className="rounded-lg border border-gold-500/25 bg-white/60 p-3 text-xs text-earth-700">Loading managed categories…</p>}
+      {managedSacredCategoriesError && ['mantra', 'puja'].includes(kind) && <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">{managedSacredCategoriesError} Standard and existing category values remain available.</p>}
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1.35fr)_minmax(18rem,0.85fr)]">
-        {(canCreate || (editingId && canEdit)) && <form onSubmit={save} className="space-y-4">
+        {(canCreate || (editingId && canEdit)) && draftKind === kind && <form onSubmit={save} className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-sacred text-xl font-bold text-maroon-900">{editingId ? 'Edit entry' : 'New private draft'}</h3>{editingId && <button type="button" onClick={resetEditor} className="rounded-lg border border-gold-500/40 px-3 py-1.5 text-xs font-semibold text-maroon-900">New entry / cancel</button>}</div>
 
           {(kind === 'mantra' || kind === 'puja' || kind === 'bhajan') && <>
             <div className="grid gap-3 sm:grid-cols-2"><Input label="Slug" value={draft.slug} required onChange={(value) => setField('slug', value)} placeholder="lowercase-hyphenated-slug" /><Input label="Deity" value={draft.deity} required onChange={(value) => setField('deity', value)} /></div>
             <LocalizedEditor label="Entry title" value={draft.title} onChange={(language, value) => setLocalized('title', language, value)} requiredEnglish />
-            {kind === 'bhajan' ? <div className="grid gap-3 sm:grid-cols-2"><Input label="Bhajan form / type (shown in public filters)" value={draft.bhajanType} required maxLength={120} onChange={(value) => setField('bhajanType', value)} placeholder="e.g. Aarti, Chalisa, Kirtan" /><label className="block text-xs font-semibold text-earth-800">Language category<select required value={draft.bhajanCategory} onChange={(event) => setField('bhajanCategory', event.target.value)} className={FIELD_CLASS}>{bhajanCategoryOptions.map((category) => <option key={category.value} value={category.value}>{category.label}{category.legacy ? ' (existing; preserved)' : ''}</option>)}</select><span className="mt-1 block font-normal text-earth-600">{bhajanCategoriesLoading ? 'Loading managed categories… ' : ''}Additional active values come from the Master Admin taxonomy.</span></label><Input label="Occasion / use" value={draft.occasion} onChange={(value) => setField('occasion', value)} /><Input label="Singer / performer" value={draft.singer} onChange={(value) => setField('singer', value)} /><Input label="Composer / author (if established)" value={draft.composer} onChange={(value) => setField('composer', value)} />{bhajanCategoriesError && <p role="status" className="sm:col-span-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">{bhajanCategoriesError} Standard and existing values remain available.</p>}<p className="sm:col-span-2 text-xs font-normal text-earth-600">Manage additions in <a className="font-semibold text-maroon-800 underline" href="#admin-taxonomy">Content taxonomy</a>: Bhajans → Language / category → Category. Existing labels stay selectable if they are not in the active list.</p></div> : <label className="block text-xs font-semibold text-earth-800">Category<select required value={draft.category} onChange={(event) => setField('category', event.target.value)} className={FIELD_CLASS}>{(kind === 'mantra' ? MANTRA_CATEGORIES : PUJA_CATEGORIES).map((category) => <option key={category}>{category}</option>)}</select></label>}
+            {kind === 'bhajan' ? <div className="grid gap-3 sm:grid-cols-2"><Input label="Bhajan form / type (shown in public filters)" value={draft.bhajanType} required maxLength={120} onChange={(value) => setField('bhajanType', value)} placeholder="e.g. Aarti, Chalisa, Kirtan" /><label className="block text-xs font-semibold text-earth-800">Language category<select required value={draft.bhajanCategory} onChange={(event) => setField('bhajanCategory', event.target.value)} className={FIELD_CLASS}>{bhajanCategoryOptions.map((category) => <option key={category.value} value={category.value}>{category.label}{category.legacy ? ' (existing; preserved)' : ''}</option>)}</select><span className="mt-1 block font-normal text-earth-600">{bhajanCategoriesLoading ? 'Loading managed categories… ' : ''}Additional active values come from the Master Admin taxonomy.</span></label><Input label="Occasion / use" value={draft.occasion} onChange={(value) => setField('occasion', value)} /><Input label="Singer / performer" value={draft.singer} onChange={(value) => setField('singer', value)} /><Input label="Composer / author (if established)" value={draft.composer} onChange={(value) => setField('composer', value)} />{bhajanCategoriesError && <p role="status" className="sm:col-span-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">{bhajanCategoriesError} Standard and existing values remain available.</p>}<p className="sm:col-span-2 text-xs font-normal text-earth-600">Manage additions in <a className="font-semibold text-maroon-800 underline" href="#admin-taxonomy">Content taxonomy</a>: Bhajans → Language / category → Category. Existing labels stay selectable if they are not in the active list.</p></div> : <label className="block text-xs font-semibold text-earth-800">Category<select required value={draft.category} onChange={(event) => setField('category', event.target.value)} className={FIELD_CLASS}>{sacredCategoryOptions.map((category) => <option key={category.value} value={category.value}>{category.label}{category.legacy ? ' (existing; preserved)' : ''}</option>)}</select></label>}
           </>}
 
           <label className="block text-xs font-semibold text-earth-800">Managed taxonomy topic · optional

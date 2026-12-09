@@ -87,7 +87,7 @@ const pujaProcedureSchema = new mongoose.Schema(
     title: { type: createLocalizedTextSchema(), required: true },
     taxonomyTopicId: { type: String, trim: true, maxlength: 128, default: '', index: true },
     contentPath: { type: createContentPathSchema(), default: undefined },
-    category: { type: String, enum: PUJA_CATEGORIES, required: true, index: true },
+    category: { type: String, trim: true, maxlength: 120, required: true, index: true },
     deity: { type: String, required: true, index: true },
     contributor: { type: String, trim: true, default: '', maxlength: 300 },
     occasion: { type: String, default: '' },

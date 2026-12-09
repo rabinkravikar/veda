@@ -128,7 +128,7 @@ test('homepage order is an allowlisted Master Admin-only setting with immutable 
   const database = new DatabaseSync(databasePath);
   const persisted = JSON.parse(database.prepare('SELECT payload FROM application_state WHERE id = 1').get().payload);
   database.close();
-  assert.equal(persisted._localStateVersion, 18);
+  assert.equal(persisted._localStateVersion, 19);
   assert.deepEqual(persisted.articles, [preservedArticle], 'migration and config edits preserve existing article records');
   assert.equal(persisted.homepageModuleOrderRevisions.length, 2, 'malformed legacy data is retained rather than destructively rewritten');
   const savedRevision = persisted.homepageModuleOrderRevisions.find((revision) => revision.revisionNumber === 1);

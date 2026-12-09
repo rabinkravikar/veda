@@ -5,7 +5,7 @@ import { useTranslation } from '../../i18n/index.js';
 
 const PAGE_SIZE = 25;
 const csvCell = (value) => `"${String(value ?? '').replaceAll('"', '""')}"`;
-const ACTIVITY_COLUMNS = ['createdAt', 'actorName', 'actorId', 'actorRole', 'action', 'resourceType', 'resourceId', 'changedFields', 'outcome'];
+const ACTIVITY_COLUMNS = ['createdAt', 'actorName', 'actorId', 'actorRole', 'action', 'resourceType', 'resourceId', 'assetId', 'targetRecordType', 'targetRecordId', 'targetField', 'changedFields', 'outcome'];
 
 function downloadCsv(items) {
   const rows = [ACTIVITY_COLUMNS, ...items.map((item) => ACTIVITY_COLUMNS.map((key) => Array.isArray(item[key]) ? item[key].join(' | ') : item[key] ?? ''))];
@@ -99,7 +99,7 @@ export function AdminActivityHistoryPanel() {
             <td className="px-3 py-2.5 text-earth-700">{item.actorRole}</td>
             <td className="px-3 py-2.5 font-semibold text-maroon-900">{item.action || item.type}<span className="mt-0.5 block text-[10px] font-normal text-earth-500">{item.method}</span></td>
             <td className="px-3 py-2.5 text-earth-700">{item.resourceType || item.routeGroup}</td>
-            <td className="px-3 py-2.5 break-all font-mono text-earth-700">{item.resourceId || '—'}</td>
+            <td className="px-3 py-2.5 break-all font-mono text-earth-700">{item.targetRecordId ? <><span>{item.targetRecordType || 'record'} · {item.targetRecordId}</span>{item.targetField && <span className="mt-0.5 block text-[10px]">Field: {item.targetField}</span>}{item.assetId && <span className="mt-0.5 block text-[10px]">Asset: {item.assetId}</span>}</> : item.resourceId || '—'}</td>
             <td className="px-3 py-2.5 text-earth-700">{item.changedFields?.length ? item.changedFields.join(', ') : '—'}</td>
             <td className="px-3 py-2.5 text-earth-700">{item.outcome}</td>
           </tr>)}</tbody>

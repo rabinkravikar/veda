@@ -28,6 +28,8 @@ const report = (logger, message) => {
 };
 
 const SAFE_RESOURCE_ID = /^[A-Za-z0-9_-]{1,128}$/;
+const SAFE_ASSET_ID = /^[a-f0-9-]{36}$/i;
+const SAFE_ASSET_FIELD = /^[A-Za-z][A-Za-z0-9_.-]{0,79}$/;
 const getResponseResourceId = (body) => {
   const candidates = [body, body?.data, body?.data?.data, body?.data?.article, body?.data?.item, body?.data?.record, body?.data?.user, body?.article, body?.item, body?.record, body?.user];
   for (const candidate of candidates) {
@@ -84,6 +86,17 @@ const getTransitionChangedFields = (path) => {
   return [];
 };
 
+const getAssetUploadAuditReference = (req, res) => {
+  if (req.method !== 'POST' || !/^\/api\/v1\/admin\/assets\/[^/]+\/[^/]+$/.test(String(req.path || ''))) return null;
+  const reference = res.locals?.auditAsset;
+  if (!reference || !SAFE_ASSET_ID.test(String(reference.assetId || ''))) return null;
+  const recordType = String(reference.targetRecordType || '');
+  const recordId = String(reference.targetRecordId || '');
+  const field = String(reference.targetField || '');
+  if (!SAFE_RESOURCE_ID.test(recordType) || !SAFE_RESOURCE_ID.test(recordId) || !SAFE_ASSET_FIELD.test(field)) return null;
+  return { assetId: String(reference.assetId), targetRecordType: recordType, targetRecordId: recordId, targetField: field };
+};
+
 export const createActivityAuditMiddleware = ({
   nodeEnv = env.nodeEnv,
   isMongoConnected: mongoConnected = isMongoConnected,
@@ -128,6 +141,8 @@ export const createActivityAuditMiddleware = ({
         const changedFields = res.statusCode >= 400 ? [] : [...new Set([...Object.keys(req.body || {}), ...getTransitionChangedFields(req.path), ...(res.locals?.auditChangedFields || [])])]
           .filter((key) => !/(password|secret|token|authorization|card|cvv|otp)/i.test(key));
         const activity = { method, routeGroup, actorRole, actorId, actorName: actor.fullName || actor.name, action, resourceType, resourceId, changedFields, statusCode: res.statusCode };
+        const assetReference = res.statusCode >= 400 ? null : getAssetUploadAuditReference(req, res);
+        if (assetReference) Object.assign(activity, assetReference);
         if (mongoConnected()) {
           try {
             await recordMongo(activity);

@@ -12,7 +12,14 @@ export const uploadAdminLocalMedia = asyncHandler(async (req, res) => {
     recordType: String(req.params.recordType || ''),
     recordId: String(req.params.recordId || ''),
   });
-  return res.status(201).json(new ApiResponse(201, result, 'Private media stored locally. Save the returned media reference on this record; it is not readable until attached.'));
+  res.locals.auditAsset = {
+    assetId: result.assetId,
+    targetRecordType: String(req.params.recordType || ''),
+    targetRecordId: String(req.params.recordId || ''),
+    targetField: result.field,
+  };
+  const { field: _field, ...response } = result;
+  return res.status(201).json(new ApiResponse(201, response, 'Private media stored locally. Save the returned media reference on this record; it is not readable until attached.'));
 });
 
 export const readLocalMedia = asyncHandler(async (req, res) => {

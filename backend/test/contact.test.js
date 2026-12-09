@@ -61,6 +61,6 @@ test('contact inquiries are validated, persisted, and visible only to administra
   const database = new DatabaseSync(databasePath);
   const snapshot = JSON.parse(database.prepare('SELECT payload FROM application_state WHERE id = 1').get().payload);
   database.close();
-  assert.equal(snapshot._localStateVersion, 18);
+  assert.equal(snapshot._localStateVersion, 19);
   assert.equal(snapshot.contactInquiries.find((item) => item.email === 'second@example.test').status, 'in_review');
 });

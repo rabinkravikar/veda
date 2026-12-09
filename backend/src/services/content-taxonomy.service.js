@@ -1,6 +1,8 @@
 import { isMongoConnected } from '../config/db.js';
 import { ContentTaxonomyNode } from '../models/ContentTaxonomyNode.model.js';
 import { memoryStore } from '../utils/seedData.js';
+import { MANTRA_CATEGORIES } from '../models/Mantra.model.js';
+import { PUJA_CATEGORIES } from '../models/PujaProcedure.model.js';
 
 export const TAXONOMY_LEVELS = ['section', 'subsection', 'category', 'subcategory', 'topic'];
 export const TAXONOMY_PARENT_LEVEL = Object.freeze({
@@ -96,6 +98,47 @@ export const buildBhajanCategoryOptions = (nodes = []) => {
     seen.add(key);
     return true;
   }).map(({ order, ...option }) => option);
+};
+
+const SACRED_CATEGORY_BRANCHES = Object.freeze({
+  mantras: { sectionSlugs: ['mantras'], legacy: MANTRA_CATEGORIES },
+  'puja-procedures': { sectionSlugs: ['puja-procedures', 'pujas', 'puja'], legacy: PUJA_CATEGORIES },
+});
+export const buildSacredCategoryOptions = (nodes = [], workspaceId) => {
+  const branch = SACRED_CATEGORY_BRANCHES[String(workspaceId || '')];
+  if (!branch) return [];
+  const byId = new Map((nodes || []).map((node) => [taxonomyId(node), node]));
+  return (nodes || []).filter((node) => {
+    if (node.level !== 'category' || node.isActive === false) return false;
+    const subsection = byId.get(taxonomyParentId(node));
+    const section = subsection && byId.get(taxonomyParentId(subsection));
+    return subsection?.level === 'subsection'
+      && subsection.isActive !== false
+      && section?.level === 'section'
+      && section.isActive !== false
+      && branch.sectionSlugs.includes(String(section.slug || '').toLowerCase());
+  }).map((node) => ({
+    value: String(node.name?.en || '').trim(),
+    label: String(node.name?.en || '').trim(),
+    taxonomyNodeId: taxonomyId(node),
+    source: 'taxonomy',
+    order: Number(node.order) || 0,
+  })).filter((option) => option.value && option.value.length <= 120)
+    .sort((a, b) => a.order - b.order || a.value.localeCompare(b.value))
+    .filter((option, index, options) => options.findIndex((candidate) => candidate.value.toLocaleLowerCase() === option.value.toLocaleLowerCase()) === index)
+    .map(({ order, ...option }) => option);
+};
+export const sacredCategoryChoices = (nodes = [], workspaceId) => {
+  const branch = SACRED_CATEGORY_BRANCHES[String(workspaceId || '')];
+  if (!branch) return [];
+  const choices = branch.legacy.map((value) => ({ value, label: value, source: 'standard' }));
+  const seen = new Set(choices.map((option) => option.value.toLocaleLowerCase()));
+  return [...choices, ...buildSacredCategoryOptions(nodes, workspaceId).filter((option) => {
+    const key = option.value.toLocaleLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  })];
 };
 
 export const getActiveTaxonomyTopic = async (topicId) => {

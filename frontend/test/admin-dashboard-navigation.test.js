@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { ADMIN_DASHBOARD_NAVIGATION, canReadAstrologyWorkspace, getAdminDashboardNavigation, hasAdminArticleAction, hasAdminContentPermission, hasAdminPermission, hasAdminSacredContentAction } from '../src/pages/dashboards/adminDashboardNavigation.js';
+import { ADMIN_DASHBOARD_NAVIGATION, canReadAstrologyNewsWorkspace, canReadAstrologyWorkspace, getAdminDashboardNavigation, hasAdminArticleAction, hasAdminContentPermission, hasAdminPermission, hasAdminSacredContentAction } from '../src/pages/dashboards/adminDashboardNavigation.js';
 import { buildMobileNavigationLinks, DEFAULT_NAVIGATION_STRUCTURE, NAVIGATION_ORDER_IDS, isValidNavigationStructure, normalizeNavigationStructure, orderNavigationItems } from '../src/utils/navigationStructure.js';
 import { getAssignedAdminWorkspaceIds, getDashboardPathForRole, hasAssignedAdminWorkspace } from '../src/utils/dashboardAccess.js';
 import { NAVIGATION_ORDER_IDS as BACKEND_NAVIGATION_ORDER_IDS } from '../../backend/src/config/navigation-structure.js';
@@ -21,7 +21,7 @@ const authSlicePath = new URL('../src/features/auth/authSlice.js', import.meta.u
 
   const [source, contentPanelSource, calendarEventsSource] = await Promise.all([readFile(adminDashboardPath, 'utf8'), readFile(astrologyContentPanelPath, 'utf8'), readFile(calendarEventsPanelPath, 'utf8')]);
   for (const id of ids) {
-    const targetSource = ['admin-astrology-management', 'admin-religious-news'].includes(id) ? contentPanelSource : id === 'admin-calendar-events' ? calendarEventsSource : source;
+    const targetSource = ['admin-astrology-management', 'admin-astrology-news', 'admin-religious-news'].includes(id) ? contentPanelSource : id === 'admin-calendar-events' ? calendarEventsSource : source;
     assert.ok(targetSource.includes(`id="${id}"`), `missing target for ${id}`);
   }
   assert.match(source, /href=\{`#\$\{item\.id\}`\}/, 'links should use the matching stable target ID');
@@ -89,8 +89,9 @@ test('explicit admin assignments filter navigation and require both permission a
   assert.equal(hasAdminPermission('admin', assignment, 'content.articles.read', 'overview'), false);
   assert.deepEqual(getAdminDashboardNavigation('admin'), [], 'unassigned admin does not retain legacy privileged navigation');
   const astrologyNewsAssignment = { workspaces: ['astrology-news'], permissions: ['content.astrology-news.read'] };
-  assert.equal(canReadAstrologyWorkspace('astrologer', astrologyNewsAssignment), true);
-  assert.deepEqual(getAdminDashboardNavigation('astrologer', astrologyNewsAssignment).map((item) => item.id), ['admin-astrology-management', 'admin-articles'], 'Astrology News access exposes its dedicated entry and scoped editorial workspace');
+  assert.equal(canReadAstrologyNewsWorkspace('astrologer', astrologyNewsAssignment), true);
+  assert.equal(canReadAstrologyWorkspace('astrologer', astrologyNewsAssignment), false, 'Astrology News access does not expose the Astrology Knowledge entry');
+  assert.deepEqual(getAdminDashboardNavigation('astrologer', astrologyNewsAssignment).map((item) => item.id), ['admin-astrology-news', 'admin-articles'], 'Astrology News access exposes its dedicated entry and scoped editorial workspace');
   const religiousNewsAssignment = { workspaces: ['religious-news'], permissions: ['content.religious-news.read'] };
   assert.deepEqual(getAdminDashboardNavigation('admin', religiousNewsAssignment).map((item) => item.id), ['admin-religious-news', 'admin-articles'], 'Religious News access exposes its dedicated section and scoped editorial workspace');
   assert.equal(getAdminDashboardNavigation('astrologer', { workspaces: ['religious-news'], permissions: [] }).length, 0, 'workspace without permission does not expose Religious News');
@@ -140,6 +141,9 @@ test('sacred-content action grants are individually enforced in navigation and t
   assert.match(astrologyPanel, /id="admin-religious-news"/, 'the direct Religious News entry has a dedicated section target');
   assert.match(astrologyPanel, /window\.location\.hash === '#admin-religious-news'/, 'opening the section filters the existing CMS to the Religious News lane');
   assert.match(astrologyPanel, /canCreateReligiousNews &&/, 'Religious News draft creation remains permission-gated');
+  assert.match(astrologyPanel, /id="admin-astrology-news"/, 'the direct Astrology News entry has a dedicated section target');
+  assert.match(astrologyPanel, /window\.location\.hash === '#admin-astrology-news'/, 'opening the section filters the existing CMS to the Astrology News lane');
+  assert.match(astrologyPanel, /canCreateAstrologyNews &&/, 'Astrology News draft creation remains permission-gated');
   const panel = await readFile(sacredContentPanelPath, 'utf8');
   assert.match(panel, /\(canCreate \|\| \(editingId && canEdit\)\)/, 'only create/edit users receive the editor form');
   assert.match(panel, /workspaceId: 'bhajans'/, 'each sacred-content type has an independent workspace scope');
@@ -176,7 +180,7 @@ test('article actions require the exact record workspace, not a generic Articles
     assert.equal(hasAdminArticleAction('astrologer', astrologyNewsManager, { newsLane: 'religious_news' }, action), false, `Astrology News Manage does not include ${action} for Religious News`);
   }
   const astrologyManagerNavigation = getAdminDashboardNavigation('astrologer', astrologyNewsManager).map((item) => item.id);
-  assert.ok(astrologyManagerNavigation.includes('admin-astrology-management'), 'Manage opens the assigned Astrology workspace');
+  assert.ok(astrologyManagerNavigation.includes('admin-astrology-news'), 'Manage opens the assigned Astrology News workspace');
   assert.ok(astrologyManagerNavigation.includes('admin-articles'), 'Manage opens the shared editorial interface with scoped records');
 });
 

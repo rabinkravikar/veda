@@ -134,7 +134,7 @@ test('sacred-content revisions preserve history, enforce Master Admin reads, and
   const persistedDb = new DatabaseSync(databasePath);
   const persisted = JSON.parse(persistedDb.prepare('SELECT payload FROM application_state WHERE id = 1').get().payload);
   persistedDb.close();
-  assert.equal(persisted._localStateVersion, 18);
+  assert.equal(persisted._localStateVersion, 19);
   assert.ok(persisted.scriptures.some((item) => item._id === oldScripture._id), 'the migration preserves the pre-existing test record');
   assert.equal(persisted.contentRevisions.length, 6);
   assert.equal(persisted.contentRevisions.at(-1).action, 'deleted');

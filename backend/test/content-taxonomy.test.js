@@ -8,7 +8,7 @@ import app from '../src/app.js';
 import { memoryStore } from '../src/utils/seedData.js';
 import { initializeLocalStore } from '../src/utils/localStore.js';
 import { signAccessToken } from '../src/utils/jwt.js';
-import { buildBhajanCategoryOptions } from '../src/services/content-taxonomy.service.js';
+import { buildBhajanCategoryOptions, buildSacredCategoryOptions, sacredCategoryChoices } from '../src/services/content-taxonomy.service.js';
 
 const localized = (en, ne = '', hi = '', sa = '') => ({ en, ne, hi, sa });
 
@@ -31,6 +31,20 @@ test('Bhajan category options include only active leaves in the designated taxon
   ]);
 });
 
+test('Mantra and Puja category options are active and workspace-scoped while retaining legacy values', () => {
+  const nodes = [
+    { _id: 'm-section', level: 'section', slug: 'mantras', parentId: null, isActive: true },
+    { _id: 'm-sub', level: 'subsection', slug: 'types', parentId: 'm-section', isActive: true },
+    { _id: 'm-cat', level: 'category', parentId: 'm-sub', name: { en: 'Managed Stotra' }, isActive: true },
+    { _id: 'off', level: 'category', parentId: 'm-sub', name: { en: 'Inactive' }, isActive: false },
+    { _id: 'p-section', level: 'section', slug: 'puja-procedures', parentId: null, isActive: true },
+    { _id: 'p-sub', level: 'subsection', slug: 'types', parentId: 'p-section', isActive: true },
+    { _id: 'p-cat', level: 'category', parentId: 'p-sub', name: { en: 'Home Ceremony' }, isActive: true },
+  ];
+  assert.deepEqual(buildSacredCategoryOptions(nodes, 'mantras').map((item) => item.value), ['Managed Stotra']);
+  assert.ok(sacredCategoryChoices(nodes, 'mantras').some((item) => item.value === 'Vedic Mantras'));
+  assert.ok(!sacredCategoryChoices(nodes, 'mantras').some((item) => item.value === 'Home Ceremony'));
+});
 test('Master Admin manages the unlimited localized taxonomy and articles enforce combined access server-side', async (t) => {
   const directory = mkdtempSync(path.join(os.tmpdir(), 'veda-taxonomy-api-'));
   const databasePath = path.join(directory, 'taxonomy.sqlite');

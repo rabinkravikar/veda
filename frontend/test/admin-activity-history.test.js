@@ -20,7 +20,9 @@ test('activity-history navigation and panel are available only to Super Admin', 
   assert.match(panel, /setError\(/);
   assert.match(panel, /activityEmpty/);
   assert.match(panel, /activityCoverageNote/);
-  assert.match(panel, /ACTIVITY_COLUMNS = \['createdAt', 'actorName', 'actorId', 'actorRole', 'action', 'resourceType', 'resourceId', 'changedFields', 'outcome'\]/);
+  assert.match(panel, /ACTIVITY_COLUMNS = \['createdAt', 'actorName', 'actorId', 'actorRole', 'action', 'resourceType', 'resourceId', 'assetId', 'targetRecordType', 'targetRecordId', 'targetField', 'changedFields', 'outcome'\]/);
+  assert.match(panel, /item\.targetRecordId/);
+  assert.match(panel, /item\.assetId/);
   assert.doesNotMatch(panel, /email|password|accessToken|requestBody/i);
 });
 

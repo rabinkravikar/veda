@@ -18,7 +18,7 @@ import {
   rightsReviewIsCurrent,
 } from '../services/rights-review.service.js';
 import { buildAdminSacredMongoFilter, parseAdminSacredListQuery, readLocalAdminSacredPage, readMongoAdminSacredPage } from '../services/admin-sacred-list.service.js';
-import { buildBhajanCategoryOptions, buildTaxonomyPath, contentPathFromTaxonomy, getActiveTaxonomyTopic, listContentTaxonomyNodes, localizedTaxonomyPath, taxonomyId } from '../services/content-taxonomy.service.js';
+import { buildBhajanCategoryOptions, sacredCategoryChoices, buildTaxonomyPath, contentPathFromTaxonomy, getActiveTaxonomyTopic, listContentTaxonomyNodes, localizedTaxonomyPath, taxonomyId } from '../services/content-taxonomy.service.js';
 
 const configs = {
   mantra: { Model: Mantra, collection: 'mantras', label: 'Mantra' },
@@ -30,6 +30,15 @@ const configs = {
 const configFor = (kind) => configs[kind];
 const validObjectId = (value) => /^[0-9a-fA-F]{24}$/.test(String(value));
 const newRecordId = (kind) => `${kind}_${randomUUID()}`;
+const sacredCategoryWorkspace = { mantra: 'mantras', puja: 'puja-procedures' };
+const assertSacredCategory = async (kind, value, currentValue = '') => {
+  if (!['mantra', 'puja'].includes(kind) || !Object.hasOwn({ mantra: 1, puja: 1 }, kind)) return;
+  const category = String(value || '').trim();
+  if (category === String(currentValue || '').trim() && category) return;
+  const nodes = await listContentTaxonomyNodes();
+  const allowed = sacredCategoryChoices(nodes, sacredCategoryWorkspace[kind]).map((item) => item.value.toLocaleLowerCase());
+  if (!allowed.includes(category.toLocaleLowerCase())) throw new ApiError(400, `Choose an active ${kind === 'mantra' ? 'Mantra' : 'Puja'} category or retain an existing category.`);
+};
 
 const resolveSacredTaxonomyFields = async (body, currentItem = null) => {
   if (!Object.hasOwn(body, 'taxonomyTopicId')) return {};
@@ -77,6 +86,12 @@ export const getAdminSacredTaxonomyTopics = asyncHandler(async (req, res) => {
   return res.json(new ApiResponse(200, topics, 'Active sacred-content taxonomy topics loaded.'));
 });
 
+export const getAdminSacredCategoryOptions = asyncHandler(async (req, res) => {
+  const workspaceId = String(req.params.workspaceId || '');
+  if (!['mantras', 'puja-procedures'].includes(workspaceId)) throw new ApiError(404, 'Unknown sacred category workspace.');
+  const nodes = await listContentTaxonomyNodes();
+  return res.json(new ApiResponse(200, sacredCategoryChoices(nodes, workspaceId), 'Sacred categories loaded.'));
+});
 export const getAdminBhajanCategories = asyncHandler(async (_req, res) => {
   const nodes = await listContentTaxonomyNodes();
   const defaults = ['Nepali Bhajan', 'Hindi Bhajan', 'Other Bhajan']
@@ -202,6 +217,7 @@ const assertReadyToPublish = async (kind, item) => {
 
 const createRecord = (kind) => asyncHandler(async (req, res) => {
   const { Model, collection, label } = configFor(kind);
+  await assertSacredCategory(kind, req.body.category);
   const taxonomyFields = await resolveSacredTaxonomyFields(req.body);
   if (kind === 'shloka') {
     const scripture = await ensureScripture(req.body.scriptureSlug);
@@ -256,6 +272,7 @@ const updateRecord = (kind) => asyncHandler(async (req, res) => {
   const { collection, label } = configFor(kind);
   const item = await findOne(kind, req.params.id);
   if (!item) throw new ApiError(404, `${label} not found.`);
+  if (Object.prototype.hasOwnProperty.call(req.body, 'category')) await assertSacredCategory(kind, req.body.category, item.category);
   const taxonomyFields = await resolveSacredTaxonomyFields(req.body, item);
   const updates = { ...req.body, ...taxonomyFields };
   if (kind === 'shloka') {

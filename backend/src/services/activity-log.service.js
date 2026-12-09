@@ -14,7 +14,7 @@ const normalizeDate = (value) => {
   return Number.isFinite(date.getTime()) ? date : new Date();
 };
 
-const buildMutationActivityEvent = ({ method, routeGroup, actorRole, actorId, actorName, action, resourceType, resourceId, changedFields, statusCode, at = new Date() } = {}) => {
+const buildMutationActivityEvent = ({ method, routeGroup, actorRole, actorId, actorName, action, resourceType, resourceId, changedFields, assetId, targetRecordType, targetRecordId, targetField, statusCode, at = new Date() } = {}) => {
   const normalizedMethod = String(method || '').toUpperCase();
   if (!ALLOWED_METHODS.has(normalizedMethod)) return null;
   const safeRouteGroup = /^[a-z][a-z0-9_-]{0,40}$/i.test(String(routeGroup || '')) ? String(routeGroup).toLowerCase() : 'other';
@@ -35,6 +35,15 @@ const buildMutationActivityEvent = ({ method, routeGroup, actorRole, actorId, ac
   if (/^[a-z][a-z0-9_-]{0,39}$/.test(String(action || ''))) event.action = String(action);
   if (typeof resourceType === 'string' && /^[a-z][a-z0-9_-]{0,79}$/i.test(resourceType)) event.resourceType = resourceType.toLowerCase();
   if (typeof resourceId === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(resourceId)) event.resourceId = resourceId;
+  if (typeof assetId === 'string' && /^[a-f0-9-]{36}$/i.test(assetId)
+    && typeof targetRecordType === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(targetRecordType)
+    && typeof targetRecordId === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(targetRecordId)
+    && typeof targetField === 'string' && /^[A-Za-z][A-Za-z0-9_.-]{0,79}$/.test(targetField)) {
+    event.assetId = assetId;
+    event.targetRecordType = targetRecordType.toLowerCase();
+    event.targetRecordId = targetRecordId;
+    event.targetField = targetField;
+  }
   if (Array.isArray(changedFields)) {
     event.changedFields = [...new Set(changedFields.filter((field) => typeof field === 'string' && /^[A-Za-z][A-Za-z0-9_.-]{0,79}$/.test(field) && !/(password|secret|token|authorization|card|cvv|otp)/i.test(field)))].slice(0, 30);
   }

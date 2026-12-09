@@ -263,7 +263,7 @@ export default function NumerologyPage() {
               <option value="fixed_chaldean_v1">Fixed Chaldean-style letter map</option>
               <option value="pythagorean_v1">Pythagorean-style repeating 1–9 map</option>
             </select>
-            <p className="mt-1 text-xs leading-relaxed text-earth-600">The chosen method applies to both dates and name totals. Pythagorean-style calculations preserve 11, 22, or 33 when the final reduction reaches one; that is this app’s stated convention, not a universal rule.</p>
+            <p className="mt-1 text-xs leading-relaxed text-earth-600">The selected method changes the A–Z map used for names and the reduction rule for dates. Only the Pythagorean-style option preserves 11, 22, or 33; other methods reduce to 1–9. This is the app’s convention, not a universal rule.</p>
           </div>
 
           <div>

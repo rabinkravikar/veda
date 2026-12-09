@@ -449,7 +449,7 @@ export const uploadLocalMediaAsset = async ({ request, user, recordType, recordI
       } finally {
         try { fs.unlinkSync(metadataTempPath); } catch { /* already removed */ }
       }
-      return { assetId, url: mediaUrlForId(assetId), contentType: detectedMime, size: uploaded.size };
+      return { assetId, url: mediaUrlForId(assetId), contentType: detectedMime, size: uploaded.size, field: uploaded.field };
     } finally {
       if (uploaded?.tempPath) {
         try { fs.unlinkSync(uploaded.tempPath); } catch { /* upload cleanup is best effort */ }

@@ -45,6 +45,27 @@ test('mutation recorder keeps only a validated opaque actor ID', () => {
   }
 });
 
+test('mutation recorder keeps bounded upload asset and target references without request data', () => {
+  const previous = memoryStore.activityLogs;
+  memoryStore.activityLogs = [];
+  try {
+    const event = recordLocalMutationActivity({
+      method: 'POST', routeGroup: 'admin', actorRole: 'super_admin', actorId: 'admin-upload-1',
+      action: 'created', resourceType: 'assets', statusCode: 201,
+      assetId: '123e4567-e89b-42d3-a456-426614174000', targetRecordType: 'article',
+      targetRecordId: 'article-upload-1', targetField: 'media.imageUrl',
+      body: { password: 'must-not-persist' }, ip: '192.0.2.1',
+    });
+    assert.deepEqual({ assetId: event.assetId, targetRecordType: event.targetRecordType, targetRecordId: event.targetRecordId, targetField: event.targetField }, {
+      assetId: '123e4567-e89b-42d3-a456-426614174000', targetRecordType: 'article', targetRecordId: 'article-upload-1', targetField: 'media.imageUrl',
+    });
+    assert.equal(Object.hasOwn(event, 'body'), false);
+    assert.equal(Object.hasOwn(event, 'ip'), false);
+  } finally {
+    memoryStore.activityLogs = previous;
+  }
+});
+
 test('activity history is restricted to the Super Admin and returns sanitized stored events', async () => {
   const previous = memoryStore.activityLogs;
   memoryStore.activityLogs = [event('activity-owner-1', 'PATCH', 'users', 'user', 'success', '2026-12-08T14:00:00.000Z', {

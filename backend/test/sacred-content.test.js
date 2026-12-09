@@ -148,6 +148,8 @@ test('sacred-content CMS gates drafts, enforces Master Admin and paid tiers, and
   assert.equal(ordinaryAdminDenied.status, 403);
   const ordinaryAdminCreateDenied = await request(`${sacredAdmin}/mantras`, 'POST', regularAdminHeaders, completeMantra('role-blocked'));
   assert.equal(ordinaryAdminCreateDenied.status, 403);
+  const unmanagedCategory = await request(`${sacredAdmin}/mantras`, 'POST', masterHeaders, { ...completeMantra('unmanaged-category'), category: 'Unmanaged test category' });
+  assert.equal(unmanagedCategory.status, 400, 'new Mantras must use a standard or active managed category');
 
   const draftResponse = await request(`${sacredAdmin}/mantras`, 'POST', masterHeaders, {
     slug: 'private-sacred-draft', title: { en: 'Private draft' }, category: 'Vedic Mantras', deity: 'Test deity',
@@ -257,6 +259,7 @@ test('sacred-content CMS gates drafts, enforces Master Admin and paid tiers, and
   const contributorEdit = await request(`${sacredAdmin}/mantras/${createdMantras[0]._id}`, 'PATCH', masterHeaders, { contributor: 'Updated mantra contributor' });
   assert.equal(contributorEdit.status, 200, await contributorEdit.clone().text());
   const contributorEditPayload = await contributorEdit.json();
+  assert.equal(contributorEditPayload.data.category, 'Vedic Mantras', 'a partial edit that omits category preserves the existing value');
   assert.equal(contributorEditPayload.data.status, 'published', 'a contributor-only Mantra edit preserves publication');
   assert.equal(contributorEditPayload.data.rightsReview.status, 'reviewed', 'a contributor-only Mantra edit preserves rights review');
   assert.match(contributorEditPayload.message, /remains published/);

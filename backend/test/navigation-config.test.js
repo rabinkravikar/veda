@@ -168,7 +168,7 @@ test('navigation config is code-allowlisted, public-sanitized, Master-Admin-only
   const database = new DatabaseSync(databasePath);
   const persisted = JSON.parse(database.prepare('SELECT payload FROM application_state WHERE id = 1').get().payload);
   database.close();
-  assert.equal(persisted._localStateVersion, 18);
+  assert.equal(persisted._localStateVersion, 19);
   assert.deepEqual(persisted.articles, [preservedArticle], 'migration and config changes preserve existing content');
   assert.equal(persisted.navigationConfigRevisions.length, 2, 'malformed history is not destructively rewritten');
   const savedRevision = persisted.navigationConfigRevisions.find((revision) => revision.revisionNumber === 1);

@@ -4,7 +4,7 @@ import { showToast } from '../../features/ui/uiSlice.js';
 import { contentService } from '../../services/contentService.js';
 import { apiClient } from '../../services/api.js';
 import { formatPublicationDate } from '../../utils/publicationDate.js';
-import { canReadAstrologyWorkspace, hasAdminArticleAction, hasAdminContentPermission } from './adminDashboardNavigation.js';
+import { canReadAstrologyNewsWorkspace, canReadAstrologyWorkspace, hasAdminArticleAction, hasAdminContentPermission } from './adminDashboardNavigation.js';
 import AdminContentListControls from '../../components/admin/AdminContentListControls.jsx';
 import LocalMediaUpload from '../../components/common/LocalMediaUpload.jsx';
 import RichTextEditor from '../../components/common/RichTextEditor.jsx';
@@ -62,6 +62,8 @@ export default function AdminContentPanel({ adminAccess, isMasterAdmin = false }
   const hasArticleAction = (action, article = {}) => hasAdminArticleAction(role, effectiveAccess, article, action);
   const hasContentPermission = (scope, action) => hasAdminContentPermission(role, effectiveAccess, scope, action);
   const canReadAstrology = canReadAstrologyWorkspace(role, effectiveAccess);
+  const canReadAstrologyNews = canReadAstrologyNewsWorkspace(role, effectiveAccess);
+  const canReadAstrologyKnowledge = role === 'super_admin' || hasContentPermission('astrology-knowledge', 'read');
   const canCreateAstrologyNews = hasContentPermission('astrology-news', 'create');
   const canCreateReligiousNews = hasContentPermission('religious-news', 'create');
   const canCreate = ['articles', 'astrology-knowledge', 'astrology-news', 'religious-news'].some((scope) => {
@@ -91,15 +93,19 @@ export default function AdminContentPanel({ adminAccess, isMasterAdmin = false }
   const canEditCurrentDraft = Boolean(editingId) && hasArticleAction('edit', { moduleType: draft.moduleType, newsLane: draft.newsLane });
 
   useEffect(() => {
-    const focusReligiousNews = () => {
+    const focusNewsLane = () => {
+      if (window.location.hash === '#admin-astrology-news') {
+        setLaneFilter('astrology_news');
+        setArticlePageNumber(1);
+      }
       if (window.location.hash === '#admin-religious-news') {
         setLaneFilter('religious_news');
         setArticlePageNumber(1);
       }
     };
-    focusReligiousNews();
-    window.addEventListener('hashchange', focusReligiousNews);
-    return () => window.removeEventListener('hashchange', focusReligiousNews);
+    focusNewsLane();
+    window.addEventListener('hashchange', focusNewsLane);
+    return () => window.removeEventListener('hashchange', focusNewsLane);
   }, []);
 
   useEffect(() => {
@@ -319,14 +325,21 @@ export default function AdminContentPanel({ adminAccess, isMasterAdmin = false }
         <h2 className="font-sacred text-2xl font-bold text-maroon-900">Administrator · Editorial CMS</h2>
         <p className="mt-1 text-sm text-earth-700">Create and edit localized article records, organize the content hierarchy, configure backend access rules, and review publication. Editing a published item returns it to private draft status. Master Admin can inspect read-only revision snapshots; restoring a revision is not available. Paid checkout remains disabled.</p>
       </div>
-      {canReadAstrology && <section id="admin-astrology-management" className="scroll-mt-6 rounded-xl border border-saffron-500/35 bg-amber-50/60 p-4">
-        <h2 className="font-sacred text-xl font-bold text-maroon-900">Astrology content management</h2>
-        <p className="mt-1 text-xs leading-relaxed text-earth-700">Manage Astrology Knowledge and Astrology News here through their existing content records, category taxonomy, and review workflow. Access is still checked for each record and action; drafts remain private until separately approved and published.</p>
+      {canReadAstrologyKnowledge && <section id="admin-astrology-management" className="scroll-mt-6 rounded-xl border border-saffron-500/35 bg-amber-50/60 p-4">
+        <h2 className="font-sacred text-xl font-bold text-maroon-900">Astrology Knowledge management</h2>
+        <p className="mt-1 text-xs leading-relaxed text-earth-700">Manage Astrology Knowledge here through the existing Article records, category taxonomy, and review workflow. Access is still checked for each record and action; drafts remain private until separately approved and published.</p>
         <div className="mt-3 flex flex-wrap gap-2">
           <button type="button" onClick={() => { setLaneFilter('astrology'); setArticlePageNumber(1); }} className="rounded-lg bg-maroon-800 px-3 py-2 text-xs font-semibold text-white">Show Astrology content</button>
           {canCreateAstrologyKnowledge && <button type="button" disabled={Boolean(editingId)} onClick={() => { setModuleType('astrology_knowledge'); document.getElementById('admin-article-editor')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} className="rounded-lg border border-gold-500/50 bg-white px-3 py-2 text-xs font-semibold text-maroon-900 disabled:opacity-50">New Astrology Knowledge draft</button>}
-          {canCreateAstrologyNews && <button type="button" disabled={Boolean(editingId)} onClick={() => { setNewsLane('astrology_news'); document.getElementById('admin-article-editor')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} className="rounded-lg border border-gold-500/50 bg-white px-3 py-2 text-xs font-semibold text-maroon-900 disabled:opacity-50">New Astrology News draft</button>}
           {user?.role === 'super_admin' && <a href="#admin-taxonomy" className="rounded-lg border border-gold-500/50 bg-white px-3 py-2 text-xs font-semibold text-maroon-900">Manage categories & subcategories</a>}
+        </div>
+      </section>}
+      {canReadAstrologyNews && <section id="admin-astrology-news" className="scroll-mt-6 rounded-xl border border-saffron-500/35 bg-amber-50/60 p-4">
+        <h2 className="font-sacred text-xl font-bold text-maroon-900">Astrology News management</h2>
+        <p className="mt-1 text-xs leading-relaxed text-earth-700">Manage Astrology News in the existing Article CMS lane. Record-level permissions still govern each action; drafts remain private until separately approved and published.</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button type="button" onClick={() => { setLaneFilter('astrology_news'); setArticlePageNumber(1); }} className="rounded-lg bg-maroon-800 px-3 py-2 text-xs font-semibold text-white">Show Astrology News</button>
+          {canCreateAstrologyNews && <button type="button" disabled={Boolean(editingId)} onClick={() => { setNewsLane('astrology_news'); document.getElementById('admin-article-editor')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} className="rounded-lg border border-gold-500/50 bg-white px-3 py-2 text-xs font-semibold text-maroon-900 disabled:opacity-50">New Astrology News draft</button>}
         </div>
       </section>}
       {visibleNewsLanes.some(([value]) => value === 'religious_news') && <section id="admin-religious-news" className="scroll-mt-6 rounded-xl border border-saffron-500/35 bg-amber-50/60 p-4">

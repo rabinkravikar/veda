@@ -121,6 +121,7 @@ export default function AdminContentEntitlementPanel({ currentUserId }) {
       setError('A revocation note of at least 10 characters is required.');
       return;
     }
+    if (!window.confirm(`Revoke premium access to “${record.contentLabelAtGrant}”? The user will lose access, while the original grant and its audit history remain recorded.`)) return;
     setError('');
     setNotice('');
     setSaving(true);

@@ -17,6 +17,10 @@ const withAuditServer = async (middleware, callback) => {
   app.patch('/api/v1/admin/articles/:id/unpublish', (req, res) => res.status(200).json({ data: { _id: req.params.id, status: 'approved' } }));
   app.post('/api/v1/admin/calendar-events/:id/approve', (req, res) => res.status(200).json({ data: { _id: req.params.id, status: 'approved' } }));
   app.post('/api/v1/admin/calendar-events/:id/archive', (req, res) => res.status(200).json({ data: { _id: req.params.id, status: 'archived' } }));
+  app.post('/api/v1/admin/assets/:recordType/:recordId', (_req, res) => {
+    res.locals.auditAsset = { assetId: '123e4567-e89b-42d3-a456-426614174000', targetRecordType: 'article', targetRecordId: 'article-upload-1', targetField: 'media.imageUrl' };
+    return res.status(201).json({ data: { assetId: '123e4567-e89b-42d3-a456-426614174000' } });
+  });
   app.post('/api/v1/admin/access-control/templates', (_req, res) => res.status(201).json({ data: { _id: 'role-template-created' } }));
   app.put('/api/v1/admin/access-control/templates/:id', (req, res) => res.status(200).json({ data: { _id: req.params.id } }));
   app.delete('/api/v1/admin/access-control/templates/:id', (req, res) => res.status(200).json({ data: { _id: req.params.id } }));
@@ -124,6 +128,25 @@ test('application audit middleware records authenticated mutations but excludes 
   assert.equal(events[12].resourceType, 'calendar-events');
   assert.equal(events[12].resourceId, 'calendar-event-archive-1');
   assert.deepEqual(events[12].changedFields, ['status', 'archivedBy', 'archivedAt']);
+});
+
+test('asset upload audit references the opaque asset and validated target without changing event semantics', async () => {
+  const events = [];
+  const middleware = createActivityAuditMiddleware({
+    nodeEnv: 'production', isMongoConnected: () => true, isLocalStoreEnabled: () => false,
+    persistLocalStore: () => {}, recordMongoMutationActivity: async (event) => events.push(event), logger: { error: () => {} },
+  });
+  await withAuditServer(middleware, async (base) => {
+    const response = await post(`${base}/api/v1/admin/assets/article/article-upload-1`, true);
+    assert.equal(response.status, 201);
+  });
+  const event = events.at(-1);
+  assert.equal(event.action, 'created');
+  assert.equal(event.resourceType, 'assets');
+  assert.equal(event.resourceId, '');
+  assert.deepEqual({ assetId: event.assetId, targetRecordType: event.targetRecordType, targetRecordId: event.targetRecordId, targetField: event.targetField }, {
+    assetId: '123e4567-e89b-42d3-a456-426614174000', targetRecordType: 'article', targetRecordId: 'article-upload-1', targetField: 'media.imageUrl',
+  });
 });
 
 test('Mongo audit failure is best-effort after response and produces an operational warning', async () => {

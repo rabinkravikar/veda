@@ -1,6 +1,4 @@
 import { z } from 'zod';
-import { MANTRA_CATEGORIES } from '../models/Mantra.model.js';
-import { PUJA_CATEGORIES } from '../models/PujaProcedure.model.js';
 
 const slugSchema = z.string().trim().toLowerCase().min(3).max(160).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
 const localizedSchema = z.object({
@@ -63,7 +61,7 @@ const mantraSchema = z.object({
   slug: slugSchema,
   title: titleSchema,
   taxonomyTopicId: taxonomyTopicIdSchema,
-  category: z.enum(MANTRA_CATEGORIES),
+  category: z.string().trim().min(1).max(120),
   deity: z.string().trim().min(1).max(300),
   contributor: optionalName(),
   rishi: optionalText(300),
@@ -125,7 +123,7 @@ const pujaSchema = z.object({
   slug: slugSchema,
   title: titleSchema,
   taxonomyTopicId: taxonomyTopicIdSchema,
-  category: z.enum(PUJA_CATEGORIES),
+  category: z.string().trim().min(1).max(120),
   deity: z.string().trim().min(1).max(300),
   contributor: optionalName(),
   occasion: optionalText(500),

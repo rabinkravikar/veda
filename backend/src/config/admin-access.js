@@ -139,6 +139,15 @@ export const getAdminAccessRequirement = (method, rawPath) => {
       ...actions.map((action) => ({ permissionId: `content.sacred-content.${action}`, workspaceId: 'sacred-content' })),
     ] };
   }
+  const sacredCategoryOptionsMatch = path.match(/^\/sacred\/category-options\/(mantras|puja-procedures)$/);
+  if (sacredCategoryOptionsMatch && verb === 'GET') {
+    const [, moduleId] = sacredCategoryOptionsMatch;
+    const actions = ['read', 'create', 'edit', 'manage'];
+    return { anyOf: [
+      ...actions.map((action) => ({ permissionId: `content.${moduleId}.${action}`, workspaceId: moduleId })),
+      ...actions.map((action) => ({ permissionId: `content.sacred-content.${action}`, workspaceId: 'sacred-content' })),
+    ] };
+  }
   const sacredTaxonomyTopicsMatch = path.match(/^\/sacred\/taxonomy-topics\/(scriptures|mantras|bhajans|shlokas|puja-procedures)$/);
   if (sacredTaxonomyTopicsMatch && verb === 'GET') {
     const [, moduleId] = sacredTaxonomyTopicsMatch;
