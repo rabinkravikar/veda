@@ -119,6 +119,26 @@ export const getAdminAccessRequirement = (method, rawPath) => {
   if (articleAction) {
     return { anyOf: articleScopes.flatMap((scope) => [{ permissionId: `content.${scope}.${articleAction}`, workspaceId: scope }, { permissionId: `content.${scope}.manage`, workspaceId: scope }]) };
   }
+  if (pathMatches(path, /^\/assets\/article\/[^/]+$/) && verb === 'POST') {
+    return { anyOf: articleScopes.flatMap((scope) => [{ permissionId: `content.${scope}.edit`, workspaceId: scope }, { permissionId: `content.${scope}.manage`, workspaceId: scope }]) };
+  }
+  const mediaSacredMatch = path.match(/^\/assets\/(scripture|mantra|bhajan|shloka|puja)\/[^/]+$/);
+  if (mediaSacredMatch && verb === 'POST') {
+    const workspaceId = ({ scripture: 'scriptures', mantra: 'mantras', bhajan: 'bhajans', shloka: 'shlokas', puja: 'puja-procedures' })[mediaSacredMatch[1]];
+    return { anyOf: [
+      { permissionId: `content.${workspaceId}.edit`, workspaceId },
+      { permissionId: `content.${workspaceId}.manage`, workspaceId },
+      { permissionId: 'content.sacred-content.edit', workspaceId: 'sacred-content' },
+      { permissionId: 'content.sacred-content.manage', workspaceId: 'sacred-content' },
+    ] };
+  }
+  if (path === '/sacred/bhajan-categories' && verb === 'GET') {
+    const actions = ['read', 'create', 'edit', 'manage'];
+    return { anyOf: [
+      ...actions.map((action) => ({ permissionId: `content.bhajans.${action}`, workspaceId: 'bhajans' })),
+      ...actions.map((action) => ({ permissionId: `content.sacred-content.${action}`, workspaceId: 'sacred-content' })),
+    ] };
+  }
   const sacredTaxonomyTopicsMatch = path.match(/^\/sacred\/taxonomy-topics\/(scriptures|mantras|bhajans|shlokas|puja-procedures)$/);
   if (sacredTaxonomyTopicsMatch && verb === 'GET') {
     const [, moduleId] = sacredTaxonomyTopicsMatch;

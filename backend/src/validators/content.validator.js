@@ -84,6 +84,8 @@ const knowledgeDetailsSchema = z.object({
     videoRights: rightsSchema.optional().default({}),
     audioUrl: knowledgeMediaUrl,
     audioRights: rightsSchema.optional().default({}),
+    pdfUrl: knowledgeMediaUrl,
+    pdfRights: rightsSchema.optional().default({}),
   }).strict().optional().default({}),
   practiceClassification: z.enum(['scholarly', 'initiation_restricted', 'tradition_dependent']).optional().default('scholarly'),
   initiationNotice: knowledgeLocalizedSchema.optional().default({}),

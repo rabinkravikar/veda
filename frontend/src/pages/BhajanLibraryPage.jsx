@@ -3,6 +3,7 @@ import { BookOpen, Search } from 'lucide-react';
 import SectionHeader from '../components/common/SectionHeader.jsx';
 import { contentService } from '../services/contentService.js';
 import { useTranslation } from '../i18n/index.js';
+import ProtectedMedia from '../components/common/ProtectedMedia.jsx';
 
 const localizedOr = (value, language, fallback = '') => {
   if (typeof value === 'string') return value || fallback;
@@ -91,7 +92,7 @@ export default function BhajanLibraryPage() {
                 <span className="rounded-full bg-maroon-800 px-3 py-1 text-gold-300">{item.bhajanCategory || 'Other Bhajan'}</span><span className="rounded-full border border-gold-500/40 px-3 py-1 text-earth-700">{item.bhajanType}</span>
                 <span className="rounded-full border border-gold-500/40 px-3 py-1 text-earth-700">{item.deity}</span>
               </div>
-              {item.coverImage && <img src={item.coverImage} alt="" loading="lazy" className="mb-3 max-h-64 w-full rounded-xl object-cover" />}
+              {item.coverImage && <ProtectedMedia as="img" src={item.coverImage} alt="" loading="lazy" className="mb-3 max-h-64 w-full rounded-xl object-cover" />}
               <h2 className="mt-3 font-sacred text-2xl font-bold text-maroon-900">{title}</h2>
               {subtitle && <p className="mt-1 text-sm font-medium text-earth-700">{subtitle}</p>}
               {description && <p className="mt-2 text-sm leading-relaxed text-earth-700">{description}</p>}
@@ -108,9 +109,9 @@ export default function BhajanLibraryPage() {
             {item.transliterationIAST && <section><h3 className="text-xs font-bold uppercase tracking-wide text-saffron-600">{t('bhajanLibrary.transliteration')}</h3><p className="mt-2 whitespace-pre-line rounded-xl bg-ivory-50 p-4 text-sm italic leading-relaxed text-earth-800">{item.transliterationIAST}</p></section>}
             {meaning && <p className="text-sm leading-relaxed text-earth-800"><strong className="text-maroon-900">{t('bhajanLibrary.meaning')}: </strong>{meaning}</p>}
 
-            {item.audioUrl && <section className="rounded-xl border border-gold-500/25 bg-ivory-50 p-3"><h3 className="text-xs font-bold text-maroon-900">{t('bhajanLibrary.audio')}</h3><audio className="mt-2 w-full" controls preload="none" src={item.audioUrl}>Audio playback is not supported by this browser.</audio></section>}
-            {item.videoUrl && <section className="rounded-xl border border-gold-500/25 bg-ivory-50 p-3"><h3 className="text-xs font-bold text-maroon-900">{t('bhajanLibrary.video', 'Video')}</h3><video className="mt-2 w-full rounded-lg" controls preload="none" src={item.videoUrl}>Video playback is not supported by this browser.</video></section>}
-            {item.pdfUrl && <p><a href={item.pdfUrl} target="_blank" rel="noreferrer" className="inline-flex rounded-lg border border-gold-500/50 px-3 py-2 text-xs font-semibold text-maroon-900 underline">{t('bhajanLibrary.openPdf')}</a></p>}
+            {item.audioUrl && <section className="rounded-xl border border-gold-500/25 bg-ivory-50 p-3"><h3 className="text-xs font-bold text-maroon-900">{t('bhajanLibrary.audio')}</h3><ProtectedMedia as="audio" src={item.audioUrl} className="mt-2 w-full" controls preload="none">Audio playback is not supported by this browser.</ProtectedMedia></section>}
+            {item.videoUrl && <section className="rounded-xl border border-gold-500/25 bg-ivory-50 p-3"><h3 className="text-xs font-bold text-maroon-900">{t('bhajanLibrary.video', 'Video')}</h3><ProtectedMedia as="video" src={item.videoUrl} className="mt-2 w-full rounded-lg" controls preload="none">Video playback is not supported by this browser.</ProtectedMedia></section>}
+            {item.pdfUrl && <p><ProtectedMedia as="a" src={item.pdfUrl} target="_blank" rel="noreferrer" className="inline-flex rounded-lg border border-gold-500/50 px-3 py-2 text-xs font-semibold text-maroon-900 underline">{t('bhajanLibrary.openPdf')}</ProtectedMedia></p>}
 
             <div className="border-t border-gold-500/25 pt-3">
               <h3 className="text-xs font-bold text-maroon-900">{t('bhajanLibrary.sourceReferences')}</h3>

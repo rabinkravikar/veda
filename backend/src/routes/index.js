@@ -4,6 +4,8 @@ import { ALL_ROLES } from '../config/roles.js';
 import { SUPPORTED_LANGUAGES } from '../models/plugins/localized.schema.js';
 import { getEmailAvailability } from '../services/email.service.js';
 import { getPaymentAvailability } from '../services/payment.service.js';
+import { readLocalMedia } from '../controllers/local-media.controller.js';
+import { optionalAuthenticate } from '../middleware/auth.middleware.js';
 import authRoutes from './auth.routes.js';
 import userRoutes from './user.routes.js';
 import scriptureRoutes from './scripture.routes.js';
@@ -42,6 +44,8 @@ router.get('/health', (_req, res) => {
     timestamp: new Date().toISOString(),
   });
 });
+
+router.get('/media/:assetId', optionalAuthenticate, readLocalMedia);
 
 router.use('/auth', authRoutes);
 router.use('/users', userRoutes);

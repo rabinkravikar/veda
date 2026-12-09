@@ -4,6 +4,7 @@ import { BookOpen, Search, ShieldAlert } from 'lucide-react';
 import SectionHeader from '../components/common/SectionHeader.jsx';
 import { useTranslation } from '../i18n/index.js';
 import { contentService } from '../services/contentService.js';
+import ProtectedMedia from '../components/common/ProtectedMedia.jsx';
 
 const DEFAULT_COPY = {
   browseLibrary: 'Browse the library',
@@ -141,7 +142,7 @@ export default function KnowledgeModulePage({ eyebrow, title, subtitle, moduleTy
           const courseFormat = details.course?.format === 'guided_session' ? ui.guidedSession : details.course?.format === 'course' ? ui.course : ui.lesson;
           const lessonCount = details.course?.lessons?.length || 0;
           return <article key={article._id || article.slug} className="sacred-manuscript-card overflow-hidden rounded-2xl">
-            {image && <img src={image} alt="" loading="lazy" className="max-h-64 w-full object-cover" />}
+            {image && <ProtectedMedia as="img" src={image} alt="" loading="lazy" className="max-h-64 w-full object-cover" />}
             <div className="p-5 sm:p-6">
               <div className="flex flex-wrap gap-2 text-[11px] font-semibold"><span className="rounded-full bg-saffron-100 px-2.5 py-1 text-saffron-800">{article.categoryLabel || (article.taxonomyPath || []).map((node) => l(node.name)).filter(Boolean).slice(-1)[0] || article.contentPath?.topic || ui.knowledgeEntry}</span>{typeLabel && <span className="rounded-full bg-blue-100 px-2.5 py-1 text-blue-900">{typeLabel}</span>}<span className="rounded-full bg-maroon-800/10 px-2.5 py-1 text-maroon-800">{label}</span><span className="rounded-full bg-ivory-200 px-2.5 py-1 text-earth-700">{ui.access}: {tiers.join(' / ')}</span></div>
               {(article.taxonomyPath || []).length > 0 ? <p className="mt-3 text-xs text-earth-600">{article.taxonomyPath.map((node) => l(node.name)).filter(Boolean).join(' · ')}</p> : Object.values(article.contentPath || {}).filter(Boolean).length > 0 && <p className="mt-3 text-xs text-earth-600">{Object.values(article.contentPath).filter(Boolean).join(' · ')}</p>}

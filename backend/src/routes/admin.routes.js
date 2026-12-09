@@ -42,6 +42,8 @@ import {
   updateMembershipStatus,
 } from '../controllers/membership.controller.js';
 import { authenticate, authorizeRoles } from '../middleware/auth.middleware.js';
+import { uploadAdminLocalMedia } from '../controllers/local-media.controller.js';
+import rateLimit from 'express-rate-limit';
 import { validateRequest } from '../middleware/validate.middleware.js';
 import { createArticleSchema, updateArticleSchema } from '../validators/content.validator.js';
 import { approveCalendarEventSchema, createCalendarEventSchema, publishCalendarEventSchema, updateCalendarEventSchema } from '../validators/calendar-event-admin.validator.js';
@@ -82,9 +84,17 @@ import { adminAccessAssignmentSchema, adminRoleTemplateSchema } from '../validat
 import { enforceAssignedAdminAccess } from '../middleware/admin-access.middleware.js';
 
 const router = Router();
+const mediaUploadLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 12,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, message: 'Upload rate limit reached. Try again later.' },
+});
 
 router.get('/access-control/me', authenticate, authorizeRoles(...ADMIN_ACCESS_ROLES), getCurrentAdminAccess);
 router.use(authenticate, authorizeRoles(...ADMIN_ACCESS_ROLES), enforceAssignedAdminAccess);
+router.post('/assets/:recordType/:recordId', mediaUploadLimiter, uploadAdminLocalMedia);
 router.get('/access-control/catalog', authorizeRoles(...MASTER_ADMIN_ROLES), getAdminAccessControlCatalog);
 router.get('/access-control/accounts', authorizeRoles(...MASTER_ADMIN_ROLES), getAdminAccessControlAccounts);
 router.get('/access-control/templates', authorizeRoles(...MASTER_ADMIN_ROLES), getAdminRoleTemplates);

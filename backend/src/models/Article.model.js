@@ -55,6 +55,8 @@ const knowledgeDetailsSchema = new mongoose.Schema({
     videoRights: { type: contentRightsSchema, default: () => ({}) },
     audioUrl: { type: String, maxlength: 2000, default: '' },
     audioRights: { type: contentRightsSchema, default: () => ({}) },
+    pdfUrl: { type: String, maxlength: 2000, default: '' },
+    pdfRights: { type: contentRightsSchema, default: () => ({}) },
   },
   practiceClassification: { type: String, enum: ['scholarly', 'initiation_restricted', 'tradition_dependent'], default: 'scholarly' },
   initiationNotice: { type: createLocalizedTextSchema({ requiredEn: false }), default: () => ({}) },

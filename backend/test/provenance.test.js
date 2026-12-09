@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { createArticleSchema } from '../src/validators/content.validator.js';
 import {
   articlePublicationGaps,
   mantraPublicationGaps,
@@ -33,12 +34,13 @@ test('article publication blocks each unverified cover, embedded, and course med
         imageUrl: '/media/image.jpg',
         videoUrl: 'https://example.test/video.mp4',
         audioUrl: 'https://example.test/audio.mp3',
+        pdfUrl: '/api/v1/media/123e4567-e89b-42d3-a456-426614174000',
       },
       course: { lessons: [{ videoUrl: '/lessons/video.mp4', audioUrl: '/lessons/audio.mp3' }] },
     },
   };
   const gaps = articlePublicationGaps(article).join(' ');
-  for (const label of ['cover image', 'embedded image', 'embedded video', 'embedded audio', 'course lesson 1 video', 'course lesson 1 audio']) {
+  for (const label of ['cover image', 'embedded image', 'embedded video', 'embedded audio', 'embedded PDF', 'course lesson 1 video', 'course lesson 1 audio']) {
     assert.ok(gaps.includes(label), `expected missing-rights gate for ${label}`);
   }
   const cleared = articlePublicationGaps({
@@ -49,11 +51,25 @@ test('article publication blocks each unverified cover, embedded, and course med
         imageUrl: '/media/image.jpg', imageRights: originalRights,
         videoUrl: 'https://example.test/video.mp4', videoRights: originalRights,
         audioUrl: 'https://example.test/audio.mp3', audioRights: originalRights,
+        pdfUrl: '/api/v1/media/123e4567-e89b-42d3-a456-426614174000', pdfRights: originalRights,
       },
       course: { lessons: [{ videoUrl: '/lessons/video.mp4', videoRights: originalRights, audioUrl: '/lessons/audio.mp3', audioRights: originalRights }] },
     },
   });
   assert.deepEqual(cleared, []);
+});
+
+test('Article validator accepts structured protected PDF URLs and rights metadata', () => {
+  const result = createArticleSchema.parse({
+    slug: 'pdf-article', title: { en: 'PDF article' }, body: { en: 'Body' },
+    knowledgeDetails: { media: {
+      pdfUrl: '/api/v1/media/123e4567-e89b-42d3-a456-426614174000',
+      pdfRights: originalRights,
+    } },
+  });
+  assert.equal(result.knowledgeDetails.media.pdfUrl, '/api/v1/media/123e4567-e89b-42d3-a456-426614174000');
+  assert.equal(result.knowledgeDetails.media.pdfRights.basis, originalRights.basis);
+  assert.equal(result.knowledgeDetails.media.pdfRights.translator, originalRights.translator);
 });
 
 test('Mantra publication gates auxiliary text and linked audio rights', () => {

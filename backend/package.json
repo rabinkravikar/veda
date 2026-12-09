@@ -12,13 +12,15 @@
     "dev": "node --watch src/server.js",
     "seed": "node src/utils/seedRunner.js",
     "admin:bootstrap": "node src/utils/bootstrapMasterAdmin.js",
-    "backup:local": "node src/utils/backupLocalStore.js",
+    "backup:local": "node src/utils/localBackupBundle.js",
+    "backup:database": "node src/utils/backupLocalStore.js",
     "test": "NODE_ENV=test node --test"
   },
   "dependencies": {
     "@sbmdkl/nepali-date-converter": "^2.0.5",
     "astronomy-engine": "^2.1.19",
     "bcryptjs": "^2.4.3",
+    "busboy": "^1.6.0",
     "cloudinary": "^2.5.1",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",

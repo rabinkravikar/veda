@@ -62,7 +62,7 @@ const sanitizePublicKnowledgeDetails = (details = {}) => {
   safeDetails.practiceClassification = ['scholarly', 'tradition_dependent', 'initiation_restricted'].includes(details.practiceClassification) ? details.practiceClassification : 'scholarly';
   safeDetails.initiationNotice = safeLocalizedText(details.initiationNotice);
   const media = details.media || {};
-  safeDetails.media = Object.fromEntries(['imageUrl', 'videoUrl', 'audioUrl'].map((key) => [key, typeof media[key] === 'string' ? media[key] : '']));
+  safeDetails.media = Object.fromEntries(['imageUrl', 'videoUrl', 'audioUrl', 'pdfUrl'].map((key) => [key, typeof media[key] === 'string' ? media[key] : '']));
   const course = details.course || {};
   safeDetails.course = {
     title: safeLocalizedOrLegacyText(course.title),

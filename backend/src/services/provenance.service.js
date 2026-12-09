@@ -23,6 +23,7 @@ export const articlePublicationGaps = (article) => {
   appendAssetGap(gaps, media.imageUrl, media.imageRights, 'the embedded image');
   appendAssetGap(gaps, media.videoUrl, media.videoRights, 'the embedded video');
   appendAssetGap(gaps, media.audioUrl, media.audioRights, 'the embedded audio');
+  appendAssetGap(gaps, media.pdfUrl, media.pdfRights, 'the embedded PDF');
   for (const [index, lesson] of (article.knowledgeDetails?.course?.lessons || []).entries()) {
     appendAssetGap(gaps, lesson.videoUrl, lesson.videoRights, `course lesson ${index + 1} video`);
     appendAssetGap(gaps, lesson.audioUrl, lesson.audioRights, `course lesson ${index + 1} audio`);

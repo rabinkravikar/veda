@@ -3,6 +3,8 @@ import { apiClient } from '../../services/api.js';
 import { hasAdminSacredContentAction } from './adminDashboardNavigation.js';
 import AdminContentListControls from '../../components/admin/AdminContentListControls.jsx';
 import { appendSamagriListItem, MAX_SAMAGRI_ITEMS, moveSamagriListItem, parseSamagriListText, patchSamagriListItem, removeSamagriListItem, serializeSamagriList } from '../../utils/samagriListEditor.js';
+import { buildBhajanCategoryChoices } from '../../utils/bhajanCategories.js';
+import LocalMediaUpload from '../../components/common/LocalMediaUpload.jsx';
 
 const FIELD_CLASS = 'mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm text-earth-900';
 const MANTRA_CATEGORIES = ['Vedic Mantras', 'Shaiva Mantras', 'Shakta Mantras', 'Vaishnava Mantras', 'Ganapatya Mantras', 'Surya Mantras', 'Navagraha Mantras', 'Stotras', 'Kavachas', 'Suktas', 'Beej Mantras'];
@@ -182,8 +184,17 @@ export default function AdminMantraPujaPanel({ isMasterAdmin = false, role = 'ad
   const [taxonomyTopics, setTaxonomyTopics] = useState([]);
   const [taxonomyLoading, setTaxonomyLoading] = useState(false);
   const [taxonomyError, setTaxonomyError] = useState('');
+  const [managedBhajanCategories, setManagedBhajanCategories] = useState([]);
+  const [bhajanCategoriesLoading, setBhajanCategoriesLoading] = useState(false);
+  const [bhajanCategoriesError, setBhajanCategoriesError] = useState('');
   const listRequestSequence = useRef(0);
   const taxonomyRequestSequence = useRef(0);
+  const bhajanCategoryRequestSequence = useRef(0);
+
+  const bhajanCategoryOptions = useMemo(
+    () => buildBhajanCategoryChoices(managedBhajanCategories, draft.bhajanCategory),
+    [managedBhajanCategories, draft.bhajanCategory],
+  );
 
   const load = async () => {
     const requestId = ++listRequestSequence.current;
@@ -246,9 +257,26 @@ export default function AdminMantraPujaPanel({ isMasterAdmin = false, role = 'ad
     return () => { if (taxonomyRequestSequence.current === requestId) taxonomyRequestSequence.current += 1; };
   }, [kind, canRead, canCreate, canEdit]);
 
+  useEffect(() => {
+    const requestId = ++bhajanCategoryRequestSequence.current;
+    if (kind !== 'bhajan' || !(canRead || canCreate || canEdit)) {
+      setManagedBhajanCategories([]); setBhajanCategoriesError(''); setBhajanCategoriesLoading(false);
+      return () => { if (bhajanCategoryRequestSequence.current === requestId) bhajanCategoryRequestSequence.current += 1; };
+    }
+    setBhajanCategoriesLoading(true); setBhajanCategoriesError('');
+    apiClient.get('/admin/sacred/bhajan-categories')
+      .then((response) => { if (bhajanCategoryRequestSequence.current === requestId) setManagedBhajanCategories(Array.isArray(response?.data) ? response.data : []); })
+      .catch((requestError) => { if (bhajanCategoryRequestSequence.current === requestId) { setManagedBhajanCategories([]); setBhajanCategoriesError(requestError.message || 'Managed Bhajan categories could not be loaded.'); } })
+      .finally(() => { if (bhajanCategoryRequestSequence.current === requestId) setBhajanCategoriesLoading(false); });
+    return () => { if (bhajanCategoryRequestSequence.current === requestId) bhajanCategoryRequestSequence.current += 1; };
+  }, [kind, canRead, canCreate, canEdit]);
+
   const setField = (key, value) => setDraft((current) => ({ ...current, [key]: value }));
   const setLocalized = (key, language, value) => setDraft((current) => ({ ...current, [key]: { ...current[key], [language]: value } }));
   const updateArray = (key, value) => setArrayText((current) => ({ ...current, [key]: value }));
+  const localUpload = (field, label, accept) => editingId && canEdit
+    ? <LocalMediaUpload key={`${kind}-${field}`} recordType={kind} recordId={editingId} field={field} label={label} accept={accept} onUploaded={(url) => setField(field, url)} />
+    : null;
   const resetEditor = () => { setEditingId(''); setDraft(makeDraft(kind)); setArrayText(blankArrayText(kind)); setError(''); setNotice(''); };
 
   const editRecord = (record) => {
@@ -431,7 +459,7 @@ export default function AdminMantraPujaPanel({ isMasterAdmin = false, role = 'ad
           {(kind === 'mantra' || kind === 'puja' || kind === 'bhajan') && <>
             <div className="grid gap-3 sm:grid-cols-2"><Input label="Slug" value={draft.slug} required onChange={(value) => setField('slug', value)} placeholder="lowercase-hyphenated-slug" /><Input label="Deity" value={draft.deity} required onChange={(value) => setField('deity', value)} /></div>
             <LocalizedEditor label="Entry title" value={draft.title} onChange={(language, value) => setLocalized('title', language, value)} requiredEnglish />
-            {kind === 'bhajan' ? <div className="grid gap-3 sm:grid-cols-2"><Input label="Bhajan form / type (shown in public filters)" value={draft.bhajanType} required maxLength={120} onChange={(value) => setField('bhajanType', value)} placeholder="e.g. Aarti, Chalisa, Kirtan" /><Input label="Language category (standard suggestions; add more as needed)" value={draft.bhajanCategory} required maxLength={120} list="bhajan-language-categories" onChange={(value) => setField('bhajanCategory', value)} /><datalist id="bhajan-language-categories"><option value="Nepali Bhajan" /><option value="Hindi Bhajan" /><option value="Other Bhajan" /></datalist><Input label="Occasion / use" value={draft.occasion} onChange={(value) => setField('occasion', value)} /><Input label="Singer / performer" value={draft.singer} onChange={(value) => setField('singer', value)} /><Input label="Composer / author (if established)" value={draft.composer} onChange={(value) => setField('composer', value)} /></div> : <label className="block text-xs font-semibold text-earth-800">Category<select required value={draft.category} onChange={(event) => setField('category', event.target.value)} className={FIELD_CLASS}>{(kind === 'mantra' ? MANTRA_CATEGORIES : PUJA_CATEGORIES).map((category) => <option key={category}>{category}</option>)}</select></label>}
+            {kind === 'bhajan' ? <div className="grid gap-3 sm:grid-cols-2"><Input label="Bhajan form / type (shown in public filters)" value={draft.bhajanType} required maxLength={120} onChange={(value) => setField('bhajanType', value)} placeholder="e.g. Aarti, Chalisa, Kirtan" /><label className="block text-xs font-semibold text-earth-800">Language category<select required value={draft.bhajanCategory} onChange={(event) => setField('bhajanCategory', event.target.value)} className={FIELD_CLASS}>{bhajanCategoryOptions.map((category) => <option key={category.value} value={category.value}>{category.label}{category.legacy ? ' (existing; preserved)' : ''}</option>)}</select><span className="mt-1 block font-normal text-earth-600">{bhajanCategoriesLoading ? 'Loading managed categories… ' : ''}Additional active values come from the Master Admin taxonomy.</span></label><Input label="Occasion / use" value={draft.occasion} onChange={(value) => setField('occasion', value)} /><Input label="Singer / performer" value={draft.singer} onChange={(value) => setField('singer', value)} /><Input label="Composer / author (if established)" value={draft.composer} onChange={(value) => setField('composer', value)} />{bhajanCategoriesError && <p role="status" className="sm:col-span-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">{bhajanCategoriesError} Standard and existing values remain available.</p>}<p className="sm:col-span-2 text-xs font-normal text-earth-600">Manage additions in <a className="font-semibold text-maroon-800 underline" href="#admin-taxonomy">Content taxonomy</a>: Bhajans → Language / category → Category. Existing labels stay selectable if they are not in the active list.</p></div> : <label className="block text-xs font-semibold text-earth-800">Category<select required value={draft.category} onChange={(event) => setField('category', event.target.value)} className={FIELD_CLASS}>{(kind === 'mantra' ? MANTRA_CATEGORIES : PUJA_CATEGORIES).map((category) => <option key={category}>{category}</option>)}</select></label>}
           </>}
 
           <label className="block text-xs font-semibold text-earth-800">Managed taxonomy topic · optional
@@ -452,7 +480,8 @@ export default function AdminMantraPujaPanel({ isMasterAdmin = false, role = 'ad
             <LocalizedEditor label="Description / editorial summary" value={draft.description} onChange={(language, value) => setLocalized('description', language, value)} requiredEnglish />
             <div className="grid gap-3 sm:grid-cols-2"><Input label="Total chapters (verified count)" type="number" min="0" value={draft.totalChapters} onChange={(value) => setField('totalChapters', value)} /><Input label="Total verses (verified count)" type="number" min="0" value={draft.totalVerses} onChange={(value) => setField('totalVerses', value)} /></div>
             <div className="grid gap-3 md:grid-cols-2"><ArrayEditor field="chapters" value={arrayText.chapters} onChange={(value) => updateArray('chapters', value)} /><ArrayEditor field="sourceReferences" value={arrayText.sourceReferences} onChange={(value) => updateArray('sourceReferences', value)} /></div>
-            <Input label="Cover image URL (HTTPS or local path)" value={draft.coverImage} onChange={(value) => setField('coverImage', value)} />
+            <Input label="Cover image URL or private local reference" value={draft.coverImage} onChange={(value) => setField('coverImage', value)} />
+            {localUpload('coverImage', 'Upload private cover image', 'image/jpeg,image/png')}
             <label className="flex items-center gap-2 rounded-xl bg-ivory-50 p-3 text-sm font-semibold text-earth-800"><input type="checkbox" checked={Boolean(draft.isFeatured)} onChange={(event) => setField('isFeatured', event.target.checked)} />Feature in the Scripture Library after review</label>
             <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">Scripture records start private. Publishing requires a verified source reference and at least one chapter. Do not add unverified citations or copied text.</p>
           </>}
@@ -473,9 +502,10 @@ export default function AdminMantraPujaPanel({ isMasterAdmin = false, role = 'ad
             <LocalizedEditor label="Initiation guidance / note" value={draft.initiationNote} onChange={(language, value) => setLocalized('initiationNote', language, value)} />
             <RightsEditor label="Initiation guidance / note" value={draft.initiationNoteRights} onChange={(value) => setField('initiationNoteRights', value)} />
             <div className="grid gap-3 sm:grid-cols-2"><Input label="Pronunciation audio URL (HTTPS)" value={draft.audioPronunciationUrl} onChange={(value) => setField('audioPronunciationUrl', value)} /><Input label="Recitation audio URL (HTTPS)" value={draft.audioRecitationUrl} onChange={(value) => setField('audioRecitationUrl', value)} /></div>
+            <div className="grid gap-3 sm:grid-cols-2">{localUpload('audioPronunciationUrl', 'Upload pronunciation audio', 'audio/mpeg,audio/wav,audio/ogg')}{localUpload('audioRecitationUrl', 'Upload recitation audio', 'audio/mpeg,audio/wav,audio/ogg')}</div>
             <div className="grid gap-3 md:grid-cols-2"><RightsEditor label="Pronunciation audio" value={draft.audioPronunciationRights} onChange={(value) => setField('audioPronunciationRights', value)} /><RightsEditor label="Recitation audio" value={draft.audioRecitationRights} onChange={(value) => setField('audioRecitationRights', value)} /></div>
             <div className="grid gap-3 sm:grid-cols-2">{['traditionalReferences', 'relatedPractices'].map((field) => <ArrayEditor key={field} field={field} value={arrayText[field]} onChange={(value) => updateArray(field, value)} />)}</div>
-            <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">Audio uploads/hosting are not configured. These fields accept an administrator-provided HTTPS asset link only; the CMS does not create or verify audio files.</p>
+            <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">Audio can be uploaded to private local storage for this saved record. Published reads recheck current rights, publication, access class, and workspace permissions.</p>
           </>}
 
           {kind === 'bhajan' && <>
@@ -492,8 +522,9 @@ export default function AdminMantraPujaPanel({ isMasterAdmin = false, role = 'ad
             <RightsEditor label="Meaning / translation" value={draft.meaningRights} onChange={(value) => setField('meaningRights', value)} />
             <div className="grid gap-3 md:grid-cols-2"><ArrayEditor field="sourceReferences" value={arrayText.sourceReferences} onChange={(value) => updateArray('sourceReferences', value)} /><ArrayEditor field="tags" value={arrayText.tags} onChange={(value) => updateArray('tags', value)} /></div>
             <div className="grid gap-3 sm:grid-cols-2"><Input label="Audio URL (HTTPS or local path)" value={draft.audioUrl} onChange={(value) => setField('audioUrl', value)} /><Input label="Video URL (HTTPS or local path)" value={draft.videoUrl} onChange={(value) => setField('videoUrl', value)} /><Input label="Cover image URL (HTTPS or local path)" value={draft.coverImage} onChange={(value) => setField('coverImage', value)} /><Input label="PDF URL (HTTPS or local path)" value={draft.pdfUrl} onChange={(value) => setField('pdfUrl', value)} /></div>
+            <div className="grid gap-3 sm:grid-cols-2">{localUpload('audioUrl', 'Upload private audio', 'audio/mpeg,audio/wav,audio/ogg')}{localUpload('videoUrl', 'Upload private MP4 video', 'video/mp4')}{localUpload('coverImage', 'Upload private cover image', 'image/jpeg,image/png')}{localUpload('pdfUrl', 'Upload private PDF', 'application/pdf')}</div>
             <div className="grid gap-3 md:grid-cols-2"><RightsEditor label="Linked audio" value={draft.audioRights} onChange={(value) => setField('audioRights', value)} /><RightsEditor label="Linked video" value={draft.videoRights} onChange={(value) => setField('videoRights', value)} /><RightsEditor label="Cover image" value={draft.coverImageRights} onChange={(value) => setField('coverImageRights', value)} /><RightsEditor label="Linked PDF" value={draft.pdfRights} onChange={(value) => setField('pdfRights', value)} /></div>
-            <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">Bhajan types are free-form, so admins can introduce devotional categories without a code release. Upload/storage is not configured; only existing asset links can be entered. Source, rights review and publication remain separate checks.</p>
+            <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">Bhajan types remain free-form. Bounded local uploads are private until the saved record reference, rights review, publication, and current viewer access all permit delivery; existing external links remain supported.</p>
           </>}
 
           {kind === 'shloka' && <>
@@ -514,6 +545,7 @@ export default function AdminMantraPujaPanel({ isMasterAdmin = false, role = 'ad
             <div className="grid gap-3 md:grid-cols-2"><ArrayEditor field="traditionalCommentaries" value={arrayText.traditionalCommentaries} onChange={(value) => updateArray('traditionalCommentaries', value)} /><ArrayEditor field="sourceReferences" value={arrayText.sourceReferences} onChange={(value) => updateArray('sourceReferences', value)} /></div>
             <ArrayEditor field="relatedVerses" value={arrayText.relatedVerses} onChange={(value) => updateArray('relatedVerses', value)} />
             <div className="grid gap-3 sm:grid-cols-2"><Input label="Chandas" value={draft.chandas} onChange={(value) => setField('chandas', value)} /><Input label="Audio URL (HTTPS)" value={draft.audioUrl} onChange={(value) => setField('audioUrl', value)} /></div>
+            {localUpload('audioUrl', 'Upload private Shloka audio', 'audio/mpeg,audio/wav,audio/ogg')}
             <RightsEditor label="Shloka audio" value={draft.audioRights} onChange={(value) => setField('audioRights', value)} />
             <ArrayEditor field="tags" value={arrayText.tags} onChange={(value) => updateArray('tags', value)} />
             <label className="flex items-center gap-2 rounded-xl bg-ivory-50 p-3 text-sm font-semibold text-earth-800"><input type="checkbox" checked={Boolean(draft.isFeaturedDaily)} onChange={(event) => setField('isFeaturedDaily', event.target.checked)} />Mark as featured daily Shloka after review</label>
@@ -532,9 +564,10 @@ export default function AdminMantraPujaPanel({ isMasterAdmin = false, role = 'ad
             <ArrayEditor field="scripturalReferences" value={arrayText.scripturalReferences} onChange={(value) => updateArray('scripturalReferences', value)} />
             <RightsEditor label="Puja procedure text" value={draft.procedureRights} onChange={(value) => setField('procedureRights', value)} />
             <Input label="PDF reference URL (HTTPS or local path)" value={draft.pdfUrl} onChange={(value) => setField('pdfUrl', value)} />
+            {localUpload('pdfUrl', 'Upload private Puja PDF', 'application/pdf')}
             <RightsEditor label="Linked Puja PDF" value={draft.pdfRights} onChange={(value) => setField('pdfRights', value)} />
             <div className="grid gap-3 sm:grid-cols-2"><label className="block text-xs font-semibold text-earth-800">Guru-initiation classification<select value={draft.initiationStatus} onChange={(event) => setField('initiationStatus', event.target.value)} className={FIELD_CLASS}><option value="not_reviewed">Not reviewed — cannot publish</option><option value="required">Guru initiation required</option><option value="not_required">Reviewed: not required</option><option value="tradition_dependent">Tradition-dependent</option></select></label><LocalizedEditor label="Initiation guidance / note" value={draft.initiationNote} onChange={(language, value) => setLocalized('initiationNote', language, value)} /></div>
-            <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">PDF generation/storage is not configured. An existing administrator-provided PDF link may be listed; the site does not generate a document.</p>
+            <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">PDF generation is not configured. Existing PDF links remain supported, and editors can upload a bounded PDF to private local storage for this saved record.</p>
           </>}
 
           <fieldset className="rounded-xl border border-gold-500/30 p-3"><legend className="px-1 text-xs font-bold text-maroon-900">Access classification · any selected tier can view</legend><div className="grid gap-2 sm:grid-cols-2">{[['public', 'Free'], ['premium', 'Paid membership'], ['sangha', 'Sangha membership'], ['individual_purchase', 'Individual purchase (manual admin attestation)']].map(([tier, label]) => <label key={tier} className="flex items-center gap-2 text-sm text-earth-800"><input type="checkbox" checked={draft.accessPolicy.anyOf.includes(tier)} onChange={() => toggleTier(tier)} />{label}</label>)}</div><p className="mt-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs leading-relaxed text-amber-950">Paid membership remains fail-closed without an active payment-verified membership. An individual entitlement is a Master Admin’s manual record tied to one user and item, requiring an external reference and verification note; the app does not process or independently verify payment or refunds. No checkout is triggered.</p></fieldset>

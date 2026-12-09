@@ -69,6 +69,35 @@ export const localizedTaxonomyPath = (path) => (path || []).map((node) => ({
   },
 }));
 
+export const buildBhajanCategoryOptions = (nodes = []) => {
+  const byId = new Map((nodes || []).map((node) => [taxonomyId(node), node]));
+  const options = (nodes || []).filter((node) => {
+    if (node.level !== 'category' || node.isActive === false) return false;
+    const subsection = byId.get(taxonomyParentId(node));
+    const section = subsection && byId.get(taxonomyParentId(subsection));
+    return subsection?.level === 'subsection'
+      && subsection.slug === 'language-category'
+      && subsection.isActive !== false
+      && section?.level === 'section'
+      && section.slug === 'bhajans'
+      && section.isActive !== false;
+  }).map((node) => ({
+    value: String(node.name?.en || '').trim(),
+    label: String(node.name?.en || '').trim(),
+    taxonomyNodeId: taxonomyId(node),
+    source: 'taxonomy',
+    order: Number(node.order) || 0,
+  })).filter((option) => option.value && option.value.length <= 120)
+    .sort((a, b) => a.order - b.order || a.value.localeCompare(b.value));
+  const seen = new Set();
+  return options.filter((option) => {
+    const key = option.value.toLocaleLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  }).map(({ order, ...option }) => option);
+};
+
 export const getActiveTaxonomyTopic = async (topicId) => {
   const nodes = await listContentTaxonomyNodes();
   const path = buildTaxonomyPath(topicId, nodes, { requireActive: true });

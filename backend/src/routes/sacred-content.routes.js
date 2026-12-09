@@ -11,6 +11,7 @@ import {
   deleteAdminShloka,
   deleteAdminScripture,
   getAdminBhajans,
+  getAdminBhajanCategories,
   getAdminMantras,
   getAdminPujaProcedures,
   getAdminShlokas,
@@ -53,6 +54,7 @@ import {
 
 const router = Router();
 router.use(authenticate, authorizeRoles(...ADMIN_ACCESS_ROLES));
+router.get('/bhajan-categories', getAdminBhajanCategories);
 router.get('/taxonomy-topics/:workspaceId', getAdminSacredTaxonomyTopics);
 router.get('/:collection/:id/revisions', getAdminContentRevisionHistory);
 router.get('/scriptures', getAdminScriptures);

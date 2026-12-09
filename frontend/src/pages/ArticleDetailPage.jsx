@@ -5,6 +5,7 @@ import { ArrowLeft, CheckCircle2, Clock, PlayCircle, ShieldAlert } from 'lucide-
 import { contentService } from '../services/contentService.js';
 import { useTranslation } from '../i18n/index.js';
 import { formatPublicationDate } from '../utils/publicationDate.js';
+import ProtectedMedia from '../components/common/ProtectedMedia.jsx';
 
 const tierName = (tier, t) => ({ public: t('articlesPage.detail.free'), free: t('articlesPage.detail.free'), premium: t('articlesPage.detail.paid'), sangha: t('articlesPage.detail.sangha'), restricted: t('articlesPage.detail.restricted'), individual_purchase: t('articlesPage.detail.individualPurchase') }[tier] || tier);
 const localProgressKey = (slug) => `veda-dharma-course-progress:${slug}`;
@@ -78,7 +79,7 @@ function KnowledgeDetails({ details, classification, l, t }) {
   const references = [...(details.scripturalSources || []), ...(details.references || [])];
   const media = details.media || {};
   const image = media.imageUrl;
-  const hasMedia = Boolean(image || media.videoUrl || media.audioUrl);
+  const hasMedia = Boolean(image || media.videoUrl || media.audioUrl || media.pdfUrl);
   const terms = restricted ? [] : details.sanskritTerms || [];
   if (!visibleFields.length && !visibleLists.length && !terms.length && !references.length && !hasMedia) return null;
   return <section className="mt-8 space-y-4" aria-label={t('articlesPage.detail.structuredDetails')}>
@@ -88,8 +89,10 @@ function KnowledgeDetails({ details, classification, l, t }) {
     {visibleLists.length > 0 && <div className="grid gap-4 sm:grid-cols-2">{visibleLists.map(([key, values]) => <section key={key} className="rounded-xl border border-gold-500/25 bg-white/70 p-4"><h2 className="font-semibold text-maroon-900">{t(`articlesPage.detail.${key}`)}</h2><ul className="mt-2 list-inside list-disc space-y-1 text-sm text-earth-800">{values.map((value, index) => <li key={`${key}-${index}`}>{value}</li>)}</ul></section>)}</div>}
     {terms.length > 0 && <section className="rounded-xl border border-gold-500/25 bg-white/70 p-4"><h2 className="font-semibold text-maroon-900">{t('articlesPage.detail.terminology')}</h2><dl className="mt-3 grid gap-3 sm:grid-cols-2">{terms.map((term, index) => <div key={`${term.term}-${index}`} className="rounded-lg bg-ivory-100 p-3"><dt className="font-semibold text-maroon-900">{term.term}{term.transliterationIAST && <span className="ml-2 font-normal italic">{term.transliterationIAST}</span>}</dt><dd className="mt-1 text-sm text-earth-700">{l(term.meaning)}</dd></div>)}</dl></section>}
     {references.length > 0 && <section className="rounded-xl border border-gold-500/25 bg-white/70 p-4"><h2 className="font-semibold text-maroon-900">{t('articlesPage.detail.references')}</h2><ul className="mt-2 list-inside list-disc space-y-1 text-sm text-earth-700">{references.map((reference, index) => <li key={`${reference}-${index}`}>{safeReferenceLink(reference)}</li>)}</ul></section>}
-    {image && <figure><img src={image} alt={t('articlesPage.detail.imageAlt')} loading="lazy" className="max-h-[28rem] w-full rounded-xl object-contain" /></figure>}
-    {hasMedia && <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-950">{t('articlesPage.detail.mediaUnavailable')}</p>}
+    {image && <figure><ProtectedMedia as="img" src={image} alt={t('articlesPage.detail.imageAlt')} loading="lazy" className="max-h-[28rem] w-full rounded-xl object-contain" /></figure>}
+    {media.audioUrl && <ProtectedMedia as="audio" src={media.audioUrl} className="w-full" controls preload="none">Audio playback is not supported by this browser.</ProtectedMedia>}
+    {media.videoUrl && <ProtectedMedia as="video" src={media.videoUrl} className="mt-3 w-full rounded-xl" controls preload="none">Video playback is not supported by this browser.</ProtectedMedia>}
+    {media.pdfUrl && <ProtectedMedia as="a" src={media.pdfUrl} loadingLabel={t('articlesPage.detail.loadingMedia')} unavailableLabel={t('articlesPage.detail.pdfUnavailable')} target="_blank" rel="noreferrer" className="mt-3 inline-flex rounded-lg border border-gold-500/50 px-4 py-2 text-sm font-semibold text-maroon-800 underline">{t('articlesPage.detail.supportingPdf')}</ProtectedMedia>}
   </section>;
 }
 
@@ -133,7 +136,7 @@ export default function ArticleDetailPage() {
   return <main className="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
     <Link to={articleListPath} className="inline-flex items-center gap-2 text-sm font-semibold text-maroon-800 hover:text-saffron-700"><ArrowLeft className="h-4 w-4" /> {articleListLabel}</Link>
     <article className="sacred-manuscript-card mt-6 overflow-hidden rounded-2xl">
-      {image && <img src={image} alt="" className="max-h-[28rem] w-full object-cover" />}
+      {image && <ProtectedMedia as="img" src={image} alt="" className="max-h-[28rem] w-full object-cover" />}
       <div className="p-6 sm:p-10">
         <div className="flex flex-wrap items-center gap-2 text-xs text-earth-600"><span className="rounded-full bg-saffron-500/15 px-3 py-1 font-semibold text-saffron-700">{categoryLabel}</span>{article.publicationDate && <time dateTime={article.publicationDate} className="rounded-full bg-ivory-200 px-3 py-1">{formatPublicationDate(article.publicationDate, language)}</time>}<span className="inline-flex items-center gap-1"><Clock className="h-3.5 w-3.5" /> {article.readingTimeMinutes || 6} {t('articlesPage.detail.readingTimeUnit')}</span><span className="rounded-full bg-ivory-200 px-3 py-1 font-semibold text-earth-700">{t('articlesPage.detail.access')} {tiers.join(' / ')}</span>{article.reviewedBy && <span className="inline-flex items-center gap-1 font-semibold text-emerald-800"><CheckCircle2 className="h-3.5 w-3.5" /> {t('articlesPage.detail.adminReviewed')}</span>}</div>
         {hierarchy.length > 0 && <p className="mt-4 text-xs text-earth-600">{hierarchy.join(' · ')}</p>}

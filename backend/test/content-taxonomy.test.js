@@ -8,8 +8,28 @@ import app from '../src/app.js';
 import { memoryStore } from '../src/utils/seedData.js';
 import { initializeLocalStore } from '../src/utils/localStore.js';
 import { signAccessToken } from '../src/utils/jwt.js';
+import { buildBhajanCategoryOptions } from '../src/services/content-taxonomy.service.js';
 
 const localized = (en, ne = '', hi = '', sa = '') => ({ en, ne, hi, sa });
+
+test('Bhajan category options include only active leaves in the designated taxonomy branch', () => {
+  const nodes = [
+    { _id: 'section', level: 'section', slug: 'bhajans', parentId: null },
+    { _id: 'subsection', level: 'subsection', slug: 'language-category', parentId: 'section' },
+    { _id: 'active', level: 'category', slug: 'regional', parentId: 'subsection', name: localized('Regional Bhajan'), order: 2 },
+    { _id: 'duplicate', level: 'category', slug: 'regional-copy', parentId: 'subsection', name: localized('regional bhajan'), order: 3 },
+    { _id: 'inactive', level: 'category', slug: 'old', parentId: 'subsection', name: localized('Inactive Bhajan'), isActive: false },
+    { _id: 'too-long', level: 'category', slug: 'too-long', parentId: 'subsection', name: localized('x'.repeat(121)) },
+    { _id: 'inactive-parent', level: 'subsection', slug: 'inactive-parent', parentId: 'section', isActive: false },
+    { _id: 'blocked-child', level: 'category', slug: 'blocked', parentId: 'inactive-parent', name: localized('Blocked Bhajan') },
+    { _id: 'other-section', level: 'section', slug: 'other', parentId: null },
+    { _id: 'other-subsection', level: 'subsection', slug: 'language-category', parentId: 'other-section' },
+    { _id: 'other-category', level: 'category', slug: 'other-language', parentId: 'other-subsection', name: localized('Not a Bhajan category') },
+  ];
+  assert.deepEqual(buildBhajanCategoryOptions(nodes), [
+    { value: 'Regional Bhajan', label: 'Regional Bhajan', taxonomyNodeId: 'active', source: 'taxonomy' },
+  ]);
+});
 
 test('Master Admin manages the unlimited localized taxonomy and articles enforce combined access server-side', async (t) => {
   const directory = mkdtempSync(path.join(os.tmpdir(), 'veda-taxonomy-api-'));
@@ -129,6 +149,20 @@ test('Master Admin manages the unlimited localized taxonomy and articles enforce
     topicIdsByKind[kind] = String(result.payload.data._id);
   }
 
+  const bhajanSection = await createNode({ slug: 'bhajans', level: 'section', parentId: null, name: localized('Bhajans') });
+  assert.equal(bhajanSection.response.status, 201);
+  const bhajanCategorySubsection = await createNode({ slug: 'language-category', level: 'subsection', parentId: bhajanSection.payload.data._id, name: localized('Language / category') });
+  assert.equal(bhajanCategorySubsection.response.status, 201);
+  const bhajanCategoryNode = await createNode({ slug: 'maithili-bhajan', level: 'category', parentId: bhajanCategorySubsection.payload.data._id, name: localized('Maithili Bhajan', 'मैथिली भजन') });
+  assert.equal(bhajanCategoryNode.response.status, 201);
+  const bhajanCategoriesResponse = await fetch(`${base}/admin/sacred/bhajan-categories`, { headers: superHeaders });
+  assert.equal(bhajanCategoriesResponse.status, 200);
+  const bhajanCategories = (await bhajanCategoriesResponse.json()).data;
+  assert.ok(bhajanCategories.some((item) => item.value === 'Maithili Bhajan' && item.source === 'taxonomy'));
+  assert.ok(bhajanCategories.some((item) => item.value === 'Nepali Bhajan' && item.source === 'standard'));
+  const deniedBhajanCategories = await fetch(`${base}/admin/sacred/bhajan-categories`, { headers: adminHeaders });
+  assert.equal(deniedBhajanCategories.status, 403, 'category options require an existing Bhajan or sacred-content permission');
+
   const sacredTopicOptions = await fetch(`${base}/admin/sacred/taxonomy-topics/mantras`, { headers: superHeaders });
   assert.equal(sacredTopicOptions.status, 200);
   assert.ok((await sacredTopicOptions.json()).data.some((item) => item._id === topicIdsByKind.mantra));
@@ -137,12 +171,12 @@ test('Master Admin manages the unlimited localized taxonomy and articles enforce
 
   const reorder = await fetch(`${base}/admin/taxonomy/reorder`, {
     method: 'PATCH', headers: superHeaders,
-    body: JSON.stringify({ level: 'section', parentId: null, orderedIds: [secondSection.payload.data._id, firstSection.payload.data._id] }),
+    body: JSON.stringify({ level: 'section', parentId: null, orderedIds: [secondSection.payload.data._id, firstSection.payload.data._id, bhajanSection.payload.data._id] }),
   });
   assert.equal(reorder.status, 200, 'Master Admin can reorder root sections');
   const orderedSections = (await reorder.json()).data;
-  assert.deepEqual(orderedSections.map((node) => node.slug), ['community-main', 'knowledge-main']);
-  assert.deepEqual(orderedSections.map((node) => node.order), [0, 1]);
+  assert.deepEqual(orderedSections.map((node) => node.slug), ['community-main', 'knowledge-main', 'bhajans']);
+  assert.deepEqual(orderedSections.map((node) => node.order), [0, 1, 2]);
 
   const incompleteReorder = await fetch(`${base}/admin/taxonomy/reorder`, {
     method: 'PATCH', headers: superHeaders,
@@ -280,7 +314,7 @@ test('Master Admin manages the unlimited localized taxonomy and articles enforce
   const database = new DatabaseSync(databasePath);
   const snapshot = JSON.parse(database.prepare('SELECT payload FROM application_state WHERE id = 1').get().payload);
   database.close();
-  assert.equal(snapshot.contentTaxonomyNodes.length, 10, 'the temporary SQLite state persists all remaining hierarchy nodes after deleting one unlinked topic');
+  assert.equal(snapshot.contentTaxonomyNodes.length, 13, 'the temporary SQLite state persists the Bhajan category branch and all remaining hierarchy nodes');
   assert.equal(snapshot.articles.find((item) => item.slug === article.slug).taxonomyTopicId, topicId);
   assert.equal(snapshot.scriptures.find((item) => item.slug === 'taxonomy-link-scripture').taxonomyTopicId, topicIdsByKind.scripture);
   assert.equal(snapshot.scriptures.find((item) => item.slug === 'taxonomy-link-scripture').contributor, 'Scripture fixture editor');

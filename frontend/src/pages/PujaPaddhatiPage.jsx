@@ -3,6 +3,7 @@ import { AlertTriangle, Check, Clock, Download, FileText } from 'lucide-react';
 import SectionHeader from '../components/common/SectionHeader.jsx';
 import { contentService } from '../services/contentService.js';
 import { useTranslation } from '../i18n/index.js';
+import ProtectedMedia from '../components/common/ProtectedMedia.jsx';
 
 const CATEGORIES = ['All', 'Panchopachara', 'Shodashopachara', 'Vedic Puja', 'Daily Puja', 'Devata Puja', 'Festival Puja', 'Griha Puja', 'Sanskara', 'Vrata', 'Special rituals'];
 const getResponseData = (response) => response?.data ?? response ?? {};
@@ -89,7 +90,7 @@ export default function PujaPaddhatiPage() {
             <InitiationStatus status={activePuja.initiationStatus} note={activePuja.initiationNote} l={l} />
             <section className="rounded-2xl border border-gold-500/30 bg-ivory-100 p-5">
               <h3 className="font-semibold text-maroon-900">PDF copy</h3>
-              {activePuja.pdfUrl ? <a href={activePuja.pdfUrl} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-2 rounded-xl bg-maroon-800 px-4 py-2.5 text-sm font-semibold text-white"><Download className="h-4 w-4" />Open linked PDF</a> : <p className="mt-2 text-xs leading-relaxed text-earth-700">No PDF is linked. PDF generation and document storage are not configured; no download is being simulated.</p>}
+              {activePuja.pdfUrl ? <ProtectedMedia as="a" src={activePuja.pdfUrl} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-2 rounded-xl bg-maroon-800 px-4 py-2.5 text-sm font-semibold text-white"><Download className="h-4 w-4" />Open linked PDF</ProtectedMedia> : <p className="mt-2 text-xs leading-relaxed text-earth-700">No PDF is linked. PDF generation and document storage are not configured; no download is being simulated.</p>}
             </section>
           </aside>
 

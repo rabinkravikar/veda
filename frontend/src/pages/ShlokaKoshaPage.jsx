@@ -3,6 +3,7 @@ import { BookOpen, Search } from 'lucide-react';
 import SectionHeader from '../components/common/SectionHeader.jsx';
 import ShlokaCard from '../components/domain/ShlokaCard.jsx';
 import { contentService } from '../services/contentService.js';
+import ProtectedMedia from '../components/common/ProtectedMedia.jsx';
 
 const getResponseData = (response) => response?.data ?? response ?? {};
 const words = (value) => typeof value === 'string' ? value : Object.values(value || {}).join(' ');
@@ -39,7 +40,7 @@ export default function ShlokaKoshaPage() {
       {loading && <p className="rounded-2xl bg-ivory-100 p-6 text-sm text-earth-600">Loading published Shloka records…</p>}
       {error && <p role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-800">{error}</p>}
       {!loading && !error && filtered.length === 0 && <div className="rounded-2xl border border-dashed border-gold-500/50 bg-ivory-100 px-6 py-12 text-center"><BookOpen className="mx-auto h-8 w-8 text-saffron-600" /><h2 className="mt-3 font-sacred text-2xl font-bold text-maroon-900">No published Shlokas yet</h2><p className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-earth-700">Unreviewed verse examples are not included. Master Admin can add a verse with its scripture, chapter, and verse reference, then publish it after checking the Sanskrit, IAST, and meaning.</p></div>}
-      <div className="space-y-6">{!loading && !error && filtered.map((item) => <div key={item._id || `${item.scriptureSlug}:${item.chapterNumber}:${item.verseNumber}`}><ShlokaCard shloka={item} />{item.audioUrl && <div className="sacred-manuscript-card mt-3 rounded-xl p-4"><p className="mb-2 text-xs font-semibold text-maroon-900">Linked recitation audio</p><audio className="w-full" controls preload="none" src={item.audioUrl}>Audio playback is not supported by this browser.</audio></div>}</div>)}</div>
+      <div className="space-y-6">{!loading && !error && filtered.map((item) => <div key={item._id || `${item.scriptureSlug}:${item.chapterNumber}:${item.verseNumber}`}><ShlokaCard shloka={item} />{item.audioUrl && <div className="sacred-manuscript-card mt-3 rounded-xl p-4"><p className="mb-2 text-xs font-semibold text-maroon-900">Linked recitation audio</p><ProtectedMedia as="audio" src={item.audioUrl} className="w-full" controls preload="none">Audio playback is not supported by this browser.</ProtectedMedia></div>}</div>)}</div>
     </div>
   );
 }

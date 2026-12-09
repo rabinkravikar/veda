@@ -137,6 +137,7 @@ export default function AdminTaxonomyPanel() {
     <header>
       <h2 className="font-sacred text-2xl font-bold text-maroon-900">Master Admin · Content taxonomy</h2>
       <p className="mt-1 text-sm text-earth-700">Build and reorder the live hierarchy: Main Section → Subsection → Category → Subcategory → Topic → Article. Add as many nodes as needed and maintain English, Nepali, Hindi, and Sanskrit names. Existing text labels and content records are preserved.</p>
+      <p className="mt-2 rounded-lg border border-gold-500/30 bg-ivory-50 p-3 text-xs leading-relaxed text-earth-700">To add Bhajan language categories, create Main Section “Bhajans”, Subsection “Language / category”, then Category leaves. Active English names appear in the Bhajan editor. Keep each English label stable after it is used; deactivate a category rather than renaming it so existing Bhajan labels remain intact.</p>
     </header>
 
     <form onSubmit={save} className="grid gap-3 rounded-xl border border-gold-500/30 bg-ivory-50 p-4 md:grid-cols-2">

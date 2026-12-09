@@ -75,7 +75,7 @@ test('administrator CMS drafts, review, publication, access rules, hierarchy edi
       scripturalSources: ['Fixture source reference'],
       references: ['Fixture bibliography item'],
       practiceClassification: 'scholarly',
-      media: { imageUrl: '/images/test-knowledge.svg', imageRights: { basis: 'original', translator: 'CMS fixture editor', permissionReference: 'internal-image-permission' } },
+      media: { imageUrl: '/images/test-knowledge.svg', imageRights: { basis: 'original', translator: 'CMS fixture editor', permissionReference: 'internal-image-permission' }, pdfUrl: '/api/v1/assets/articles/test-pdf-asset', pdfRights: { basis: 'original', translator: 'CMS fixture editor', permissionReference: 'internal-pdf-permission' } },
       course: { title: 'Test course', format: 'course', lessons: [{ id: 'lesson-1', title: 'Lesson one', videoUrl: 'https://example.test/lesson.mp4', videoRights: { basis: 'original', translator: 'CMS fixture editor', permissionReference: 'internal-video-permission' } }] },
     },
     tags: ['temporary-test'],
@@ -157,7 +157,9 @@ test('administrator CMS drafts, review, publication, access rules, hierarchy edi
     assert.equal('seo' in article, false);
     assert.equal(typeof article.reviewedBy, 'boolean');
     assert.equal(article.knowledgeDetails.media.imageUrl, '/images/test-knowledge.svg');
+    assert.equal(article.knowledgeDetails.media.pdfUrl, baseArticle.knowledgeDetails.media.pdfUrl);
     assert.equal('imageRights' in article.knowledgeDetails.media, false);
+    assert.equal('pdfRights' in article.knowledgeDetails.media, false);
     assert.equal('videoRights' in article.knowledgeDetails.course.lessons[0], false);
     assert.equal(article.coverImage, baseArticle.coverImage);
   };

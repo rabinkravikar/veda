@@ -58,9 +58,9 @@ const accessTagsFor = (context) => {
   return tags;
 };
 
-export const canAccessContentWithContext = (item, context, contentType = '') => {
+export const canAccessContentWithContext = (item, context, contentType = '', { adminBypass = true } = {}) => {
   const role = context?.role || '';
-  if (MASTER_ADMIN_ROLES.includes(role) || ADMIN_ROLES.includes(role)) return true;
+  if (adminBypass && (MASTER_ADMIN_ROLES.includes(role) || ADMIN_ROLES.includes(role))) return true;
 
   const policy = item?.accessPolicy ?? item?.access ?? null;
   if (!policy) return true;
@@ -96,15 +96,15 @@ export const canAccessContentWithContext = (item, context, contentType = '') => 
   });
 };
 
-export const canAccessContent = async (item, user, contentType = '') =>
-  canAccessContentWithContext(item, await getAccessContext(user), contentType);
+export const canAccessContent = async (item, user, contentType = '', options = {}) =>
+  canAccessContentWithContext(item, await getAccessContext(user), contentType, options);
 
 export const filterAccessibleContent = async (items, user, { contentType = '' } = {}) => {
   const context = await getAccessContext(user);
   return items.filter((item) => canAccessContentWithContext(item, context, contentType));
 };
 
-export const filterAccessibleShlokas = async (items, user) => {
+export const filterAccessibleShlokas = async (items, user, options = {}) => {
   const slugs = [...new Set(items.map((item) => String(item?.scriptureSlug || '')).filter(Boolean))];
   if (!slugs.length) return [];
 
@@ -125,14 +125,14 @@ export const filterAccessibleShlokas = async (items, user) => {
       parent &&
       isReviewedScripture(parent) &&
       isReviewedShloka(item) &&
-      canAccessContentWithContext(parent, context, 'scripture') &&
-      canAccessContentWithContext(item, context, 'shloka')
+      canAccessContentWithContext(parent, context, 'scripture', options) &&
+      canAccessContentWithContext(item, context, 'shloka', options)
     );
   });
 };
 
-export const canAccessShloka = async (item, user) =>
-  (await filterAccessibleShlokas([item], user)).length > 0;
+export const canAccessShloka = async (item, user, options = {}) =>
+  (await filterAccessibleShlokas([item], user, options)).length > 0;
 
 export const getActiveMembershipForUser = async (userId) => {
   if (isMongoConnected()) {
