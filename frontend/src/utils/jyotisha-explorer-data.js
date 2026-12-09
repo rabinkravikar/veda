@@ -1,4 +1,5 @@
 const DIVISION_ORDER = Object.freeze(['D1', 'D2', 'D3', 'D4', 'D7', 'D9', 'D10', 'D12', 'D16', 'D20', 'D24', 'D27', 'D30', 'D40', 'D45', 'D60']);
+const EXPLORER_PLANET_ORDER = Object.freeze(['Sun', 'Moon', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Rahu', 'Ketu']);
 const DASHA_ORDER = Object.freeze(['Ketu', 'Venus', 'Sun', 'Moon', 'Mars', 'Rahu', 'Jupiter', 'Saturn', 'Mercury']);
 const DASHA_YEAR_MS = 365.2425 * 86400000;
 const DASHA_TIMELINE_HORIZON_YEARS = 120;
@@ -58,6 +59,59 @@ export const getReturnedVargaCharts = (featureData) => {
     byDivision.set(chart.division, chart);
   }
   return DIVISION_ORDER.flatMap((division) => byDivision.has(division) ? [byDivision.get(division)] : []);
+};
+
+export const getExplorerSelectorData = (featureData) => {
+  const charts = getReturnedVargaCharts(featureData);
+  const positions = Array.isArray(featureData?.planetaryPositions) ? featureData.planetaryPositions : [];
+  const names = new Set([
+    ...positions.map((item) => item?.name),
+    ...charts.flatMap((chart) => [
+      ...(Array.isArray(chart.placements) ? chart.placements.map((item) => item?.planet) : []),
+      ...(Array.isArray(chart.houses) ? chart.houses.flatMap((house) => Array.isArray(house?.planets) ? house.planets : []) : []),
+    ]),
+  ].filter((name) => EXPLORER_PLANET_ORDER.includes(name)));
+  const planets = EXPLORER_PLANET_ORDER.filter((name) => names.has(name)).map((name) => {
+    const matchingCharts = charts.filter((chart) => chart.placements?.some((item) => item?.planet === name)
+      || chart.houses?.some((house) => house?.planets?.includes(name)));
+    const chart = matchingCharts.find((item) => item.division === 'D1') || matchingCharts[0] || charts[0];
+    return { name, division: chart?.division || '' };
+  });
+
+  const houses = [];
+  const signs = [];
+  for (const chart of charts) {
+    for (const house of chart.houses) {
+      if (!Number.isInteger(house?.house) || house.house < 1 || house.house > 12) continue;
+      houses.push({ division: chart.division, house: house.house, sign: typeof house.sign === 'string' ? house.sign : '' });
+      if (typeof house.sign === 'string' && house.sign.trim()) signs.push({ division: chart.division, sign: house.sign, house: house.house });
+    }
+  }
+
+  const uniqueBy = (items, key) => {
+    const values = new Map();
+    for (const item of items) if (!values.has(key(item))) values.set(key(item), item);
+    return [...values.values()];
+  };
+  const nakshatraNames = new Set([
+    ...positions.map((item) => item?.nakshatra),
+    featureData?.birthSummary?.moonNakshatra?.name,
+    featureData?.birthSummary?.lagna?.nakshatra,
+  ].filter((name) => typeof name === 'string' && name.trim()));
+  const nakshatras = [...nakshatraNames].map((name) => ({
+    name,
+    planets: positions.filter((item) => item?.nakshatra === name).map((item) => item.name),
+    moon: featureData?.birthSummary?.moonNakshatra?.name === name,
+    lagna: featureData?.birthSummary?.lagna?.nakshatra === name,
+  }));
+
+  return {
+    charts,
+    planets,
+    signs: uniqueBy(signs, (item) => item.sign),
+    houses: uniqueBy(houses, (item) => item.house),
+    nakshatras,
+  };
 };
 
 export const getLinkedPlanetData = (featureData, planetName) => {

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   getAgeIndexedDashaTimeline,
+  getExplorerSelectorData,
   getLinkedHouseData,
   getLinkedPlanetData,
   getLinkedSignData,
@@ -96,6 +97,29 @@ const fullAgeTimelineFixture = (elapsedBeforeBirthYears = 2) => {
 test('explorer returns only server-provided divisional charts in standard order and ignores duplicates or unknown divisions', () => {
   assert.deepEqual(getReturnedVargaCharts(fixture).map((chart) => chart.division), ['D1', 'D2', 'D9']);
   assert.deepEqual(getReturnedVargaCharts({}).map((chart) => chart.division), []);
+});
+
+test('direct selector options contain only returned items and link each item to an actual returned chart', () => {
+  const selectors = getExplorerSelectorData(fixture);
+  assert.deepEqual(selectors.charts.map((chart) => chart.division), ['D1', 'D2', 'D9']);
+  assert.deepEqual(selectors.planets, [
+    { name: 'Moon', division: 'D1' },
+    { name: 'Mars', division: 'D1' },
+  ]);
+  assert.deepEqual(selectors.signs, [
+    { division: 'D1', sign: 'Mesha', house: 1 },
+    { division: 'D2', sign: 'Karka', house: 1 },
+    { division: 'D9', sign: 'Tula', house: 7 },
+  ]);
+  assert.deepEqual(selectors.houses, [
+    { division: 'D1', house: 1, sign: 'Mesha' },
+    { division: 'D9', house: 7, sign: 'Tula' },
+  ]);
+  assert.deepEqual(selectors.nakshatras, [
+    { name: 'Ashwini', planets: ['Mars'], moon: false, lagna: true },
+    { name: 'Bharani', planets: ['Moon'], moon: true, lagna: false },
+  ]);
+  assert.deepEqual(getExplorerSelectorData({}).charts, []);
 });
 
 test('planet lookups connect natal data, all returned vargas, current transit, current dasha, and same returned Nakshatra', () => {

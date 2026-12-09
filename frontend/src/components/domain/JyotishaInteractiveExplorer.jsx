@@ -9,8 +9,8 @@ import {
   getLinkedPlanetData,
   getLinkedSignData,
   getAgeIndexedDashaTimeline,
+  getExplorerSelectorData,
   getNakshatraData,
-  getReturnedVargaCharts,
 } from '../../utils/jyotisha-explorer-data.js';
 
 const PLANET_ORDER = ['Sun', 'Moon', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Rahu', 'Ketu'];
@@ -18,7 +18,11 @@ const displayValue = (value) => value === undefined || value === null || value =
 const degrees = (value, digits = 5) => Number.isFinite(value) ? `${Number(value.toFixed(digits))}°` : 'Not returned';
 
 function SelectableLabel({ children, label, onClick, selected = false }) {
-  return <button type="button" aria-label={label} aria-pressed={selected} onClick={onClick} className={`rounded-md px-1 py-0.5 text-left underline decoration-dotted underline-offset-2 hover:bg-gold-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-maroon-700 ${selected ? 'bg-gold-100 font-bold text-maroon-900' : 'text-earth-800'}`}>{children}</button>;
+  return <button type="button" aria-label={label} aria-pressed={selected} onClick={onClick} className={`min-h-[44px] rounded-md px-2 py-2 text-left underline decoration-dotted underline-offset-2 hover:bg-gold-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-maroon-700 ${selected ? 'bg-gold-100 font-bold text-maroon-900' : 'text-earth-800'}`}>{children}</button>;
+}
+
+function ExplorerSelectorButton({ children, label, selected = false, onClick }) {
+  return <button type="button" aria-label={label} aria-pressed={selected} onClick={onClick} className={`flex min-h-[44px] items-center rounded-lg border px-3 py-2 text-left text-xs font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-maroon-700 ${selected ? 'border-maroon-800 bg-gold-100 text-maroon-900' : 'border-gold-500/35 bg-white text-earth-800 hover:bg-gold-100'}`}>{children}</button>;
 }
 
 function InteractiveChart({ chart, layout, selection, onSelect }) {
@@ -169,17 +173,14 @@ function DashaTimeline({ featureData, timeline, language, selection, onSelectLor
 }
 
 export default function JyotishaInteractiveExplorer({ featureData, engine, chartLayout, onChartLayoutChange, savedSnapshot = false, language = 'en_ne' }) {
-  const charts = useMemo(() => getReturnedVargaCharts(featureData), [featureData]);
+  const selectorData = useMemo(() => getExplorerSelectorData(featureData), [featureData]);
+  const charts = selectorData.charts;
   const [division, setDivision] = useState('D1');
   const [internalLayout, setInternalLayout] = useState('north_indian');
   const [selection, setSelection] = useState(null);
   const currentChart = charts.find((chart) => chart.division === division) || charts[0] || null;
   const displayLayout = chartLayout || internalLayout;
-  const planetNames = useMemo(() => {
-    const returned = Array.isArray(featureData?.planetaryPositions) ? featureData.planetaryPositions.map((item) => item?.name) : [];
-    const placements = charts.flatMap((chart) => Array.isArray(chart.placements) ? chart.placements.map((item) => item?.planet) : []);
-    return [...new Set([...returned, ...placements].filter((name) => PLANET_ORDER.includes(name)))].sort((left, right) => PLANET_ORDER.indexOf(left) - PLANET_ORDER.indexOf(right));
-  }, [charts, featureData]);
+  const planetNames = selectorData.planets.map((planet) => planet.name);
 
   useEffect(() => {
     if (!charts.some((chart) => chart.division === division) && charts[0]) setDivision(charts[0].division);
@@ -213,13 +214,31 @@ export default function JyotishaInteractiveExplorer({ featureData, engine, chart
     const chart = charts.find((item) => item.division === targetDivision);
     if (!chart) return;
     setDivision(targetDivision);
-    setSelection({ type: 'house', house: 1, division: targetDivision });
+    const firstReturnedHouse = chart.houses.find((house) => Number.isInteger(house?.house));
+    setSelection(firstReturnedHouse ? { type: 'house', house: firstReturnedHouse.house, division: targetDivision } : null);
   };
 
   if (!charts.length) return <div className="space-y-4"><section className="sacred-manuscript-card rounded-2xl p-5"><h2 className="font-sacred text-xl font-bold text-maroon-900">Interactive chart exploration</h2><p className="mt-2 text-xs text-earth-700">No divisional chart layout was returned under the current server-side feature access. No chart has been inferred.</p></section><JyotishaCareerEvidence evidence={careerEvidence} selection={selection} onOpenHouse={openHouseInExplorer} onOpenPlanet={openPlanetInExplorer} onOpenNakshatra={(nakshatra) => setSelection({ type: 'nakshatra', nakshatra })} onOpenDivision={openDivisionInExplorer} savedSnapshot={savedSnapshot} language={language} /><JyotishaRelationshipEvidence evidence={relationshipEvidence} selection={selection} onOpenHouse={openHouseInExplorer} onOpenPlanet={openPlanetInExplorer} onOpenDivision={openDivisionInExplorer} savedSnapshot={savedSnapshot} language={language} /></div>;
 
   return <section className="sacred-manuscript-card space-y-5 rounded-2xl p-5 sm:p-6" aria-label="Interactive Jyotisha chart exploration">
     <div><h2 className="font-sacred text-2xl font-bold text-maroon-900">Interactive chart exploration</h2><p className="mt-1 text-xs leading-relaxed text-earth-700">Select a house, sign, planet or Nakshatra to follow its returned links across available divisional charts and the current or saved transit snapshot. This is a separate exploration view, not a report or prediction.</p></div>
+    <nav aria-label="Quick links to Jyotisha evidence" className="flex flex-wrap gap-2">
+      <a href="#jyotisha-career-evidence" className="flex min-h-[44px] items-center rounded-lg border border-gold-500/35 bg-white px-3 py-2 text-xs font-semibold text-maroon-800 underline-offset-2 hover:bg-gold-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-maroon-700">Career evidence</a>
+      {featureData?.vimshottariDasha && <a href="#age-indexed-vimshottari" className="flex min-h-[44px] items-center rounded-lg border border-gold-500/35 bg-white px-3 py-2 text-xs font-semibold text-maroon-800 underline-offset-2 hover:bg-gold-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-maroon-700">Age / Dasha</a>}
+      <a href="#jyotisha-relationship-evidence" className="flex min-h-[44px] items-center rounded-lg border border-gold-500/35 bg-white px-3 py-2 text-xs font-semibold text-maroon-800 underline-offset-2 hover:bg-gold-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-maroon-700">Relationship evidence</a>
+    </nav>
+    <div aria-label="Direct selectors for returned Jyotisha data" className="space-y-4 rounded-xl border border-gold-500/25 bg-white/60 p-3 sm:p-4">
+      <h3 className="font-semibold text-maroon-900">Tap to open returned chart items</h3>
+      <div><h4 className="text-xs font-semibold text-earth-800">Returned divisional charts</h4><div className="mt-2 flex flex-wrap gap-2">{selectorData.charts.map((chart) => <ExplorerSelectorButton key={chart.division} label={`Open returned ${chart.division} chart`} selected={currentChart?.division === chart.division} onClick={() => openDivisionInExplorer(chart.division)}>{chart.division}</ExplorerSelectorButton>)}</div></div>
+      {selectorData.planets.length > 0 && <div><h4 className="text-xs font-semibold text-earth-800">Planet</h4><div className="mt-2 flex flex-wrap gap-2">{selectorData.planets.map((planet) => <ExplorerSelectorButton key={planet.name} label={`Explore returned ${planet.name}${planet.division ? ` in ${planet.division}` : ''}`} selected={selection?.type === 'planet' && selection.planet === planet.name} onClick={() => openPlanetInExplorer(planet.name, planet.division)}>{planet.name}</ExplorerSelectorButton>)}</div></div>}
+      {selectorData.signs.length > 0 && <div><h4 className="text-xs font-semibold text-earth-800">Rashi / sign</h4><div className="mt-2 flex flex-wrap gap-2">{selectorData.signs.map((sign) => <ExplorerSelectorButton key={sign.sign} label={`Explore returned Rashi ${sign.sign} in ${sign.division}`} selected={selection?.type === 'sign' && selection.sign === sign.sign} onClick={() => { setDivision(sign.division); setSelection({ type: 'sign', sign: sign.sign, division: sign.division }); }}>{sign.sign}</ExplorerSelectorButton>)}</div></div>}
+      {selectorData.houses.length > 0 && <div><h4 className="text-xs font-semibold text-earth-800">House / Bhava</h4><div className="mt-2 flex flex-wrap gap-2">{selectorData.houses.map((house) => <ExplorerSelectorButton key={house.house} label={`Explore returned House ${house.house}${house.sign ? `, ${house.sign}` : ''} in ${house.division}`} selected={selection?.type === 'house' && selection.house === house.house && selection.division === house.division} onClick={() => openHouseInExplorer(house.house, house.division)}>House {house.house}{house.sign ? ` · ${house.sign}` : ''}</ExplorerSelectorButton>)}</div></div>}
+      {selectorData.nakshatras.length > 0 && <div><h4 className="text-xs font-semibold text-earth-800">Nakshatra</h4><div className="mt-2 flex flex-wrap gap-2">{selectorData.nakshatras.map((item) => {
+        const links = [...new Set([...(item.moon ? ['Moon'] : []), ...(item.lagna ? ['Lagna'] : []), ...item.planets])];
+        return <ExplorerSelectorButton key={item.name} label={`Explore returned Nakshatra ${item.name}${links.length ? `, linked to ${links.join(', ')}` : ''}`} selected={selection?.type === 'nakshatra' && selection.nakshatra === item.name} onClick={() => setSelection({ type: 'nakshatra', nakshatra: item.name })}>{item.name}{links.length > 0 && <span className="ml-1 font-normal text-earth-600">· {links.join(', ')}</span>}</ExplorerSelectorButton>;
+      })}</div></div>}
+      <p className="text-[10px] leading-relaxed text-earth-600">The lists show only returned values. Selecting an item opens connected values found in the returned charts; no missing placement is calculated here.</p>
+    </div>
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
       <label className="text-xs font-semibold text-earth-800">Returned divisional chart<select aria-label="Explorer divisional chart" value={currentChart?.division || ''} onChange={(event) => setDivision(event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm">{charts.map((chart) => <option key={chart.division} value={chart.division}>{chart.division}</option>)}</select></label>
       <label className="text-xs font-semibold text-earth-800">Display layout<select aria-label="Explorer chart layout" value={displayLayout} onChange={(event) => selectLayout(event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm"><option value="north_indian">North Indian</option><option value="south_indian">South Indian</option></select></label>
