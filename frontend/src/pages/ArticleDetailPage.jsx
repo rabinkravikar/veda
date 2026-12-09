@@ -6,6 +6,7 @@ import { contentService } from '../services/contentService.js';
 import { useTranslation } from '../i18n/index.js';
 import { formatPublicationDate } from '../utils/publicationDate.js';
 import ProtectedMedia from '../components/common/ProtectedMedia.jsx';
+import SafeMarkdownBody from '../components/common/SafeMarkdownBody.jsx';
 
 const tierName = (tier, t) => ({ public: t('articlesPage.detail.free'), free: t('articlesPage.detail.free'), premium: t('articlesPage.detail.paid'), sangha: t('articlesPage.detail.sangha'), restricted: t('articlesPage.detail.restricted'), individual_purchase: t('articlesPage.detail.individualPurchase') }[tier] || tier);
 const localProgressKey = (slug) => `veda-dharma-course-progress:${slug}`;
@@ -145,7 +146,9 @@ export default function ArticleDetailPage() {
         {article.description && <p className="mt-4 text-base leading-relaxed text-earth-800">{l(article.description)}</p>}
         {article.summary && <p className="mt-6 border-l-2 border-gold-500 pl-4 text-base leading-relaxed text-earth-700">{l(article.summary)}</p>}
         <p className="mt-4 inline-flex rounded-full bg-maroon-800/10 px-3 py-1 text-xs font-semibold text-maroon-800">{isInitiationRestricted ? t('articlesPage.detail.initiationRestricted') : classification === 'tradition_dependent' ? t('articlesPage.detail.traditionDependent') : t('articlesPage.detail.scholarlyEntry')}</p>
-        {!isInitiationRestricted && <div className="mt-8 whitespace-pre-wrap text-base leading-8 text-earth-900">{l(article.body)}</div>}
+        {!isInitiationRestricted && (article.bodyFormat === 'markdown'
+          ? <SafeMarkdownBody value={l(article.body)} className="mt-8 space-y-4 text-base text-earth-900" />
+          : <div className="mt-8 whitespace-pre-wrap text-base leading-8 text-earth-900">{l(article.body)}</div>)}
         {isInitiationRestricted && <p className="mt-6 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm leading-relaxed text-amber-950">{t('articlesPage.detail.restrictedBody')} {t('articlesPage.detail.qualifiedGuru')}</p>}
         <KnowledgeDetails details={details} classification={classification} l={l} t={t} />
         {hasCourse && <CourseProgress article={article} course={course} isAuthenticated={isAuthenticated} t={t} l={l} />}

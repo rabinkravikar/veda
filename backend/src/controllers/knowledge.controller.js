@@ -109,6 +109,7 @@ const sanitizePublicArticle = (output) => {
     description: safeLocalizedText(output.description),
     summary: safeLocalizedText(output.summary),
     body: safeLocalizedText(output.body),
+    bodyFormat: output.bodyFormat === 'markdown' ? 'markdown' : 'plain_text',
     moduleType: typeof output.moduleType === 'string' ? output.moduleType : '',
     jyotishaType: JYOTISHA_KNOWLEDGE_TYPES.includes(output.jyotishaType) ? output.jyotishaType : '',
     jyotishaDetails: sanitizeJyotishaDetails(output.jyotishaDetails),
@@ -292,7 +293,7 @@ export const getMyArticleDrafts = asyncHandler(async (req, res) => {
 });
 
 export const updateMyArticleDraft = asyncHandler(async (req, res) => {
-  const allowedFields = ['slug', 'title', 'subtitle', 'description', 'summary', 'body', 'notes', 'moduleType', 'jyotishaType', 'jyotishaDetails', 'categoryLabel', 'taxonomyTopicId', 'contentPath', 'knowledgeDetails', 'sourceReferences', 'contentRights', 'tags', 'readingTimeMinutes', 'publicationDate', 'coverImage', 'coverImageRights', 'accessPolicy', 'seo'];
+  const allowedFields = ['slug', 'title', 'subtitle', 'description', 'summary', 'body', 'bodyFormat', 'notes', 'moduleType', 'jyotishaType', 'jyotishaDetails', 'categoryLabel', 'taxonomyTopicId', 'contentPath', 'knowledgeDetails', 'sourceReferences', 'contentRights', 'tags', 'readingTimeMinutes', 'publicationDate', 'coverImage', 'coverImageRights', 'accessPolicy', 'seo'];
   const updates = Object.fromEntries(allowedFields.filter((key) => req.body[key] !== undefined).map((key) => [key, req.body[key]]));
   if (!Object.keys(updates).length) throw new ApiError(400, 'No editable article fields were supplied.');
   if (isMongoConnected()) assertValidMongoArticleDraftId(req.params.id);

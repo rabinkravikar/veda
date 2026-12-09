@@ -46,4 +46,7 @@ test('ArticleDetailPage uses locale labels and retains initiation-restricted fil
   assert.match(articleDetail, /visibleFields\.map/);
   assert.match(articleDetail, /visibleLists\.map/);
   assert.match(articleDetail, /const terms = restricted \? \[\] : details\.sanskritTerms/);
+  assert.match(articleDetail, /article\.bodyFormat === 'markdown'/);
+  assert.match(articleDetail, /<SafeMarkdownBody value=\{l\(article\.body\)\}/);
+  assert.match(articleDetail, /whitespace-pre-wrap text-base leading-8 text-earth-900/);
 });

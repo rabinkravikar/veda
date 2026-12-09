@@ -492,7 +492,7 @@ export const reviewArticle = asyncHandler(async (req, res) => {
 });
 
 
-const adminArticleFields = ['slug', 'title', 'subtitle', 'description', 'summary', 'body', 'notes', 'moduleType', 'jyotishaType', 'jyotishaDetails', 'categoryLabel', 'taxonomyTopicId', 'contentPath', 'knowledgeDetails', 'sourceReferences', 'contentRights', 'tags', 'readingTimeMinutes', 'publicationDate', 'coverImage', 'coverImageRights', 'accessPolicy', 'seo'];
+const adminArticleFields = ['slug', 'title', 'subtitle', 'description', 'summary', 'body', 'bodyFormat', 'notes', 'moduleType', 'jyotishaType', 'jyotishaDetails', 'categoryLabel', 'taxonomyTopicId', 'contentPath', 'knowledgeDetails', 'sourceReferences', 'contentRights', 'tags', 'readingTimeMinutes', 'publicationDate', 'coverImage', 'coverImageRights', 'accessPolicy', 'seo'];
 
 const normalizeJyotishaArticleUpdate = (article, updates) => {
   const nextModuleType = updates.moduleType || article.moduleType;

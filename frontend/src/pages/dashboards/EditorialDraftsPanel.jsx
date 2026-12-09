@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { apiClient } from '../../services/api.js';
+import RichTextEditor from '../../components/common/RichTextEditor.jsx';
 
 const blankRights = () => ({ basis: 'unknown', translator: '', rightsHolder: '', sourceReference: '', publicDomainBasis: '', licenseName: '', licenseUrl: '', permissionReference: '' });
 const LANGUAGES = [['en', 'English'], ['ne', 'Nepali'], ['hi', 'Hindi'], ['sa', 'Sanskrit']];
@@ -10,7 +11,7 @@ const localized = (value) => {
   else LANGUAGES.forEach(([code]) => { result[code] = value?.[code] || ''; });
   return result;
 };
-const initialDraft = () => ({ slug: '', title: blankLocalized(), description: blankLocalized(), summary: blankLocalized(), body: blankLocalized(), notes: '', sourceReferencesText: '', contentRights: blankRights() });
+const initialDraft = () => ({ slug: '', title: blankLocalized(), description: blankLocalized(), summary: blankLocalized(), body: blankLocalized(), bodyFormat: 'markdown', notes: '', sourceReferencesText: '', contentRights: blankRights() });
 const field = 'mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm';
 
 export default function EditorialDraftsPanel() {
@@ -29,7 +30,7 @@ export default function EditorialDraftsPanel() {
   useEffect(() => { load(); }, []);
   const startEdit = (item) => {
     setEditingId(item._id);
-    setDraft({ ...initialDraft(), slug: item.slug || '', title: localized(item.title), summary: localized(item.summary), body: localized(item.body), description: localized(item.description), notes: item.notes || '', sourceReferencesText: (item.sourceReferences || []).join('\n'), contentRights: { ...blankRights(), ...(item.contentRights || {}) } });
+    setDraft({ ...initialDraft(), slug: item.slug || '', title: localized(item.title), summary: localized(item.summary), body: localized(item.body), bodyFormat: item.bodyFormat === 'markdown' ? 'markdown' : 'plain_text', description: localized(item.description), notes: item.notes || '', sourceReferencesText: (item.sourceReferences || []).join('\n'), contentRights: { ...blankRights(), ...(item.contentRights || {}) } });
     setError('');
   };
   const setLocalizedField = (key, language, value) => setDraft((current) => ({ ...current, [key]: { ...current[key], [language]: value } }));
@@ -40,7 +41,7 @@ export default function EditorialDraftsPanel() {
       slug: draft.slug.trim(), title: Object.fromEntries(LANGUAGES.map(([code]) => [code, draft.title[code].trim()])),
       description: Object.fromEntries(LANGUAGES.map(([code]) => [code, draft.description[code].trim()])),
       summary: Object.fromEntries(LANGUAGES.map(([code]) => [code, draft.summary[code].trim()])), notes: draft.notes,
-      body: Object.fromEntries(LANGUAGES.map(([code]) => [code, draft.body[code].trim()])),
+      body: Object.fromEntries(LANGUAGES.map(([code]) => [code, draft.body[code].trim()])), bodyFormat: draft.bodyFormat,
       moduleType: 'blog', sourceReferences: draft.sourceReferencesText.split('\n').map((value) => value.trim()).filter(Boolean), contentRights: draft.contentRights,
     };
     try {
@@ -60,7 +61,8 @@ export default function EditorialDraftsPanel() {
       {LANGUAGES.map(([language, label]) => <label key={`summary-${language}`} className="text-xs font-semibold text-earth-800 md:col-span-2">Summary ({label})<textarea rows={2} value={draft.summary[language]} onChange={(event) => setLocalizedField('summary', language, event.target.value)} className={field} /></label>)}
       {LANGUAGES.map(([language, label]) => <label key={`description-${language}`} className="text-xs font-semibold text-earth-800 md:col-span-2">Public description ({label})<textarea rows={2} value={draft.description[language]} onChange={(event) => setLocalizedField('description', language, event.target.value)} className={field} /></label>)}
       <label className="rounded-lg border border-amber-500/30 bg-amber-50/60 p-3 text-xs font-semibold text-earth-800 md:col-span-2">Private editorial notes<span className="mt-1 block font-normal text-earth-600">Private: editors/admins only; never exposed in public article or search responses.</span><textarea maxLength={4000} rows={3} value={draft.notes} onChange={(event) => setDraft((current) => ({ ...current, notes: event.target.value }))} className={field} /></label>
-      {LANGUAGES.map(([language, label]) => <label key={`body-${language}`} className="text-xs font-semibold text-earth-800 md:col-span-2">Article body ({label})<textarea required={language === 'en'} rows={7} value={draft.body[language]} onChange={(event) => setLocalizedField('body', language, event.target.value)} className={field} /></label>)}
+      <label className="text-xs font-semibold text-earth-800 md:col-span-2">Article body format<select value={draft.bodyFormat} onChange={(event) => setDraft((current) => ({ ...current, bodyFormat: event.target.value }))} className={field}><option value="markdown">Markdown · safe formatted text</option><option value="plain_text">Plain text · preserve as entered</option></select><span className="mt-1 block font-normal text-earth-600">Older drafts stay in plain-text mode unless you explicitly change the format.</span></label>
+      {LANGUAGES.map(([language, label]) => <RichTextEditor key={`body-${language}`} id={`contributor-article-body-${language}`} label={`Article body (${label})`} value={draft.body[language]} onChange={(value) => setLocalizedField('body', language, value)} format={draft.bodyFormat} rows={7} required={language === 'en'} className="text-xs font-semibold text-earth-800 md:col-span-2" textareaClassName={field} />)}
       <p className="text-xs leading-relaxed text-earth-600 md:col-span-2">English title and article body are required. Nepali, Hindi, and Sanskrit versions are optional; saved translations remain attached when you edit a draft.</p>
       <label className="text-xs font-semibold text-earth-800 md:col-span-2">Source references, one per line<textarea rows={3} value={draft.sourceReferencesText} onChange={(event) => setDraft((current) => ({ ...current, sourceReferencesText: event.target.value }))} className={field} /></label>
       <label className="text-xs font-semibold text-earth-800">Rights basis<select value={draft.contentRights.basis} onChange={(event) => setDraft((current) => ({ ...current, contentRights: { ...current.contentRights, basis: event.target.value } }))} className={field}><option value="unknown">Not established — publication blocked</option><option value="original">Original/editorial work</option><option value="public_domain">Public domain (document basis)</option><option value="licensed">Licensed / permission granted</option></select></label>

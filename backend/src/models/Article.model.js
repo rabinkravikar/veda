@@ -84,6 +84,7 @@ const articleSchema = new mongoose.Schema(
     description: { type: createLocalizedTextSchema({ requiredEn: false }) },
     summary: { type: createLocalizedTextSchema({ requiredEn: false }) },
     body: { type: createLocalizedTextSchema(), required: true },
+    bodyFormat: { type: String, enum: ['plain_text', 'markdown'], default: 'plain_text' },
     notes: { type: String, trim: true, maxlength: 4000, default: '' },
     moduleType: {
       type: String,

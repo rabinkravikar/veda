@@ -66,6 +66,7 @@ test('administrator CMS drafts, review, publication, access rules, hierarchy edi
     subtitle: { en: 'A private-to-public workflow', ne: 'निजीबाट सार्वजनिक कार्यप्रवाह' },
     summary: { en: 'A temporary integration-test summary.' },
     body: { en: 'Temporary test content; not scripture.' },
+    bodyFormat: 'markdown',
     sourceReferences: ['Fixture bibliography source; not a real citation.'],
     contentRights: { basis: 'original', translator: 'CMS fixture editor' },
     moduleType: 'vedic_knowledge',
@@ -118,6 +119,9 @@ test('administrator CMS drafts, review, publication, access rules, hierarchy edi
   });
   assert.equal(editorialCreate.status, 403);
 
+  const unsupportedBodyFormat = await fetch(`${base}/admin/articles`, { method: 'POST', headers: adminHeaders, body: JSON.stringify({ ...baseArticle, slug: 'cms-unsupported-body-format', bodyFormat: 'html' }) });
+  assert.equal(unsupportedBodyFormat.status, 400, 'only plain text and the safe Markdown format are accepted');
+
   const obsoletePublicCreate = await fetch(`${base}/knowledge/articles`, {
     method: 'POST', headers: adminHeaders, body: JSON.stringify(baseArticle),
   });
@@ -130,6 +134,7 @@ test('administrator CMS drafts, review, publication, access rules, hierarchy edi
   const created = (await create.json()).data;
   assert.equal(created.status, 'draft');
   assert.equal(created.slug, 'cms-regression-article');
+  assert.equal(created.bodyFormat, 'markdown');
   assert.equal(created.createdBy, admin._id, 'creator identity comes from the authenticated account');
   assert.equal(created.editedBy, admin._id, 'the initial content editor is recorded separately from the contributor');
   assert.equal(created.contentPath.section, 'Veda');
@@ -154,6 +159,7 @@ test('administrator CMS drafts, review, publication, access rules, hierarchy edi
   const publicDetail = await fetch(`${base}/knowledge/articles/${baseArticle.slug}`);
   assert.equal(publicDetail.status, 200);
   const publicArticle = (await publicDetail.json()).data;
+  assert.equal(publicArticle.bodyFormat, 'markdown', 'public delivery exposes the validated format');
   const assertRightsMetadataHidden = (article) => {
     assert.equal('contentRights' in article, false);
     assert.equal('coverImageRights' in article, false);
@@ -292,6 +298,8 @@ test('administrator CMS drafts, review, publication, access rules, hierarchy edi
   assert.deepEqual(attributionList.editedBy, { _id: editor._id, fullName: editor.fullName, email: editor.email });
   const attributionHistoryResponse = await fetch(`${base}/admin/articles/${created._id}/revisions`, { headers: adminHeaders });
   const attributionHistory = (await attributionHistoryResponse.json()).data;
+  assert.equal(attributionHistory[0].snapshot.bodyFormat, 'markdown');
+  assert.equal(attributionHistory.at(-1).snapshot.bodyFormat, 'markdown');
   assert.equal(attributionHistory.at(-1).snapshot.createdBy, admin._id);
   assert.equal(attributionHistory.at(-1).snapshot.editedBy, editor._id);
   const privateAfterEdit = await fetch(`${base}/knowledge/articles/${baseArticle.slug}`);
