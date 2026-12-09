@@ -37,6 +37,7 @@ const mantraSchema = new mongoose.Schema(
     contentPath: { type: createContentPathSchema(), default: undefined },
     category: { type: String, enum: MANTRA_CATEGORIES, required: true, index: true },
     deity: { type: String, required: true, trim: true, index: true },
+    contributor: { type: String, trim: true, default: '', maxlength: 300 },
     rishi: { type: String, default: '' },
     chandas: { type: String, default: '' },
     tradition: {

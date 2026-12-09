@@ -17,6 +17,7 @@ const titleSchema = z.object({
 }).strict();
 const taxonomyTopicIdSchema = z.string().trim().max(128).optional();
 const optionalText = (max = 20000) => z.string().max(max).optional().default('');
+const optionalName = () => z.string().trim().max(300).optional().default('');
 const stringList = (maxItems = 100) => z.array(z.string().trim().min(1).max(2000)).max(maxItems).optional().default([]);
 const accessPolicySchema = z.object({
   anyOf: z.array(z.enum(['public', 'premium', 'sangha', 'individual_purchase', 'restricted'])).min(1).max(5).default(['public']),
@@ -64,6 +65,7 @@ const mantraSchema = z.object({
   taxonomyTopicId: taxonomyTopicIdSchema,
   category: z.enum(MANTRA_CATEGORIES),
   deity: z.string().trim().min(1).max(300),
+  contributor: optionalName(),
   rishi: optionalText(300),
   chandas: optionalText(300),
   tradition: z.enum(['Vedic', 'Puranic', 'Stotra', 'Agamic', 'Bija', 'Shanti', 'Shaiva', 'Shakta', 'Vaishnava', 'Ganapatya', 'Surya', 'Navagraha', 'Kavacha', 'Sukta']).optional().default('Vedic'),
@@ -125,6 +127,7 @@ const pujaSchema = z.object({
   taxonomyTopicId: taxonomyTopicIdSchema,
   category: z.enum(PUJA_CATEGORIES),
   deity: z.string().trim().min(1).max(300),
+  contributor: optionalName(),
   occasion: optionalText(500),
   durationMinutes: z.number().int().min(0).max(10000).optional().default(0),
   difficultyLevel: z.enum(['Beginner', 'Intermediate', 'Elaborate Vedic']).optional().default('Beginner'),
@@ -161,6 +164,7 @@ const bhajanSchema = z.object({
   occasion: optionalText(500),
   singer: optionalText(300),
   composer: optionalText(300),
+  contributor: optionalName(),
   internalNotes: z.string().trim().max(4000).optional().default(''),
   lyrics: optionalText(),
   lyricsRights: rightsSchema.optional().default({}),
@@ -186,6 +190,7 @@ const shlokaSchema = z.object({
   taxonomyTopicId: taxonomyTopicIdSchema,
   chapterNumber: z.number().int().min(1).max(10000),
   verseNumber: z.number().int().min(1).max(100000),
+  contributor: optionalName(),
   sanskritDevanagari: optionalText(),
   sanskritRights: rightsSchema.optional().default({}),
   transliterationIAST: optionalText(),
@@ -236,6 +241,7 @@ const scriptureSchema = z.object({
   classification: z.enum(['Rigveda', 'Yajurveda', 'Samaveda', 'Atharvaveda', 'Upanishad', 'BhagavadGita', 'Ramayana', 'Mahabharata', 'Purana', 'DharmaShastra', 'Itihasa', 'Smriti', 'Agama', 'Darshana', 'Other']),
   description: requiredLocalizedTextSchema,
   sageCompiler: optionalText(300),
+  contributor: optionalName(),
   totalChapters: z.number().int().min(0).max(10000).optional().default(0),
   totalVerses: z.number().int().min(0).max(10000000).optional().default(0),
   chapters: z.array(chapterSchema).max(10000).optional().default([]).superRefine((chapters, context) => {

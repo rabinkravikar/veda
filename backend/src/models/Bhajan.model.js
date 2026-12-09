@@ -31,6 +31,7 @@ const bhajanSchema = new mongoose.Schema({
   occasion: { type: String, trim: true, default: '', maxlength: 500 },
   singer: { type: String, trim: true, default: '', maxlength: 300 },
   composer: { type: String, trim: true, default: '', maxlength: 300 },
+  contributor: { type: String, trim: true, default: '', maxlength: 300 },
   internalNotes: { type: String, trim: true, default: '', maxlength: 4000 },
   lyrics: { type: String, default: '' },
   lyricsRights: { type: contentRightsSchema, default: () => ({}) },

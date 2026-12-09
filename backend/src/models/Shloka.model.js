@@ -49,6 +49,7 @@ const shlokaSchema = new mongoose.Schema(
     contentPath: { type: createContentPathSchema(), default: undefined },
     chapterNumber: { type: Number, required: true },
     verseNumber: { type: Number, required: true },
+    contributor: { type: String, trim: true, default: '', maxlength: 300 },
     sanskritDevanagari: { type: String, default: '' },
     sanskritRights: { type: rightsSchema, default: () => ({}) },
     transliterationIAST: { type: String, default: '', trim: true },

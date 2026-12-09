@@ -18,6 +18,7 @@ const completeMantra = (slug, accessTier = 'public') => ({
   title: { en: `Reviewed ${slug}` },
   category: 'Vedic Mantras',
   deity: 'Test deity',
+  contributor: 'Mantra fixture contributor',
   rishi: '',
   chandas: '',
   tradition: 'Vedic',
@@ -46,6 +47,7 @@ const completePuja = (slug, accessTier = 'public') => ({
   title: { en: `Reviewed ${slug}` },
   category: 'Daily Puja',
   deity: 'Test deity',
+  contributor: 'Puja fixture contributor',
   occasion: 'Test fixture only',
   durationMinutes: 10,
   difficultyLevel: 'Beginner',
@@ -252,6 +254,18 @@ test('sacred-content CMS gates drafts, enforces Master Admin and paid tiers, and
   assert.equal((await request(`${sacredAdmin}/mantras/${restrictedMantra._id}/review`, 'PATCH', masterHeaders, { status: 'published' })).status, 200);
   assert.equal((await mantraList()).some((item) => item.slug === restrictedMantra.slug), false);
   assert.equal((await mantraList(readerHeaders)).some((item) => item.slug === restrictedMantra.slug), true);
+  const contributorEdit = await request(`${sacredAdmin}/mantras/${createdMantras[0]._id}`, 'PATCH', masterHeaders, { contributor: 'Updated mantra contributor' });
+  assert.equal(contributorEdit.status, 200, await contributorEdit.clone().text());
+  const contributorEditPayload = await contributorEdit.json();
+  assert.equal(contributorEditPayload.data.status, 'published', 'a contributor-only Mantra edit preserves publication');
+  assert.equal(contributorEditPayload.data.rightsReview.status, 'reviewed', 'a contributor-only Mantra edit preserves rights review');
+  assert.match(contributorEditPayload.message, /remains published/);
+  assert.equal((await mantraList()).find((item) => item.slug === 'tier-free').contributor, 'Updated mantra contributor');
+  const contributorHistoryResponse = await request(`${sacredAdmin}/mantras/${createdMantras[0]._id}/revisions`, 'GET', masterHeaders);
+  assert.equal(contributorHistoryResponse.status, 200);
+  const contributorHistory = (await contributorHistoryResponse.json()).data;
+  assert.equal(contributorHistory.at(-1).action, 'edited', 'a non-material contributor edit is not classified as a draft transition');
+  assert.equal(contributorHistory.at(-1).snapshot.contributor, 'Updated mantra contributor');
   const editPublished = await request(`${sacredAdmin}/mantras/${createdMantras[0]._id}`, 'PATCH', masterHeaders, { meaning: { en: 'Reviewed edit for regression testing.' } });
   assert.equal(editPublished.status, 200);
   const editedMantra = (await editPublished.json()).data;
@@ -265,6 +279,7 @@ test('sacred-content CMS gates drafts, enforces Master Admin and paid tiers, and
   assert.deepEqual((await mantraList(readerHeaders)).map((item) => item.slug).sort(), ['allowlisted-mantra', 'private-sacred-draft', 'tier-free'].sort());
   assert.deepEqual((await mantraList(premiumHeaders)).map((item) => item.slug).sort(), ['private-sacred-draft', 'tier-free', 'tier-paid'].sort());
   assert.deepEqual((await mantraList(sanghaHeaders)).map((item) => item.slug).sort(), ['private-sacred-draft', 'tier-free', 'tier-sangha'].sort());
+  assert.equal((await mantraList(readerHeaders)).find((item) => item.slug === 'tier-free').contributor, 'Updated mantra contributor');
 
   const adminListPage = await request(`${sacredAdmin}/mantras?search=tier&status=published&sortBy=title_asc&page=2&pageSize=1`, 'GET', masterHeaders);
   assert.equal(adminListPage.status, 200);
@@ -301,6 +316,8 @@ test('sacred-content CMS gates drafts, enforces Master Admin and paid tiers, and
   assert.equal(pujaPublish.status, 200);
   assert.equal((await (await request('/pujas', 'GET')).json()).data.some((item) => item.slug === puja.slug), false);
   assert.equal((await (await request('/pujas', 'GET', premiumHeaders)).json()).data.some((item) => item.slug === puja.slug), true);
+  const publicPuja = (await (await request('/pujas', 'GET', premiumHeaders)).json()).data.find((item) => item.slug === puja.slug);
+  assert.equal(publicPuja.contributor, 'Puja fixture contributor');
 
   const editedSamagri = [{ item: { en: 'Verified test lamp oil', ne: 'परीक्षण बत्तीको तेल', hi: 'परीक्षण दीपक का तेल', sa: 'परीक्षणतैलम्' }, quantity: '2 spoons', isOptional: true }];
   const pujaSamagriEdit = await request(`${sacredAdmin}/puja-procedures/${puja._id}`, 'PATCH', masterHeaders, { samagriList: editedSamagri });
@@ -337,7 +354,7 @@ test('sacred-content CMS gates drafts, enforces Master Admin and paid tiers, and
 
   const scriptureBody = {
     slug: 'sacred-test-scripture', title: { en: 'Test-only verified record' }, tradition: 'Smriti', classification: 'Other',
-    description: { en: 'Test metadata, not a real Scripture description.' }, totalChapters: 1, totalVerses: 1,
+    description: { en: 'Test metadata, not a real Scripture description.' }, contributor: 'Scripture fixture contributor', totalChapters: 1, totalVerses: 1,
     chapters: [{ number: 1, title: { en: 'Test chapter' }, summary: { en: 'Test-only chapter summary.' }, versesCount: 1 }],
     sourceReferences: ['Test fixture reference only; not a real citation.'], accessPolicy: { anyOf: ['public'] },
   };
@@ -357,10 +374,15 @@ test('sacred-content CMS gates drafts, enforces Master Admin and paid tiers, and
   await approveRights('scripture', editedScripture);
   const scriptureReview = await request(`${sacredAdmin}/scriptures/${scripture._id}/review`, 'PATCH', masterHeaders, { status: 'published' });
   assert.equal(scriptureReview.status, 200);
-  assert.equal((await (await request('/scriptures', 'GET')).json()).data.some((item) => item.slug === scripture.slug), true);
+  const publicScriptures = (await (await request('/scriptures', 'GET')).json()).data;
+  const publicScripture = publicScriptures.find((item) => item.slug === scripture.slug);
+  assert.ok(publicScripture);
+  assert.equal(publicScripture.contributor, 'Scripture fixture contributor');
+  const publicScriptureDetail = (await (await request(`/scriptures/${encodeURIComponent(scripture.slug)}`, 'GET')).json()).data;
+  assert.equal(publicScriptureDetail.scripture.contributor, 'Scripture fixture contributor');
 
   const shlokaBody = {
-    scriptureSlug: 'sacred-test-scripture', chapterNumber: 1, verseNumber: 1,
+    scriptureSlug: 'sacred-test-scripture', chapterNumber: 1, verseNumber: 1, contributor: 'Shloka fixture contributor',
     sanskritDevanagari: 'परीक्षणश्लोकः', sanskritRights: { basis: 'original', translator: 'Test fixture editor' },
     transliterationIAST: 'parīkṣaṇaślokaḥ', transliterationRights: { basis: 'original', translator: 'Test fixture editor' },
     translation: { en: 'Test-only translation; not scripture.' }, translationRights: { basis: 'original', translator: 'Test fixture editor' },
@@ -386,7 +408,10 @@ test('sacred-content CMS gates drafts, enforces Master Admin and paid tiers, and
   const shlokaPublish = await request(`${sacredAdmin}/shlokas/${shloka._id}/review`, 'PATCH', masterHeaders, { status: 'published' });
   assert.equal(shlokaPublish.status, 200);
   assert.equal((await (await request('/scriptures/shlokas', 'GET', readerHeaders)).json()).data.length, 0);
-  assert.equal((await (await request('/scriptures/shlokas', 'GET', sanghaHeaders)).json()).data.some((item) => item._id === shloka._id), true);
+  const publicSanghaShlokas = (await (await request('/scriptures/shlokas', 'GET', sanghaHeaders)).json()).data;
+  const publicSanghaShloka = publicSanghaShlokas.find((item) => item._id === shloka._id);
+  assert.ok(publicSanghaShloka);
+  assert.equal(publicSanghaShloka.contributor, 'Shloka fixture contributor');
 
   const unlicensedVerseResponse = await request(`${sacredAdmin}/shlokas`, 'POST', masterHeaders, {
     ...shlokaBody, verseNumber: 2, translationRights: { basis: 'unknown' },

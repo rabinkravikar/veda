@@ -52,6 +52,7 @@ const scriptureSchema = new mongoose.Schema(
     },
     description: { type: createLocalizedTextSchema(), required: true },
     sageCompiler: { type: String, default: 'Maharshi Veda Vyasa' },
+    contributor: { type: String, trim: true, default: '', maxlength: 300 },
     totalChapters: { type: Number, default: 0 },
     totalVerses: { type: Number, default: 0 },
     chapters: [chapterSummarySchema],

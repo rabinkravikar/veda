@@ -253,9 +253,13 @@ const updateRecord = (kind) => asyncHandler(async (req, res) => {
   const candidate = { ...item.toObject?.() ?? item, ...updates };
   const priorRightsReview = item.rightsReview?.toObject?.() ?? item.rightsReview;
   const nextFingerprint = materialContentFingerprint(candidate);
+  const isContributorOnlyEdit = Object.prototype.hasOwnProperty.call(updates, 'contributor') &&
+    Object.keys(updates).every((field) => field === 'contributor') &&
+    nextFingerprint === materialContentFingerprint(item);
   const isNotesOnlyBhajanEdit = kind === 'bhajan' &&
     Object.prototype.hasOwnProperty.call(updates, 'internalNotes') &&
     nextFingerprint === materialContentFingerprint(item);
+  const preservesPublishedReview = isNotesOnlyBhajanEdit || isContributorOnlyEdit;
   if (!priorRightsReview) {
     item.rightsReview = createPendingRightsReview({
       actorId: req.user.id,
@@ -281,21 +285,26 @@ const updateRecord = (kind) => asyncHandler(async (req, res) => {
   const previousStatus = item.status;
   await ensureContentRevisionBaseline({ contentType: kind, item, actor: req.user });
   Object.assign(item, updates);
-  if (item.status === 'published' && !isNotesOnlyBhajanEdit) {
+  if (item.status === 'published' && !preservesPublishedReview) {
     item.status = 'draft';
     item.reviewedBy = null;
     item.publishedAt = null;
   }
-  const action = previousStatus === 'published' && !isNotesOnlyBhajanEdit ? 'drafted' : 'edited';
+  const action = previousStatus === 'published' && !preservesPublishedReview ? 'drafted' : 'edited';
+  const successMessage = item.status === 'published'
+    ? `${label} updated; it remains published.`
+    : item.status === 'archived'
+      ? `${label} updated; it remains archived.`
+      : `${label} saved as a private draft; publication requires a fresh review.`;
   if (isMongoConnected()) {
     await item.save();
     await recordContentRevision({ contentType: kind, item, actor: req.user, action });
-    return res.json(new ApiResponse(200, item, `${label} saved as a private draft; publication requires a fresh review.`));
+    return res.json(new ApiResponse(200, item, successMessage));
   }
   item.updatedAt = new Date().toISOString();
   persistLocalStore();
   await recordContentRevision({ contentType: kind, item, actor: req.user, action });
-  return res.json(new ApiResponse(200, item, `${label} saved as a private draft; publication requires a fresh review.`));
+  return res.json(new ApiResponse(200, item, successMessage));
 });
 
 const reviewRecord = (kind) => asyncHandler(async (req, res) => {

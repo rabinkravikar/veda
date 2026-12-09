@@ -98,6 +98,7 @@ export default function PujaPaddhatiPage() {
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs"><span className="font-bold uppercase tracking-wide text-saffron-600">{activePuja.category}</span><span className="text-earth-600">{activePuja.occasion || 'Occasion not recorded'}</span></div>
               <h2 className="mt-2 font-sacred text-3xl font-bold text-maroon-900">{valueFor(activePuja.title, language, activePuja.slug)}</h2>
               <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-earth-800">{valueFor(activePuja.overview, language, 'Introduction not provided in this reviewed procedure.')}</p>
+              {activePuja.contributor && <p className="mt-2 text-xs text-earth-600">Author / contributor: {activePuja.contributor}</p>}
             </section>
 
             <div className="grid gap-5 md:grid-cols-2">

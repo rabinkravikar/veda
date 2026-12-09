@@ -9,10 +9,10 @@ import { initializeLocalStore, persistLocalStore } from '../src/utils/localStore
 import { signAccessToken } from './helpers/auth.js';
 import { materialContentFingerprint } from '../src/services/rights-review.service.js';
 
-test('managed taxonomy metadata does not change a material rights fingerprint', () => {
+test('taxonomy links and contributor metadata do not change a material rights fingerprint', () => {
   const content = { title: { en: 'Reviewed Bhajan' }, bhajanCategory: 'Nepali Bhajan', text: 'Test-only content.' };
-  const linked = { ...content, taxonomyTopicId: 'topic-a', contentPath: { section: 'Devotion', topic: 'Morning prayer' } };
-  const relinked = { ...content, taxonomyTopicId: 'topic-b', contentPath: { section: 'Devotion', topic: 'Evening prayer' } };
+  const linked = { ...content, contributor: 'Editor A', taxonomyTopicId: 'topic-a', contentPath: { section: 'Devotion', topic: 'Morning prayer' } };
+  const relinked = { ...content, contributor: 'Editor B', taxonomyTopicId: 'topic-b', contentPath: { section: 'Devotion', topic: 'Evening prayer' } };
   assert.equal(materialContentFingerprint(linked), materialContentFingerprint(relinked));
 });
 
@@ -33,6 +33,7 @@ const completeBhajan = (slug, accessTier = 'public') => ({
   occasion: 'API fixture only',
   singer: 'Test fixture singer',
   composer: 'Test fixture editor',
+  contributor: 'Test fixture contributor',
   internalNotes: '',
   lyrics: 'Fixture lyrics only; not devotional or scriptural text.',
   lyricsRights: { basis: 'original', translator: 'Test fixture editor' },
@@ -212,6 +213,7 @@ test('Bhajan CMS requires reviewed provenance and enforces the existing publicat
   assert.deepEqual(publicEntry.subtitle, { en: 'Test subtitle only', ne: 'परीक्षण उपशीर्षक', hi: '', sa: '' });
   assert.equal(publicEntry.bhajanCategory, 'Nepali Bhajan');
   assert.equal(publicEntry.singer, 'Test fixture singer');
+  assert.equal(publicEntry.contributor, 'Test fixture contributor', 'the public Bhajan DTO includes the optional contributor credit');
   assert.equal(publicEntry.description.en, 'Test-only description.');
   const originalFingerprint = publishedPublicRecord.rightsReview.contentFingerprint;
   const notesEdit = await request(`${sacredAdmin}/bhajans/${publicBhajan._id}`, 'PATCH', masterHeaders, {
@@ -229,6 +231,18 @@ test('Bhajan CMS requires reviewed provenance and enforces the existing publicat
   assert.equal(publicAfterNotesEdit.internalNotes, undefined);
   assert.equal(publicAfterNotesEdit.rightsReview, undefined);
   assert.equal(publicAfterNotesEdit.accessPolicy, undefined);
+  const contributorEdit = await request(`${sacredAdmin}/bhajans/${publicBhajan._id}`, 'PATCH', masterHeaders, { contributor: 'Updated fixture contributor' });
+  assert.equal(contributorEdit.status, 200, await contributorEdit.clone().text());
+  const contributorEditResult = await contributorEdit.json();
+  const contributorEditedRecord = contributorEditResult.data;
+  assert.equal(contributorEditedRecord.contributor, 'Updated fixture contributor');
+  assert.equal(contributorEditedRecord.status, 'published', 'a contributor-only edit preserves publication');
+  assert.equal(contributorEditedRecord.rightsReview.status, 'reviewed', 'a contributor-only edit preserves rights review');
+  assert.equal(contributorEditedRecord.rightsReview.contentFingerprint, originalFingerprint, 'contributor metadata is excluded from material-content fingerprints');
+  assert.match(contributorEditResult.message, /remains published/, 'the response must reflect the retained publication state');
+  const publicAfterContributorEdit = (await publicList()).find((item) => item._id === publicBhajan._id);
+  assert.equal(publicAfterContributorEdit.contributor, 'Updated fixture contributor');
+  assert.equal(publicAfterContributorEdit.internalNotes, undefined);
   assert.deepEqual(await bhajanSearch('Updated private editorial context'), [], 'global search does not index private Bhajan notes');
   const adminList = await request(`${sacredAdmin}/bhajans`, 'GET', masterHeaders);
   assert.equal(adminList.status, 200);

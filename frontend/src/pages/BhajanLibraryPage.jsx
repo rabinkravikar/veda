@@ -98,6 +98,7 @@ export default function BhajanLibraryPage() {
               {item.occasion && <p className="mt-1 text-xs text-earth-600">{t('bhajanLibrary.occasion')}: {item.occasion}</p>}
               {item.singer && <p className="mt-1 text-xs text-earth-600">{t('bhajanLibrary.singer', 'Singer')}: {item.singer}</p>}
               {item.composer && <p className="mt-1 text-xs text-earth-600">{t('bhajanLibrary.composer')}: {item.composer}</p>}
+              {item.contributor && <p className="mt-1 text-xs text-earth-600">Author / contributor: {item.contributor}</p>}
             </header>
 
             <section>

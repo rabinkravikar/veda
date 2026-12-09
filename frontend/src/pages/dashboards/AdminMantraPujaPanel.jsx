@@ -46,31 +46,31 @@ const blankRights = () => ({ basis: 'unknown', translator: '', rightsHolder: '',
 const makeDraft = (kind) => {
   if (kind === 'scripture') return {
     slug: '', title: blankLocalized(), taxonomyTopicId: '', tradition: 'Shruti', classification: 'Other', description: blankLocalized(),
-    sageCompiler: '', totalChapters: 0, totalVerses: 0, chapters: [], sourceReferences: [], coverImage: '', isFeatured: false,
+    sageCompiler: '', contributor: '', totalChapters: 0, totalVerses: 0, chapters: [], sourceReferences: [], coverImage: '', isFeatured: false,
     accessPolicy: { anyOf: ['public'] },
   };
   if (kind === 'mantra') return {
-    slug: '', title: blankLocalized(), taxonomyTopicId: '', category: MANTRA_CATEGORIES[0], deity: '', rishi: '', chandas: '', tradition: 'Vedic',
+    slug: '', title: blankLocalized(), taxonomyTopicId: '', category: MANTRA_CATEGORIES[0], deity: '', contributor: '', rishi: '', chandas: '', tradition: 'Vedic',
     sanskritText: '', transliterationIAST: '', sanskritRights: blankRights(), transliterationRights: blankRights(), meaning: blankLocalized(), meaningRights: blankRights(), viniyoga: blankLocalized(), viniyogaRights: blankRights(), nyasa: blankLocalized(), nyasaRights: blankRights(),
     traditionalReferences: [], audioPronunciationUrl: '', audioPronunciationRights: blankRights(), audioRecitationUrl: '', audioRecitationRights: blankRights(), japaInstructions: blankLocalized(), japaInstructionsRights: blankRights(), relatedPractices: [],
     recommendedCount: 108, initiationStatus: 'not_reviewed', initiationNote: blankLocalized(), initiationNoteRights: blankRights(), accessPolicy: { anyOf: ['public'] },
   };
   if (kind === 'bhajan') return {
-    slug: '', title: blankLocalized(), taxonomyTopicId: '', subtitle: blankLocalized(), subtitleRights: blankRights(), description: blankLocalized(), descriptionRights: blankRights(), deity: '', bhajanType: '', bhajanCategory: 'Other Bhajan', occasion: '', singer: '', composer: '',
+    slug: '', title: blankLocalized(), taxonomyTopicId: '', subtitle: blankLocalized(), subtitleRights: blankRights(), description: blankLocalized(), descriptionRights: blankRights(), deity: '', bhajanType: '', bhajanCategory: 'Other Bhajan', occasion: '', singer: '', composer: '', contributor: '',
     internalNotes: '',
     lyrics: '', lyricsRights: blankRights(), transliterationIAST: '', transliterationRights: blankRights(),
     meaning: blankLocalized(), meaningRights: blankRights(), sourceReferences: [], audioUrl: '', audioRights: blankRights(), videoUrl: '', videoRights: blankRights(), coverImage: '', coverImageRights: blankRights(),
     pdfUrl: '', pdfRights: blankRights(), tags: [], accessPolicy: { anyOf: ['public'] },
   };
   if (kind === 'shloka') return {
-    scriptureSlug: '', taxonomyTopicId: '', chapterNumber: 1, verseNumber: 1, sanskritDevanagari: '', sanskritRights: blankRights(), transliterationIAST: '', transliterationRights: blankRights(), padachheda: '', padachhedaRights: blankRights(),
+    scriptureSlug: '', taxonomyTopicId: '', chapterNumber: 1, verseNumber: 1, contributor: '', sanskritDevanagari: '', sanskritRights: blankRights(), transliterationIAST: '', transliterationRights: blankRights(), padachheda: '', padachhedaRights: blankRights(),
     wordByWordMeaning: [], translation: blankLocalized(), translationRights: blankRights(), bhavartha: blankLocalized(), bhavarthaRights: blankRights(),
     commentary: blankLocalized(), commentaryRights: blankRights(), traditionalCommentaries: [], sourceReferences: [], relatedVerses: [],
     chandas: '', audioUrl: '', audioRights: blankRights(), tags: [], isFeaturedDaily: false,
     accessPolicy: { anyOf: ['public'] },
   };
   return {
-    slug: '', title: blankLocalized(), taxonomyTopicId: '', category: PUJA_CATEGORIES[0], deity: '', occasion: '', durationMinutes: 0,
+    slug: '', title: blankLocalized(), taxonomyTopicId: '', category: PUJA_CATEGORIES[0], deity: '', contributor: '', occasion: '', durationMinutes: 0,
     difficultyLevel: 'Beginner', overview: blankLocalized(), samagriList: [], preparation: blankLocalized(), sankalpa: blankLocalized(),
     mantras: [], steps: [], relevantShlokas: [], closingProcedures: blankLocalized(), scripturalReferences: [], pdfUrl: '', pdfRights: blankRights(),
     vidhiNotes: blankLocalized(), procedureRights: blankRights(), initiationStatus: 'not_reviewed', initiationNote: blankLocalized(),
@@ -442,6 +442,7 @@ export default function AdminMantraPujaPanel({ isMasterAdmin = false, role = 'ad
             </select>
             <span className="mt-1 block font-normal text-earth-600">{taxonomyLoading ? 'Loading active topics… ' : ''}Selecting a topic stores its link and a server-derived path. Existing language/category values are not mapped or overwritten.</span>
           </label>
+          <Input label="Author / contributor (only when established)" value={draft.contributor} maxLength={300} onChange={(value) => setField('contributor', value)} placeholder="Leave blank when unknown" />
           {taxonomyError && <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">{taxonomyError} Existing category fields remain unchanged.</p>}
 
           {kind === 'scripture' && <>

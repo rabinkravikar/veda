@@ -113,6 +113,7 @@ const publicBhajanProjection = (item) => {
     occasion: source.occasion,
     singer: source.singer,
     composer: source.composer,
+    contributor: source.contributor,
     lyrics: source.lyrics,
     transliterationIAST: source.transliterationIAST,
     meaning: source.meaning,

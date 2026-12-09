@@ -89,6 +89,7 @@ const pujaProcedureSchema = new mongoose.Schema(
     contentPath: { type: createContentPathSchema(), default: undefined },
     category: { type: String, enum: PUJA_CATEGORIES, required: true, index: true },
     deity: { type: String, required: true, index: true },
+    contributor: { type: String, trim: true, default: '', maxlength: 300 },
     occasion: { type: String, default: '' },
     durationMinutes: { type: Number, min: 0, default: 0 },
     difficultyLevel: {

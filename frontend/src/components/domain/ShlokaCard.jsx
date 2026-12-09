@@ -30,6 +30,7 @@ export default function ShlokaCard({ shloka, showCommentary = true }) {
         </div>
         {shloka.chandas && <span className="rounded-full bg-maroon-800/10 px-3 py-0.5 text-xs font-medium text-maroon-800">Chandas: {shloka.chandas}</span>}
       </div>
+      {shloka.contributor && <p className="mt-3 text-xs text-earth-600">Author / contributor: {shloka.contributor}</p>}
 
       {shloka.sanskritDevanagari && <blockquote lang="sa" className="my-6 whitespace-pre-line text-center font-devanagari text-xl font-semibold text-maroon-900 sm:text-2xl">{shloka.sanskritDevanagari}</blockquote>}
       {shloka.transliterationIAST && <p className="mb-5 whitespace-pre-line text-center text-sm italic text-earth-600">{shloka.transliterationIAST}</p>}

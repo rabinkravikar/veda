@@ -174,6 +174,7 @@ export default function MantraLibraryPage() {
                 <div className="mt-2 grid gap-1 sm:grid-cols-2">
                   <Metadata label="Devata" value={item.deity} />
                   <Metadata label="Rishi" value={item.rishi} />
+                  <Metadata label="Contributor" value={item.contributor} />
                   <Metadata label="Chandas" value={item.chandas} />
                   <Metadata label="Tradition" value={item.tradition} />
                 </div>
