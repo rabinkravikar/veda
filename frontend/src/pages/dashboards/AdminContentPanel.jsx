@@ -4,7 +4,7 @@ import { showToast } from '../../features/ui/uiSlice.js';
 import { contentService } from '../../services/contentService.js';
 import { apiClient } from '../../services/api.js';
 import { formatPublicationDate } from '../../utils/publicationDate.js';
-import { hasAdminArticleAction, hasAdminPermission } from './adminDashboardNavigation.js';
+import { canReadAstrologyWorkspace, hasAdminArticleAction, hasAdminPermission } from './adminDashboardNavigation.js';
 import AdminContentListControls from '../../components/admin/AdminContentListControls.jsx';
 import { filterSortPaginateContent } from '../../utils/contentList.js';
 
@@ -52,6 +52,8 @@ export default function AdminContentPanel({ adminAccess, isMasterAdmin = false }
   const role = isMasterAdmin ? 'super_admin' : user?.role;
   const effectiveAccess = adminAccess === undefined ? user?.adminAccess : adminAccess;
   const hasArticleAction = (action, article = {}) => hasAdminArticleAction(role, effectiveAccess, article, action);
+  const canReadAstrology = canReadAstrologyWorkspace(role, effectiveAccess);
+  const canCreateAstrologyNews = hasAdminPermission(role, effectiveAccess, 'content.astrology-news.create', 'astrology-news');
   const canCreate = ['articles', 'astrology-knowledge', 'astrology-news', 'religious-news'].some((scope) => {
     const prefix = scope === 'articles' ? 'content.articles' : `content.${scope}`;
     return hasAdminPermission(role, effectiveAccess, `${prefix}.create`, scope);
@@ -75,10 +77,16 @@ export default function AdminContentPanel({ adminAccess, isMasterAdmin = false }
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState('');
 
-  const load = () => apiClient.get(`/admin/articles?newsLane=${encodeURIComponent(laneFilter)}`)
-    .then((response) => setArticles(response.data || []))
-    .catch((requestError) => dispatch(showToast({ type: 'error', message: requestError.message || 'Could not load editorial drafts.' })))
-    .finally(() => setLoading(false));
+  const load = () => {
+    const requestedLane = laneFilter === 'astrology' ? 'all' : laneFilter;
+    return apiClient.get(`/admin/articles?newsLane=${encodeURIComponent(requestedLane)}`)
+      .then((response) => {
+        const records = Array.isArray(response.data) ? response.data : [];
+        setArticles(laneFilter === 'astrology' ? records.filter((article) => article.moduleType === 'astrology_knowledge' || article.newsLane === 'astrology_news') : records);
+      })
+      .catch((requestError) => dispatch(showToast({ type: 'error', message: requestError.message || 'Could not load editorial drafts.' })))
+      .finally(() => setLoading(false));
+  };
   useEffect(() => {
     load();
   }, [user?.role, laneFilter]);
@@ -246,7 +254,17 @@ export default function AdminContentPanel({ adminAccess, isMasterAdmin = false }
         <h2 className="font-sacred text-2xl font-bold text-maroon-900">Administrator · Editorial CMS</h2>
         <p className="mt-1 text-sm text-earth-700">Create and edit localized article records, organize the content hierarchy, configure backend access rules, and review publication. Editing a published item returns it to private draft status. Master Admin can inspect read-only revision snapshots; restoring a revision is not available. Paid checkout remains disabled.</p>
       </div>
-      {(canCreate || (canEdit && Boolean(editingId))) && <form onSubmit={saveArticle} className="grid gap-3 md:grid-cols-2">
+      {canReadAstrology && <section id="admin-astrology-management" className="scroll-mt-6 rounded-xl border border-saffron-500/35 bg-amber-50/60 p-4">
+        <h2 className="font-sacred text-xl font-bold text-maroon-900">Astrology content management</h2>
+        <p className="mt-1 text-xs leading-relaxed text-earth-700">Manage Astrology Knowledge and Astrology News here through their existing content records, category taxonomy, and review workflow. Access is still checked for each record and action; drafts remain private until separately approved and published.</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button type="button" onClick={() => { setLaneFilter('astrology'); setArticlePageNumber(1); }} className="rounded-lg bg-maroon-800 px-3 py-2 text-xs font-semibold text-white">Show Astrology content</button>
+          {canCreateAstrologyKnowledge && <button type="button" disabled={Boolean(editingId)} onClick={() => { setModuleType('astrology_knowledge'); document.getElementById('admin-article-editor')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} className="rounded-lg border border-gold-500/50 bg-white px-3 py-2 text-xs font-semibold text-maroon-900 disabled:opacity-50">New Astrology Knowledge draft</button>}
+          {canCreateAstrologyNews && <button type="button" disabled={Boolean(editingId)} onClick={() => { setNewsLane('astrology_news'); document.getElementById('admin-article-editor')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} className="rounded-lg border border-gold-500/50 bg-white px-3 py-2 text-xs font-semibold text-maroon-900 disabled:opacity-50">New Astrology News draft</button>}
+          {user?.role === 'super_admin' && <a href="#admin-taxonomy" className="rounded-lg border border-gold-500/50 bg-white px-3 py-2 text-xs font-semibold text-maroon-900">Manage categories & subcategories</a>}
+        </div>
+      </section>}
+      {(canCreate || (canEdit && Boolean(editingId))) && <form id="admin-article-editor" onSubmit={saveArticle} className="grid gap-3 md:grid-cols-2">
         {LANGUAGES.map(([language, label]) => <label key={`title-${language}`} className="text-xs font-semibold text-earth-800">Title ({label}){language === 'en' && <span aria-hidden="true"> *</span>}
           <input required={language === 'en'} value={draft.title[language]} onChange={(event) => setLocalizedField('title', language, event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm" />
         </label>)}
@@ -301,7 +319,7 @@ export default function AdminContentPanel({ adminAccess, isMasterAdmin = false }
       </form>}
       <div>
         <label className="mb-3 block max-w-sm text-xs font-semibold text-earth-800">Review queue
-          <select value={laneFilter} onChange={(event) => setLaneFilter(event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm"><option value="all">All articles and news</option>{(hasGeneralArticleScope ? NEWS_LANES : visibleNewsLanes).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
+          <select value={laneFilter} onChange={(event) => setLaneFilter(event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm"><option value="all">All articles and news</option>{canReadAstrology && <option value="astrology">Astrology Knowledge & News</option>}{(hasGeneralArticleScope ? NEWS_LANES : visibleNewsLanes).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
         </label>
         <h3 className="mb-3 font-sacred text-xl font-bold text-maroon-900">Articles and review status</h3>
         <AdminContentListControls label="Articles" search={articleSearch} onSearchChange={(value) => { setArticleSearch(value); setArticlePageNumber(1); }} status={articleStatus} onStatusChange={(value) => { setArticleStatus(value); setArticlePageNumber(1); }} sortBy={articleSort} onSortChange={(value) => { setArticleSort(value); setArticlePageNumber(1); }} pageSize={articlePageSize} onPageSizeChange={(value) => { setArticlePageSize(value); setArticlePageNumber(1); }} pageResult={articlePage} onPageChange={setArticlePageNumber} />

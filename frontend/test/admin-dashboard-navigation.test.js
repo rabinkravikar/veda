@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { ADMIN_DASHBOARD_NAVIGATION, getAdminDashboardNavigation, hasAdminArticleAction, hasAdminPermission, hasAdminSacredContentAction } from '../src/pages/dashboards/adminDashboardNavigation.js';
+import { ADMIN_DASHBOARD_NAVIGATION, canReadAstrologyWorkspace, getAdminDashboardNavigation, hasAdminArticleAction, hasAdminPermission, hasAdminSacredContentAction } from '../src/pages/dashboards/adminDashboardNavigation.js';
 import { buildMobileNavigationLinks, DEFAULT_NAVIGATION_STRUCTURE, NAVIGATION_ORDER_IDS, isValidNavigationStructure, normalizeNavigationStructure, orderNavigationItems } from '../src/utils/navigationStructure.js';
 import { getAssignedAdminWorkspaceIds, getDashboardPathForRole, hasAssignedAdminWorkspace } from '../src/utils/dashboardAccess.js';
 import { NAVIGATION_ORDER_IDS as BACKEND_NAVIGATION_ORDER_IDS } from '../../backend/src/config/navigation-structure.js';
 
 const adminDashboardPath = new URL('../src/pages/dashboards/AdminDashboardPage.jsx', import.meta.url);
 const sacredContentPanelPath = new URL('../src/pages/dashboards/AdminMantraPujaPanel.jsx', import.meta.url);
+const astrologyContentPanelPath = new URL('../src/pages/dashboards/AdminContentPanel.jsx', import.meta.url);
 const navbarPath = new URL('../src/components/common/Navbar.jsx', import.meta.url);
 const dashboardLayoutPath = new URL('../src/layouts/DashboardLayout.jsx', import.meta.url);
 const authSlicePath = new URL('../src/features/auth/authSlice.js', import.meta.url);
@@ -17,9 +18,10 @@ const authSlicePath = new URL('../src/features/auth/authSlice.js', import.meta.u
   assert.equal(new Set(ids).size, ids.length, 'navigation IDs must not collide');
   assert.ok(ADMIN_DASHBOARD_NAVIGATION.every((item) => item.label && item.roles.length > 0));
 
-  const source = await readFile(adminDashboardPath, 'utf8');
+  const [source, astrologySource] = await Promise.all([readFile(adminDashboardPath, 'utf8'), readFile(astrologyContentPanelPath, 'utf8')]);
   for (const id of ids) {
-    assert.ok(source.includes(`id="${id}"`), `missing target for ${id}`);
+    const targetSource = id === 'admin-astrology-management' ? astrologySource : source;
+    assert.ok(targetSource.includes(`id="${id}"`), `missing target for ${id}`);
   }
   assert.match(source, /href=\{`#\$\{item\.id\}`\}/, 'links should use the matching stable target ID');
 });
@@ -76,7 +78,12 @@ test('explicit admin assignments filter navigation and require both permission a
   assert.equal(hasAdminPermission('admin', assignment, 'content.articles.read', 'overview'), false);
   assert.deepEqual(getAdminDashboardNavigation('admin'), [], 'unassigned admin does not retain legacy privileged navigation');
   const astrologyNewsAssignment = { workspaces: ['astrology-news'], permissions: ['content.astrology-news.read'] };
-  assert.deepEqual(getAdminDashboardNavigation('astrologer', astrologyNewsAssignment).map((item) => item.id), ['admin-articles'], 'lane-only assignments expose the scoped editorial workspace');
+  assert.equal(canReadAstrologyWorkspace('astrologer', astrologyNewsAssignment), true);
+  assert.deepEqual(getAdminDashboardNavigation('astrologer', astrologyNewsAssignment).map((item) => item.id), ['admin-astrology-management', 'admin-articles'], 'Astrology News access exposes its dedicated entry and scoped editorial workspace');
+  assert.equal(canReadAstrologyWorkspace('astrologer', { workspaces: ['astrology-news'], permissions: [] }), false, 'workspace without read access does not expose Astrology management');
+  assert.equal(canReadAstrologyWorkspace('astrologer', assignment), false, 'general article access alone does not expose Astrology management');
+  const astrologyKnowledgeAssignment = { workspaces: ['astrology-knowledge'], permissions: ['content.astrology-knowledge.read'] };
+  assert.deepEqual(getAdminDashboardNavigation('astrologer', astrologyKnowledgeAssignment).map((item) => item.id), ['admin-astrology-management', 'admin-articles']);
   const sacredContentAssignment = { workspaces: ['sacred-content'], permissions: ['content.sacred-content.manage'] };
   assert.deepEqual(getAdminDashboardNavigation('astrologer', sacredContentAssignment).map((item) => item.id), ['admin-sacred-content'], 'assigned astrologers see the sacred-content workspace they can manage');
   assert.deepEqual(getAdminDashboardNavigation('content_editor', { workspaces: ['sacred-content'], permissions: [] }), [], 'workspace presence without its permission does not reveal sacred-content navigation');
@@ -93,6 +100,10 @@ test('sacred-content action grants are individually enforced in navigation and t
   const legacy = { workspaces: ['sacred-content'], permissions: ['content.sacred-content.manage'] };
   for (const action of ['read', 'create', 'edit', 'approve', 'publish', 'delete']) assert.equal(hasAdminSacredContentAction('astrologer', legacy, action), true, 'legacy manage assignments retain full access');
 
+  const astrologyPanel = await readFile(astrologyContentPanelPath, 'utf8');
+  assert.match(astrologyPanel, /id="admin-astrology-management"/, 'the direct dashboard entry lands on a focused Astrology content area');
+  assert.match(astrologyPanel, /value="astrology">Astrology Knowledge & News/, 'the focused view can filter the existing Astrology records');
+  assert.match(astrologyPanel, /canCreateAstrologyKnowledge &&/, 'Astrology Knowledge creation remains permission-gated');
   const panel = await readFile(sacredContentPanelPath, 'utf8');
   assert.match(panel, /\(canCreate \|\| \(editingId && canEdit\)\)/, 'only create/edit users receive the editor form');
   assert.match(panel, /canApprove && selectedRightsRecord/, 'rights-review tools require approval permission');
