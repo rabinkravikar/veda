@@ -1,10 +1,12 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { showToast } from '../../features/ui/uiSlice.js';
 import { contentService } from '../../services/contentService.js';
 import { apiClient } from '../../services/api.js';
 import { formatPublicationDate } from '../../utils/publicationDate.js';
 import { hasAdminArticleAction, hasAdminPermission } from './adminDashboardNavigation.js';
+import AdminContentListControls from '../../components/admin/AdminContentListControls.jsx';
+import { filterSortPaginateContent } from '../../utils/contentList.js';
 
 const LANGUAGES = [['en', 'English'], ['ne', 'Nepali'], ['hi', 'Hindi'], ['sa', 'Sanskrit']];
 const PATH_LEVELS = [['section', 'Section'], ['subsection', 'Subsection'], ['category', 'Taxonomy category'], ['subcategory', 'Subcategory'], ['topic', 'Topic']];
@@ -58,6 +60,11 @@ export default function AdminContentPanel({ adminAccess, isMasterAdmin = false }
   const [articles, setArticles] = useState([]);
   const [taxonomyNodes, setTaxonomyNodes] = useState([]);
   const [laneFilter, setLaneFilter] = useState('all');
+  const [articleSearch, setArticleSearch] = useState('');
+  const [articleStatus, setArticleStatus] = useState('all');
+  const [articleSort, setArticleSort] = useState('updated_desc');
+  const [articlePageNumber, setArticlePageNumber] = useState(1);
+  const [articlePageSize, setArticlePageSize] = useState(10);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [editingId, setEditingId] = useState('');
@@ -80,6 +87,8 @@ export default function AdminContentPanel({ adminAccess, isMasterAdmin = false }
       apiClient.get('/admin/taxonomy').then((response) => setTaxonomyNodes(response.data || [])).catch(() => setTaxonomyNodes([]));
     }
   }, [user?.role]);
+  const articlePage = useMemo(() => filterSortPaginateContent(articles, { search: articleSearch, status: articleStatus, sortBy: articleSort, page: articlePageNumber, pageSize: articlePageSize }), [articles, articleSearch, articleStatus, articleSort, articlePageNumber, articlePageSize]);
+  useEffect(() => { setArticlePageNumber(1); }, [laneFilter, articleSearch, articleStatus, articleSort, articlePageSize]);
   const setField = (key, value) => setDraft((current) => ({ ...current, [key]: value }));
   const setNewsLane = (value) => setDraft((current) => ({ ...current, newsLane: value, ...(value ? { moduleType: 'blog' } : {}) }));
   const creatableNewsLanes = NEWS_LANES.filter(([value]) => hasAdminPermission(role, effectiveAccess, `content.${value === 'astrology_news' ? 'astrology-news' : 'religious-news'}.create`, value === 'astrology_news' ? 'astrology-news' : 'religious-news'));
@@ -295,7 +304,8 @@ export default function AdminContentPanel({ adminAccess, isMasterAdmin = false }
           <select value={laneFilter} onChange={(event) => setLaneFilter(event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm"><option value="all">All articles and news</option>{(hasGeneralArticleScope ? NEWS_LANES : visibleNewsLanes).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
         </label>
         <h3 className="mb-3 font-sacred text-xl font-bold text-maroon-900">Articles and review status</h3>
-        {loading ? <p className="text-sm text-earth-600">Loading editorial records…</p> : articles.length === 0 ? <p className="rounded-xl bg-ivory-100 p-4 text-sm text-earth-700">{canCreate ? 'No article records. Create a draft above.' : 'No article records are currently available.'}</p> : <div className="space-y-3">{articles.map((article) => {
+        <AdminContentListControls label="Articles" search={articleSearch} onSearchChange={(value) => { setArticleSearch(value); setArticlePageNumber(1); }} status={articleStatus} onStatusChange={(value) => { setArticleStatus(value); setArticlePageNumber(1); }} sortBy={articleSort} onSortChange={(value) => { setArticleSort(value); setArticlePageNumber(1); }} pageSize={articlePageSize} onPageSizeChange={(value) => { setArticlePageSize(value); setArticlePageNumber(1); }} pageResult={articlePage} onPageChange={setArticlePageNumber} />
+        {loading ? <p className="text-sm text-earth-600">Loading editorial records…</p> : articles.length === 0 ? <p className="rounded-xl bg-ivory-100 p-4 text-sm text-earth-700">{canCreate ? 'No article records. Create a draft above.' : 'No article records are currently available.'}</p> : articlePage.totalItems === 0 ? <p className="rounded-xl bg-ivory-100 p-4 text-sm text-earth-700">No articles match these search and status filters.</p> : <div className="space-y-3">{articlePage.items.map((article) => {
           const hasRealAuthor = Boolean(article.author);
           return <article key={article._id || article.slug} className="rounded-xl border border-gold-500/30 bg-ivory-50 p-4">
             <div className="flex flex-wrap items-start justify-between gap-3"><div><h4 className="font-semibold text-maroon-900">{article.title?.en || article.slug}</h4><p className="mt-1 text-xs text-earth-600">{article.author?.fullName || article.authorName || 'No linked author'} · {article.newsLane ? NEWS_LANE_LABELS[article.newsLane] || article.newsLane : article.moduleType || 'article'} · {article.status || 'draft'}{article.reviewedBy ? ` · approved${article.approvedBy?.fullName ? ` by ${article.approvedBy.fullName}` : ''}` : ' · not reviewed'}{article.publishedBy ? ` · published${article.publishedBy?.fullName ? ` by ${article.publishedBy.fullName}` : ''}` : ''}</p>{article.publicationDate && <p className="mt-1 text-[11px] text-earth-600">Publication date · {formatPublicationDate(article.publicationDate, user?.preferredLanguage || 'en')}</p>}<p className="mt-1 text-[11px] text-earth-600">Access: {(article.accessPolicy?.anyOf || ['public']).join(' OR ')}</p></div>
