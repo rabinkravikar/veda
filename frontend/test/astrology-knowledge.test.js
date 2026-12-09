@@ -10,7 +10,7 @@ import { DEFAULT_NAVIGATION_STRUCTURE, normalizeNavigationStructure } from '../s
 const locales = { en, ne, hi, sa };
 const catalogueKeys = [
   'browseLibrary', 'browseDescription', 'searchAriaLabel', 'searchPlaceholder', 'topicFiltersLabel',
-  'allTopics', 'loadingEntries', 'unavailable', 'noPublishedTitle', 'noPublishedText', 'noMatchesTitle',
+  'allTopics', 'typeFilterLabel', 'allTypes', 'recordDetails', 'house', 'pada', 'varga', 'loadingEntries', 'unavailable', 'noPublishedTitle', 'noPublishedText', 'noMatchesTitle',
   'noMatchesText', 'initiationRestricted', 'traditionDependent', 'scholarlyEntry', 'access', 'free', 'paid',
   'sangha', 'individualPurchase', 'restricted', 'knowledgeEntry', 'sources', 'course', 'guidedSession',
   'lesson', 'lessons', 'courseAvailabilityNote', 'openReviewedEntry',
@@ -27,6 +27,7 @@ test('Jyotisha Knowledge public and search labels are localized in all supported
       assert.ok(locale.astrologyKnowledge[key]?.trim(), `${code} ${key} copy is present`);
     }
     for (const key of catalogueKeys) assert.ok(locale.astrologyKnowledge.catalogue[key]?.trim(), `${code} catalogue ${key} copy is present`);
+    for (const key of ['general', 'system', 'methodology', 'planet', 'house', 'nakshatra', 'pada', 'divisional_chart', 'yoga', 'dosha', 'other']) assert.ok(locale.astrologyKnowledge.catalogue.types[key]?.trim(), `${code} Jyotisha type ${key} is translated`);
   }
   assert.notEqual(en.astrologyKnowledge.title, ne.astrologyKnowledge.title);
 });
@@ -57,6 +58,11 @@ test('Jyotisha Knowledge uses the editorial Article module and a direct public r
   assert.match(page, /astrologyKnowledge\.catalogue\.\$\{key\}/);
   assert.match(page, /KnowledgeModulePage/);
   assert.match(catalogue, /const availableTopics = useMemo/);
+  assert.match(catalogue, /typeOptions\.map/);
+  assert.match(catalogue, /jyotishaType: selectedType/);
+  assert.match(adminPanel, /const JYOTISHA_TYPE_OPTIONS/);
+  assert.match(adminPanel, /draft\.moduleType === 'astrology_knowledge'/);
+  assert.match(adminPanel, /jyotishaDetails/);
   assert.match(router, /path="\/jyotisha-knowledge"/);
   assert.match(navbar, /id: 'jyotisha-knowledge', to: '\/jyotisha-knowledge'/);
   assert.ok(adminPanel.includes("const NEWS_LANES = [['religious_news', 'Religious News'], ['astrology_news', 'Astrology News']];"));

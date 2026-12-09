@@ -29,7 +29,9 @@ test('Religious News and Astrology News have immutable Article lanes separate fr
   const article = (slug, title, newsLane, moduleType = 'blog', publicationDate = '') => ({
     slug, title: { en: title }, description: { en: `${title} public description` }, summary: { en: 'Temporary lane-isolation fixture.' }, notes: `${title} private editorial notes`,
     body: { en: 'boundarysignal is a temporary test phrase; this is not Jyotisha analysis.' },
-    moduleType, ...(newsLane === undefined ? {} : { newsLane }), categoryLabel: 'Test-only editorial content',
+    moduleType, ...(newsLane === undefined ? {} : { newsLane }),
+    ...(moduleType === 'astrology_knowledge' ? { jyotishaType: 'general', jyotishaDetails: {} } : {}),
+    categoryLabel: 'Test-only editorial content',
     ...(publicationDate ? { publicationDate } : {}),
     sourceReferences: ['Fixture source; not a real citation.'], contentRights: { basis: 'original', translator: 'Test fixture editor' },
     accessPolicy: { anyOf: ['public'] },

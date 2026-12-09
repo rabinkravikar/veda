@@ -166,9 +166,11 @@ export const en = {
     catalogue: {
       browseLibrary: 'Browse the library', browseDescription: 'Topics are drawn from published entries visible under your current access.',
       searchAriaLabel: 'Search this library', searchPlaceholder: 'Search topic, title or source', topicFiltersLabel: 'Library topic filters', allTopics: 'All topics',
+      typeFilterLabel: 'Jyotisha record type filters', allTypes: 'All record types', recordDetails: 'Record details', house: 'House', pada: 'Pada', varga: 'Varga',
+      types: { general: 'General', system: 'Astrology system', methodology: 'Methodology', planet: 'Planet', house: 'House', nakshatra: 'Nakshatra', pada: 'Pada', divisional_chart: 'Divisional chart', yoga: 'Yoga', dosha: 'Dosha', other: 'Other' },
       loadingEntries: 'Loading reviewed entries…', unavailable: 'The knowledge service is unavailable right now. Please try again later.',
       noPublishedTitle: 'No reviewed entries published yet', noPublishedText: 'This catalogue is ready for Master Admin curation. Entries appear only after review and publication.',
-      noMatchesTitle: 'No entries match this filter', noMatchesText: 'Try another topic or search term. Content outside your current access is not returned by the server.',
+      noMatchesTitle: 'No entries match this filter', noMatchesText: 'Try another record type, topic or search term. Content outside your current access is not returned by the server.',
       initiationRestricted: 'Initiation-restricted context', traditionDependent: 'Tradition-dependent', scholarlyEntry: 'Scholarly entry', access: 'Access',
       free: 'Free', paid: 'Paid', sangha: 'Sangha', individualPurchase: 'Individual purchase', restricted: 'Restricted', knowledgeEntry: 'Knowledge entry',
       sources: 'Sources', course: 'Course', guidedSession: 'Guided session', lesson: 'Lesson', lessons: 'lessons', courseAvailabilityNote: 'Playback availability is shown in the reviewed entry.', openReviewedEntry: 'Open reviewed entry',

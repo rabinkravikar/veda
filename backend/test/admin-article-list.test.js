@@ -50,6 +50,8 @@ const makeArticle = ({ id, lane = null, moduleType = 'blog', index, titlePrefix,
     ...Array.from({ length: 8 }, (_, offset) => makeArticle({ id: `article-list-general-${offset + 1}`, index: offset + 1, titlePrefix: 'General Article', status: 'draft', updatedAt: Date.UTC(2026, 2, offset + 1) })),
     ...Array.from({ length: 8 }, (_, offset) => makeArticle({ id: `article-list-religious-${offset + 1}`, lane: 'religious_news', index: offset + 1, titlePrefix: 'Religious News', status: 'published', updatedAt: Date.UTC(2026, 3, offset + 1) })),
   ];
+  fixtures[0].jyotishaType = 'planet';
+  fixtures[0].jyotishaDetails = { systemName: 'Parashara', methodologyName: 'Phala Jyotisha', subjectName: 'Rahu' };
   const legacyDraft = makeArticle({ id: 'article-list-legacy-draft', titlePrefix: 'Legacy Article', index: 1, status: 'draft', updatedAt: Date.UTC(2026, 4, 1) });
   delete legacyDraft.status;
   fixtures.push(legacyDraft);
@@ -102,6 +104,10 @@ const makeArticle = ({ id, lane = null, moduleType = 'blog', index, titlePrefix,
     const searchResponse = await fetch(`${base}/admin/articles?scope=astrology&search=${encodeURIComponent('ज्योतिष खोजसूचक')}&pageSize=50`, { headers: headersFor(astrologyManager) });
     const search = await searchResponse.json();
     assert.equal(search.meta.pagination.totalItems, 2, 'search covers localized titles across both Astrology workspaces');
+
+    const jyotishaMetadataResponse = await fetch(`${base}/admin/articles?scope=astrology&search=Rahu&pageSize=50`, { headers: headersFor(astrologyManager) });
+    const jyotishaMetadata = await jyotishaMetadataResponse.json();
+    assert.deepEqual(jyotishaMetadata.data.map((article) => article._id), ['article-list-knowledge-1'], 'search includes typed Jyotisha subject metadata');
 
     const statusResponse = await fetch(`${base}/admin/articles?scope=astrology&status=published&pageSize=50`, { headers: headersFor(astrologyManager) });
     const published = await statusResponse.json();

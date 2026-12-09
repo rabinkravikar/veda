@@ -36,7 +36,7 @@ test('content editors can create and edit only their own private article drafts'
     body: { en: 'Private draft body.', ne: 'निजी लेख।', hi: 'निजी लेख।', sa: 'गोप्यलेखः।' },
     moduleType: 'blog', tags: [], readingTimeMinutes: 3, accessPolicy: { anyOf: ['public'] },
   };
-  const astrologyDraft = { ...article, slug: 'owned-astrology-knowledge-draft', moduleType: 'astrology_knowledge' };
+  const astrologyDraft = { ...article, slug: 'owned-astrology-knowledge-draft', moduleType: 'astrology_knowledge', jyotishaType: 'general' };
   const publishedByEditor = { _id: 'editorial-published-owned', slug: 'editorial-published-owned', author: users[0]._id, status: 'published', title: { en: 'Previously published article' } };
   const archivedByEditor = { _id: 'editorial-archived-owned', slug: 'editorial-archived-owned', author: users[0]._id, status: 'archived', title: { en: 'Archived article' } };
   memoryStore.articles.push(publishedByEditor, archivedByEditor);

@@ -162,9 +162,11 @@ export const sa = {
     catalogue: {
       browseLibrary: 'पुस्तकालयम् अवलोकयतु', browseDescription: 'विषयाः प्रकाशितेषु वर्तमानप्रवेशाधिकारे दृश्येषु च लेखेषु आधारिताः।',
       searchAriaLabel: 'अस्मिन् पुस्तकालये अन्वेषयतु', searchPlaceholder: 'विषयं शीर्षकं स्रोतं वा अन्वेषयतु', topicFiltersLabel: 'पुस्तकालयविषयविकल्पाः', allTopics: 'सर्वे विषयाः',
+      typeFilterLabel: 'ज्योतिषलेखप्रकारविकल्पाः', allTypes: 'सर्वे लेखप्रकाराः', recordDetails: 'लेखविवरणम्', house: 'भावः', pada: 'पादः', varga: 'वर्गः',
+      types: { general: 'सामान्यम्', system: 'ज्योतिषप्रणाली', methodology: 'गणनापद्धतिः', planet: 'ग्रहः', house: 'भावः', nakshatra: 'नक्षत्रम्', pada: 'नक्षत्रपादः', divisional_chart: 'वर्गकुण्डली', yoga: 'योगः', dosha: 'दोषः', other: 'अन्यत्' },
       loadingEntries: 'समीक्षितलेखाः लोड् क्रियन्ते…', unavailable: 'ज्ञानसेवा इदानीम् अनुपलब्धा। कृपया पश्चात् पुनः प्रयतताम्।',
       noPublishedTitle: 'अद्यापि समीक्षितलेखाः न प्रकाशिताः', noPublishedText: 'अयं सङ्ग्रहः मुख्यप्रशासकस्य सम्पादनाय सज्जः। लेखाः समीक्षाप्रकाशनयोः अनन्तरमेव दृश्यन्ते।',
-      noMatchesTitle: 'अस्मिन् विकल्पे लेखाः न मिलिताः', noMatchesText: 'अन्यं विषयं वा अन्वेषणपदं प्रयतताम्। वर्तमानप्रवेशाधिकारात् बहिः सामग्री सर्भरः न प्रत्यर्पयति।',
+      noMatchesTitle: 'अस्मिन् विकल्पे लेखाः न मिलिताः', noMatchesText: 'अन्यं लेखप्रकारं विषयं वा अन्वेषणपदं प्रयतताम्। वर्तमानप्रवेशाधिकारात् बहिः सामग्री सर्भरः न प्रत्यर्पयति।',
       initiationRestricted: 'दीक्षानियमितः प्रसङ्गः', traditionDependent: 'परम्परानिर्भरः', scholarlyEntry: 'शास्त्रीयलेखः', access: 'प्रवेशः',
       free: 'निःशुल्कम्', paid: 'शुल्कयुक्तम्', sangha: 'सङ्घः', individualPurchase: 'व्यक्तिगतक्रयः', restricted: 'नियमितः', knowledgeEntry: 'ज्ञानलेखः',
       sources: 'स्रोतांसि', course: 'पाठ्यक्रमः', guidedSession: 'निर्देशितसत्रम्', lesson: 'पाठः', lessons: 'पाठाः', courseAvailabilityNote: 'माध्यमप्रवाहस्य उपलब्धता समीक्षितलेखे दर्शिता।', openReviewedEntry: 'समीक्षितलेखम् उद्घाटयतु',

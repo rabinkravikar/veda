@@ -145,6 +145,7 @@ export const searchAllContent = asyncHandler(async (req, res) => {
           title: item.title,
           categoryLabel: item.categoryLabel,
           contentPath: item.contentPath,
+          jyotishaType: item.jyotishaType,
           historicalBackground: item.knowledgeDetails?.historicalBackground,
           philosophicalFoundations: item.knowledgeDetails?.philosophicalFoundations,
           scripturalSources: item.knowledgeDetails?.scripturalSources,
@@ -152,8 +153,8 @@ export const searchAllContent = asyncHandler(async (req, res) => {
         }
         : item;
       if (!searchable(publicArticleSearchFields, initiationRestricted
-        ? ['title', 'categoryLabel', 'contentPath', 'historicalBackground', 'philosophicalFoundations', 'scripturalSources', 'references']
-        : ['title', 'subtitle', 'description', 'summary', 'body', 'moduleType', 'newsLane', 'categoryLabel', 'contentPath', 'knowledgeDetails', 'tags', 'authorName', 'seo'], terms)) continue;
+        ? ['title', 'categoryLabel', 'contentPath', 'jyotishaType', 'historicalBackground', 'philosophicalFoundations', 'scripturalSources', 'references']
+        : ['title', 'subtitle', 'description', 'summary', 'body', 'moduleType', 'jyotishaType', 'jyotishaDetails', 'newsLane', 'categoryLabel', 'contentPath', 'knowledgeDetails', 'tags', 'authorName', 'seo'], terms)) continue;
       const articleExcerpt = initiationRestricted
         ? excerpt(item.knowledgeDetails?.historicalBackground || item.knowledgeDetails?.philosophicalFoundations || item.knowledgeDetails?.scripturalSources)
         : excerpt(item.summary || item.body);

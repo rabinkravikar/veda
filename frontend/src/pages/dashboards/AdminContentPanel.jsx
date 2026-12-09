@@ -11,8 +11,14 @@ const LANGUAGES = [['en', 'English'], ['ne', 'Nepali'], ['hi', 'Hindi'], ['sa', 
 const PATH_LEVELS = [['section', 'Section'], ['subsection', 'Subsection'], ['category', 'Taxonomy category'], ['subcategory', 'Subcategory'], ['topic', 'Topic']];
 const NEWS_LANES = [['religious_news', 'Religious News'], ['astrology_news', 'Astrology News']];
 const NEWS_LANE_LABELS = Object.fromEntries(NEWS_LANES);
+const JYOTISHA_TYPE_OPTIONS = [
+  ['general', 'General'], ['system', 'Astrology system'], ['methodology', 'Methodology'], ['planet', 'Planet'],
+  ['house', 'House'], ['nakshatra', 'Nakshatra'], ['pada', 'Nakshatra pada'], ['divisional_chart', 'Divisional chart'],
+  ['yoga', 'Yoga'], ['dosha', 'Dosha'], ['other', 'Other'],
+];
 const blankLocalized = () => Object.fromEntries(LANGUAGES.map(([code]) => [code, '']));
 const blankPath = () => Object.fromEntries(PATH_LEVELS.map(([key]) => [key, '']));
+const blankJyotishaDetails = () => ({ systemName: '', methodologyName: '', subjectName: '', houseNumber: '', padaNumber: '', vargaNumber: '' });
 const blankRights = () => ({ basis: 'unknown', translator: '', rightsHolder: '', sourceReference: '', publicDomainBasis: '', licenseName: '', licenseUrl: '', permissionReference: '' });
 const blankKnowledgeDetails = () => ({
   media: { imageUrl: '', imageRights: blankRights(), videoUrl: '', videoRights: blankRights(), audioUrl: '', audioRights: blankRights() },
@@ -21,7 +27,7 @@ const blankKnowledgeDetails = () => ({
 const slugify = (value) => value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const emptyDraft = () => ({
   title: blankLocalized(), subtitle: blankLocalized(), description: blankLocalized(), summary: blankLocalized(), body: blankLocalized(), notes: '',
-  slug: '', moduleType: 'blog', newsLane: '', categoryLabel: '', taxonomyTopicId: '', contentPath: blankPath(), tags: '',
+  slug: '', moduleType: 'blog', jyotishaType: 'general', jyotishaDetails: blankJyotishaDetails(), newsLane: '', categoryLabel: '', taxonomyTopicId: '', contentPath: blankPath(), tags: '',
   readingTimeMinutes: '6', publicationDate: '', coverImage: '', coverImageRights: blankRights(), knowledgeDetailsText: JSON.stringify(blankKnowledgeDetails(), null, 2), sourceReferencesText: '', contentRights: blankRights(), anyOf: ['public'], allowedUserIds: '', price: '', currency: 'USD',
   seoTitle: '', seoDescription: '', seoKeywords: '',
 });
@@ -161,7 +167,8 @@ export default function AdminContentPanel({ adminAccess, isMasterAdmin = false }
     setDraft({
       ...emptyDraft(),
       title: localized(article.title), subtitle: localized(article.subtitle), description: localized(article.description), summary: localized(article.summary), body: localized(article.body), notes: article.notes || '',
-      slug: article.slug || '', moduleType: article.moduleType || 'blog', newsLane: article.newsLane || '', categoryLabel: article.categoryLabel || '',
+      slug: article.slug || '', moduleType: article.moduleType || 'blog', jyotishaType: article.jyotishaType || 'general',
+      jyotishaDetails: { ...blankJyotishaDetails(), ...(article.jyotishaDetails || {}) }, newsLane: article.newsLane || '', categoryLabel: article.categoryLabel || '',
       taxonomyTopicId: article.taxonomyTopicId || '',
       contentPath: { ...blankPath(), ...(article.contentPath || {}) }, tags: (article.tags || []).join(', '),
       readingTimeMinutes: String(article.readingTimeMinutes || 6), coverImage: article.coverImage || '', coverImageRights: { ...blankRights(), ...(article.coverImageRights || {}) },
@@ -189,10 +196,15 @@ export default function AdminContentPanel({ adminAccess, isMasterAdmin = false }
       ...(draft.seoDescription.trim() ? { description: draft.seoDescription.trim() } : {}),
       ...(draft.seoKeywords.trim() ? { keywords: draft.seoKeywords.split(',').map((value) => value.trim()).filter(Boolean) } : {}),
     };
+    const jyotishaDetails = Object.fromEntries([
+      ...['systemName', 'methodologyName', 'subjectName'].map((key) => [key, draft.jyotishaDetails[key].trim()]).filter(([, value]) => value),
+      ...['houseNumber', 'padaNumber', 'vargaNumber'].map((key) => [key, draft.jyotishaDetails[key] === '' ? null : Number(draft.jyotishaDetails[key])]).filter(([, value]) => value !== null),
+    ]);
     return {
       title: draft.title, slug: (draft.slug || slugify(draft.title.en)).trim(),
       ...(draft.subtitle.en.trim() ? { subtitle: draft.subtitle } : {}), description: draft.description, summary: draft.summary, body: draft.body, notes: draft.notes,
       moduleType: draft.moduleType, ...(!editingId ? { newsLane: draft.newsLane || null } : {}), categoryLabel: draft.categoryLabel.trim() || 'Veda Dharma',
+      ...(draft.moduleType === 'astrology_knowledge' ? { jyotishaType: draft.jyotishaType, jyotishaDetails } : {}),
       taxonomyTopicId: draft.taxonomyTopicId || null, contentPath,
       knowledgeDetails,
       publicationDate: draft.publicationDate,
@@ -313,6 +325,15 @@ export default function AdminContentPanel({ adminAccess, isMasterAdmin = false }
         <label className="text-xs font-semibold text-earth-800">Module
           <select value={draft.moduleType} disabled={Boolean(editingId && draft.newsLane)} onChange={(event) => setModuleType(event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm">{moduleOptions.map((type) => <option key={type}>{type}</option>)}</select>
         </label>
+        {draft.moduleType === 'astrology_knowledge' && <fieldset className="rounded-xl border border-gold-500/30 bg-ivory-50 p-3 md:col-span-2"><legend className="px-1 text-xs font-bold text-maroon-900">Jyotisha catalogue record</legend><p className="mb-3 text-xs text-earth-600">Choose a typed educational record. These fields classify the existing Article and do not perform personal chart calculations or predictions.</p><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <label className="text-xs font-semibold text-earth-800">Record type<select required value={draft.jyotishaType} onChange={(event) => setDraft((current) => ({ ...current, jyotishaType: event.target.value, jyotishaDetails: blankJyotishaDetails() }))} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm">{JYOTISHA_TYPE_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+          {['system', 'methodology'].includes(draft.jyotishaType) && <label className="text-xs font-semibold text-earth-800">Jyotisha system{draft.jyotishaType === 'methodology' ? ' (required)' : ''}<input required={draft.jyotishaType === 'methodology' || draft.jyotishaType === 'system'} maxLength="120" value={draft.jyotishaDetails.systemName} onChange={(event) => setDraft((current) => ({ ...current, jyotishaDetails: { ...current.jyotishaDetails, systemName: event.target.value } }))} placeholder="e.g. Parashari" className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm" /></label>}
+          {draft.jyotishaType === 'methodology' && <label className="text-xs font-semibold text-earth-800">Methodology<input required maxLength="120" value={draft.jyotishaDetails.methodologyName} onChange={(event) => setDraft((current) => ({ ...current, jyotishaDetails: { ...current.jyotishaDetails, methodologyName: event.target.value } }))} placeholder="e.g. Drik calculation" className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm" /></label>}
+          {['planet', 'nakshatra', 'pada', 'yoga', 'dosha', 'other'].includes(draft.jyotishaType) && <label className="text-xs font-semibold text-earth-800">{draft.jyotishaType === 'planet' ? 'Planet' : draft.jyotishaType === 'nakshatra' ? 'Nakshatra' : draft.jyotishaType === 'pada' ? 'Nakshatra' : draft.jyotishaType === 'yoga' ? 'Yoga' : draft.jyotishaType === 'dosha' ? 'Dosha' : 'Subject'} name<input required maxLength="180" value={draft.jyotishaDetails.subjectName} onChange={(event) => setDraft((current) => ({ ...current, jyotishaDetails: { ...current.jyotishaDetails, subjectName: event.target.value } }))} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm" /></label>}
+          {draft.jyotishaType === 'house' && <label className="text-xs font-semibold text-earth-800">House number (1–12)<input required type="number" min="1" max="12" step="1" value={draft.jyotishaDetails.houseNumber} onChange={(event) => setDraft((current) => ({ ...current, jyotishaDetails: { ...current.jyotishaDetails, houseNumber: event.target.value } }))} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm" /></label>}
+          {draft.jyotishaType === 'pada' && <label className="text-xs font-semibold text-earth-800">Pada number (1–4)<input required type="number" min="1" max="4" step="1" value={draft.jyotishaDetails.padaNumber} onChange={(event) => setDraft((current) => ({ ...current, jyotishaDetails: { ...current.jyotishaDetails, padaNumber: event.target.value } }))} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm" /></label>}
+          {draft.jyotishaType === 'divisional_chart' && <label className="text-xs font-semibold text-earth-800">Varga number (1–60)<input required type="number" min="1" max="60" step="1" value={draft.jyotishaDetails.vargaNumber} onChange={(event) => setDraft((current) => ({ ...current, jyotishaDetails: { ...current.jyotishaDetails, vargaNumber: event.target.value } }))} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm" /></label>}
+        </div></fieldset>}
         <label className="text-xs font-semibold text-earth-800">News lane · set when created
           <select value={draft.newsLane} disabled={Boolean(editingId) || (!canCreateAllArticles && !manageableNewsLanes.length)} onChange={(event) => setNewsLane(event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm">{(draft.moduleType === 'astrology_knowledge' || canManageGeneralArticles) && <option value="">No news lane</option>}{(canCreateAllArticles || (editingId && canManageGeneralArticles) ? NEWS_LANES : manageableNewsLanes).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
           <span className="mt-1 block font-normal text-earth-600">News lane is fixed at draft creation so news cannot be reclassified as Jyotisha Knowledge.</span>

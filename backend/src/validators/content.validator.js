@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ACCESS_REQUIREMENTS } from '../models/plugins/access-policy.schema.js';
+import { JYOTISHA_KNOWLEDGE_TYPES } from '../config/jyotisha-knowledge.js';
 import { rightsSchema } from './sacred-content.validator.js';
 
 const slugSchema = z.string().trim().toLowerCase().min(3).max(160).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Slug may contain lowercase letters, numbers, and single hyphens only');
@@ -103,6 +104,39 @@ const knowledgeDetailsSchema = z.object({
   }).strict().optional().default({}),
 }).strict();
 
+const jyotishaDetailsSchema = z.object({
+  systemName: z.string().trim().max(120).optional().default(''),
+  methodologyName: z.string().trim().max(120).optional().default(''),
+  subjectName: z.string().trim().max(180).optional().default(''),
+  houseNumber: z.number().int().min(1).max(12).optional(),
+  padaNumber: z.number().int().min(1).max(4).optional(),
+  vargaNumber: z.number().int().min(1).max(60).optional(),
+}).strict();
+
+const addJyotishaTypeIssues = (type, details = {}, context) => {
+  const required = {
+    system: ['systemName'],
+    methodology: ['systemName', 'methodologyName'],
+    planet: ['subjectName'],
+    house: ['houseNumber'],
+    nakshatra: ['subjectName'],
+    pada: ['subjectName', 'padaNumber'],
+    divisional_chart: ['vargaNumber'],
+    yoga: ['subjectName'],
+    dosha: ['subjectName'],
+    other: ['subjectName'],
+  }[type] || [];
+  for (const field of required) {
+    const value = details?.[field];
+    const present = typeof value === 'number' || (typeof value === 'string' && value.trim().length > 0);
+    if (!present) context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['jyotishaDetails', field],
+      message: `Provide ${field} for the selected Jyotisha record type.`,
+    });
+  }
+};
+
 export const createArticleSchema = z.object({
   slug: slugSchema,
   title: localizedTextSchema,
@@ -112,6 +146,8 @@ export const createArticleSchema = z.object({
   body: localizedTextSchema,
   notes: z.string().trim().max(4000).optional().default(''),
   moduleType: z.enum(['vedic_knowledge', 'blog', 'tantra_agama', 'yoga_meditation', 'astrology_knowledge']).default('blog'),
+  jyotishaType: z.enum(JYOTISHA_KNOWLEDGE_TYPES).optional(),
+  jyotishaDetails: jyotishaDetailsSchema.optional().default({}),
   newsLane: z.enum(['religious_news', 'astrology_news']).nullable().optional().default(null),
   categoryLabel: z.string().max(120).optional().default('Sanatana Dharma'),
   taxonomyTopicId: z.string().trim().min(1).max(120).nullable().optional(),
@@ -134,6 +170,13 @@ export const createArticleSchema = z.object({
       message: 'News-lane articles must use the blog base module.',
     });
   }
+  if (article.moduleType === 'astrology_knowledge') {
+    if (!article.jyotishaType) {
+      context.addIssue({ code: z.ZodIssueCode.custom, path: ['jyotishaType'], message: 'Select a typed Jyotisha Knowledge record type.' });
+    } else addJyotishaTypeIssues(article.jyotishaType, article.jyotishaDetails, context);
+  } else if (article.jyotishaType || Object.values(article.jyotishaDetails || {}).some((value) => value !== '' && value !== undefined)) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ['jyotishaType'], message: 'Jyotisha fields are only supported in the Astrology Knowledge module.' });
+  }
 });
 
 export const updateArticleSchema = z.object({
@@ -145,6 +188,8 @@ export const updateArticleSchema = z.object({
   body: localizedTextSchema.optional(),
   notes: z.string().trim().max(4000).optional(),
   moduleType: z.enum(['vedic_knowledge', 'blog', 'tantra_agama', 'yoga_meditation', 'astrology_knowledge']).optional(),
+  jyotishaType: z.enum(JYOTISHA_KNOWLEDGE_TYPES).optional(),
+  jyotishaDetails: jyotishaDetailsSchema.optional(),
   categoryLabel: z.string().max(120).optional(),
   taxonomyTopicId: z.string().trim().min(1).max(120).nullable().optional(),
   contentPath: contentPathSchema.optional(),
@@ -158,7 +203,12 @@ export const updateArticleSchema = z.object({
   coverImageRights: rightsSchema.optional(),
   accessPolicy: accessPolicySchema.optional(),
   seo: seoSchema.optional(),
-}).strict();
+}).strict().superRefine((article, context) => {
+  if (article.moduleType && article.moduleType !== 'astrology_knowledge' && article.jyotishaType) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ['jyotishaType'], message: 'Jyotisha types are only supported in the Astrology Knowledge module.' });
+  }
+  if (article.jyotishaType) addJyotishaTypeIssues(article.jyotishaType, article.jyotishaDetails, context);
+});
 
 export const courseProgressUpdateSchema = z.object({
   completedLessons: z.array(z.string().trim().min(1).max(120)).max(200),

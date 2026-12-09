@@ -83,7 +83,9 @@ export const buildAdminArticleMongoFilter = ({ user, query, matchingAuthorIds = 
     const searchableFields = [
       ...['title', 'subtitle', 'summary'].flatMap((field) => LANGUAGE_CODES.map((language) => ({ [`${field}.${language}`]: pattern }))),
       { slug: pattern }, { status: pattern }, { moduleType: pattern }, { newsLane: pattern },
-      { categoryLabel: pattern }, { authorName: pattern }, { tags: pattern },
+      { categoryLabel: pattern }, { authorName: pattern }, { tags: pattern }, { jyotishaType: pattern },
+      { 'jyotishaDetails.systemName': pattern }, { 'jyotishaDetails.methodologyName': pattern },
+      { 'jyotishaDetails.subjectName': pattern },
     ];
     if (matchingAuthorIds.length) searchableFields.push({ author: { $in: matchingAuthorIds } });
     conditions.push({ $or: searchableFields });
@@ -141,6 +143,9 @@ const textOf = (record = {}, users = []) => {
   return [
     localizedText(record.title), localizedText(record.subtitle), localizedText(record.summary),
     record.slug, record.status, record.moduleType, record.newsLane, record.categoryLabel,
+    record.jyotishaType, record.jyotishaDetails?.systemName, record.jyotishaDetails?.methodologyName,
+    record.jyotishaDetails?.subjectName, record.jyotishaDetails?.houseNumber, record.jyotishaDetails?.padaNumber,
+    record.jyotishaDetails?.vargaNumber,
     record.authorName, author?.fullName, author?.email,
     Array.isArray(record.tags) ? record.tags.join(' ') : record.tags,
   ].filter(Boolean).join(' ').toLocaleLowerCase();

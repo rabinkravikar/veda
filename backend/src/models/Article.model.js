@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import { createLocalizedTextSchema } from './plugins/localized.schema.js';
 import { createAccessPolicySchema } from './plugins/access-policy.schema.js';
+import { JYOTISHA_KNOWLEDGE_TYPES } from '../config/jyotisha-knowledge.js';
 
 const contentRightsSchema = new mongoose.Schema({
   basis: { type: String, enum: ['unknown', 'original', 'public_domain', 'licensed'], default: 'unknown' },
@@ -64,6 +65,15 @@ const knowledgeDetailsSchema = new mongoose.Schema({
   },
 }, { _id: false, strict: true });
 
+const jyotishaDetailsSchema = new mongoose.Schema({
+  systemName: { type: String, trim: true, maxlength: 120, default: '' },
+  methodologyName: { type: String, trim: true, maxlength: 120, default: '' },
+  subjectName: { type: String, trim: true, maxlength: 180, default: '' },
+  houseNumber: { type: Number, min: 1, max: 12 },
+  padaNumber: { type: Number, min: 1, max: 4 },
+  vargaNumber: { type: Number, min: 1, max: 60 },
+}, { _id: false, strict: true });
+
 const articleSchema = new mongoose.Schema(
   {
     slug: { type: String, required: true, unique: true, lowercase: true, trim: true },
@@ -79,6 +89,8 @@ const articleSchema = new mongoose.Schema(
       default: 'blog',
       index: true,
     },
+    jyotishaType: { type: String, enum: ['', ...JYOTISHA_KNOWLEDGE_TYPES], default: '', index: true },
+    jyotishaDetails: { type: jyotishaDetailsSchema, default: () => ({}) },
     newsLane: { type: String, enum: ['religious_news', 'astrology_news'], default: null, index: true },
     category: { type: mongoose.Schema.Types.ObjectId, ref: 'Category' },
     categoryLabel: { type: String, default: 'Sanatana Dharma' },

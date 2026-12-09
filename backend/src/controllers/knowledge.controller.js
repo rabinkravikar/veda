@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import { isMongoConnected } from '../config/db.js';
 import { randomUUID } from 'node:crypto';
+import { JYOTISHA_KNOWLEDGE_TYPES } from '../config/jyotisha-knowledge.js';
 import { Article, User } from '../models/index.js';
 import { ApiError } from '../utils/ApiError.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
@@ -84,6 +85,19 @@ const safeTaxonomyPath = (path) => Array.isArray(path) ? path.map((node) => ({
   name: safeLocalizedText(node?.name),
 })) : [];
 
+const sanitizeJyotishaDetails = (details) => {
+  const safe = {
+    systemName: typeof details?.systemName === 'string' ? details.systemName.slice(0, 120) : '',
+    methodologyName: typeof details?.methodologyName === 'string' ? details.methodologyName.slice(0, 120) : '',
+    subjectName: typeof details?.subjectName === 'string' ? details.subjectName.slice(0, 180) : '',
+  };
+  for (const [field, minimum, maximum] of [['houseNumber', 1, 12], ['padaNumber', 1, 4], ['vargaNumber', 1, 60]]) {
+    const value = Number(details?.[field]);
+    if (Number.isInteger(value) && value >= minimum && value <= maximum) safe[field] = value;
+  }
+  return safe;
+};
+
 const sanitizePublicArticle = (output) => {
   const authorName = typeof output.authorName === 'string' && output.authorName ? output.authorName : (typeof output.author?.fullName === 'string' ? output.author.fullName : '');
   const accessTags = safeStringList(output.accessPolicy?.anyOf).filter((tag) => PUBLIC_ACCESS_TAGS.has(tag));
@@ -96,6 +110,8 @@ const sanitizePublicArticle = (output) => {
     summary: safeLocalizedText(output.summary),
     body: safeLocalizedText(output.body),
     moduleType: typeof output.moduleType === 'string' ? output.moduleType : '',
+    jyotishaType: JYOTISHA_KNOWLEDGE_TYPES.includes(output.jyotishaType) ? output.jyotishaType : '',
+    jyotishaDetails: sanitizeJyotishaDetails(output.jyotishaDetails),
     newsLane: NEWS_LANES.has(output.newsLane) ? output.newsLane : null,
     categoryLabel: typeof output.categoryLabel === 'string' ? output.categoryLabel : '',
     taxonomyTopicId: typeof output.taxonomyTopicId === 'string' ? output.taxonomyTopicId : '',
@@ -143,6 +159,7 @@ const sanitizeArticleForDelivery = (article, taxonomyNodes = []) => {
     summary: safeLocalizedText(null),
     body: safeLocalizedText(null),
     moduleType: typeof output.moduleType === 'string' ? output.moduleType : '',
+    jyotishaType: JYOTISHA_KNOWLEDGE_TYPES.includes(output.jyotishaType) ? output.jyotishaType : '',
     newsLane: NEWS_LANES.has(output.newsLane) ? output.newsLane : null,
     categoryLabel: typeof output.categoryLabel === 'string' ? output.categoryLabel : '',
     taxonomyTopicId: typeof output.taxonomyTopicId === 'string' ? output.taxonomyTopicId : '',
@@ -166,9 +183,11 @@ const sanitizeArticleForDelivery = (article, taxonomyNodes = []) => {
 };
 
 export const getArticles = asyncHandler(async (req, res) => {
-  const { moduleType, newsLane, tag, q, section, subsection, category, subcategory, topic, taxonomyTopicId } = req.query;
+  const { moduleType, newsLane, tag, q, section, subsection, category, subcategory, topic, taxonomyTopicId, jyotishaType } = req.query;
   const requestedNewsLane = typeof newsLane === 'string' ? newsLane.trim() : '';
   if (requestedNewsLane && !NEWS_LANES.has(requestedNewsLane)) throw new ApiError(400, 'Unsupported news lane.');
+  const requestedJyotishaType = typeof jyotishaType === 'string' ? jyotishaType.trim() : '';
+  if (requestedJyotishaType && !JYOTISHA_KNOWLEDGE_TYPES.includes(requestedJyotishaType)) throw new ApiError(400, 'Unsupported Jyotisha record type.');
   let items = isMongoConnected()
     ? await Article.find({ status: 'published', author: { $exists: true, $ne: null }, reviewedBy: { $exists: true, $ne: null } }).populate('author', 'fullName').populate('reviewedBy', 'fullName').sort({ createdAt: -1 }).limit(2000)
     : memoryStore.articles.filter((article) => article.status === 'published' && Boolean(article.author) && Boolean(article.reviewedBy));
@@ -176,6 +195,7 @@ export const getArticles = asyncHandler(async (req, res) => {
   items = items.map((article) => applyTaxonomyPath(article, taxonomyNodes));
   items = items.filter((article) => requestedNewsLane ? article.newsLane === requestedNewsLane : !article.newsLane);
   if (moduleType) items = items.filter((article) => article.moduleType === moduleType);
+  if (requestedJyotishaType) items = items.filter((article) => article.moduleType === 'astrology_knowledge' && article.jyotishaType === requestedJyotishaType);
   if (taxonomyTopicId) items = items.filter((article) => String(article.taxonomyTopicId || '') === String(taxonomyTopicId));
   if (tag) items = items.filter((article) => article.knowledgeDetails?.practiceClassification !== 'initiation_restricted' && article.tags?.includes(tag));
   for (const [key, value] of Object.entries({ section, subsection, category, subcategory, topic })) {
@@ -197,6 +217,7 @@ export const getArticles = asyncHandler(async (req, res) => {
         ...textValues(article.knowledgeDetails?.philosophicalFoundations),
         ...(article.knowledgeDetails?.scripturalSources || []),
         ...(article.knowledgeDetails?.references || []),
+        ...(restricted ? [] : [article.jyotishaType, article.jyotishaDetails?.systemName, article.jyotishaDetails?.methodologyName, article.jyotishaDetails?.subjectName]),
       ].some((value) => String(value || '').toLowerCase().includes(needle));
     });
   }
@@ -269,7 +290,7 @@ export const getMyArticleDrafts = asyncHandler(async (req, res) => {
 });
 
 export const updateMyArticleDraft = asyncHandler(async (req, res) => {
-  const allowedFields = ['slug', 'title', 'subtitle', 'description', 'summary', 'body', 'notes', 'moduleType', 'categoryLabel', 'taxonomyTopicId', 'contentPath', 'knowledgeDetails', 'sourceReferences', 'contentRights', 'tags', 'readingTimeMinutes', 'publicationDate', 'coverImage', 'coverImageRights', 'accessPolicy', 'seo'];
+  const allowedFields = ['slug', 'title', 'subtitle', 'description', 'summary', 'body', 'notes', 'moduleType', 'jyotishaType', 'jyotishaDetails', 'categoryLabel', 'taxonomyTopicId', 'contentPath', 'knowledgeDetails', 'sourceReferences', 'contentRights', 'tags', 'readingTimeMinutes', 'publicationDate', 'coverImage', 'coverImageRights', 'accessPolicy', 'seo'];
   const updates = Object.fromEntries(allowedFields.filter((key) => req.body[key] !== undefined).map((key) => [key, req.body[key]]));
   if (!Object.keys(updates).length) throw new ApiError(400, 'No editable article fields were supplied.');
   if (isMongoConnected()) assertValidMongoArticleDraftId(req.params.id);
@@ -278,6 +299,14 @@ export const updateMyArticleDraft = asyncHandler(async (req, res) => {
     : memoryStore.articles.find((item) => String(item._id) === String(req.params.id) && String(item.author) === String(req.user.id));
   if (!article) throw new ApiError(404, 'Your article draft was not found.');
   if (article.status !== 'draft') throw new ApiError(409, 'Only unpublished drafts can be edited by their author; ask an administrator to return this article to draft.');
+  const nextModuleType = updates.moduleType || article.moduleType;
+  if (nextModuleType !== 'astrology_knowledge' && (Object.hasOwn(updates, 'jyotishaType') || Object.hasOwn(updates, 'jyotishaDetails'))) {
+    throw new ApiError(400, 'Jyotisha fields are only supported in the Astrology Knowledge module.');
+  }
+  if (Object.hasOwn(updates, 'moduleType') && nextModuleType !== 'astrology_knowledge') {
+    updates.jyotishaType = '';
+    updates.jyotishaDetails = {};
+  }
   assertAdminArticlePermission(req.user, article, 'edit');
   if (article.newsLane && Object.hasOwn(updates, 'moduleType') && updates.moduleType !== 'blog') {
     throw new ApiError(409, 'News-lane articles must remain in the blog base module.');

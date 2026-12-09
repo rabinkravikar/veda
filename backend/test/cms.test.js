@@ -92,6 +92,8 @@ test('administrator CMS drafts, review, publication, access rules, hierarchy edi
     summary: { en: 'A source-cited editorial test fixture.', ne: 'स्रोतसहितको सम्पादकीय परीक्षण सामग्री।' },
     body: { en: 'Test-only study content; not a chart calculation or prediction.', ne: 'परीक्षणका लागि अध्ययन सामग्री; कुण्डली गणना वा भविष्यवाणी होइन।' },
     moduleType: 'astrology_knowledge',
+    jyotishaType: 'planet',
+    jyotishaDetails: { subjectName: 'Jupiter' },
     categoryLabel: 'Jyotisha study',
     contentPath: { section: 'Jyotisha', topic: 'Editorial sources' },
     sourceReferences: ['Test fixture reference only; not a real citation.'],
@@ -101,7 +103,7 @@ test('administrator CMS drafts, review, publication, access rules, hierarchy edi
     await new Promise((resolve) => server.close(resolve));
     memoryStore.users = memoryStore.users.filter((user) => ![admin, editor, reader, sanghaReader].includes(user));
     memoryStore.memberships = memoryStore.memberships.filter((item) => item !== sanghaMembership);
-    memoryStore.articles = memoryStore.articles.filter((article) => ![baseArticle.slug, jyotishaArticle.slug, 'cms-premium-article', 'cms-sangha-course-test', 'cms-restricted-tantra-test', 'cms-unverified-assets', 'cms-cover-rights-rotation'].includes(article.slug));
+    memoryStore.articles = memoryStore.articles.filter((article) => ![baseArticle.slug, jyotishaArticle.slug, 'cms-jyotisha-restricted', 'cms-premium-article', 'cms-sangha-course-test', 'cms-restricted-tantra-test', 'cms-unverified-assets', 'cms-cover-rights-rotation'].includes(article.slug));
     rmSync(directory, { recursive: true, force: true });
   });
 
@@ -162,11 +164,25 @@ test('administrator CMS drafts, review, publication, access rules, hierarchy edi
   assert.equal(publicArticle.body.en, baseArticle.body.en);
   assertRightsMetadataHidden(publicArticle);
 
+  const untypedJyotishaArticle = { ...jyotishaArticle, slug: 'cms-jyotisha-untyped' };
+  delete untypedJyotishaArticle.jyotishaType;
+  delete untypedJyotishaArticle.jyotishaDetails;
+  const untypedJyotisha = await fetch(`${base}/admin/articles`, { method: 'POST', headers: adminHeaders, body: JSON.stringify(untypedJyotishaArticle) });
+  assert.equal(untypedJyotisha.status, 400, 'Astrology Knowledge requires an explicit record type');
+  const invalidHouse = await fetch(`${base}/admin/articles`, { method: 'POST', headers: adminHeaders, body: JSON.stringify({ ...jyotishaArticle, slug: 'cms-jyotisha-invalid-house', jyotishaType: 'house', jyotishaDetails: { houseNumber: 13 } }) });
+  assert.equal(invalidHouse.status, 400, 'house numbers outside 1–12 are rejected');
   const jyotishaCreate = await fetch(`${base}/admin/articles`, { method: 'POST', headers: adminHeaders, body: JSON.stringify(jyotishaArticle) });
   assert.equal(jyotishaCreate.status, 201, 'Master Admin CMS accepts the new editorial module type');
   const jyotishaDraft = (await jyotishaCreate.json()).data;
   assert.equal(jyotishaDraft.moduleType, 'astrology_knowledge');
+  assert.equal(jyotishaDraft.jyotishaType, 'planet');
+  assert.equal(jyotishaDraft.jyotishaDetails.subjectName, 'Jupiter');
   assert.equal(jyotishaDraft.status, 'draft');
+  const jyotishaHistoryResponse = await fetch(`${base}/admin/articles/${jyotishaDraft._id}/revisions`, { headers: adminHeaders });
+  assert.equal(jyotishaHistoryResponse.status, 200);
+  const jyotishaHistory = (await jyotishaHistoryResponse.json()).data;
+  assert.equal(jyotishaHistory[0].snapshot.jyotishaType, 'planet');
+  assert.equal(jyotishaHistory[0].snapshot.jyotishaDetails.subjectName, 'Jupiter');
   assert.equal((await fetch(`${base}/knowledge/articles/${jyotishaArticle.slug}`)).status, 404, 'the Jyotisha draft remains private');
   const unpublishedJyotishaSearch = await fetch(`${base}/search?q=Jyotisha%20editorial%20fixture&type=astrology_knowledge`);
   assert.deepEqual((await unpublishedJyotishaSearch.json()).data.results, [], 'unpublished Jyotisha drafts are not searchable');
@@ -177,10 +193,38 @@ test('administrator CMS drafts, review, publication, access rules, hierarchy edi
   const jyotishaPublicEntry = (await jyotishaListResponse.json()).data.find((item) => item.slug === jyotishaArticle.slug);
   assert.ok(jyotishaPublicEntry, 'the reviewed entry appears in its public module catalogue');
   assert.equal(jyotishaPublicEntry.title.ne, jyotishaArticle.title.ne, 'localized Nepali article fields survive the public projection');
+  assert.equal(jyotishaPublicEntry.jyotishaType, 'planet');
+  assert.equal(jyotishaPublicEntry.jyotishaDetails.subjectName, 'Jupiter');
+  const planetFilter = await fetch(`${base}/knowledge/articles?moduleType=astrology_knowledge&jyotishaType=planet`);
+  assert.ok((await planetFilter.json()).data.some((item) => item.slug === jyotishaArticle.slug), 'the public list filters records by typed Jyotisha category');
+  const houseFilter = await fetch(`${base}/knowledge/articles?moduleType=astrology_knowledge&jyotishaType=house`);
+  assert.ok(!(await houseFilter.json()).data.some((item) => item.slug === jyotishaArticle.slug), 'a different record type does not appear in the filtered list');
+  assert.equal((await fetch(`${base}/knowledge/articles?jyotishaType=unsupported`)).status, 400, 'unsupported public type filters are rejected');
   const jyotishaSearch = await fetch(`${base}/search?q=Jyotisha%20editorial%20fixture&type=astrology_knowledge`);
   const jyotishaSearchResult = (await jyotishaSearch.json()).data.results.find((item) => item.slug === jyotishaArticle.slug);
   assert.ok(jyotishaSearchResult, 'published Jyotisha knowledge is searchable by its module filter');
   assert.equal(jyotishaSearchResult.category, 'astrology_knowledge');
+  const jyotishaMetadataSearch = await fetch(`${base}/search?q=Jupiter&type=astrology_knowledge`);
+  assert.ok((await jyotishaMetadataSearch.json()).data.results.some((item) => item.slug === jyotishaArticle.slug), 'public search can find a published record by its typed subject name');
+  const restrictedJyotishaArticle = {
+    ...jyotishaArticle,
+    slug: 'cms-jyotisha-restricted',
+    title: { en: 'Restricted Jyotisha metadata fixture' },
+    summary: { en: 'Restricted summary must stay hidden.' },
+    body: { en: 'Restricted body must stay hidden.' },
+    jyotishaDetails: { subjectName: 'Private jyotisha metadata needle' },
+    knowledgeDetails: { ...jyotishaArticle.knowledgeDetails, practiceClassification: 'initiation_restricted' },
+  };
+  const restrictedJyotishaCreate = await fetch(`${base}/admin/articles`, { method: 'POST', headers: adminHeaders, body: JSON.stringify(restrictedJyotishaArticle) });
+  assert.equal(restrictedJyotishaCreate.status, 201);
+  const restrictedJyotishaDraft = (await restrictedJyotishaCreate.json()).data;
+  assert.equal((await approveAndPublish(restrictedJyotishaDraft._id)).status, 200);
+  const restrictedJyotishaDetail = await fetch(`${base}/knowledge/articles/${restrictedJyotishaArticle.slug}`);
+  const restrictedJyotishaPublic = (await restrictedJyotishaDetail.json()).data;
+  assert.equal(restrictedJyotishaPublic.body.en, '', 'initiation-restricted article body remains hidden');
+  assert.equal('jyotishaDetails' in restrictedJyotishaPublic, false, 'private typed subject details are not included in restricted public responses');
+  const hiddenJyotishaMetadataSearch = await fetch(`${base}/search?q=Private%20jyotisha%20metadata%20needle&type=astrology_knowledge`);
+  assert.ok(!(await hiddenJyotishaMetadataSearch.json()).data.results.some((item) => item.slug === restrictedJyotishaArticle.slug), 'restricted Jyotisha metadata is not searchable');
   const publicList = await fetch(`${base}/knowledge/articles?moduleType=vedic_knowledge`);
   assert.equal(publicList.status, 200);
   const listedArticles = (await publicList.json()).data;
