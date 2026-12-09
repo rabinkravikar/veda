@@ -21,20 +21,25 @@ const send = (base, path, { token, method = 'GET', body } = {}) => fetch(`${base
   ...(body ? { body: JSON.stringify(body) } : {}),
 });
 
-test('sacred-content routes map to granular actions while retaining the legacy manage alias', () => {
+test('sacred-content routes map to module-specific actions while retaining shared legacy grants', () => {
   const routes = [
-    ['GET', '/sacred/bhajans', 'read'],
-    ['GET', '/sacred/bhajans/example/revisions', 'read'],
-    ['POST', '/sacred/bhajans', 'create'],
-    ['PATCH', '/sacred/bhajans/example', 'edit'],
-    ['PATCH', '/sacred/bhajans/example/rights-review', 'approve'],
-    ['PATCH', '/sacred/bhajans/example/review', 'publish'],
-    ['DELETE', '/sacred/bhajans/example', 'delete'],
+    ['GET', '/sacred/scriptures', 'scriptures', 'read'],
+    ['GET', '/sacred/mantras', 'mantras', 'read'],
+    ['GET', '/sacred/bhajans', 'bhajans', 'read'],
+    ['GET', '/sacred/shlokas', 'shlokas', 'read'],
+    ['GET', '/sacred/puja-procedures', 'puja-procedures', 'read'],
+    ['GET', '/sacred/bhajans/example/revisions', 'bhajans', 'read'],
+    ['POST', '/sacred/bhajans', 'bhajans', 'create'],
+    ['PATCH', '/sacred/bhajans/example', 'bhajans', 'edit'],
+    ['PATCH', '/sacred/bhajans/example/rights-review', 'bhajans', 'approve'],
+    ['PATCH', '/sacred/bhajans/example/review', 'bhajans', 'publish'],
+    ['DELETE', '/sacred/bhajans/example', 'bhajans', 'delete'],
   ];
-  for (const [method, path, action] of routes) {
+  for (const [method, path, moduleId, action] of routes) {
     const requirement = getAdminAccessRequirement(method, path);
-    assert.deepEqual(requirement.anyOf.map((item) => item.permissionId), [`content.sacred-content.${action}`, 'content.sacred-content.manage'], `${method} ${path} requires only its assigned action or the legacy alias`);
-    assert.ok(requirement.anyOf.every((item) => item.workspaceId === 'sacred-content'));
+    assert.deepEqual(requirement.anyOf.map((item) => item.permissionId), [`content.${moduleId}.${action}`, `content.sacred-content.${action}`, 'content.sacred-content.manage'], `${method} ${path} accepts its exact module action or a legacy broad grant`);
+    assert.equal(requirement.anyOf[0].workspaceId, moduleId);
+    assert.ok(requirement.anyOf.slice(1).every((item) => item.workspaceId === 'sacred-content'));
   }
 });
 
@@ -67,13 +72,16 @@ test('Master Admin can assign an admin account to a limited workspace and permis
       const catalogResponse = await send(base, '/admin/access-control/catalog', { token: masterToken });
       assert.equal(catalogResponse.status, 200);
       const catalog = (await catalogResponse.json()).data;
-      assert.deepEqual(catalog.workspaces.map((item) => item.id), ['overview', 'queues', 'articles', 'astrology-knowledge', 'astrology-news', 'religious-news', 'sacred-content']);
+      assert.deepEqual(catalog.workspaces.map((item) => item.id), ['overview', 'queues', 'articles', 'astrology-knowledge', 'astrology-news', 'religious-news', 'sacred-content', 'scriptures', 'mantras', 'bhajans', 'shlokas', 'puja-procedures']);
       assert.ok(catalog.permissions.some((item) => item.id === 'content.articles.read'));
       assert.ok(catalog.permissions.some((item) => item.id === 'content.articles.approve'));
       assert.ok(catalog.permissions.some((item) => item.id === 'content.articles.publish'));
       assert.ok(catalog.permissions.some((item) => item.id === 'content.astrology-news.read'));
       assert.ok(catalog.permissions.some((item) => item.id === 'content.religious-news.read'));
       for (const action of ['read', 'create', 'edit', 'approve', 'publish', 'delete']) assert.ok(catalog.permissions.some((item) => item.id === `content.sacred-content.${action}`), `catalog exposes sacred-content ${action}`);
+      for (const moduleId of ['scriptures', 'mantras', 'bhajans', 'shlokas', 'puja-procedures']) {
+        for (const action of ['read', 'create', 'edit', 'approve', 'publish', 'delete']) assert.ok(catalog.permissions.some((item) => item.id === `content.${moduleId}.${action}`), `catalog exposes ${moduleId} ${action}`);
+      }
       assert.ok(!catalog.permissions.some((item) => item.id === 'admin.users.manage'), 'ordinary admin cannot be granted Master Admin-only powers');
 
       const assigned = await send(base, `/admin/access-control/accounts/${scopedAdmin._id}`, {
@@ -177,6 +185,22 @@ test('Master Admin can assign an admin account to a limited workspace and permis
       const deleteOnly = await setSacredPermissions(['content.sacred-content.read', 'content.sacred-content.delete']);
       assert.equal(deleteOnly.status, 200);
       assert.equal((await send(base, '/admin/sacred/bhajans/missing-entry', { token: astrologerToken, method: 'DELETE' })).status, 404, 'delete grant reaches the deletion handler');
+
+      const moduleScopedAssignment = await send(base, `/admin/access-control/accounts/${astrologer._id}`, {
+        token: masterToken, method: 'PUT', body: { workspaceIds: ['bhajans'], permissionIds: ['content.bhajans.read', 'content.bhajans.create'] },
+      });
+      assert.equal(moduleScopedAssignment.status, 200, await moduleScopedAssignment.clone().text());
+      assert.equal((await send(base, '/admin/sacred/bhajans', { token: astrologerToken })).status, 200, 'the exact module read grant reaches its list route');
+      assert.equal((await send(base, '/admin/sacred/bhajans', { token: astrologerToken, method: 'POST', body: {} })).status, 400, 'the exact module create grant reaches handler validation');
+      for (const moduleId of ['scriptures', 'mantras', 'shlokas', 'puja-procedures']) {
+        assert.equal((await send(base, `/admin/sacred/${moduleId}`, { token: astrologerToken })).status, 403, `${moduleId} is isolated from a Bhajan-only assignment`);
+      }
+      assert.equal((await send(base, '/admin/sacred/mantras', { token: astrologerToken, method: 'POST', body: {} })).status, 403, 'a Bhajan create grant cannot create a Mantra');
+      assert.equal((await send(base, '/admin/sacred/bhajans/missing-entry/review', { token: astrologerToken, method: 'PATCH', body: { status: 'published' } })).status, 403, 'module read/create permissions do not imply publishing');
+      const moduleMissingRead = await send(base, `/admin/access-control/accounts/${astrologer._id}`, {
+        token: masterToken, method: 'PUT', body: { workspaceIds: ['bhajans'], permissionIds: ['content.bhajans.create'] },
+      });
+      assert.equal(moduleMissingRead.status, 400, 'module write actions require that module read grant');
 
       const queueAssignment = await send(base, `/admin/access-control/accounts/${scopedAdmin._id}`, {
         token: masterToken,

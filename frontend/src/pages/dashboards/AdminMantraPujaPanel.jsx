@@ -12,11 +12,11 @@ const PUJA_CATEGORIES = ['Panchopachara', 'Shodashopachara', 'Vedic Puja', 'Dail
 const SCRIPTURE_TRADITIONS = ['Shruti', 'Smriti', 'Itihasa', 'Purana', 'Agama', 'Darshana'];
 const SCRIPTURE_CLASSIFICATIONS = ['Rigveda', 'Yajurveda', 'Samaveda', 'Atharvaveda', 'Upanishad', 'BhagavadGita', 'Ramayana', 'Mahabharata', 'Purana', 'DharmaShastra', 'Itihasa', 'Smriti', 'Agama', 'Darshana', 'Other'];
 const KINDS = [
-  { id: 'scripture', label: 'Scriptures' },
-  { id: 'mantra', label: 'Mantras' },
-  { id: 'bhajan', label: 'Bhajans' },
-  { id: 'shloka', label: 'Shlokas' },
-  { id: 'puja', label: 'Puja procedures' },
+  { id: 'scripture', workspaceId: 'scriptures', label: 'Scriptures' },
+  { id: 'mantra', workspaceId: 'mantras', label: 'Mantras & Stotras' },
+  { id: 'bhajan', workspaceId: 'bhajans', label: 'Bhajans' },
+  { id: 'shloka', workspaceId: 'shlokas', label: 'Shlokas' },
+  { id: 'puja', workspaceId: 'puja-procedures', label: 'Puja procedures' },
 ];
 const LANGUAGES = [['en', 'English'], ['ne', 'Nepali'], ['hi', 'Hindi'], ['sa', 'Sanskrit']];
 const ARRAY_FIELDS = {
@@ -145,14 +145,18 @@ function SamagriListEditor({ value, onChange }) {
 }
 
 export default function AdminMantraPujaPanel({ isMasterAdmin = false, role = 'admin', adminAccess = null }) {
-  const canAct = (action) => hasAdminSacredContentAction(role, adminAccess, action);
+  const visibleKinds = useMemo(() => KINDS.filter((item) => hasAdminSacredContentAction(role, adminAccess, 'read', item.workspaceId)), [role, adminAccess]);
+  const [kind, setKind] = useState(() => visibleKinds.find((item) => item.id === 'mantra')?.id || visibleKinds[0]?.id || 'mantra');
+  const canAct = (action) => {
+    const workspaceId = KINDS.find((item) => item.id === kind)?.workspaceId || '';
+    return hasAdminSacredContentAction(role, adminAccess, action, workspaceId);
+  };
   const canRead = canAct('read');
   const canCreate = canAct('create');
   const canEdit = canAct('edit');
   const canApprove = canAct('approve');
   const canPublish = canAct('publish');
   const canDelete = canAct('delete');
-  const [kind, setKind] = useState('mantra');
   const [contentSearch, setContentSearch] = useState('');
   const [contentStatus, setContentStatus] = useState('all');
   const [contentSort, setContentSort] = useState('updated_desc');
@@ -173,13 +177,16 @@ export default function AdminMantraPujaPanel({ isMasterAdmin = false, role = 'ad
   const [revisionHistory, setRevisionHistory] = useState([]);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState('');
+  const [recordsKind, setRecordsKind] = useState('');
 
   const load = async () => {
-    if (!canRead) { setRecords([]); setLoading(false); return; }
+    const requestedKind = kind;
+    if (!canRead) { setRecords([]); setRecordsKind(requestedKind); setLoading(false); return; }
     setLoading(true);
     try {
-      const response = await apiClient.get(ENDPOINTS[kind]);
+      const response = await apiClient.get(ENDPOINTS[requestedKind]);
       setRecords(Array.isArray(response?.data) ? response.data : []);
+      setRecordsKind(requestedKind);
     } catch (requestError) {
       setError(requestError.message || 'Could not load sacred-content records.');
     } finally {
@@ -188,6 +195,12 @@ export default function AdminMantraPujaPanel({ isMasterAdmin = false, role = 'ad
   };
 
   useEffect(() => {
+    if (visibleKinds.length && !visibleKinds.some((item) => item.id === kind)) setKind(visibleKinds[0].id);
+  }, [visibleKinds, kind]);
+
+  useEffect(() => {
+    setRecords([]);
+    setRecordsKind('');
     setEditingId('');
     setSelectedRightsId('');
     setHistoryFor('');
@@ -357,8 +370,9 @@ export default function AdminMantraPujaPanel({ isMasterAdmin = false, role = 'ad
     } finally { setHistoryLoading(false); }
   };
 
-  const allSortedRecords = useMemo(() => filterSortContentRecords(records), [records]);
-  const sortedRecords = useMemo(() => filterSortContentRecords(records, { search: contentSearch, status: contentStatus, sortBy: contentSort }), [records, contentSearch, contentStatus, contentSort]);
+  const visibleRecords = canRead && recordsKind === kind ? records : [];
+  const allSortedRecords = useMemo(() => filterSortContentRecords(visibleRecords), [visibleRecords]);
+  const sortedRecords = useMemo(() => filterSortContentRecords(visibleRecords, { search: contentSearch, status: contentStatus, sortBy: contentSort }), [visibleRecords, contentSearch, contentStatus, contentSort]);
   const contentPage = useMemo(() => paginateContentRecords(sortedRecords, { page: contentPageNumber, pageSize: contentPageSize }), [sortedRecords, contentPageNumber, contentPageSize]);
   const selectedRightsRecord = allSortedRecords.find((record) => record._id === selectedRightsId) || allSortedRecords[0];
   const selectedRightsForm = selectedRightsRecord ? rightsFormFor(selectedRightsRecord) : null;
@@ -371,7 +385,7 @@ export default function AdminMantraPujaPanel({ isMasterAdmin = false, role = 'ad
       </header>
 
       <div className="flex flex-wrap gap-2" role="tablist" aria-label="Sacred content type">
-        {KINDS.map((item) => <button key={item.id} type="button" role="tab" aria-selected={kind === item.id} onClick={() => setKind(item.id)} className={`rounded-xl px-4 py-2 text-sm font-semibold ${kind === item.id ? 'bg-maroon-800 text-white' : 'border border-gold-500/40 bg-ivory-50 text-maroon-900'}`}>{item.label}</button>)}
+        {visibleKinds.map((item) => <button key={item.id} type="button" role="tab" aria-selected={kind === item.id} onClick={() => setKind(item.id)} className={`rounded-xl px-4 py-2 text-sm font-semibold ${kind === item.id ? 'bg-maroon-800 text-white' : 'border border-gold-500/40 bg-ivory-50 text-maroon-900'}`}>{item.label}</button>)}
       </div>
 
       {isMasterAdmin && kind === 'scripture' && <div className="rounded-xl border border-amber-300 bg-amber-50 p-4"><h3 className="text-sm font-bold text-amber-950">Pinned Sanskrit Bhagavad Gita source package</h3><p className="mt-1 text-xs leading-relaxed text-amber-950">Imports only the checked-in Sanskrit Devanagari source as 18 chapters and 700 private drafts. Wikisource revision, attribution, and CC BY-SA provenance are retained; item-level rights review remains pending. No IAST, translations, meanings, Bhavartha, or commentary are supplied.</p><button type="button" onClick={importBhagavadGitaDraft} disabled={importingScripture || loading} className="mt-3 rounded-lg bg-maroon-800 px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">{importingScripture ? 'Importing…' : 'Import fixed package as drafts'}</button></div>}
@@ -485,17 +499,17 @@ export default function AdminMantraPujaPanel({ isMasterAdmin = false, role = 'ad
 
           <div className="flex flex-wrap gap-2">
             {(editingId ? canEdit : canCreate) && <button type="submit" disabled={saving} className="flex-1 rounded-xl bg-maroon-800 px-4 py-3 text-sm font-semibold text-white hover:bg-maroon-900 disabled:opacity-50">{saving ? 'Saving…' : editingId ? 'Save changes' : 'Save private draft'}</button>}
-            {editingId && records.find((entry) => entry._id === editingId)?.rightsReview?.status !== 'reviewed' && <span className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-950">Current rights review required before publication</span>}
-            {editingId && canPublish && records.find((entry) => entry._id === editingId)?.rightsReview?.status === 'reviewed' && <button type="button" onClick={() => { const item = records.find((entry) => entry._id === editingId); if (item && item.status !== 'published') review(item, 'published'); }} disabled={saving || records.find((entry) => entry._id === editingId)?.status === 'published'} className="rounded-xl bg-emerald-800 px-4 py-3 text-sm font-semibold text-white disabled:opacity-50">Review & publish</button>}
+            {editingId && visibleRecords.find((entry) => entry._id === editingId)?.rightsReview?.status !== 'reviewed' && <span className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-950">Current rights review required before publication</span>}
+            {editingId && canPublish && visibleRecords.find((entry) => entry._id === editingId)?.rightsReview?.status === 'reviewed' && <button type="button" onClick={() => { const item = visibleRecords.find((entry) => entry._id === editingId); if (item && item.status !== 'published') review(item, 'published'); }} disabled={saving || visibleRecords.find((entry) => entry._id === editingId)?.status === 'published'} className="rounded-xl bg-emerald-800 px-4 py-3 text-sm font-semibold text-white disabled:opacity-50">Review & publish</button>}
           </div>
           <p className="text-[11px] leading-relaxed text-earth-600">A new record is saved as a draft first. Use the entry list to publish after saving; publication checks current rights approval, required text fields, and the initiation classification.</p>
         </form>}
 
         <aside className="space-y-3">
-          <div className="flex items-center justify-between gap-2"><h3 className="font-sacred text-xl font-bold text-maroon-900">{KINDS.find((item) => item.id === kind)?.label} ({records.length})</h3><button type="button" onClick={load} className="rounded-lg border border-gold-500/40 px-3 py-1.5 text-xs font-semibold text-maroon-900">Refresh</button></div>
+          <div className="flex items-center justify-between gap-2"><h3 className="font-sacred text-xl font-bold text-maroon-900">{KINDS.find((item) => item.id === kind)?.label} ({visibleRecords.length})</h3><button type="button" onClick={load} className="rounded-lg border border-gold-500/40 px-3 py-1.5 text-xs font-semibold text-maroon-900">Refresh</button></div>
           {!loading && <AdminContentListControls label={KINDS.find((item) => item.id === kind)?.label || 'Sacred content'} search={contentSearch} onSearchChange={(value) => { setContentSearch(value); setContentPageNumber(1); }} status={contentStatus} onStatusChange={(value) => { setContentStatus(value); setContentPageNumber(1); }} sortBy={contentSort} onSortChange={(value) => { setContentSort(value); setContentPageNumber(1); }} pageSize={contentPageSize} onPageSizeChange={(value) => { setContentPageSize(value); setContentPageNumber(1); }} pageResult={contentPage} onPageChange={setContentPageNumber} />}
           {loading && <p className="rounded-xl bg-ivory-100 p-4 text-sm text-earth-600">Loading records…</p>}
-          {!loading && sortedRecords.length === 0 && <p className="rounded-xl bg-ivory-100 p-4 text-sm text-earth-700">{records.length === 0 ? 'No records yet. Create the first draft; it will remain private until reviewed and published.' : 'No records match these search and status filters.'}</p>}
+          {!loading && sortedRecords.length === 0 && <p className="rounded-xl bg-ivory-100 p-4 text-sm text-earth-700">{visibleRecords.length === 0 ? 'No records yet. Create the first draft; it will remain private until reviewed and published.' : 'No records match these search and status filters.'}</p>}
           {canApprove && selectedRightsRecord && selectedRightsForm && <section id="sacred-rights-review" className="space-y-3 rounded-xl border border-amber-300 bg-amber-50 p-4">
             <div><h3 className="text-sm font-bold text-amber-950">Separate rights review · Master Admin</h3><p className="mt-1 text-[11px] leading-relaxed text-amber-950">This records an internal human assertion only. It is not independent legal verification, legal advice, or a guarantee. Rights approval never publishes content; publication is a separate action.</p></div>
             <label className="block text-xs font-semibold text-earth-800">Record<select value={selectedRightsRecord._id} onChange={(event) => setSelectedRightsId(event.target.value)} className={FIELD_CLASS}>{allSortedRecords.map((record) => <option key={record._id} value={record._id}>{recordLabel(kind, record)} · rights {record.rightsReview?.status || 'pending'}</option>)}</select></label>

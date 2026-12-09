@@ -87,6 +87,17 @@ test('explicit admin assignments filter navigation and require both permission a
   const sacredContentAssignment = { workspaces: ['sacred-content'], permissions: ['content.sacred-content.manage'] };
   assert.deepEqual(getAdminDashboardNavigation('astrologer', sacredContentAssignment).map((item) => item.id), ['admin-sacred-content'], 'assigned astrologers see the sacred-content workspace they can manage');
   assert.deepEqual(getAdminDashboardNavigation('content_editor', { workspaces: ['sacred-content'], permissions: [] }), [], 'workspace presence without its permission does not reveal sacred-content navigation');
+  const bhajanReader = { workspaces: ['bhajans'], permissions: ['content.bhajans.read'] };
+  assert.deepEqual(getAssignedAdminWorkspaceIds(bhajanReader), ['bhajans']);
+  assert.equal(getDashboardPathForRole('astrologer', bhajanReader), '/dashboard/admin');
+  assert.deepEqual(getAdminDashboardNavigation('astrologer', bhajanReader).map((item) => item.id), ['admin-sacred-content']);
+  assert.equal(hasAdminSacredContentAction('astrologer', bhajanReader, 'read'), true);
+  assert.equal(hasAdminSacredContentAction('astrologer', bhajanReader, 'read', 'bhajans'), true);
+  assert.equal(hasAdminSacredContentAction('astrologer', bhajanReader, 'read', 'mantras'), false, 'module-specific reads do not reveal another sacred-content module');
+  assert.equal(hasAdminSacredContentAction('astrologer', bhajanReader, 'create', 'bhajans'), false, 'read does not imply module creation');
+  const bhajanEditor = { workspaces: ['bhajans'], permissions: ['content.bhajans.read', 'content.bhajans.create'] };
+  assert.equal(hasAdminSacredContentAction('astrologer', bhajanEditor, 'create', 'bhajans'), true);
+  assert.equal(hasAdminSacredContentAction('astrologer', bhajanEditor, 'create', 'mantras'), false);
 });
 
 test('sacred-content action grants are individually enforced in navigation and the editor UI', async () => {
@@ -99,6 +110,7 @@ test('sacred-content action grants are individually enforced in navigation and t
   assert.equal(hasAdminSacredContentAction('astrologer', editor, 'publish'), false);
   const legacy = { workspaces: ['sacred-content'], permissions: ['content.sacred-content.manage'] };
   for (const action of ['read', 'create', 'edit', 'approve', 'publish', 'delete']) assert.equal(hasAdminSacredContentAction('astrologer', legacy, action), true, 'legacy manage assignments retain full access');
+  assert.equal(hasAdminSacredContentAction('astrologer', legacy, 'delete', 'puja-procedures'), true, 'legacy grants continue authorizing each new module scope');
 
   const astrologyPanel = await readFile(astrologyContentPanelPath, 'utf8');
   assert.match(astrologyPanel, /id="admin-astrology-management"/, 'the direct dashboard entry lands on a focused Astrology content area');
@@ -106,6 +118,9 @@ test('sacred-content action grants are individually enforced in navigation and t
   assert.match(astrologyPanel, /canCreateAstrologyKnowledge &&/, 'Astrology Knowledge creation remains permission-gated');
   const panel = await readFile(sacredContentPanelPath, 'utf8');
   assert.match(panel, /\(canCreate \|\| \(editingId && canEdit\)\)/, 'only create/edit users receive the editor form');
+  assert.match(panel, /workspaceId: 'bhajans'/, 'each sacred-content type has an independent workspace scope');
+  assert.match(panel, /visibleKinds\.map\(/, 'tabs expose only modules with explicit read access');
+  assert.match(panel, /const visibleRecords = canRead && recordsKind === kind \? records : \[\]/, 'records from a previously selected or unauthorized module stay hidden');
   assert.match(panel, /canApprove && selectedRightsRecord/, 'rights-review tools require approval permission');
   assert.match(panel, /canPublish && record\.status !== 'published'/, 'publication actions require publish permission');
   assert.match(panel, /canDelete && record\.status !== 'published'/, 'delete actions require delete permission');

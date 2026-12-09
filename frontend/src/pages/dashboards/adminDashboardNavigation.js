@@ -23,6 +23,8 @@ export const ADMIN_DASHBOARD_NAVIGATION = Object.freeze([
   { id: 'admin-articles', label: 'Articles & knowledge CMS', roles: ['admin', 'content_editor', 'vedic_scholar', 'astrologer', 'super_admin'] },
 ]);
 
+export const SACRED_CONTENT_WORKSPACE_IDS = Object.freeze(['scriptures', 'mantras', 'bhajans', 'shlokas', 'puja-procedures']);
+
 export function hasAdminPermission(role, adminAccess, permissionId, workspaceId) {
   if (role === 'super_admin') return true;
   if (!adminAccess || typeof adminAccess !== 'object') return false;
@@ -32,9 +34,12 @@ export function hasAdminPermission(role, adminAccess, permissionId, workspaceId)
     && adminAccess.workspaces.includes(workspaceId);
 }
 
-export const hasAdminSacredContentAction = (role, adminAccess, action) =>
-  hasAdminPermission(role, adminAccess, `content.sacred-content.${action}`, 'sacred-content')
-  || hasAdminPermission(role, adminAccess, 'content.sacred-content.manage', 'sacred-content');
+export const hasAdminSacredContentAction = (role, adminAccess, action, moduleId = '') => {
+  const moduleScopes = moduleId ? [moduleId] : SACRED_CONTENT_WORKSPACE_IDS;
+  return moduleScopes.some((scope) => hasAdminPermission(role, adminAccess, `content.${scope}.${action}`, scope))
+    || hasAdminPermission(role, adminAccess, `content.sacred-content.${action}`, 'sacred-content')
+    || hasAdminPermission(role, adminAccess, 'content.sacred-content.manage', 'sacred-content');
+};
 
 export const getArticleWorkspaceScope = (article = {}) => article.newsLane === 'astrology_news'
   ? ['content.astrology-news', 'astrology-news']

@@ -6,6 +6,11 @@ const WORKSPACE_PERMISSION_PREFIXES = Object.freeze({
   'astrology-news': ['content.astrology-news.'],
   'religious-news': ['content.religious-news.'],
   'sacred-content': ['content.sacred-content.'],
+  scriptures: ['content.scriptures.'],
+  mantras: ['content.mantras.'],
+  bhajans: ['content.bhajans.'],
+  shlokas: ['content.shlokas.'],
+  'puja-procedures': ['content.puja-procedures.'],
 });
 
 const ASSIGNABLE_EDITOR_ROLES = new Set(['admin', 'content_editor', 'vedic_scholar', 'astrologer']);

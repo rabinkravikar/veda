@@ -1,6 +1,15 @@
 export const ADMIN_ACCESS_ROLES = Object.freeze(['super_admin', 'admin', 'content_editor', 'vedic_scholar', 'astrologer']);
 export const ADMIN_ASSIGNABLE_ROLES = Object.freeze(['admin', 'content_editor', 'vedic_scholar', 'astrologer']);
 
+export const ADMIN_SACRED_CONTENT_MODULES = Object.freeze([
+  Object.freeze({ id: 'scriptures', label: 'Scriptures' }),
+  Object.freeze({ id: 'mantras', label: 'Mantras & Stotras' }),
+  Object.freeze({ id: 'bhajans', label: 'Bhajans' }),
+  Object.freeze({ id: 'shlokas', label: 'Shlokas' }),
+  Object.freeze({ id: 'puja-procedures', label: 'Puja procedures' }),
+]);
+export const ADMIN_SACRED_CONTENT_ACTIONS = Object.freeze(['read', 'create', 'edit', 'approve', 'publish', 'delete']);
+
 export const ADMIN_ACCESS_WORKSPACES = Object.freeze([
   { id: 'overview', label: 'Admin overview' },
   { id: 'queues', label: 'Bookings and consultations' },
@@ -12,7 +21,8 @@ export const ADMIN_ACCESS_WORKSPACES = Object.freeze([
   { id: 'practitioners', label: 'Practitioner profiles' },
   { id: 'users', label: 'Account administration' },
   { id: 'taxonomy', label: 'Content taxonomy' },
-  { id: 'sacred-content', label: 'Sacred content' },
+  { id: 'sacred-content', label: 'All sacred content (legacy)' },
+  ...ADMIN_SACRED_CONTENT_MODULES,
   { id: 'entitlements', label: 'Content access grants' },
   { id: 'homepage', label: 'Homepage configuration' },
   { id: 'navigation', label: 'Site navigation' },
@@ -48,6 +58,10 @@ export const ADMIN_ACCESS_PERMISSIONS = Object.freeze([
   permission('content.taxonomy.manage', 'taxonomy', 'Manage content taxonomy'),
   ...['read', 'create', 'edit', 'approve', 'publish', 'delete'].map((action) => permission(`content.sacred-content.${action}`, 'sacred-content', `${action[0].toUpperCase()}${action.slice(1)} scriptures, mantras, shlokas, bhajans, and puja procedures`)),
   permission('content.sacred-content.manage', 'sacred-content', 'Legacy full access to sacred content (backward compatibility)'),
+  ...ADMIN_SACRED_CONTENT_MODULES.flatMap(({ id, label }) => ADMIN_SACRED_CONTENT_ACTIONS.map((action) => {
+    const actionLabel = action === 'read' ? 'View' : action === 'create' ? 'Add' : action === 'edit' ? 'Edit' : action === 'approve' ? 'Approve rights review for' : action === 'publish' ? 'Publish/archive' : 'Delete unpublished';
+    return permission(`content.${id}.${action}`, id, `${actionLabel} ${label}`);
+  })),
   permission('content.entitlements.manage', 'entitlements', 'Grant or revoke individual content access'),
   permission('content.homepage.manage', 'homepage', 'Configure homepage module order'),
   permission('content.navigation.manage', 'navigation', 'Configure public navigation'),
@@ -76,6 +90,7 @@ export const ADMIN_ROLE_ASSIGNABLE_PERMISSION_IDS = Object.freeze([
   ...['astrology-knowledge', 'astrology-news', 'religious-news'].flatMap((scope) => ['read', 'create', 'edit', 'review', 'approve', 'publish', 'delete'].map((action) => `content.${scope}.${action}`)),
   ...['read', 'create', 'edit', 'approve', 'publish', 'delete'].map((action) => `content.sacred-content.${action}`),
   'content.sacred-content.manage',
+  ...ADMIN_SACRED_CONTENT_MODULES.flatMap(({ id }) => ADMIN_SACRED_CONTENT_ACTIONS.map((action) => `content.${id}.${action}`)),
 ]);
 
 const pathMatches = (path, expression) => expression.test(path);
@@ -104,7 +119,7 @@ export const getAdminAccessRequirement = (method, rawPath) => {
   }
   const sacredMatch = path.match(/^\/sacred\/(scriptures|mantras|bhajans|shlokas|puja-procedures)(?:\/([^/]+)(?:\/(review|rights-review|revisions))?)?$/);
   if (sacredMatch) {
-    const [, , recordId, suffix] = sacredMatch;
+    const [, moduleId, recordId, suffix] = sacredMatch;
     let action = '';
     if (!recordId && verb === 'GET') action = 'read';
     else if (!recordId && verb === 'POST') action = 'create';
@@ -115,6 +130,7 @@ export const getAdminAccessRequirement = (method, rawPath) => {
     else if (recordId && !suffix && verb === 'PATCH') action = 'edit';
     else if (recordId && !suffix && verb === 'DELETE') action = 'delete';
     if (action) return { anyOf: [
+      { permissionId: `content.${moduleId}.${action}`, workspaceId: moduleId },
       { permissionId: `content.sacred-content.${action}`, workspaceId: 'sacred-content' },
       { permissionId: 'content.sacred-content.manage', workspaceId: 'sacred-content' },
     ] };

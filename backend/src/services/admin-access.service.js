@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { isMongoConnected } from '../config/db.js';
-import { ADMIN_ACCESS_PERMISSIONS, ADMIN_ACCESS_WORKSPACES, ADMIN_ROLE_ASSIGNABLE_PERMISSION_IDS, ADMIN_ASSIGNABLE_ROLES } from '../config/admin-access.js';
+import { ADMIN_ACCESS_PERMISSIONS, ADMIN_ACCESS_WORKSPACES, ADMIN_ROLE_ASSIGNABLE_PERMISSION_IDS, ADMIN_ASSIGNABLE_ROLES, ADMIN_SACRED_CONTENT_MODULES, ADMIN_SACRED_CONTENT_ACTIONS } from '../config/admin-access.js';
 import { AdminRoleTemplate, User } from '../models/index.js';
 import { ApiError } from '../utils/ApiError.js';
 import { memoryStore } from '../utils/seedData.js';
@@ -10,6 +10,7 @@ const assignablePermissionIds = new Set(ADMIN_ROLE_ASSIGNABLE_PERMISSION_IDS);
 const workspaceById = new Map(ADMIN_ACCESS_WORKSPACES.map((workspace) => [workspace.id, workspace]));
 const permissionById = new Map(ADMIN_ACCESS_PERMISSIONS.map((item) => [item.id, item]));
 const assignableWorkspaceIds = new Set([...permissionById.values()].filter((item) => assignablePermissionIds.has(item.id)).map((item) => item.workspaceId));
+const contentPermissionPrefixes = ['articles', 'astrology-knowledge', 'astrology-news', 'religious-news', 'sacred-content', ...ADMIN_SACRED_CONTENT_MODULES.map(({ id }) => id)].map((scope) => `content.${scope}.`);
 const assignmentDependencies = new Map([
   ['admin.queues.manage', 'admin.queues.read'],
   ['content.articles.create', 'content.articles.read'],
@@ -18,6 +19,7 @@ const assignmentDependencies = new Map([
   ['content.articles.delete', 'content.articles.read'],
   ...['astrology-knowledge', 'astrology-news', 'religious-news'].flatMap((scope) => ['create', 'edit', 'review', 'approve', 'publish', 'delete'].map((action) => [`content.${scope}.${action}`, `content.${scope}.read`])),
   ...['create', 'edit', 'approve', 'publish', 'delete'].map((action) => [`content.sacred-content.${action}`, 'content.sacred-content.read']),
+  ...ADMIN_SACRED_CONTENT_MODULES.flatMap(({ id }) => ADMIN_SACRED_CONTENT_ACTIONS.filter((action) => action !== 'read').map((action) => [`content.${id}.${action}`, `content.${id}.read`])),
   ['content.articles.approve', 'content.articles.read'],
   ['content.articles.publish', 'content.articles.read'],
 ]);
@@ -33,7 +35,7 @@ export const validateAdminAccessAssignment = ({ workspaceIds, permissionIds, acc
   }
   if (workspaceIds.some((id) => !workspaceById.has(id) || !assignableWorkspaceIds.has(id))) throw new ApiError(400, 'Choose only supported workspaces.');
   if (!ADMIN_ASSIGNABLE_ROLES.includes(accountRole)) throw new ApiError(400, 'This role cannot receive an assigned admin workspace.');
-  if (permissionIds.some((id) => !assignablePermissionIds.has(id) || (accountRole !== 'admin' && !/^content\.(?:articles|astrology-knowledge|astrology-news|religious-news|sacred-content)\./.test(id)))) {
+  if (permissionIds.some((id) => !assignablePermissionIds.has(id) || (accountRole !== 'admin' && !contentPermissionPrefixes.some((prefix) => id.startsWith(prefix))))) {
     throw new ApiError(400, 'One or more permissions cannot be assigned to this account role.');
   }
   const workspaceSet = new Set(workspaceIds);
@@ -56,7 +58,8 @@ export const validateAdminAccessAssignment = ({ workspaceIds, permissionIds, acc
 };
 
 export const getAdminAccessCatalog = () => {
-  const workspaces = ADMIN_ACCESS_WORKSPACES.filter((item) => ['overview', 'queues', 'articles', 'astrology-knowledge', 'astrology-news', 'religious-news', 'sacred-content'].includes(item.id));
+  const catalogWorkspaceIds = new Set(['overview', 'queues', 'articles', 'astrology-knowledge', 'astrology-news', 'religious-news', 'sacred-content', ...ADMIN_SACRED_CONTENT_MODULES.map(({ id }) => id)]);
+  const workspaces = ADMIN_ACCESS_WORKSPACES.filter((item) => catalogWorkspaceIds.has(item.id));
   const allowedWorkspaces = new Set(workspaces.map((item) => item.id));
   const permissions = ADMIN_ACCESS_PERMISSIONS.filter((item) => assignablePermissionIds.has(item.id) && allowedWorkspaces.has(item.workspaceId));
   return { workspaces, permissions, assignmentTargetRole: 'admin', assignmentTargetRoles: [...ADMIN_ASSIGNABLE_ROLES] };
