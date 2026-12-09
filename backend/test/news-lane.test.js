@@ -13,6 +13,19 @@ test('Religious News and Astrology News have immutable Article lanes separate fr
   const directory = mkdtempSync(path.join(os.tmpdir(), 'veda-news-lanes-'));
   process.env.VEDA_LOCAL_DB_PATH = path.join(directory, 'news.sqlite');
   initializeLocalStore();
+  const taxonomyNodes = [
+    ['news-tax-astro-root', 'section', 'astrology', null],
+    ['news-tax-astro-subsection', 'subsection', 'transits', 'news-tax-astro-root'],
+    ['news-tax-astro-category', 'category', 'graha', 'news-tax-astro-subsection'],
+    ['news-tax-astro-subcategory', 'subcategory', 'jupiter', 'news-tax-astro-category'],
+    ['news-tax-astro-topic', 'topic', 'transit-updates', 'news-tax-astro-subcategory'],
+    ['news-tax-other-root', 'section', 'vedic-knowledge', null],
+    ['news-tax-other-subsection', 'subsection', 'philosophy', 'news-tax-other-root'],
+    ['news-tax-other-category', 'category', 'vedanta', 'news-tax-other-subsection'],
+    ['news-tax-other-subcategory', 'subcategory', 'upanishads', 'news-tax-other-category'],
+    ['news-tax-other-topic', 'topic', 'isha-upanishad', 'news-tax-other-subcategory'],
+  ].map(([id, level, slug, parentId]) => ({ _id: id, level, slug, parentId, isActive: true, name: { en: slug } }));
+  memoryStore.contentTaxonomyNodes.push(...taxonomyNodes);
   const admin = { _id: 'news-lane-master-fixture', fullName: 'News Lane Master', email: 'news-lane-master@example.test', role: 'super_admin', isActive: true, authVersion: 0, memberships: [] };
   const editor = { _id: 'news-lane-editor-fixture', fullName: 'News Lane Editor', email: 'news-lane-editor@example.test', role: 'content_editor', isActive: true, authVersion: 0, memberships: [], adminAccess: { workspaces: ['astrology-news'], permissions: ['content.astrology-news.read', 'content.astrology-news.create', 'content.astrology-news.edit'] } };
   const unassignedEditor = { _id: 'news-lane-unassigned-editor-fixture', fullName: 'Unassigned News Editor', email: 'news-lane-unassigned@example.test', role: 'content_editor', isActive: true, authVersion: 0, memberships: [] };
@@ -24,7 +37,7 @@ test('Religious News and Astrology News have immutable Article lanes separate fr
   const adminHeaders = headersFor(admin);
   const editorHeaders = headersFor(editor);
   const unassignedHeaders = headersFor(unassignedEditor);
-  const slugs = new Set(['news-lane-religious-fixture', 'news-lane-astrology-fixture', 'news-lane-jyotisha-fixture', 'news-lane-editor-fixture', 'news-lane-unassigned-fixture', 'news-lane-cross-scope-fixture', 'news-lane-invalid-date']);
+  const slugs = new Set(['news-lane-religious-fixture', 'news-lane-astrology-fixture', 'news-lane-jyotisha-fixture', 'news-lane-editor-fixture', 'news-lane-unassigned-fixture', 'news-lane-cross-scope-fixture', 'news-lane-invalid-date', 'news-lane-astrology-cross-branch-fixture']);
   const ids = new Set();
   const article = (slug, title, newsLane, moduleType = 'blog', publicationDate = '') => ({
     slug, title: { en: title }, description: { en: `${title} public description` }, summary: { en: 'Temporary lane-isolation fixture.' }, notes: `${title} private editorial notes`,
@@ -41,6 +54,7 @@ test('Religious News and Astrology News have immutable Article lanes separate fr
     memoryStore.users = memoryStore.users.filter((user) => user !== admin && user !== editor && user !== unassignedEditor);
     memoryStore.articles = memoryStore.articles.filter((item) => !slugs.has(item.slug));
     memoryStore.articleRevisions = memoryStore.articleRevisions.filter((item) => !ids.has(String(item.articleId)) && !slugs.has(item.snapshot?.slug));
+    memoryStore.contentTaxonomyNodes = memoryStore.contentTaxonomyNodes.filter((node) => !taxonomyNodes.includes(node));
     if (previousDbPath === undefined) delete process.env.VEDA_LOCAL_DB_PATH;
     else process.env.VEDA_LOCAL_DB_PATH = previousDbPath;
     rmSync(directory, { recursive: true, force: true });
@@ -69,11 +83,14 @@ test('Religious News and Astrology News have immutable Article lanes separate fr
   assert.equal(religiousAfterEdit.publicationDate, '2026-12-07');
   assert.equal(religiousAfterEdit.description.en, 'publicnewsdescriptionneedle for religious news');
   assert.equal(religiousAfterEdit.notes, 'privateeditorialnotesneedle — internal only');
-  const astrology = await create(article('news-lane-astrology-fixture', 'Astrology News boundarysignal fixture', 'astrology_news'));
+  const astrology = await create({ ...article('news-lane-astrology-fixture', 'Astrology News boundarysignal fixture', 'astrology_news'), taxonomyTopicId: 'news-tax-astro-topic' });
   assert.equal(astrology.response.status, 201);
   assert.equal(astrology.body.data.newsLane, 'astrology_news');
   assert.equal(astrology.body.data.moduleType, 'blog');
   assert.equal(astrology.body.data.status, 'draft');
+  assert.equal(astrology.body.data.contentPath.section, 'astrology');
+  const crossBranchAdminEdit = await fetch(`${base}/admin/articles/${astrology.body.data._id}`, { method: 'PATCH', headers: adminHeaders, body: JSON.stringify({ taxonomyTopicId: 'news-tax-other-topic' }) });
+  assert.equal(crossBranchAdminEdit.status, 403, 'Astrology News edits cannot use an unrelated taxonomy topic');
   const jyotishaPayload = article('news-lane-jyotisha-fixture', 'Jyotisha Knowledge boundarysignal fixture', undefined, 'astrology_knowledge');
   jyotishaPayload.description = { en: 'restricteddescriptionneedle must stay private' };
   jyotishaPayload.knowledgeDetails = { practiceClassification: 'initiation_restricted' };
@@ -92,6 +109,8 @@ test('Religious News and Astrology News have immutable Article lanes separate fr
   assert.equal(editorDraft.response.status, 201);
   assert.equal(editorDraft.body.data.newsLane, 'astrology_news');
   assert.equal(editorDraft.body.data.status, 'draft');
+  const editorCrossBranchCreate = await create({ ...article('news-lane-astrology-cross-branch-fixture', 'Astrology News cross-branch fixture', 'astrology_news'), taxonomyTopicId: 'news-tax-other-topic' }, '/knowledge/articles/drafts', editorHeaders);
+  assert.equal(editorCrossBranchCreate.response.status, 403, 'Astrology News-only contributors cannot create under another taxonomy root');
   const editorLaneEdit = await fetch(`${base}/knowledge/articles/drafts/${editorDraft.body.data._id}`, { method: 'PATCH', headers: editorHeaders, body: JSON.stringify({ newsLane: 'religious_news' }) });
   assert.equal(editorLaneEdit.status, 400);
   const editorModuleEdit = await fetch(`${base}/knowledge/articles/drafts/${editorDraft.body.data._id}`, { method: 'PATCH', headers: editorHeaders, body: JSON.stringify({ moduleType: 'astrology_knowledge' }) });

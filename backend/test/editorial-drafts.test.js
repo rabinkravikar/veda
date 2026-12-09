@@ -18,6 +18,19 @@ test('content editors can create and edit only their own private article drafts'
   const directory = mkdtempSync(path.join(os.tmpdir(), 'veda-editorial-api-'));
   process.env.VEDA_LOCAL_DB_PATH = path.join(directory, 'editorial.sqlite');
   initializeLocalStore();
+  const taxonomyNodes = [
+    ['editorial-tax-astro-root', 'section', 'astrology', null],
+    ['editorial-tax-astro-subsection', 'subsection', 'jyotisha-topics', 'editorial-tax-astro-root'],
+    ['editorial-tax-astro-category', 'category', 'graha', 'editorial-tax-astro-subsection'],
+    ['editorial-tax-astro-subcategory', 'subcategory', 'planetary-knowledge', 'editorial-tax-astro-category'],
+    ['editorial-tax-astro-topic', 'topic', 'jupiter', 'editorial-tax-astro-subcategory'],
+    ['editorial-tax-other-root', 'section', 'vedic-knowledge', null],
+    ['editorial-tax-other-subsection', 'subsection', 'philosophy', 'editorial-tax-other-root'],
+    ['editorial-tax-other-category', 'category', 'vedanta', 'editorial-tax-other-subsection'],
+    ['editorial-tax-other-subcategory', 'subcategory', 'upanishads', 'editorial-tax-other-category'],
+    ['editorial-tax-other-topic', 'topic', 'isha-upanishad', 'editorial-tax-other-subcategory'],
+  ].map(([id, level, slug, parentId]) => ({ _id: id, level, slug, parentId, isActive: true, name: { en: slug } }));
+  memoryStore.contentTaxonomyNodes.push(...taxonomyNodes);
   const users = [
     { _id: 'editorial-editor-a', fullName: 'Editor A', email: 'editor-a@example.test', role: 'content_editor', isActive: true, adminAccess: { workspaces: ['articles'], permissions: ['content.articles.read', 'content.articles.create', 'content.articles.edit'] } },
     { _id: 'editorial-editor-b', fullName: 'Editor B', email: 'editor-b@example.test', role: 'vedic_scholar', isActive: true },
@@ -36,7 +49,7 @@ test('content editors can create and edit only their own private article drafts'
     body: { en: 'Private draft body.', ne: 'निजी लेख।', hi: 'निजी लेख।', sa: 'गोप्यलेखः।' },
     moduleType: 'blog', tags: [], readingTimeMinutes: 3, accessPolicy: { anyOf: ['public'] },
   };
-  const astrologyDraft = { ...article, slug: 'owned-astrology-knowledge-draft', moduleType: 'astrology_knowledge', jyotishaType: 'general' };
+  const astrologyDraft = { ...article, slug: 'owned-astrology-knowledge-draft', moduleType: 'astrology_knowledge', jyotishaType: 'general', taxonomyTopicId: 'editorial-tax-astro-topic' };
   const publishedByEditor = { _id: 'editorial-published-owned', slug: 'editorial-published-owned', author: users[0]._id, status: 'published', title: { en: 'Previously published article' } };
   const archivedByEditor = { _id: 'editorial-archived-owned', slug: 'editorial-archived-owned', author: users[0]._id, status: 'archived', title: { en: 'Archived article' } };
   memoryStore.articles.push(publishedByEditor, archivedByEditor);
@@ -45,6 +58,7 @@ test('content editors can create and edit only their own private article drafts'
     await new Promise((resolve) => server.close(resolve));
     memoryStore.users = memoryStore.users.filter((user) => !users.includes(user));
     memoryStore.articles = memoryStore.articles.filter((item) => ![article.slug, astrologyDraft.slug, publishedByEditor.slug, archivedByEditor.slug].includes(item.slug));
+    memoryStore.contentTaxonomyNodes = memoryStore.contentTaxonomyNodes.filter((node) => !taxonomyNodes.includes(node));
     rmSync(directory, { recursive: true, force: true });
   });
 
@@ -87,7 +101,18 @@ test('content editors can create and edit only their own private article drafts'
   assert.equal(stillPrivate.status, 404);
   const astrologerCreated = await fetch(`${base}/knowledge/articles/drafts`, { method: 'POST', headers: headers(users[4]), body: JSON.stringify(astrologyDraft) });
   assert.equal(astrologerCreated.status, 201, await astrologerCreated.clone().text());
-  const astrologerDraftId = (await astrologerCreated.json()).data._id;
+  const astrologerDraft = (await astrologerCreated.json()).data;
+  const astrologerDraftId = astrologerDraft._id;
+  assert.equal(astrologerDraft.contentPath.section, 'astrology', 'the assigned Astrology topic supplies its canonical branch path');
+  const crossBranchAstrologerCreate = await fetch(`${base}/knowledge/articles/drafts`, {
+    method: 'POST', headers: headers(users[4]),
+    body: JSON.stringify({ ...astrologyDraft, slug: 'owned-astrology-cross-branch', taxonomyTopicId: 'editorial-tax-other-topic' }),
+  });
+  assert.equal(crossBranchAstrologerCreate.status, 403, 'an Astrology-only contributor cannot create a draft under an unrelated taxonomy root');
+  const crossBranchAstrologerEdit = await fetch(`${base}/knowledge/articles/drafts/${astrologerDraftId}`, {
+    method: 'PATCH', headers: headers(users[4]), body: JSON.stringify({ taxonomyTopicId: 'editorial-tax-other-topic' }),
+  });
+  assert.equal(crossBranchAstrologerEdit.status, 403, 'an Astrology-only contributor cannot move a draft into another taxonomy branch');
   const astrologerDrafts = await fetch(`${base}/knowledge/articles/drafts/mine`, { headers: headers(users[4]) });
   assert.ok((await astrologerDrafts.json()).data.some((item) => item._id === astrologerDraftId), 'assigned Jyotisha workspace can list its own draft');
   const deniedGeneralDraft = await fetch(`${base}/knowledge/articles/drafts`, { method: 'POST', headers: headers(users[4]), body: JSON.stringify({ ...article, slug: 'unassigned-general-draft' }) });

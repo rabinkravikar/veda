@@ -3,6 +3,7 @@ import { ContentTaxonomyNode } from '../models/ContentTaxonomyNode.model.js';
 import { memoryStore } from '../utils/seedData.js';
 import { MANTRA_CATEGORIES } from '../models/Mantra.model.js';
 import { PUJA_CATEGORIES } from '../models/PujaProcedure.model.js';
+import { ApiError } from '../utils/ApiError.js';
 
 export const TAXONOMY_LEVELS = ['section', 'subsection', 'category', 'subcategory', 'topic'];
 export const TAXONOMY_PARENT_LEVEL = Object.freeze({
@@ -15,6 +16,27 @@ export const TAXONOMY_PARENT_LEVEL = Object.freeze({
 
 export const taxonomyId = (value) => String(value?._id ?? value?.id ?? value ?? '');
 export const taxonomyParentId = (node) => node?.parentId == null || node.parentId === '' ? null : String(node.parentId);
+export const ASTROLOGY_ROOT_SLUGS = new Set(['astrology', 'astrology-jyotisha', 'astrology-knowledge', 'vedic-astrology', 'jyotish', 'jyotish-knowledge', 'jyotish-shastra', 'jyotisha', 'jyotisha-knowledge', 'jyotisha-shastra']);
+
+export const isAstrologyTaxonomyNode = (node, nodes = []) => {
+  if (!node) return false;
+  const byId = new Map(nodes.map((candidate) => [taxonomyId(candidate), candidate]));
+  const visited = new Set();
+  let current = node;
+  while (current) {
+    const id = taxonomyId(current);
+    if (visited.has(id)) return false;
+    visited.add(id);
+    if (current.level === 'section') return ASTROLOGY_ROOT_SLUGS.has(String(current.slug || '').toLowerCase());
+    current = byId.get(taxonomyParentId(current));
+  }
+  return false;
+};
+
+export const isAstrologyTaxonomyPath = (path = []) => path?.[0]?.level === 'section'
+  && ASTROLOGY_ROOT_SLUGS.has(String(path[0].slug || '').toLowerCase());
+
+export const isAstrologyTaxonomyArticle = (article = {}) => article.moduleType === 'astrology_knowledge' || article.newsLane === 'astrology_news';
 
 export const listContentTaxonomyNodes = async () => {
   if (isMongoConnected()) return ContentTaxonomyNode.find({}).lean();
@@ -145,4 +167,12 @@ export const getActiveTaxonomyTopic = async (topicId) => {
   const nodes = await listContentTaxonomyNodes();
   const path = buildTaxonomyPath(topicId, nodes, { requireActive: true });
   return path ? { path, contentPath: contentPathFromTaxonomy(path) } : null;
+};
+
+export const getActiveArticleTaxonomyTopic = async (topicId, article = {}) => {
+  const taxonomy = await getActiveTaxonomyTopic(topicId);
+  if (taxonomy && isAstrologyTaxonomyArticle(article) && !isAstrologyTaxonomyPath(taxonomy.path)) {
+    throw new ApiError(403, 'Astrology content can only use topics within an Astrology taxonomy branch.');
+  }
+  return taxonomy;
 };

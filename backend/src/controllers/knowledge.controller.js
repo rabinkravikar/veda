@@ -15,7 +15,8 @@ import { ensureArticleRevisionBaseline, recordArticleRevision } from '../service
 import {
   buildTaxonomyPath,
   contentPathFromTaxonomy,
-  getActiveTaxonomyTopic,
+  getActiveArticleTaxonomyTopic,
+  isAstrologyTaxonomyArticle,
   listContentTaxonomyNodes,
   localizedTaxonomyPath,
 } from '../services/content-taxonomy.service.js';
@@ -253,7 +254,10 @@ export const createArticle = asyncHandler(async (req, res) => {
     ? await User.findById(req.user.id)
     : memoryStore.users.find((user) => String(user._id) === String(req.user.id));
   if (!author) throw new ApiError(404, 'The administrator author account could not be found.');
-  const taxonomy = req.body.taxonomyTopicId ? await getActiveTaxonomyTopic(req.body.taxonomyTopicId) : null;
+  const taxonomy = req.body.taxonomyTopicId ? await getActiveArticleTaxonomyTopic(req.body.taxonomyTopicId, {
+    moduleType: req.body.moduleType || 'blog',
+    newsLane: req.body.newsLane || null,
+  }) : null;
   if (req.body.taxonomyTopicId && !taxonomy) throw new ApiError(400, 'Choose an active topic with a complete section-to-topic hierarchy.');
   const payload = {
     ...req.body,
@@ -314,15 +318,23 @@ export const updateMyArticleDraft = asyncHandler(async (req, res) => {
   if (article.newsLane && Object.hasOwn(updates, 'moduleType') && updates.moduleType !== 'blog') {
     throw new ApiError(409, 'News-lane articles must remain in the blog base module.');
   }
-  if (Object.hasOwn(updates, 'taxonomyTopicId')) {
-    if (!updates.taxonomyTopicId) {
-      updates.taxonomyTopicId = '';
-      updates.contentPath = undefined;
+  const currentArticle = article.toObject?.() || article;
+  const nextArticle = { ...currentArticle, ...updates };
+  const taxonomyTopicChanged = Object.hasOwn(updates, 'taxonomyTopicId');
+  const entersAstrologyScope = isAstrologyTaxonomyArticle(nextArticle) && !isAstrologyTaxonomyArticle(currentArticle);
+  if (taxonomyTopicChanged || entersAstrologyScope) {
+    const topicId = taxonomyTopicChanged ? updates.taxonomyTopicId : article.taxonomyTopicId;
+    if (!topicId) {
+      if (taxonomyTopicChanged) {
+        updates.taxonomyTopicId = '';
+        updates.contentPath = undefined;
+      }
     } else {
-      const taxonomy = await getActiveTaxonomyTopic(updates.taxonomyTopicId);
+      const taxonomy = await getActiveArticleTaxonomyTopic(topicId, nextArticle);
       if (!taxonomy) throw new ApiError(400, 'Choose an active topic with a complete section-to-topic hierarchy.');
+      if (taxonomyTopicChanged) updates.taxonomyTopicId = String(topicId);
       updates.contentPath = {
-        ...(article.contentPath?.toObject?.() || article.contentPath || {}),
+        ...(currentArticle.contentPath?.toObject?.() || currentArticle.contentPath || {}),
         ...(updates.contentPath || {}),
         ...taxonomy.contentPath,
       };

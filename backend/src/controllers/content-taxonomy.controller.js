@@ -8,7 +8,9 @@ import { memoryStore } from '../utils/seedData.js';
 import { persistLocalStore } from '../utils/localStore.js';
 import { hasContentTaxonomyReferences } from '../services/content-taxonomy-references.service.js';
 import {
+  ASTROLOGY_ROOT_SLUGS,
   findContentTaxonomyNode,
+  isAstrologyTaxonomyNode,
   listContentTaxonomyNodes,
   taxonomyId,
   taxonomyParentId,
@@ -18,22 +20,6 @@ import {
 
 const normalizeNode = (node) => node?.toObject?.() || { ...node };
 const validMongoId = (id) => /^[0-9a-fA-F]{24}$/.test(String(id));
-const ASTROLOGY_ROOT_SLUGS = new Set(['astrology', 'astrology-jyotisha', 'astrology-knowledge', 'vedic-astrology', 'jyotish', 'jyotish-knowledge', 'jyotish-shastra', 'jyotisha', 'jyotisha-knowledge', 'jyotisha-shastra']);
-
-const isAstrologyTaxonomyNode = (node, nodes) => {
-  if (!node) return false;
-  const byId = new Map(nodes.map((candidate) => [taxonomyId(candidate), candidate]));
-  const visited = new Set();
-  let current = node;
-  while (current) {
-    const id = taxonomyId(current);
-    if (visited.has(id)) return false;
-    visited.add(id);
-    if (current.level === 'section') return ASTROLOGY_ROOT_SLUGS.has(String(current.slug || '').toLowerCase());
-    current = byId.get(taxonomyParentId(current));
-  }
-  return false;
-};
 
 const assertAstrologyNodeScope = (node, nodes) => {
   if (!isAstrologyTaxonomyNode(node, nodes)) throw new ApiError(403, 'This taxonomy node is outside the Astrology workspace.');

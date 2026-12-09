@@ -14,7 +14,7 @@ import { assertConsultationEligibility } from '../services/consultation-eligibil
 import { isSupportedCurrency } from '../utils/currency.js';
 import { persistLocalStore } from '../utils/localStore.js';
 import { articlePublicationGaps } from '../services/provenance.service.js';
-import { getActiveTaxonomyTopic } from '../services/content-taxonomy.service.js';
+import { getActiveArticleTaxonomyTopic, isAstrologyTaxonomyArticle } from '../services/content-taxonomy.service.js';
 import { ensureArticleRevisionBaseline, recordArticleRevision } from '../services/article-revision.service.js';
 import { assertAdminArticlePermission } from '../services/article-workspace-access.service.js';
 import { buildAdminArticleMongoFilter, findMatchingArticleAuthorIds, parseAdminArticleListQuery, readLocalAdminArticlePage, readMongoAdminArticlePagination } from '../services/admin-article-list.service.js';
@@ -512,17 +512,24 @@ const validateNewsArticleModuleType = (article, updates) => {
 };
 
 const validateArticleTaxonomyAssignment = async (updates, article) => {
-  if (!Object.hasOwn(updates, 'taxonomyTopicId')) return;
-  if (!updates.taxonomyTopicId) {
-    updates.taxonomyTopicId = '';
-    updates.contentPath = undefined;
+  const currentArticle = article.toObject?.() || article;
+  const nextArticle = { ...currentArticle, ...updates };
+  const taxonomyTopicChanged = Object.hasOwn(updates, 'taxonomyTopicId');
+  const entersAstrologyScope = isAstrologyTaxonomyArticle(nextArticle) && !isAstrologyTaxonomyArticle(currentArticle);
+  if (!taxonomyTopicChanged && !entersAstrologyScope) return;
+  const topicId = taxonomyTopicChanged ? updates.taxonomyTopicId : currentArticle.taxonomyTopicId;
+  if (!topicId) {
+    if (taxonomyTopicChanged) {
+      updates.taxonomyTopicId = '';
+      updates.contentPath = undefined;
+    }
     return;
   }
-  const taxonomy = await getActiveTaxonomyTopic(updates.taxonomyTopicId);
+  const taxonomy = await getActiveArticleTaxonomyTopic(topicId, nextArticle);
   if (!taxonomy) throw new ApiError(400, 'Choose an active topic with a complete section-to-topic hierarchy.');
-  updates.taxonomyTopicId = String(updates.taxonomyTopicId);
+  if (taxonomyTopicChanged) updates.taxonomyTopicId = String(topicId);
   updates.contentPath = {
-    ...(article.contentPath?.toObject?.() || article.contentPath || {}),
+    ...(currentArticle.contentPath?.toObject?.() || currentArticle.contentPath || {}),
     ...(updates.contentPath || {}),
     ...taxonomy.contentPath,
   };

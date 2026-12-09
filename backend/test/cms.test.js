@@ -15,6 +15,19 @@ test('administrator CMS drafts, review, publication, access rules, hierarchy edi
   const databasePath = path.join(directory, 'cms.sqlite');
   process.env.VEDA_LOCAL_DB_PATH = databasePath;
   initializeLocalStore();
+  const taxonomyNodes = [
+    ['cms-tax-astro-root', 'section', 'astrology', null],
+    ['cms-tax-astro-subsection', 'subsection', 'jyotisha-topics', 'cms-tax-astro-root'],
+    ['cms-tax-astro-category', 'category', 'graha', 'cms-tax-astro-subsection'],
+    ['cms-tax-astro-subcategory', 'subcategory', 'planetary-knowledge', 'cms-tax-astro-category'],
+    ['cms-tax-astro-topic', 'topic', 'jupiter', 'cms-tax-astro-subcategory'],
+    ['cms-tax-vedic-root', 'section', 'vedic-knowledge', null],
+    ['cms-tax-vedic-subsection', 'subsection', 'philosophy', 'cms-tax-vedic-root'],
+    ['cms-tax-vedic-category', 'category', 'vedanta', 'cms-tax-vedic-subsection'],
+    ['cms-tax-vedic-subcategory', 'subcategory', 'upanishads', 'cms-tax-vedic-category'],
+    ['cms-tax-vedic-topic', 'topic', 'isha-upanishad', 'cms-tax-vedic-subcategory'],
+  ].map(([id, level, slug, parentId]) => ({ _id: id, level, slug, parentId, isActive: true, name: { en: slug } }));
+  memoryStore.contentTaxonomyNodes.push(...taxonomyNodes);
 
   const admin = {
     _id: 'cms-admin-fixture', fullName: 'CMS Administrator', email: 'cms-admin@example.test',
@@ -96,6 +109,7 @@ test('administrator CMS drafts, review, publication, access rules, hierarchy edi
     moduleType: 'astrology_knowledge',
     jyotishaType: 'planet',
     jyotishaDetails: { subjectName: 'Jupiter' },
+    taxonomyTopicId: 'cms-tax-astro-topic',
     categoryLabel: 'Jyotisha study',
     contentPath: { section: 'Jyotisha', topic: 'Editorial sources' },
     sourceReferences: ['Test fixture reference only; not a real citation.'],
@@ -105,7 +119,8 @@ test('administrator CMS drafts, review, publication, access rules, hierarchy edi
     await new Promise((resolve) => server.close(resolve));
     memoryStore.users = memoryStore.users.filter((user) => ![admin, editor, reader, sanghaReader].includes(user));
     memoryStore.memberships = memoryStore.memberships.filter((item) => item !== sanghaMembership);
-    memoryStore.articles = memoryStore.articles.filter((article) => ![baseArticle.slug, jyotishaArticle.slug, 'cms-jyotisha-restricted', 'cms-premium-article', 'cms-sangha-course-test', 'cms-restricted-tantra-test', 'cms-unverified-assets', 'cms-cover-rights-rotation'].includes(article.slug));
+    memoryStore.articles = memoryStore.articles.filter((article) => ![baseArticle.slug, jyotishaArticle.slug, 'cms-module-switch-taxonomy', 'cms-jyotisha-restricted', 'cms-premium-article', 'cms-sangha-course-test', 'cms-restricted-tantra-test', 'cms-unverified-assets', 'cms-cover-rights-rotation'].includes(article.slug));
+    memoryStore.contentTaxonomyNodes = memoryStore.contentTaxonomyNodes.filter((node) => !taxonomyNodes.includes(node));
     rmSync(directory, { recursive: true, force: true });
   });
 
@@ -190,7 +205,28 @@ test('administrator CMS drafts, review, publication, access rules, hierarchy edi
   assert.equal(jyotishaDraft.moduleType, 'astrology_knowledge');
   assert.equal(jyotishaDraft.jyotishaType, 'planet');
   assert.equal(jyotishaDraft.jyotishaDetails.subjectName, 'Jupiter');
+  assert.equal(jyotishaDraft.contentPath.section, 'astrology', 'Astrology article paths are derived from the assigned Astrology topic');
   assert.equal(jyotishaDraft.status, 'draft');
+  const crossBranchJyotishaCreate = await fetch(`${base}/admin/articles`, {
+    method: 'POST', headers: adminHeaders,
+    body: JSON.stringify({ ...jyotishaArticle, slug: 'cms-jyotisha-cross-branch-create', taxonomyTopicId: 'cms-tax-vedic-topic' }),
+  });
+  assert.equal(crossBranchJyotishaCreate.status, 403, 'Astrology article creation cannot assign a non-Astrology taxonomy topic');
+  const crossBranchJyotishaEdit = await fetch(`${base}/admin/articles/${jyotishaDraft._id}`, {
+    method: 'PATCH', headers: adminHeaders, body: JSON.stringify({ taxonomyTopicId: 'cms-tax-vedic-topic' }),
+  });
+  assert.equal(crossBranchJyotishaEdit.status, 403, 'Astrology article edits cannot move the record into another taxonomy branch');
+  const moduleSwitchCreate = await fetch(`${base}/admin/articles`, {
+    method: 'POST', headers: adminHeaders,
+    body: JSON.stringify({ ...baseArticle, slug: 'cms-module-switch-taxonomy', taxonomyTopicId: 'cms-tax-vedic-topic' }),
+  });
+  assert.equal(moduleSwitchCreate.status, 201);
+  const moduleSwitchArticle = (await moduleSwitchCreate.json()).data;
+  const moduleSwitchToAstrology = await fetch(`${base}/admin/articles/${moduleSwitchArticle._id}`, {
+    method: 'PATCH', headers: adminHeaders,
+    body: JSON.stringify({ moduleType: 'astrology_knowledge', jyotishaType: 'planet', jyotishaDetails: { subjectName: 'Jupiter' } }),
+  });
+  assert.equal(moduleSwitchToAstrology.status, 403, 'switching a record into Astrology cannot retain an unrelated taxonomy topic');
   const jyotishaHistoryResponse = await fetch(`${base}/admin/articles/${jyotishaDraft._id}/revisions`, { headers: adminHeaders });
   assert.equal(jyotishaHistoryResponse.status, 200);
   const jyotishaHistory = (await jyotishaHistoryResponse.json()).data;
