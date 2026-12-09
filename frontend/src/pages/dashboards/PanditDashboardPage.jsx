@@ -112,6 +112,9 @@ export default function PanditDashboardPage() {
           Review incoming Sankalpa Puja requests, confirm consultation slots, and guide global
           seekers.
         </p>
+        <a href="#astrology-consultation" className="mt-4 inline-flex items-center rounded-lg border border-maroon-700 px-3 py-2 text-sm font-semibold text-maroon-800 hover:bg-gold-200/40">
+          Astrology Consultation
+        </a>
         <p className="mt-3 rounded-lg border border-amber-400 bg-amber-50 p-3 text-xs text-amber-950">Consultation chat and text reports require a verified payment. File intake and PDF delivery remain disabled until private encrypted storage, reliable payment verification, case-level access, and retention/backup controls are in place. Voice/video calls are not configured.</p>
       </div>
 
@@ -165,9 +168,9 @@ export default function PanditDashboardPage() {
       </div>
 
       {/* Consultations Queue */}
-      <div className="sacred-manuscript-card rounded-2xl p-6">
+      <div id="astrology-consultation" className="sacred-manuscript-card scroll-mt-6 rounded-2xl p-6">
         <h2 className="font-sacred text-2xl font-bold text-maroon-900">
-          Jyotisha & Numerology Consultations ({myConsultations.length})
+          Astrology Consultation & Numerology Queue ({myConsultations.length})
         </h2>
         <div className="mt-4 space-y-3">
           {myConsultations.map((c) => (
