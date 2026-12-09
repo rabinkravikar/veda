@@ -107,6 +107,8 @@ const articleSchema = new mongoose.Schema(
     knowledgeDetails: { type: knowledgeDetailsSchema, default: () => ({}) },
     author: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     authorName: { type: String, default: '' },
+    createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', immutable: true },
+    editedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     sourceReferences: { type: [String], default: [] },
     contentRights: { type: contentRightsSchema, default: () => ({}) },
     reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },

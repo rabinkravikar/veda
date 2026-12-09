@@ -136,6 +136,11 @@ const localizedText = (value) => {
 const titleOf = (record = {}) => typeof record.title === 'string'
   ? record.title
   : String(record.title?.en || Object.values(record.title || {}).find((value) => typeof value === 'string' && value.trim()) || record.slug || '');
+const localActorReference = (reference, users) => {
+  const id = reference && typeof reference === 'object' && reference._id ? reference._id : reference;
+  const account = users.find((candidate) => String(candidate._id) === String(id));
+  return account ? { _id: account._id, fullName: account.fullName || '', email: account.email || '' } : reference;
+};
 const textOf = (record = {}, users = []) => {
   const author = record.author && typeof record.author === 'object'
     ? record.author
@@ -184,7 +189,11 @@ export const readLocalAdminArticlePage = ({ records, users = [], user, query }) 
   const page = Math.min(query.page, totalPages);
   const start = (page - 1) * query.pageSize;
   return {
-    items: sorted.slice(start, start + query.pageSize),
+    items: sorted.slice(start, start + query.pageSize).map((article) => ({
+      ...article,
+      ...(article.createdBy ? { createdBy: localActorReference(article.createdBy, users) } : {}),
+      ...(article.editedBy ? { editedBy: localActorReference(article.editedBy, users) } : {}),
+    })),
     pagination: { page, pageSize: query.pageSize, totalItems, totalPages },
   };
 };
@@ -197,6 +206,8 @@ export const readMongoAdminArticlePagination = async ({ ArticleModel, filter, qu
   const documentsForPage = await ArticleModel.aggregate(pipeline).collation({ locale: 'en', strength: 2, numericOrdering: true }).exec();
   const items = await ArticleModel.populate(documentsForPage, [
     { path: 'author', select: 'fullName email' },
+    { path: 'createdBy', select: 'fullName email' },
+    { path: 'editedBy', select: 'fullName email' },
     { path: 'reviewedBy', select: 'fullName email' },
     { path: 'approvedBy', select: 'fullName email' },
     { path: 'publishedBy', select: 'fullName email' },

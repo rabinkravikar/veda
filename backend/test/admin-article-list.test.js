@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import app from '../src/app.js';
-import { buildAdminArticleMongoFilter, buildAdminArticleMongoPipeline, parseAdminArticleListQuery } from '../src/services/admin-article-list.service.js';
+import { buildAdminArticleMongoFilter, buildAdminArticleMongoPipeline, parseAdminArticleListQuery, readMongoAdminArticlePagination } from '../src/services/admin-article-list.service.js';
 import { memoryStore } from '../src/utils/seedData.js';
 import { signAccessToken } from './helpers/auth.js';
 
@@ -134,6 +134,27 @@ const makeArticle = ({ id, lane = null, moduleType = 'blog', index, titlePrefix,
       assert.equal(response.status, 400, `${path} is rejected as an invalid filter`);
     }
   });
+});
+
+test('Mongo Article list populates creator and last-editor account labels', async () => {
+  const populatedPaths = [];
+  const ArticleModel = {
+    countDocuments: async () => 1,
+    aggregate: () => ({ collation: () => ({ exec: async () => [{ _id: 'article-with-attribution' }] }) }),
+    populate: async (documents, paths) => {
+      populatedPaths.push(...paths.map((entry) => entry.path));
+      return documents;
+    },
+  };
+  const result = await readMongoAdminArticlePagination({
+    ArticleModel,
+    filter: { status: 'draft' },
+    query: parseAdminArticleListQuery({ pageSize: '10' }),
+  });
+
+  assert.deepEqual(result.items, [{ _id: 'article-with-attribution' }]);
+  assert.ok(populatedPaths.includes('createdBy'));
+  assert.ok(populatedPaths.includes('editedBy'));
 });
 
 test('Mongo article query helpers keep scope clauses and pagination bounded before retrieval', () => {

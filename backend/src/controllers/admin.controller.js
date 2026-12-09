@@ -544,6 +544,7 @@ export const updateAdminArticle = asyncHandler(async (req, res) => {
     if (updates.contentPath) updates.contentPath = { ...(article.contentPath?.toObject?.() || article.contentPath || {}), ...updates.contentPath };
     await ensureArticleRevisionBaseline(article, req.user);
     Object.assign(article, updates);
+    article.editedBy = req.user.id;
     if (['approved', 'published'].includes(article.status)) {
       article.status = 'draft';
       article.reviewedBy = undefined;
@@ -569,6 +570,7 @@ export const updateAdminArticle = asyncHandler(async (req, res) => {
   if (updates.contentPath) updates.contentPath = { ...(article.contentPath || {}), ...updates.contentPath };
   await ensureArticleRevisionBaseline(article, req.user);
   Object.assign(article, updates);
+  article.editedBy = req.user.id;
   if (['approved', 'published'].includes(article.status)) {
     article.status = 'draft';
     article.reviewedBy = '';

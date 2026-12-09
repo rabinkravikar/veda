@@ -24,6 +24,7 @@ test('administrator CMS drafts, review, publication, access rules, hierarchy edi
   const editor = {
     _id: 'cms-editor-fixture', fullName: 'CMS Editor', email: 'cms-editor@example.test',
     role: 'content_editor', passwordHash: 'test-only-not-a-real-secret', memberships: [],
+    adminAccess: { permissions: ['content.articles.read', 'content.articles.edit'], workspaces: ['articles'] },
   };
   const reader = {
     _id: 'cms-reader-fixture', fullName: 'CMS Reader', email: 'cms-reader@example.test',
@@ -129,6 +130,8 @@ test('administrator CMS drafts, review, publication, access rules, hierarchy edi
   const created = (await create.json()).data;
   assert.equal(created.status, 'draft');
   assert.equal(created.slug, 'cms-regression-article');
+  assert.equal(created.createdBy, admin._id, 'creator identity comes from the authenticated account');
+  assert.equal(created.editedBy, admin._id, 'the initial content editor is recorded separately from the contributor');
   assert.equal(created.contentPath.section, 'Veda');
   assert.equal(created.subtitle.ne, 'निजीबाट सार्वजनिक कार्यप्रवाह');
   assert.equal(created.knowledgeDetails.historicalBackground.en, baseArticle.knowledgeDetails.historicalBackground.en);
@@ -155,6 +158,8 @@ test('administrator CMS drafts, review, publication, access rules, hierarchy edi
     assert.equal('contentRights' in article, false);
     assert.equal('coverImageRights' in article, false);
     assert.equal('seo' in article, false);
+    assert.equal('createdBy' in article, false);
+    assert.equal('editedBy' in article, false);
     assert.equal(typeof article.reviewedBy, 'boolean');
     assert.equal(article.knowledgeDetails.media.imageUrl, '/images/test-knowledge.svg');
     assert.equal(article.knowledgeDetails.media.pdfUrl, baseArticle.knowledgeDetails.media.pdfUrl);
@@ -268,16 +273,27 @@ test('administrator CMS drafts, review, publication, access rules, hierarchy edi
   assert.equal(rightsRotationPublish.status, 409, 'replacing a cover image with unknown rights must require a fresh rights declaration');
 
   const partialEdit = await fetch(`${base}/admin/articles/${created._id}`, {
-    method: 'PATCH', headers: adminHeaders, body: JSON.stringify({ contentPath: { topic: 'Edited topic' } }),
+    method: 'PATCH', headers: editorHeaders, body: JSON.stringify({ contentPath: { topic: 'Edited topic' } }),
   });
   assert.equal(partialEdit.status, 200);
   const edited = (await partialEdit.json()).data;
   assert.equal(edited.status, 'draft');
+  assert.equal(edited.createdBy, admin._id, 'later editors cannot replace the original creator identity');
+  assert.equal(edited.editedBy, editor._id, 'the authenticated editing account is recorded');
   assert.equal(edited.reviewedBy, '');
   assert.equal(edited.contentPath.section, 'Veda');
   assert.equal(edited.contentPath.subsection, 'Study');
   assert.equal(edited.contentPath.topic, 'Edited topic');
   assert.equal(edited.knowledgeDetails.historicalBackground.en, baseArticle.knowledgeDetails.historicalBackground.en);
+  const attributionListResponse = await fetch(`${base}/admin/articles?search=${encodeURIComponent(baseArticle.slug)}`, { headers: adminHeaders });
+  assert.equal(attributionListResponse.status, 200);
+  const attributionList = (await attributionListResponse.json()).data.find((article) => article._id === created._id);
+  assert.deepEqual(attributionList.createdBy, { _id: admin._id, fullName: admin.fullName, email: admin.email });
+  assert.deepEqual(attributionList.editedBy, { _id: editor._id, fullName: editor.fullName, email: editor.email });
+  const attributionHistoryResponse = await fetch(`${base}/admin/articles/${created._id}/revisions`, { headers: adminHeaders });
+  const attributionHistory = (await attributionHistoryResponse.json()).data;
+  assert.equal(attributionHistory.at(-1).snapshot.createdBy, admin._id);
+  assert.equal(attributionHistory.at(-1).snapshot.editedBy, editor._id);
   const privateAfterEdit = await fetch(`${base}/knowledge/articles/${baseArticle.slug}`);
   assert.equal(privateAfterEdit.status, 404);
 

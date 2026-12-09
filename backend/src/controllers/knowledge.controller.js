@@ -265,7 +265,7 @@ export const createArticle = asyncHandler(async (req, res) => {
     isScholarVerified: false,
   };
   if (isMongoConnected()) {
-    const created = await Article.create({ ...payload, author: author._id });
+    const created = await Article.create({ ...payload, author: author._id, createdBy: req.user.id, editedBy: req.user.id });
     await recordArticleRevision({ article: created, actor: req.user, action: 'created' });
     return res.status(201).json(new ApiResponse(201, created, 'Draft saved for review; not published.'));
   }
@@ -273,6 +273,8 @@ export const createArticle = asyncHandler(async (req, res) => {
     _id: `art_${randomUUID()}`,
     author: author._id,
     ...payload,
+    createdBy: req.user.id,
+    editedBy: req.user.id,
     isScholarVerified: false,
     createdAt: new Date().toISOString(),
   };
@@ -334,6 +336,7 @@ export const updateMyArticleDraft = asyncHandler(async (req, res) => {
   assertAdminArticlePermission(req.user, { ...(article.toObject?.() || article), ...updates }, 'edit');
   await ensureArticleRevisionBaseline(article, req.user);
   Object.assign(article, updates);
+  article.editedBy = req.user.id;
   article.reviewedBy = null;
   article.isScholarVerified = false;
   article.verifiedBy = null;
