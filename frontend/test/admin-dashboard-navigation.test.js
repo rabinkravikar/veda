@@ -98,6 +98,12 @@ test('explicit admin assignments filter navigation and require both permission a
   const bhajanEditor = { workspaces: ['bhajans'], permissions: ['content.bhajans.read', 'content.bhajans.create'] };
   assert.equal(hasAdminSacredContentAction('astrologer', bhajanEditor, 'create', 'bhajans'), true);
   assert.equal(hasAdminSacredContentAction('astrologer', bhajanEditor, 'create', 'mantras'), false);
+  const bhajanManager = { workspaces: ['bhajans'], permissions: ['content.bhajans.manage'] };
+  for (const action of ['read', 'create', 'edit', 'approve', 'publish', 'delete']) {
+    assert.equal(hasAdminSacredContentAction('astrologer', bhajanManager, action, 'bhajans'), true, `Manage includes ${action} for Bhajans`);
+    assert.equal(hasAdminSacredContentAction('astrologer', bhajanManager, action, 'mantras'), false, `Bhajan Manage does not include ${action} for Mantras`);
+  }
+  assert.deepEqual(getAdminDashboardNavigation('astrologer', bhajanManager).map((item) => item.id), ['admin-sacred-content']);
 });
 
 test('sacred-content action grants are individually enforced in navigation and the editor UI', async () => {
@@ -146,6 +152,14 @@ test('article actions require the exact record workspace, not a generic Articles
   const separatePublisher = { workspaces: ['astrology-news'], permissions: ['content.astrology-news.read', 'content.astrology-news.approve', 'content.astrology-news.publish'] };
   assert.equal(hasAdminArticleAction('astrologer', separatePublisher, { newsLane: 'astrology_news' }, 'approve'), true);
   assert.equal(hasAdminArticleAction('astrologer', separatePublisher, { newsLane: 'astrology_news' }, 'publish'), true);
+  const astrologyNewsManager = { workspaces: ['astrology-news'], permissions: ['content.astrology-news.manage'] };
+  for (const action of ['read', 'create', 'edit', 'approve', 'publish', 'delete']) {
+    assert.equal(hasAdminArticleAction('astrologer', astrologyNewsManager, { newsLane: 'astrology_news' }, action), true, `Astrology News Manage includes ${action}`);
+    assert.equal(hasAdminArticleAction('astrologer', astrologyNewsManager, { newsLane: 'religious_news' }, action), false, `Astrology News Manage does not include ${action} for Religious News`);
+  }
+  const astrologyManagerNavigation = getAdminDashboardNavigation('astrologer', astrologyNewsManager).map((item) => item.id);
+  assert.ok(astrologyManagerNavigation.includes('admin-astrology-management'), 'Manage opens the assigned Astrology workspace');
+  assert.ok(astrologyManagerNavigation.includes('admin-articles'), 'Manage opens the shared editorial interface with scoped records');
 });
 
 test('public navigation config accepts only complete permutations and preserves all fixed items on fallback', () => {

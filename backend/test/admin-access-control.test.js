@@ -37,9 +37,10 @@ test('sacred-content routes map to module-specific actions while retaining share
   ];
   for (const [method, path, moduleId, action] of routes) {
     const requirement = getAdminAccessRequirement(method, path);
-    assert.deepEqual(requirement.anyOf.map((item) => item.permissionId), [`content.${moduleId}.${action}`, `content.sacred-content.${action}`, 'content.sacred-content.manage'], `${method} ${path} accepts its exact module action or a legacy broad grant`);
+    assert.deepEqual(requirement.anyOf.map((item) => item.permissionId), [`content.${moduleId}.${action}`, `content.${moduleId}.manage`, `content.sacred-content.${action}`, 'content.sacred-content.manage'], `${method} ${path} accepts its exact module action, its module manager, or a legacy broad grant`);
     assert.equal(requirement.anyOf[0].workspaceId, moduleId);
-    assert.ok(requirement.anyOf.slice(1).every((item) => item.workspaceId === 'sacred-content'));
+    assert.equal(requirement.anyOf[1].workspaceId, moduleId);
+    assert.ok(requirement.anyOf.slice(2).every((item) => item.workspaceId === 'sacred-content'));
   }
 });
 
@@ -76,11 +77,13 @@ test('Master Admin can assign an admin account to a limited workspace and permis
       assert.ok(catalog.permissions.some((item) => item.id === 'content.articles.read'));
       assert.ok(catalog.permissions.some((item) => item.id === 'content.articles.approve'));
       assert.ok(catalog.permissions.some((item) => item.id === 'content.articles.publish'));
+      assert.ok(catalog.permissions.some((item) => item.id === 'content.articles.manage'));
       assert.ok(catalog.permissions.some((item) => item.id === 'content.astrology-news.read'));
+      assert.ok(catalog.permissions.some((item) => item.id === 'content.astrology-news.manage'));
       assert.ok(catalog.permissions.some((item) => item.id === 'content.religious-news.read'));
       for (const action of ['read', 'create', 'edit', 'approve', 'publish', 'delete']) assert.ok(catalog.permissions.some((item) => item.id === `content.sacred-content.${action}`), `catalog exposes sacred-content ${action}`);
       for (const moduleId of ['scriptures', 'mantras', 'bhajans', 'shlokas', 'puja-procedures']) {
-        for (const action of ['read', 'create', 'edit', 'approve', 'publish', 'delete']) assert.ok(catalog.permissions.some((item) => item.id === `content.${moduleId}.${action}`), `catalog exposes ${moduleId} ${action}`);
+        for (const action of ['read', 'create', 'edit', 'approve', 'publish', 'delete', 'manage']) assert.ok(catalog.permissions.some((item) => item.id === `content.${moduleId}.${action}`), `catalog exposes ${moduleId} ${action}`);
       }
       assert.ok(!catalog.permissions.some((item) => item.id === 'admin.users.manage'), 'ordinary admin cannot be granted Master Admin-only powers');
 
@@ -142,6 +145,21 @@ test('Master Admin can assign an admin account to a limited workspace and permis
       assert.deepEqual((await otherLaneRecords.json()).data, [], 'the astrologer cannot view religious news assigned to another team');
       const crossLaneWrite = await send(base, '/admin/articles/access-religious-news', { token: astrologerToken, method: 'PATCH', body: { title: { en: 'Cross-lane attempt' } } });
       assert.equal(crossLaneWrite.status, 403, 'write actions require their own assigned scope/action');
+      const astrologyManagerAssignment = await send(base, `/admin/access-control/accounts/${astrologer._id}`, {
+        token: masterToken, method: 'PUT', body: { workspaceIds: ['astrology-news'], permissionIds: ['content.astrology-news.manage'] },
+      });
+      assert.equal(astrologyManagerAssignment.status, 200, await astrologyManagerAssignment.clone().text());
+      const managedAstrologyList = await send(base, '/admin/articles?newsLane=astrology_news', { token: astrologerToken });
+      assert.equal(managedAstrologyList.status, 200);
+      assert.ok((await managedAstrologyList.json()).data.every((item) => item.newsLane === 'astrology_news'), 'module Manage can view only records in its assigned lane');
+      const managedReligiousList = await send(base, '/admin/articles?newsLane=religious_news', { token: astrologerToken });
+      assert.deepEqual((await managedReligiousList.json()).data, [], 'Astrology News Manage does not reveal Religious News');
+      const managedAstrologyDraft = await send(base, '/admin/articles', { token: astrologerToken, method: 'POST', body: { ...astrologerDraft, slug: 'access-managed-astrology-news-create' } });
+      assert.equal(managedAstrologyDraft.status, 201, await managedAstrologyDraft.clone().text());
+      const managedCrossLaneDraft = await send(base, '/admin/articles', { token: astrologerToken, method: 'POST', body: { ...astrologerDraft, slug: 'access-managed-religious-news-create', newsLane: 'religious_news' } });
+      assert.equal(managedCrossLaneDraft.status, 403, 'Astrology News Manage cannot create Religious News');
+      const managedCrossLaneWrite = await send(base, '/admin/articles/access-religious-news', { token: astrologerToken, method: 'PATCH', body: { title: { en: 'Cross-lane manage attempt' } } });
+      assert.equal(managedCrossLaneWrite.status, 403, 'Astrology News Manage cannot edit an existing Religious News record');
       const scopedKnowledgeAssignment = await send(base, `/admin/access-control/accounts/${astrologer._id}`, {
         token: masterToken, method: 'PUT', body: { workspaceIds: ['astrology-knowledge'], permissionIds: ['content.astrology-knowledge.read', 'content.astrology-knowledge.edit'] },
       });
@@ -201,6 +219,18 @@ test('Master Admin can assign an admin account to a limited workspace and permis
         token: masterToken, method: 'PUT', body: { workspaceIds: ['bhajans'], permissionIds: ['content.bhajans.create'] },
       });
       assert.equal(moduleMissingRead.status, 400, 'module write actions require that module read grant');
+      const moduleManageAssignment = await send(base, `/admin/access-control/accounts/${astrologer._id}`, {
+        token: masterToken, method: 'PUT', body: { workspaceIds: ['bhajans'], permissionIds: ['content.bhajans.manage'] },
+      });
+      assert.equal(moduleManageAssignment.status, 200, await moduleManageAssignment.clone().text());
+      assert.equal((await send(base, '/admin/sacred/bhajans', { token: astrologerToken })).status, 200, 'module Manage includes View within its workspace');
+      assert.equal((await send(base, '/admin/sacred/bhajans', { token: astrologerToken, method: 'POST', body: {} })).status, 400, 'module Manage reaches the Add validation pipeline');
+      assert.equal((await send(base, '/admin/sacred/bhajans/missing-entry', { token: astrologerToken, method: 'PATCH', body: { slug: 'manage-edit-check' } })).status, 404, 'module Manage reaches the Edit handler');
+      assert.equal((await send(base, '/admin/sacred/bhajans/missing-entry/rights-review', { token: astrologerToken, method: 'PATCH', body: { status: 'pending', note: 'Manage test.' } })).status, 404, 'module Manage reaches the Approve handler');
+      assert.equal((await send(base, '/admin/sacred/bhajans/missing-entry/review', { token: astrologerToken, method: 'PATCH', body: { status: 'published' } })).status, 404, 'module Manage reaches the Publish handler');
+      assert.equal((await send(base, '/admin/sacred/bhajans/missing-entry', { token: astrologerToken, method: 'DELETE' })).status, 404, 'module Manage reaches the Delete handler');
+      assert.equal((await send(base, '/admin/sacred/mantras', { token: astrologerToken })).status, 403, 'Bhajan Manage does not grant access to Mantras');
+      assert.equal((await send(base, '/admin/sacred/mantras', { token: astrologerToken, method: 'POST', body: {} })).status, 403, 'Bhajan Manage does not grant cross-module creation');
 
       const queueAssignment = await send(base, `/admin/access-control/accounts/${scopedAdmin._id}`, {
         token: masterToken,

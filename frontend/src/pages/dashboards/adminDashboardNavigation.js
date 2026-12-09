@@ -36,7 +36,8 @@ export function hasAdminPermission(role, adminAccess, permissionId, workspaceId)
 
 export const hasAdminSacredContentAction = (role, adminAccess, action, moduleId = '') => {
   const moduleScopes = moduleId ? [moduleId] : SACRED_CONTENT_WORKSPACE_IDS;
-  return moduleScopes.some((scope) => hasAdminPermission(role, adminAccess, `content.${scope}.${action}`, scope))
+  return moduleScopes.some((scope) => hasAdminPermission(role, adminAccess, `content.${scope}.${action}`, scope)
+      || hasAdminPermission(role, adminAccess, `content.${scope}.manage`, scope))
     || hasAdminPermission(role, adminAccess, `content.sacred-content.${action}`, 'sacred-content')
     || hasAdminPermission(role, adminAccess, 'content.sacred-content.manage', 'sacred-content');
 };
@@ -54,7 +55,8 @@ export const hasAdminArticleAction = (role, adminAccess, article, action) => {
   const permissionIds = action === 'approve'
     ? [`${permissionPrefix}.approve`, `${permissionPrefix}.review`]
     : [`${permissionPrefix}.${action}`];
-  return permissionIds.some((permissionId) => hasAdminPermission(role, adminAccess, permissionId, workspaceId));
+  return hasAdminPermission(role, adminAccess, `${permissionPrefix}.manage`, workspaceId)
+    || permissionIds.some((permissionId) => hasAdminPermission(role, adminAccess, permissionId, workspaceId));
 };
 
 const REQUIRED_ACCESS = {
@@ -69,7 +71,8 @@ const REQUIRED_ACCESS = {
 export function canReadAstrologyWorkspace(role, adminAccess) {
   return ['astrology-knowledge', 'astrology-news'].some((scope) => {
     const prefix = `content.${scope}`;
-    return hasAdminPermission(role, adminAccess, `${prefix}.read`, scope);
+    return hasAdminPermission(role, adminAccess, `${prefix}.read`, scope)
+      || hasAdminPermission(role, adminAccess, `${prefix}.manage`, scope);
   });
 }
 
@@ -88,6 +91,7 @@ export function canReadAnyArticleWorkspace(role, adminAccess) {
   if (role === 'super_admin') return true;
   return ['articles', 'astrology-knowledge', 'astrology-news', 'religious-news'].some((scope) => {
     const prefix = scope === 'articles' ? 'content.articles' : `content.${scope}`;
-    return adminAccess?.workspaces?.includes(scope) && adminAccess?.permissions?.includes(`${prefix}.read`);
+    return adminAccess?.workspaces?.includes(scope)
+      && (adminAccess?.permissions?.includes(`${prefix}.read`) || adminAccess?.permissions?.includes(`${prefix}.manage`));
   });
 }

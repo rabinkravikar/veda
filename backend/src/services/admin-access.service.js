@@ -19,7 +19,7 @@ const assignmentDependencies = new Map([
   ['content.articles.delete', 'content.articles.read'],
   ...['astrology-knowledge', 'astrology-news', 'religious-news'].flatMap((scope) => ['create', 'edit', 'review', 'approve', 'publish', 'delete'].map((action) => [`content.${scope}.${action}`, `content.${scope}.read`])),
   ...['create', 'edit', 'approve', 'publish', 'delete'].map((action) => [`content.sacred-content.${action}`, 'content.sacred-content.read']),
-  ...ADMIN_SACRED_CONTENT_MODULES.flatMap(({ id }) => ADMIN_SACRED_CONTENT_ACTIONS.filter((action) => action !== 'read').map((action) => [`content.${id}.${action}`, `content.${id}.read`])),
+  ...ADMIN_SACRED_CONTENT_MODULES.flatMap(({ id }) => ADMIN_SACRED_CONTENT_ACTIONS.filter((action) => action !== 'read' && action !== 'manage').map((action) => [`content.${id}.${action}`, `content.${id}.read`])),
   ['content.articles.approve', 'content.articles.read'],
   ['content.articles.publish', 'content.articles.read'],
 ]);

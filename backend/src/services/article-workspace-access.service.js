@@ -20,7 +20,8 @@ export const hasAdminArticlePermission = (user, article, action) => {
   if (!access || !Array.isArray(access.permissions) || !Array.isArray(access.workspaces)) return false;
   const scope = getArticleAccessScope(article);
   const permissionIds = action === 'approve' ? [`${scope.permissionPrefix}.approve`, `${scope.permissionPrefix}.review`] : [`${scope.permissionPrefix}.${action}`];
-  return permissionIds.some((permissionId) => access.permissions.includes(permissionId)) && access.workspaces.includes(scope.workspaceId);
+  return access.workspaces.includes(scope.workspaceId)
+    && (access.permissions.includes(`${scope.permissionPrefix}.manage`) || permissionIds.some((permissionId) => access.permissions.includes(permissionId)));
 };
 
 export const assertAdminArticlePermission = (user, article, action) => {
@@ -32,11 +33,13 @@ export const assertAdminArticlePermission = (user, article, action) => {
 export const canReadAnyAdminArticle = (user) => user?.role === 'super_admin' ||
   ['articles', 'astrology-knowledge', 'astrology-news', 'religious-news'].some((workspaceId) => {
     const prefix = workspaceId === 'articles' ? 'content.articles' : `content.${workspaceId}`;
-    return user?.adminAccess?.workspaces?.includes(workspaceId) && user?.adminAccess?.permissions?.includes(`${prefix}.read`);
+    return user?.adminAccess?.workspaces?.includes(workspaceId)
+      && (user?.adminAccess?.permissions?.includes(`${prefix}.read`) || user?.adminAccess?.permissions?.includes(`${prefix}.manage`));
   });
 
 export const hasAnyAdminArticlePermission = (user, action) => user?.role === 'super_admin' ||
   ['articles', 'astrology-knowledge', 'astrology-news', 'religious-news'].some((workspaceId) => {
     const prefix = workspaceId === 'articles' ? 'content.articles' : `content.${workspaceId}`;
-    return user?.adminAccess?.workspaces?.includes(workspaceId) && user?.adminAccess?.permissions?.includes(`${prefix}.${action}`);
+    return user?.adminAccess?.workspaces?.includes(workspaceId)
+      && (user?.adminAccess?.permissions?.includes(`${prefix}.${action}`) || user?.adminAccess?.permissions?.includes(`${prefix}.manage`));
   });

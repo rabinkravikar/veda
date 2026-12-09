@@ -8,7 +8,7 @@ export const ADMIN_SACRED_CONTENT_MODULES = Object.freeze([
   Object.freeze({ id: 'shlokas', label: 'Shlokas' }),
   Object.freeze({ id: 'puja-procedures', label: 'Puja procedures' }),
 ]);
-export const ADMIN_SACRED_CONTENT_ACTIONS = Object.freeze(['read', 'create', 'edit', 'approve', 'publish', 'delete']);
+export const ADMIN_SACRED_CONTENT_ACTIONS = Object.freeze(['read', 'create', 'edit', 'approve', 'publish', 'delete', 'manage']);
 
 export const ADMIN_ACCESS_WORKSPACES = Object.freeze([
   { id: 'overview', label: 'Admin overview' },
@@ -49,9 +49,10 @@ export const ADMIN_ACCESS_PERMISSIONS = Object.freeze([
   permission('content.articles.approve', 'articles', 'Approve article content'),
   permission('content.articles.publish', 'articles', 'Publish and unpublish articles'),
   permission('content.articles.delete', 'articles', 'Delete unpublished articles'),
-  ...['read', 'create', 'edit', 'review', 'approve', 'publish', 'delete'].map((action) => permission(`content.astrology-knowledge.${action}`, 'astrology-knowledge', `${action[0].toUpperCase()}${action.slice(1)} Jyotisha knowledge`)),
-  ...['read', 'create', 'edit', 'review', 'approve', 'publish', 'delete'].map((action) => permission(`content.astrology-news.${action}`, 'astrology-news', `${action[0].toUpperCase()}${action.slice(1)} Astrology News`)),
-  ...['read', 'create', 'edit', 'review', 'approve', 'publish', 'delete'].map((action) => permission(`content.religious-news.${action}`, 'religious-news', `${action[0].toUpperCase()}${action.slice(1)} Religious News`)),
+  permission('content.articles.manage', 'articles', 'Manage general articles'),
+  ...['read', 'create', 'edit', 'review', 'approve', 'publish', 'delete', 'manage'].map((action) => permission(`content.astrology-knowledge.${action}`, 'astrology-knowledge', `${action[0].toUpperCase()}${action.slice(1)} Jyotisha knowledge`)),
+  ...['read', 'create', 'edit', 'review', 'approve', 'publish', 'delete', 'manage'].map((action) => permission(`content.astrology-news.${action}`, 'astrology-news', `${action[0].toUpperCase()}${action.slice(1)} Astrology News`)),
+  ...['read', 'create', 'edit', 'review', 'approve', 'publish', 'delete', 'manage'].map((action) => permission(`content.religious-news.${action}`, 'religious-news', `${action[0].toUpperCase()}${action.slice(1)} Religious News`)),
   permission('admin.access.manage', 'access-control', 'Assign admin workspaces and permissions'),
   permission('admin.practitioners.manage', 'practitioners', 'Create, edit, and verify practitioner profiles'),
   permission('admin.users.manage', 'users', 'Manage account roles and status'),
@@ -59,7 +60,7 @@ export const ADMIN_ACCESS_PERMISSIONS = Object.freeze([
   ...['read', 'create', 'edit', 'approve', 'publish', 'delete'].map((action) => permission(`content.sacred-content.${action}`, 'sacred-content', `${action[0].toUpperCase()}${action.slice(1)} scriptures, mantras, shlokas, bhajans, and puja procedures`)),
   permission('content.sacred-content.manage', 'sacred-content', 'Legacy full access to sacred content (backward compatibility)'),
   ...ADMIN_SACRED_CONTENT_MODULES.flatMap(({ id, label }) => ADMIN_SACRED_CONTENT_ACTIONS.map((action) => {
-    const actionLabel = action === 'read' ? 'View' : action === 'create' ? 'Add' : action === 'edit' ? 'Edit' : action === 'approve' ? 'Approve rights review for' : action === 'publish' ? 'Publish/archive' : 'Delete unpublished';
+    const actionLabel = action === 'read' ? 'View' : action === 'create' ? 'Add' : action === 'edit' ? 'Edit' : action === 'approve' ? 'Approve rights review for' : action === 'publish' ? 'Publish/archive' : action === 'delete' ? 'Delete unpublished' : 'Manage';
     return permission(`content.${id}.${action}`, id, `${actionLabel} ${label}`);
   })),
   permission('content.entitlements.manage', 'entitlements', 'Grant or revoke individual content access'),
@@ -87,7 +88,8 @@ export const ADMIN_ROLE_ASSIGNABLE_PERMISSION_IDS = Object.freeze([
   'content.articles.approve',
   'content.articles.publish',
   'content.articles.delete',
-  ...['astrology-knowledge', 'astrology-news', 'religious-news'].flatMap((scope) => ['read', 'create', 'edit', 'review', 'approve', 'publish', 'delete'].map((action) => `content.${scope}.${action}`)),
+  'content.articles.manage',
+  ...['astrology-knowledge', 'astrology-news', 'religious-news'].flatMap((scope) => ['read', 'create', 'edit', 'review', 'approve', 'publish', 'delete', 'manage'].map((action) => `content.${scope}.${action}`)),
   ...['read', 'create', 'edit', 'approve', 'publish', 'delete'].map((action) => `content.sacred-content.${action}`),
   'content.sacred-content.manage',
   ...ADMIN_SACRED_CONTENT_MODULES.flatMap(({ id }) => ADMIN_SACRED_CONTENT_ACTIONS.map((action) => `content.${id}.${action}`)),
@@ -105,17 +107,17 @@ export const getAdminAccessRequirement = (method, rawPath) => {
 
   const articleScopes = ['articles', 'astrology-knowledge', 'astrology-news', 'religious-news'];
   if (pathMatches(path, /^\/articles\/[^/]+\/approve$/) && verb === 'PATCH') {
-    return { anyOf: articleScopes.flatMap((scope) => ['approve', 'review'].map((action) => ({ permissionId: `content.${scope}.${action}`, workspaceId: scope }))) };
+    return { anyOf: articleScopes.flatMap((scope) => [...['approve', 'review'].map((action) => ({ permissionId: `content.${scope}.${action}`, workspaceId: scope })), { permissionId: `content.${scope}.manage`, workspaceId: scope }]) };
   }
   if (pathMatches(path, /^\/articles\/[^/]+\/(?:publish|unpublish)$/) && verb === 'PATCH') {
-    return { anyOf: articleScopes.map((scope) => ({ permissionId: `content.${scope}.publish`, workspaceId: scope })) };
+    return { anyOf: articleScopes.flatMap((scope) => [{ permissionId: `content.${scope}.publish`, workspaceId: scope }, { permissionId: `content.${scope}.manage`, workspaceId: scope }]) };
   }
   if (pathMatches(path, /^\/articles\/[^/]+\/review$/) && verb === 'PATCH') {
-    return { anyOf: articleScopes.flatMap((scope) => ['approve', 'review'].map((action) => ({ permissionId: `content.${scope}.${action}`, workspaceId: scope }))) };
+    return { anyOf: articleScopes.flatMap((scope) => [...['approve', 'review'].map((action) => ({ permissionId: `content.${scope}.${action}`, workspaceId: scope })), { permissionId: `content.${scope}.manage`, workspaceId: scope }]) };
   }
   const articleAction = path === '/articles' && verb === 'GET' ? 'read' : path === '/articles' && verb === 'POST' ? 'create' : pathMatches(path, /^\/articles\/[^/]+\/revisions$/) && verb === 'GET' ? 'read' : pathMatches(path, /^\/articles\/[^/]+$/) && verb === 'PATCH' ? 'edit' : pathMatches(path, /^\/articles\/[^/]+$/) && verb === 'DELETE' ? 'delete' : '';
   if (articleAction) {
-    return { anyOf: articleScopes.map((scope) => ({ permissionId: `content.${scope}.${articleAction}`, workspaceId: scope })) };
+    return { anyOf: articleScopes.flatMap((scope) => [{ permissionId: `content.${scope}.${articleAction}`, workspaceId: scope }, { permissionId: `content.${scope}.manage`, workspaceId: scope }]) };
   }
   const sacredMatch = path.match(/^\/sacred\/(scriptures|mantras|bhajans|shlokas|puja-procedures)(?:\/([^/]+)(?:\/(review|rights-review|revisions))?)?$/);
   if (sacredMatch) {
@@ -131,6 +133,7 @@ export const getAdminAccessRequirement = (method, rawPath) => {
     else if (recordId && !suffix && verb === 'DELETE') action = 'delete';
     if (action) return { anyOf: [
       { permissionId: `content.${moduleId}.${action}`, workspaceId: moduleId },
+      { permissionId: `content.${moduleId}.manage`, workspaceId: moduleId },
       { permissionId: `content.sacred-content.${action}`, workspaceId: 'sacred-content' },
       { permissionId: 'content.sacred-content.manage', workspaceId: 'sacred-content' },
     ] };
