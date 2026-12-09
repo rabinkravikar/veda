@@ -21,7 +21,7 @@ const blankKnowledgeDetails = () => ({
 });
 const slugify = (value) => value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const emptyDraft = () => ({
-  title: blankLocalized(), subtitle: blankLocalized(), summary: blankLocalized(), body: blankLocalized(),
+  title: blankLocalized(), subtitle: blankLocalized(), description: blankLocalized(), summary: blankLocalized(), body: blankLocalized(), notes: '',
   slug: '', moduleType: 'blog', newsLane: '', categoryLabel: '', taxonomyTopicId: '', contentPath: blankPath(), tags: '',
   readingTimeMinutes: '6', publicationDate: '', coverImage: '', coverImageRights: blankRights(), knowledgeDetailsText: JSON.stringify(blankKnowledgeDetails(), null, 2), sourceReferencesText: '', contentRights: blankRights(), anyOf: ['public'], allowedUserIds: '', price: '', currency: 'USD',
   seoTitle: '', seoDescription: '', seoKeywords: '',
@@ -139,7 +139,7 @@ export default function AdminContentPanel({ adminAccess, isMasterAdmin = false }
     setEditingId(article._id);
     setDraft({
       ...emptyDraft(),
-      title: localized(article.title), subtitle: localized(article.subtitle), summary: localized(article.summary), body: localized(article.body),
+      title: localized(article.title), subtitle: localized(article.subtitle), description: localized(article.description), summary: localized(article.summary), body: localized(article.body), notes: article.notes || '',
       slug: article.slug || '', moduleType: article.moduleType || 'blog', newsLane: article.newsLane || '', categoryLabel: article.categoryLabel || '',
       taxonomyTopicId: article.taxonomyTopicId || '',
       contentPath: { ...blankPath(), ...(article.contentPath || {}) }, tags: (article.tags || []).join(', '),
@@ -170,7 +170,7 @@ export default function AdminContentPanel({ adminAccess, isMasterAdmin = false }
     };
     return {
       title: draft.title, slug: (draft.slug || slugify(draft.title.en)).trim(),
-      ...(draft.subtitle.en.trim() ? { subtitle: draft.subtitle } : {}), summary: draft.summary, body: draft.body,
+      ...(draft.subtitle.en.trim() ? { subtitle: draft.subtitle } : {}), description: draft.description, summary: draft.summary, body: draft.body, notes: draft.notes,
       moduleType: draft.moduleType, ...(!editingId ? { newsLane: draft.newsLane || null } : {}), categoryLabel: draft.categoryLabel.trim() || 'Veda Dharma',
       taxonomyTopicId: draft.taxonomyTopicId || null, contentPath,
       knowledgeDetails,
@@ -277,6 +277,13 @@ export default function AdminContentPanel({ adminAccess, isMasterAdmin = false }
         <div className="rounded-xl border border-gold-500/30 p-3 md:col-span-2"><h3 className="text-sm font-semibold text-maroon-900">Summary by language</h3><div className="mt-3 grid gap-3 md:grid-cols-2">{LANGUAGES.map(([language, label]) => <label key={`summary-${language}`} className="text-xs font-semibold text-earth-800">Summary ({label}){language === 'en' && <span aria-hidden="true"> *</span>}
           <textarea required={language === 'en'} rows="2" value={draft.summary[language]} onChange={(event) => setLocalizedField('summary', language, event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm" />
         </label>)}</div></div>
+        <div className="rounded-xl border border-gold-500/30 p-3 md:col-span-2"><h3 className="text-sm font-semibold text-maroon-900">Public description by language</h3><p className="mt-1 text-xs font-normal text-earth-600">Shown publicly; keep it distinct from the article summary.</p><div className="mt-3 grid gap-3 md:grid-cols-2">{LANGUAGES.map(([language, label]) => <label key={`description-${language}`} className="text-xs font-semibold text-earth-800">Description ({label})
+          <textarea rows="2" value={draft.description[language]} onChange={(event) => setLocalizedField('description', language, event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm" />
+        </label>)}</div></div>
+        <label className="rounded-xl border border-amber-500/30 bg-amber-50/60 p-3 text-xs font-semibold text-earth-800 md:col-span-2">Private editorial notes
+          <span className="mt-1 block font-normal text-earth-600">Private: visible to editors/admins only and never included in public article or search responses.</span>
+          <textarea maxLength="4000" rows="3" value={draft.notes} onChange={(event) => setField('notes', event.target.value)} className="mt-2 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm" />
+        </label>
         <div className="rounded-xl border border-gold-500/30 p-3 md:col-span-2"><h3 className="text-sm font-semibold text-maroon-900">Article body by language</h3><div className="mt-3 grid gap-3 md:grid-cols-2">{LANGUAGES.map(([language, label]) => <label key={`body-${language}`} className="text-xs font-semibold text-earth-800">Body ({label}){language === 'en' && <span aria-hidden="true"> *</span>}
           <textarea required={language === 'en'} rows="5" value={draft.body[language]} onChange={(event) => setLocalizedField('body', language, event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm" />
         </label>)}</div></div>

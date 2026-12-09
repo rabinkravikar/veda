@@ -27,7 +27,7 @@ test('Religious News and Astrology News have immutable Article lanes separate fr
   const slugs = new Set(['news-lane-religious-fixture', 'news-lane-astrology-fixture', 'news-lane-jyotisha-fixture', 'news-lane-editor-fixture', 'news-lane-unassigned-fixture', 'news-lane-cross-scope-fixture', 'news-lane-invalid-date']);
   const ids = new Set();
   const article = (slug, title, newsLane, moduleType = 'blog', publicationDate = '') => ({
-    slug, title: { en: title }, summary: { en: 'Temporary lane-isolation fixture.' },
+    slug, title: { en: title }, description: { en: `${title} public description` }, summary: { en: 'Temporary lane-isolation fixture.' }, notes: `${title} private editorial notes`,
     body: { en: 'boundarysignal is a temporary test phrase; this is not Jyotisha analysis.' },
     moduleType, ...(newsLane === undefined ? {} : { newsLane }), categoryLabel: 'Test-only editorial content',
     ...(publicationDate ? { publicationDate } : {}),
@@ -55,19 +55,27 @@ test('Religious News and Astrology News have immutable Article lanes separate fr
   assert.equal(religious.body.data.newsLane, 'religious_news');
   assert.equal(religious.body.data.moduleType, 'blog');
   assert.equal(religious.body.data.status, 'draft');
+  assert.equal(religious.body.data.description.en, 'Religious News boundarysignal fixture public description');
+  assert.equal(religious.body.data.notes, 'Religious News boundarysignal fixture private editorial notes');
   const invalidPublicationDate = await create(article('news-lane-invalid-date', 'Invalid publication date fixture', 'religious_news', 'blog', '2026-02-30'));
   assert.equal(invalidPublicationDate.response.status, 400, 'date-only fields reject impossible calendar dates');
   const invalidDateEdit = await fetch(`${base}/admin/articles/${religious.body.data._id}`, { method: 'PATCH', headers: adminHeaders, body: JSON.stringify({ publicationDate: '2026-02-30' }) });
   assert.equal(invalidDateEdit.status, 400, 'article updates validate publication dates too');
-  const publicationDateEdit = await fetch(`${base}/admin/articles/${religious.body.data._id}`, { method: 'PATCH', headers: adminHeaders, body: JSON.stringify({ publicationDate: '2026-12-07' }) });
+  const publicationDateEdit = await fetch(`${base}/admin/articles/${religious.body.data._id}`, { method: 'PATCH', headers: adminHeaders, body: JSON.stringify({ publicationDate: '2026-12-07', description: { en: 'publicnewsdescriptionneedle for religious news' }, notes: 'privateeditorialnotesneedle — internal only' }) });
   assert.equal(publicationDateEdit.status, 200);
-  assert.equal((await publicationDateEdit.json()).data.publicationDate, '2026-12-07');
+  const religiousAfterEdit = (await publicationDateEdit.json()).data;
+  assert.equal(religiousAfterEdit.publicationDate, '2026-12-07');
+  assert.equal(religiousAfterEdit.description.en, 'publicnewsdescriptionneedle for religious news');
+  assert.equal(religiousAfterEdit.notes, 'privateeditorialnotesneedle — internal only');
   const astrology = await create(article('news-lane-astrology-fixture', 'Astrology News boundarysignal fixture', 'astrology_news'));
   assert.equal(astrology.response.status, 201);
   assert.equal(astrology.body.data.newsLane, 'astrology_news');
   assert.equal(astrology.body.data.moduleType, 'blog');
   assert.equal(astrology.body.data.status, 'draft');
-  const jyotisha = await create(article('news-lane-jyotisha-fixture', 'Jyotisha Knowledge boundarysignal fixture', undefined, 'astrology_knowledge'));
+  const jyotishaPayload = article('news-lane-jyotisha-fixture', 'Jyotisha Knowledge boundarysignal fixture', undefined, 'astrology_knowledge');
+  jyotishaPayload.description = { en: 'restricteddescriptionneedle must stay private' };
+  jyotishaPayload.knowledgeDetails = { practiceClassification: 'initiation_restricted' };
+  const jyotisha = await create(jyotishaPayload);
   assert.equal(jyotisha.response.status, 201);
   assert.equal(jyotisha.body.data.newsLane, null);
   assert.equal(jyotisha.body.data.moduleType, 'astrology_knowledge');
@@ -127,17 +135,26 @@ test('Religious News and Astrology News have immutable Article lanes separate fr
   assert.deepEqual(religiousList.map((item) => item.slug), ['news-lane-religious-fixture']);
   assert.deepEqual(astrologyList.map((item) => item.slug), ['news-lane-astrology-fixture']);
   assert.equal(religiousList[0].publicationDate, '2026-12-07', 'public News delivery preserves an editor-selected date');
+  assert.equal(religiousList[0].description.en, 'publicnewsdescriptionneedle for religious news');
+  assert.equal(Object.hasOwn(religiousList[0], 'notes'), false, 'public News list omits private notes');
   assert.equal(astrologyList[0].publicationDate, new Date().toISOString().slice(0, 10), 'News without a selected date receives the publication day');
   assert.equal(astrologyList[0].newsLane, 'astrology_news');
+  const religiousDetail = await fetch(`${base}/knowledge/articles/${religious.body.data.slug}`);
+  assert.equal(religiousDetail.status, 200);
+  const religiousDetailBody = (await religiousDetail.json()).data;
+  assert.equal(religiousDetailBody.description.en, 'publicnewsdescriptionneedle for religious news');
+  assert.equal(Object.hasOwn(religiousDetailBody, 'notes'), false, 'public News detail omits private notes');
   const blogList = await fetch(`${base}/knowledge/articles?moduleType=blog`);
   const blogSlugs = (await blogList.json()).data.map((item) => item.slug);
   assert.equal(blogSlugs.includes('news-lane-religious-fixture') || blogSlugs.includes('news-lane-astrology-fixture'), false);
-  const knowledgeList = await fetch(`${base}/knowledge/articles?moduleType=astrology_knowledge`);
-  assert.deepEqual((await knowledgeList.json()).data.map((item) => item.slug), ['news-lane-jyotisha-fixture']);
+  const knowledgeList = (await fetch(`${base}/knowledge/articles?moduleType=astrology_knowledge`).then((response) => response.json())).data;
+  assert.deepEqual(knowledgeList.map((item) => item.slug), ['news-lane-jyotisha-fixture']);
+  assert.equal(Object.values(knowledgeList[0].description || {}).some(Boolean), false, 'initiation-restricted descriptions are not delivered publicly');
+  assert.equal(Object.hasOwn(knowledgeList[0], 'notes'), false);
   assert.equal((await fetch(`${base}/knowledge/articles?newsLane=unclassified_news`)).status, 400);
 
-  const search = async (type) => {
-    const response = await fetch(`${base}/search?q=boundarysignal&type=${type}`);
+  const search = async (type, query = 'boundarysignal') => {
+    const response = await fetch(`${base}/search?q=${encodeURIComponent(query)}&type=${type}`);
     assert.equal(response.status, 200);
     return (await response.json()).data.results;
   };
@@ -146,7 +163,13 @@ test('Religious News and Astrology News have immutable Article lanes separate fr
   assert.deepEqual(religiousResults.map((item) => item.slug), ['news-lane-religious-fixture']);
   assert.deepEqual(astrologyResults.map((item) => item.slug), ['news-lane-astrology-fixture']);
   assert.equal(astrologyResults[0].category, 'astrology_news');
-  assert.deepEqual((await search('astrology_knowledge')).map((item) => item.slug), ['news-lane-jyotisha-fixture']);
+  assert.equal(Object.hasOwn(astrologyResults[0], 'notes'), false, 'public search omits private notes');
+  assert.equal((await search('religious_news', 'publicnewsdescriptionneedle'))[0].description.en, 'publicnewsdescriptionneedle for religious news', 'public descriptions are searchable');
+  assert.deepEqual(await search('religious_news', 'privateeditorialnotesneedle'), [], 'private notes are not indexed for public search');
+  const jyotishaResults = await search('astrology_knowledge');
+  assert.deepEqual(jyotishaResults.map((item) => item.slug), ['news-lane-jyotisha-fixture']);
+  assert.equal(Object.hasOwn(jyotishaResults[0], 'description'), false, 'restricted descriptions do not appear in public search results');
+  assert.deepEqual(await search('astrology_knowledge', 'restricteddescriptionneedle'), [], 'restricted descriptions are not searchable');
   const blogResults = await search('blog');
   assert.equal(blogResults.some((item) => ['news-lane-religious-fixture', 'news-lane-astrology-fixture'].includes(item.slug)), false);
 

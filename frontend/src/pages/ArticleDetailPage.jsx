@@ -139,6 +139,7 @@ export default function ArticleDetailPage() {
         {hierarchy.length > 0 && <p className="mt-4 text-xs text-earth-600">{hierarchy.join(' · ')}</p>}
         <h1 className="mt-4 font-sacred text-3xl font-bold leading-tight text-maroon-900 sm:text-4xl">{l(article.title)}</h1>
         {article.subtitle && <p className="mt-3 text-lg font-medium text-earth-600">{l(article.subtitle)}</p>}
+        {article.description && <p className="mt-4 text-base leading-relaxed text-earth-800">{l(article.description)}</p>}
         {article.summary && <p className="mt-6 border-l-2 border-gold-500 pl-4 text-base leading-relaxed text-earth-700">{l(article.summary)}</p>}
         <p className="mt-4 inline-flex rounded-full bg-maroon-800/10 px-3 py-1 text-xs font-semibold text-maroon-800">{isInitiationRestricted ? t('articlesPage.detail.initiationRestricted') : classification === 'tradition_dependent' ? t('articlesPage.detail.traditionDependent') : t('articlesPage.detail.scholarlyEntry')}</p>
         {!isInitiationRestricted && <div className="mt-8 whitespace-pre-wrap text-base leading-8 text-earth-900">{l(article.body)}</div>}

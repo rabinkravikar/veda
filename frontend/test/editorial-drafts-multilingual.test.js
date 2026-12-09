@@ -7,10 +7,12 @@ const panelPath = new URL('../src/pages/dashboards/EditorialDraftsPanel.jsx', im
 test('contributor drafts create, edit, and retain English, Nepali, Hindi, and Sanskrit text', async () => {
   const source = await readFile(panelPath, 'utf8');
   assert.match(source, /\['en', 'English'\], \['ne', 'Nepali'\], \['hi', 'Hindi'\], \['sa', 'Sanskrit'\]/);
-  for (const field of ['title', 'summary', 'body']) {
+  for (const field of ['title', 'description', 'summary', 'body']) {
     assert.ok(source.includes(`LANGUAGES.map(([language, label]) => <label key={\`${field}-\${language}\``), `${field} renders one editor per language`);
     assert.ok(source.includes(`${field}: Object.fromEntries(LANGUAGES.map`), `${field} is sent for all supported languages`);
   }
   assert.match(source, /title: localized\(item\.title\), summary: localized\(item\.summary\), body: localized\(item\.body\)/);
+  assert.match(source, /Private editorial notes/);
+  assert.match(source, /notes: item\.notes \|\| ''/);
   assert.match(source, /English title and article body are required/);
 });

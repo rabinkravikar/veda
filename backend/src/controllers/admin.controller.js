@@ -491,7 +491,7 @@ export const reviewArticle = asyncHandler(async (req, res) => {
 });
 
 
-const adminArticleFields = ['slug', 'title', 'subtitle', 'summary', 'body', 'moduleType', 'categoryLabel', 'taxonomyTopicId', 'contentPath', 'knowledgeDetails', 'sourceReferences', 'contentRights', 'tags', 'readingTimeMinutes', 'publicationDate', 'coverImage', 'coverImageRights', 'accessPolicy', 'seo'];
+const adminArticleFields = ['slug', 'title', 'subtitle', 'description', 'summary', 'body', 'notes', 'moduleType', 'categoryLabel', 'taxonomyTopicId', 'contentPath', 'knowledgeDetails', 'sourceReferences', 'contentRights', 'tags', 'readingTimeMinutes', 'publicationDate', 'coverImage', 'coverImageRights', 'accessPolicy', 'seo'];
 
 const validateNewsArticleModuleType = (article, updates) => {
   if (article.newsLane && Object.hasOwn(updates, 'moduleType') && updates.moduleType !== 'blog') {

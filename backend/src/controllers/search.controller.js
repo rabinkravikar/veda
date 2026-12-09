@@ -153,13 +153,22 @@ export const searchAllContent = asyncHandler(async (req, res) => {
         : item;
       if (!searchable(publicArticleSearchFields, initiationRestricted
         ? ['title', 'categoryLabel', 'contentPath', 'historicalBackground', 'philosophicalFoundations', 'scripturalSources', 'references']
-        : ['title', 'subtitle', 'summary', 'body', 'moduleType', 'newsLane', 'categoryLabel', 'contentPath', 'knowledgeDetails', 'tags', 'authorName', 'seo'], terms)) continue;
+        : ['title', 'subtitle', 'description', 'summary', 'body', 'moduleType', 'newsLane', 'categoryLabel', 'contentPath', 'knowledgeDetails', 'tags', 'authorName', 'seo'], terms)) continue;
       const articleExcerpt = initiationRestricted
         ? excerpt(item.knowledgeDetails?.historicalBackground || item.knowledgeDetails?.philosophicalFoundations || item.knowledgeDetails?.scripturalSources)
         : excerpt(item.summary || item.body);
       const category = item.newsLane || item.moduleType;
       const categoryLabel = item.newsLane === 'religious_news' ? 'Religious News' : item.newsLane === 'astrology_news' ? 'Astrology News' : item.moduleType;
-      results.push({ id: String(item._id || item.slug), type: 'article', slug: item.slug, title: item.title, subtitle: item.newsLane ? categoryLabel : item.categoryLabel || category || '', excerpt: articleExcerpt, category });
+      results.push({
+        id: String(item._id || item.slug),
+        type: 'article',
+        slug: item.slug,
+        title: item.title,
+        ...(initiationRestricted ? {} : { description: item.description }),
+        subtitle: item.newsLane ? categoryLabel : item.categoryLabel || category || '',
+        excerpt: articleExcerpt,
+        category,
+      });
     }
   }
 

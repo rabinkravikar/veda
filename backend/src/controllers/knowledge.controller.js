@@ -92,6 +92,7 @@ const sanitizePublicArticle = (output) => {
     slug: typeof output.slug === 'string' ? output.slug : '',
     title: safeLocalizedText(output.title),
     subtitle: safeLocalizedText(output.subtitle),
+    description: safeLocalizedText(output.description),
     summary: safeLocalizedText(output.summary),
     body: safeLocalizedText(output.body),
     moduleType: typeof output.moduleType === 'string' ? output.moduleType : '',
@@ -138,6 +139,7 @@ const sanitizeArticleForDelivery = (article, taxonomyNodes = []) => {
     slug: typeof output.slug === 'string' ? output.slug : '',
     title: safeLocalizedText(output.title),
     subtitle: safeLocalizedText(null),
+    description: safeLocalizedText(null),
     summary: safeLocalizedText(null),
     body: safeLocalizedText(null),
     moduleType: typeof output.moduleType === 'string' ? output.moduleType : '',
@@ -185,6 +187,7 @@ export const getArticles = asyncHandler(async (req, res) => {
       const restricted = article.knowledgeDetails?.practiceClassification === 'initiation_restricted';
       return [
         ...textValues(article.title),
+        ...textValues(restricted ? '' : article.description),
         ...textValues(restricted ? '' : article.summary),
         ...textValues(restricted ? '' : article.body),
         article.categoryLabel,
@@ -266,7 +269,7 @@ export const getMyArticleDrafts = asyncHandler(async (req, res) => {
 });
 
 export const updateMyArticleDraft = asyncHandler(async (req, res) => {
-  const allowedFields = ['slug', 'title', 'subtitle', 'summary', 'body', 'moduleType', 'categoryLabel', 'taxonomyTopicId', 'contentPath', 'knowledgeDetails', 'sourceReferences', 'contentRights', 'tags', 'readingTimeMinutes', 'publicationDate', 'coverImage', 'coverImageRights', 'accessPolicy', 'seo'];
+  const allowedFields = ['slug', 'title', 'subtitle', 'description', 'summary', 'body', 'notes', 'moduleType', 'categoryLabel', 'taxonomyTopicId', 'contentPath', 'knowledgeDetails', 'sourceReferences', 'contentRights', 'tags', 'readingTimeMinutes', 'publicationDate', 'coverImage', 'coverImageRights', 'accessPolicy', 'seo'];
   const updates = Object.fromEntries(allowedFields.filter((key) => req.body[key] !== undefined).map((key) => [key, req.body[key]]));
   if (!Object.keys(updates).length) throw new ApiError(400, 'No editable article fields were supplied.');
   if (isMongoConnected()) assertValidMongoArticleDraftId(req.params.id);

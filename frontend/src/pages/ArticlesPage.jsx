@@ -95,6 +95,7 @@ export default function ArticlesPage({ newsLane = null }) {
               <h3 className="mt-4 font-sacred text-2xl font-bold text-maroon-900">
                 <Link to={`/articles/${encodeURIComponent(art.slug)}`} className="hover:text-saffron-700">{l(art.title)}</Link>
               </h3>
+              {art.description && <p className="mt-2 text-sm leading-relaxed text-earth-700">{l(art.description)}</p>}
               <p className="mt-2 text-sm font-medium text-earth-600">{l(art.summary)}</p>
               {art.publicationDate && <time dateTime={art.publicationDate} className="mt-3 block text-xs text-earth-600">{formatPublicationDate(art.publicationDate, language)}</time>}
             </div>

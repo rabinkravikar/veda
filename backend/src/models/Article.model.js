@@ -69,8 +69,10 @@ const articleSchema = new mongoose.Schema(
     slug: { type: String, required: true, unique: true, lowercase: true, trim: true },
     title: { type: createLocalizedTextSchema(), required: true },
     subtitle: { type: createLocalizedTextSchema({ requiredEn: false }) },
+    description: { type: createLocalizedTextSchema({ requiredEn: false }) },
     summary: { type: createLocalizedTextSchema({ requiredEn: false }) },
     body: { type: createLocalizedTextSchema(), required: true },
+    notes: { type: String, trim: true, maxlength: 4000, default: '' },
     moduleType: {
       type: String,
       enum: ['vedic_knowledge', 'blog', 'tantra_agama', 'yoga_meditation', 'astrology_knowledge'],
