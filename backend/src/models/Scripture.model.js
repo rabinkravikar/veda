@@ -3,14 +3,15 @@ import { createLocalizedTextSchema } from './plugins/localized.schema.js';
 import { createAccessPolicySchema } from './plugins/access-policy.schema.js';
 import { createRightsReviewSchema } from './plugins/rights-review.schema.js';
 import { scriptureImportProvenanceSchema, scriptureItemSourceProvenanceSchema } from './scripture-import-provenance.schema.js';
+import { createContentPathSchema } from './plugins/content-path.schema.js';
 
 const chapterSummarySchema = new mongoose.Schema(
   {
-      number: { type: Number, required: true },
-      title: { type: createLocalizedTextSchema(), required: true },
-      summary: { type: createLocalizedTextSchema({ requiredEn: false }) },
-      versesCount: { type: Number, default: 0 },
-      sourceProvenance: { type: scriptureItemSourceProvenanceSchema, default: undefined },
+    number: { type: Number, required: true },
+    title: { type: createLocalizedTextSchema(), required: true },
+    summary: { type: createLocalizedTextSchema({ requiredEn: false }) },
+    versesCount: { type: Number, default: 0 },
+    sourceProvenance: { type: scriptureItemSourceProvenanceSchema, default: undefined },
   },
   { _id: false }
 );
@@ -19,6 +20,8 @@ const scriptureSchema = new mongoose.Schema(
   {
     slug: { type: String, required: true, unique: true, lowercase: true, trim: true },
     title: { type: createLocalizedTextSchema(), required: true },
+    taxonomyTopicId: { type: String, trim: true, maxlength: 128, default: '', index: true },
+    contentPath: { type: createContentPathSchema(), default: undefined },
     tradition: {
       type: String,
       enum: ['Shruti', 'Smriti', 'Itihasa', 'Purana', 'Agama', 'Darshana'],

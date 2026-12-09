@@ -44,6 +44,19 @@ test('sacred-content routes map to module-specific actions while retaining share
   }
 });
 
+test('sacred taxonomy topic-option reads use exact workspace grants', () => {
+  for (const moduleId of ['scriptures', 'mantras', 'bhajans', 'shlokas', 'puja-procedures']) {
+    const requirement = getAdminAccessRequirement('GET', `/sacred/taxonomy-topics/${moduleId}`);
+    assert.deepEqual(requirement.anyOf.map((item) => item.permissionId), [
+      `content.${moduleId}.read`, `content.${moduleId}.create`, `content.${moduleId}.edit`, `content.${moduleId}.manage`,
+      'content.sacred-content.read', 'content.sacred-content.create', 'content.sacred-content.edit', 'content.sacred-content.manage',
+    ]);
+    assert.ok(requirement.anyOf.slice(0, 4).every((item) => item.workspaceId === moduleId));
+    assert.ok(requirement.anyOf.slice(4).every((item) => item.workspaceId === 'sacred-content'));
+  }
+  assert.equal(getAdminAccessRequirement('GET', '/sacred/taxonomy-topics/unknown'), null);
+});
+
 test('Master Admin can assign an admin account to a limited workspace and permission set', async () => {
   const previousUsers = [...memoryStore.users];
   const previousArticles = [...memoryStore.articles];

@@ -69,6 +69,11 @@ test('Master Admin manages the unlimited localized taxonomy and articles enforce
     memoryStore.memberships = memoryStore.memberships.filter((item) => item !== membership);
     memoryStore.contentTaxonomyNodes = memoryStore.contentTaxonomyNodes.filter((node) => !createdIds.includes(String(node._id)));
     memoryStore.articles = memoryStore.articles.filter((article) => article.slug !== 'taxonomy-sangha-or-purchase-fixture');
+    memoryStore.scriptures = memoryStore.scriptures.filter((item) => item.slug !== 'taxonomy-link-scripture');
+    memoryStore.mantras = memoryStore.mantras.filter((item) => item.slug !== 'taxonomy-link-mantra');
+    memoryStore.bhajans = memoryStore.bhajans.filter((item) => item.slug !== 'taxonomy-link-bhajan');
+    memoryStore.pujas = memoryStore.pujas.filter((item) => item.slug !== 'taxonomy-link-puja');
+    memoryStore.shlokas = memoryStore.shlokas.filter((item) => item.scriptureSlug !== 'taxonomy-link-scripture');
     if (priorDatabasePath === undefined) delete process.env.VEDA_LOCAL_DB_PATH;
     else process.env.VEDA_LOCAL_DB_PATH = priorDatabasePath;
     rmSync(directory, { recursive: true, force: true });
@@ -107,9 +112,28 @@ test('Master Admin manages the unlimited localized taxonomy and articles enforce
   assert.equal(category.response.status, 201);
   const subcategory = await createNode({ slug: 'upanishads', level: 'subcategory', parentId: category.payload.data._id, name: localized('Upanishads', 'उपनिषद्') });
   assert.equal(subcategory.response.status, 201);
+  const subcategoryId = String(subcategory.payload.data._id);
   const topic = await createNode({ slug: 'isha-upanishad', level: 'topic', parentId: subcategory.payload.data._id, name: localized('Isha Upanishad', 'ईशावास्योपनिषद्') });
   assert.equal(topic.response.status, 201);
   const topicId = String(topic.payload.data._id);
+  const topicIdsByKind = {};
+  for (const [kind, slug, label] of [
+    ['scripture', 'scripture-link-topic', 'Scripture link topic'],
+    ['mantra', 'mantra-link-topic', 'Mantra link topic'],
+    ['bhajan', 'bhajan-link-topic', 'Bhajan link topic'],
+    ['puja', 'puja-link-topic', 'Puja link topic'],
+    ['shloka', 'shloka-link-topic', 'Shloka link topic'],
+  ]) {
+    const result = await createNode({ slug, level: 'topic', parentId: subcategoryId, name: localized(label) });
+    assert.equal(result.response.status, 201);
+    topicIdsByKind[kind] = String(result.payload.data._id);
+  }
+
+  const sacredTopicOptions = await fetch(`${base}/admin/sacred/taxonomy-topics/mantras`, { headers: superHeaders });
+  assert.equal(sacredTopicOptions.status, 200);
+  assert.ok((await sacredTopicOptions.json()).data.some((item) => item._id === topicIdsByKind.mantra));
+  const deniedTopicOptions = await fetch(`${base}/admin/sacred/taxonomy-topics/mantras`, { headers: adminHeaders });
+  assert.equal(deniedTopicOptions.status, 403, 'topic options require a workspace permission');
 
   const reorder = await fetch(`${base}/admin/taxonomy/reorder`, {
     method: 'PATCH', headers: superHeaders,
@@ -166,6 +190,55 @@ test('Master Admin manages the unlimited localized taxonomy and articles enforce
   });
   assert.equal(publish.status, 200, 'the fixture article has the rights and source fields required by publication review');
 
+  const createLinkedSacred = async (collection, body) => {
+    const response = await fetch(`${base}/admin/sacred/${collection}`, { method: 'POST', headers: superHeaders, body: JSON.stringify(body) });
+    return { response, payload: await response.json() };
+  };
+  const linkedSacred = {};
+  const createdScripture = await createLinkedSacred('scriptures', {
+    slug: 'taxonomy-link-scripture', title: localized('Taxonomy link Scripture'), taxonomyTopicId: topicIdsByKind.scripture,
+    tradition: 'Shruti', classification: 'Other', description: localized('Temporary taxonomy integration fixture.'),
+    chapters: [{ number: 1, title: localized('Fixture chapter'), versesCount: 1 }],
+  });
+  assert.equal(createdScripture.response.status, 201, createdScripture.payload.message);
+  linkedSacred.scripture = createdScripture.payload.data;
+  assert.equal(linkedSacred.scripture.taxonomyTopicId, topicIdsByKind.scripture);
+  assert.deepEqual(linkedSacred.scripture.contentPath, { section: 'Vedic Knowledge', subsection: 'Philosophy', category: 'Vedanta', subcategory: 'Upanishads', topic: 'Scripture link topic' });
+
+  const invalidTopicMantra = await createLinkedSacred('mantras', { slug: 'taxonomy-invalid-topic-mantra', title: localized('Invalid taxonomy fixture'), category: 'Vedic Mantras', deity: 'Test', taxonomyTopicId: 'missing-topic' });
+  assert.equal(invalidTopicMantra.response.status, 400, 'a client cannot create a sacred link to a missing or incomplete topic');
+  const spoofedPathMantra = await createLinkedSacred('mantras', { slug: 'taxonomy-spoofed-path-mantra', title: localized('Spoofed path fixture'), category: 'Vedic Mantras', deity: 'Test', taxonomyTopicId: topicIdsByKind.mantra, contentPath: { topic: 'Client supplied label' } });
+  assert.equal(spoofedPathMantra.response.status, 400, 'clients cannot submit a taxonomy contentPath');
+
+  const createdMantra = await createLinkedSacred('mantras', { slug: 'taxonomy-link-mantra', title: localized('Taxonomy link Mantra'), category: 'Vedic Mantras', deity: 'Test deity', taxonomyTopicId: topicIdsByKind.mantra });
+  assert.equal(createdMantra.response.status, 201, createdMantra.payload.message);
+  linkedSacred.mantra = createdMantra.payload.data;
+  const createdBhajan = await createLinkedSacred('bhajans', { slug: 'taxonomy-link-bhajan', title: localized('Taxonomy link Bhajan'), deity: 'Test deity', bhajanType: 'Kirtan', bhajanCategory: 'Nepali Bhajan', taxonomyTopicId: topicIdsByKind.bhajan });
+  assert.equal(createdBhajan.response.status, 201, createdBhajan.payload.message);
+  linkedSacred.bhajan = createdBhajan.payload.data;
+  assert.equal(linkedSacred.bhajan.bhajanCategory, 'Nepali Bhajan');
+  assert.equal(linkedSacred.bhajan.contentPath.topic, 'Bhajan link topic');
+  const createdPuja = await createLinkedSacred('puja-procedures', { slug: 'taxonomy-link-puja', title: localized('Taxonomy link Puja'), category: 'Daily Puja', deity: 'Test deity', taxonomyTopicId: topicIdsByKind.puja });
+  assert.equal(createdPuja.response.status, 201, createdPuja.payload.message);
+  linkedSacred.puja = createdPuja.payload.data;
+  const createdShloka = await createLinkedSacred('shlokas', { scriptureSlug: 'taxonomy-link-scripture', chapterNumber: 1, verseNumber: 1, taxonomyTopicId: topicIdsByKind.shloka });
+  assert.equal(createdShloka.response.status, 201, createdShloka.payload.message);
+  linkedSacred.shloka = createdShloka.payload.data;
+
+  const collectionByKind = { scripture: 'scriptures', mantra: 'mantras', bhajan: 'bhajans', puja: 'puja-procedures', shloka: 'shlokas' };
+  for (const kind of Object.keys(collectionByKind)) {
+    const deleteLinkedTopic = await fetch(`${base}/admin/taxonomy/${encodeURIComponent(topicIdsByKind[kind])}`, { method: 'DELETE', headers: superHeaders });
+    assert.equal(deleteLinkedTopic.status, 409, `${kind} links must protect their taxonomy topic from deletion`);
+  }
+  const clearBhajanTopic = await fetch(`${base}/admin/sacred/bhajans/${encodeURIComponent(linkedSacred.bhajan._id)}`, { method: 'PATCH', headers: superHeaders, body: JSON.stringify({ taxonomyTopicId: '' }) });
+  assert.equal(clearBhajanTopic.status, 200);
+  const unlinkedBhajan = (await clearBhajanTopic.json()).data;
+  assert.equal(unlinkedBhajan.taxonomyTopicId, '');
+  assert.equal(unlinkedBhajan.contentPath, undefined);
+  assert.equal(unlinkedBhajan.bhajanCategory, 'Nepali Bhajan', 'removing a managed-topic link must not rewrite the existing language category');
+  const deleteUnlinkedBhajanTopic = await fetch(`${base}/admin/taxonomy/${encodeURIComponent(topicIdsByKind.bhajan)}`, { method: 'DELETE', headers: superHeaders });
+  assert.equal(deleteUnlinkedBhajanTopic.status, 200, 'an empty taxonomy topic can be deleted after its sacred link is removed');
+
   const deniedDetail = await fetch(`${base}/knowledge/articles/${article.slug}`, { headers: readerHeaders });
   assert.equal(deniedDetail.status, 404, 'ordinary readers cannot access a Sangha OR purchase article');
   const deniedList = await fetch(`${base}/knowledge/articles?taxonomyTopicId=${encodeURIComponent(topicId)}`, { headers: readerHeaders });
@@ -186,6 +259,12 @@ test('Master Admin manages the unlimited localized taxonomy and articles enforce
   const database = new DatabaseSync(databasePath);
   const snapshot = JSON.parse(database.prepare('SELECT payload FROM application_state WHERE id = 1').get().payload);
   database.close();
-  assert.equal(snapshot.contentTaxonomyNodes.length, 6, 'the temporary SQLite state persists all created hierarchy nodes');
+  assert.equal(snapshot.contentTaxonomyNodes.length, 10, 'the temporary SQLite state persists all remaining hierarchy nodes after deleting one unlinked topic');
   assert.equal(snapshot.articles.find((item) => item.slug === article.slug).taxonomyTopicId, topicId);
+  assert.equal(snapshot.scriptures.find((item) => item.slug === 'taxonomy-link-scripture').taxonomyTopicId, topicIdsByKind.scripture);
+  assert.equal(snapshot.mantras.find((item) => item.slug === 'taxonomy-link-mantra').contentPath.topic, 'Mantra link topic');
+  assert.equal(snapshot.bhajans.find((item) => item.slug === 'taxonomy-link-bhajan').bhajanCategory, 'Nepali Bhajan');
+  assert.equal(snapshot.bhajans.find((item) => item.slug === 'taxonomy-link-bhajan').taxonomyTopicId, '');
+  assert.equal(snapshot.pujas.find((item) => item.slug === 'taxonomy-link-puja').taxonomyTopicId, topicIdsByKind.puja);
+  assert.equal(snapshot.shlokas.find((item) => item.scriptureSlug === 'taxonomy-link-scripture').taxonomyTopicId, topicIdsByKind.shloka);
 });

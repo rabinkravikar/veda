@@ -15,6 +15,7 @@ const titleSchema = z.object({
   hi: z.string().max(300).optional().default(''),
   sa: z.string().max(300).optional().default(''),
 }).strict();
+const taxonomyTopicIdSchema = z.string().trim().max(128).optional();
 const optionalText = (max = 20000) => z.string().max(max).optional().default('');
 const stringList = (maxItems = 100) => z.array(z.string().trim().min(1).max(2000)).max(maxItems).optional().default([]);
 const accessPolicySchema = z.object({
@@ -60,6 +61,7 @@ const initiationSchema = z.enum(['not_reviewed', 'required', 'not_required', 'tr
 const mantraSchema = z.object({
   slug: slugSchema,
   title: titleSchema,
+  taxonomyTopicId: taxonomyTopicIdSchema,
   category: z.enum(MANTRA_CATEGORIES),
   deity: z.string().trim().min(1).max(300),
   rishi: optionalText(300),
@@ -120,6 +122,7 @@ const shlokaItemSchema = z.object({
 const pujaSchema = z.object({
   slug: slugSchema,
   title: titleSchema,
+  taxonomyTopicId: taxonomyTopicIdSchema,
   category: z.enum(PUJA_CATEGORIES),
   deity: z.string().trim().min(1).max(300),
   occasion: optionalText(500),
@@ -146,6 +149,7 @@ const pujaSchema = z.object({
 const bhajanSchema = z.object({
   slug: slugSchema,
   title: titleSchema,
+  taxonomyTopicId: taxonomyTopicIdSchema,
   subtitle: localizedSchema.optional().default({}),
   subtitleRights: rightsSchema.optional().default({}),
   description: localizedSchema.optional().default({}),
@@ -179,6 +183,7 @@ const bhajanSchema = z.object({
 
 const shlokaSchema = z.object({
   scriptureSlug: z.string().trim().min(1).max(160).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+  taxonomyTopicId: taxonomyTopicIdSchema,
   chapterNumber: z.number().int().min(1).max(10000),
   verseNumber: z.number().int().min(1).max(100000),
   sanskritDevanagari: optionalText(),
@@ -226,6 +231,7 @@ const chapterSchema = z.object({
 const scriptureSchema = z.object({
   slug: slugSchema,
   title: titleSchema,
+  taxonomyTopicId: taxonomyTopicIdSchema,
   tradition: z.enum(['Shruti', 'Smriti', 'Itihasa', 'Purana', 'Agama', 'Darshana']),
   classification: z.enum(['Rigveda', 'Yajurveda', 'Samaveda', 'Atharvaveda', 'Upanishad', 'BhagavadGita', 'Ramayana', 'Mahabharata', 'Purana', 'DharmaShastra', 'Itihasa', 'Smriti', 'Agama', 'Darshana', 'Other']),
   description: requiredLocalizedTextSchema,

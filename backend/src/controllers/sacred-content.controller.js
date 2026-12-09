@@ -18,6 +18,7 @@ import {
   rightsReviewIsCurrent,
 } from '../services/rights-review.service.js';
 import { buildAdminSacredMongoFilter, parseAdminSacredListQuery, readLocalAdminSacredPage, readMongoAdminSacredPage } from '../services/admin-sacred-list.service.js';
+import { buildTaxonomyPath, contentPathFromTaxonomy, getActiveTaxonomyTopic, listContentTaxonomyNodes, localizedTaxonomyPath, taxonomyId } from '../services/content-taxonomy.service.js';
 
 const configs = {
   mantra: { Model: Mantra, collection: 'mantras', label: 'Mantra' },
@@ -29,6 +30,18 @@ const configs = {
 const configFor = (kind) => configs[kind];
 const validObjectId = (value) => /^[0-9a-fA-F]{24}$/.test(String(value));
 const newRecordId = (kind) => `${kind}_${randomUUID()}`;
+
+const resolveSacredTaxonomyFields = async (body, currentItem = null) => {
+  if (!Object.hasOwn(body, 'taxonomyTopicId')) return {};
+  const topicId = String(body.taxonomyTopicId || '').trim();
+  if (!topicId) return { taxonomyTopicId: '', contentPath: undefined };
+  const taxonomy = await getActiveTaxonomyTopic(topicId);
+  if (taxonomy) return { taxonomyTopicId: topicId, contentPath: taxonomy.contentPath };
+  if (currentItem && topicId === String(currentItem.taxonomyTopicId || '')) {
+    return { taxonomyTopicId: topicId, contentPath: currentItem.contentPath?.toObject?.() || currentItem.contentPath };
+  }
+  throw new ApiError(400, 'Choose an active topic with a complete section-to-topic hierarchy.');
+};
 
 const findOne = async (kind, id) => {
   const { Model, collection, label } = configFor(kind);
@@ -48,6 +61,21 @@ const listAdminRecords = async (kind, requestQuery) => {
   }
   return readLocalAdminSacredPage({ records: memoryStore[collection], query });
 };
+
+export const getAdminSacredTaxonomyTopics = asyncHandler(async (req, res) => {
+  const nodes = await listContentTaxonomyNodes();
+  const topics = nodes.filter((node) => node.level === 'topic' && node.isActive !== false).flatMap((node) => {
+    const path = buildTaxonomyPath(taxonomyId(node), nodes, { requireActive: true });
+    if (!path) return [];
+    return [{
+      _id: taxonomyId(node),
+      label: path.map((part) => String(part.name?.en || '')).filter(Boolean).join(' › '),
+      contentPath: contentPathFromTaxonomy(path),
+      taxonomyPath: localizedTaxonomyPath(path),
+    }];
+  });
+  return res.json(new ApiResponse(200, topics, 'Active sacred-content taxonomy topics loaded.'));
+});
 
 const ensureScripture = async (slug, requirePublished = false) => {
   const scripture = isMongoConnected()
@@ -160,12 +188,14 @@ const assertReadyToPublish = async (kind, item) => {
 
 const createRecord = (kind) => asyncHandler(async (req, res) => {
   const { Model, collection, label } = configFor(kind);
+  const taxonomyFields = await resolveSacredTaxonomyFields(req.body);
   if (kind === 'shloka') {
     const scripture = await ensureScripture(req.body.scriptureSlug);
     assertChapterExists(scripture, req.body.chapterNumber);
     if (await duplicateRecord(kind, req.body)) throw new ApiError(409, 'A Shloka already exists at that chapter and verse.');
     const data = {
       ...req.body,
+      ...taxonomyFields,
       scripture: scripture._id,
       rightsReview: createPendingRightsReview({ actorId: req.user.id }),
       status: 'draft',
@@ -188,6 +218,7 @@ const createRecord = (kind) => asyncHandler(async (req, res) => {
   if (await duplicateRecord(kind, req.body)) throw new ApiError(409, `A ${label.toLowerCase()} with that slug already exists.`);
   const data = {
     ...req.body,
+    ...taxonomyFields,
     rightsReview: createPendingRightsReview({ actorId: req.user.id }),
     status: 'draft',
     reviewedBy: null,
@@ -211,17 +242,19 @@ const updateRecord = (kind) => asyncHandler(async (req, res) => {
   const { collection, label } = configFor(kind);
   const item = await findOne(kind, req.params.id);
   if (!item) throw new ApiError(404, `${label} not found.`);
+  const taxonomyFields = await resolveSacredTaxonomyFields(req.body, item);
+  const updates = { ...req.body, ...taxonomyFields };
   if (kind === 'shloka') {
-    const targetScriptureSlug = req.body.scriptureSlug || item.scriptureSlug;
+    const targetScriptureSlug = updates.scriptureSlug || item.scriptureSlug;
     const scripture = await ensureScripture(targetScriptureSlug);
-    assertChapterExists(scripture, req.body.chapterNumber ?? item.chapterNumber);
-    if (req.body.scriptureSlug) item.scripture = scripture._id;
+    assertChapterExists(scripture, updates.chapterNumber ?? item.chapterNumber);
+    if (updates.scriptureSlug) updates.scripture = scripture._id;
   }
-  const candidate = { ...item.toObject?.() ?? item, ...req.body };
+  const candidate = { ...item.toObject?.() ?? item, ...updates };
   const priorRightsReview = item.rightsReview?.toObject?.() ?? item.rightsReview;
   const nextFingerprint = materialContentFingerprint(candidate);
   const isNotesOnlyBhajanEdit = kind === 'bhajan' &&
-    Object.prototype.hasOwnProperty.call(req.body, 'internalNotes') &&
+    Object.prototype.hasOwnProperty.call(updates, 'internalNotes') &&
     nextFingerprint === materialContentFingerprint(item);
   if (!priorRightsReview) {
     item.rightsReview = createPendingRightsReview({
@@ -235,11 +268,11 @@ const updateRecord = (kind) => asyncHandler(async (req, res) => {
       contentFingerprint: nextFingerprint,
     });
   }
-  if (kind === 'scripture' && Array.isArray(req.body.chapters)) {
+  if (kind === 'scripture' && Array.isArray(updates.chapters)) {
     const existingVerseChapters = isMongoConnected()
       ? await Shloka.distinct('chapterNumber', { scriptureSlug: item.slug })
       : [...new Set(memoryStore.shlokas.filter((verse) => verse.scriptureSlug === item.slug).map((verse) => Number(verse.chapterNumber)))];
-    const nextChapterNumbers = new Set(req.body.chapters.map((chapter) => Number(chapter.number)));
+    const nextChapterNumbers = new Set(updates.chapters.map((chapter) => Number(chapter.number)));
     const orphaned = existingVerseChapters.filter((number) => !nextChapterNumbers.has(Number(number)));
     if (orphaned.length) throw new ApiError(409, `Cannot remove chapter(s) ${orphaned.join(', ')} while verse records still reference them.`);
   }
@@ -247,7 +280,7 @@ const updateRecord = (kind) => asyncHandler(async (req, res) => {
 
   const previousStatus = item.status;
   await ensureContentRevisionBaseline({ contentType: kind, item, actor: req.user });
-  Object.assign(item, req.body);
+  Object.assign(item, updates);
   if (item.status === 'published' && !isNotesOnlyBhajanEdit) {
     item.status = 'draft';
     item.reviewedBy = null;

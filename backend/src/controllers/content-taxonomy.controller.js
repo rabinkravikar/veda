@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { isMongoConnected } from '../config/db.js';
-import { Article, ContentTaxonomyNode } from '../models/index.js';
+import { Article, Bhajan, ContentTaxonomyNode, Mantra, PujaProcedure, Scripture, Shloka } from '../models/index.js';
 import { ApiError } from '../utils/ApiError.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { memoryStore } from '../utils/seedData.js';
 import { persistLocalStore } from '../utils/localStore.js';
+import { hasContentTaxonomyReferences } from '../services/content-taxonomy-references.service.js';
 import {
   findContentTaxonomyNode,
   listContentTaxonomyNodes,
@@ -117,10 +118,13 @@ export const deleteContentTaxonomyNode = asyncHandler(async (req, res) => {
   const node = await loadNodeOrThrow(req.params.id);
   const id = taxonomyId(node);
   const children = (await listContentTaxonomyNodes()).some((candidate) => taxonomyParentId(candidate) === id);
-  const hasArticles = isMongoConnected()
-    ? await Article.exists({ taxonomyTopicId: id })
-    : memoryStore.articles.some((article) => String(article.taxonomyTopicId || '') === id);
-  if (children || hasArticles) throw new ApiError(409, 'Reassign or remove child nodes and linked articles before deleting this taxonomy node.');
+  const hasLinkedContent = await hasContentTaxonomyReferences({
+    topicId: id,
+    useMongo: isMongoConnected(),
+    models: [Article, Bhajan, Mantra, PujaProcedure, Scripture, Shloka],
+    localCollections: [memoryStore.articles, memoryStore.bhajans, memoryStore.mantras, memoryStore.pujas, memoryStore.scriptures, memoryStore.shlokas],
+  });
+  if (children || hasLinkedContent) throw new ApiError(409, 'Reassign or remove child nodes and linked content before deleting this taxonomy node.');
 
   if (isMongoConnected()) await node.deleteOne();
   else {

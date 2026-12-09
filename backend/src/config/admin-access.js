@@ -119,6 +119,15 @@ export const getAdminAccessRequirement = (method, rawPath) => {
   if (articleAction) {
     return { anyOf: articleScopes.flatMap((scope) => [{ permissionId: `content.${scope}.${articleAction}`, workspaceId: scope }, { permissionId: `content.${scope}.manage`, workspaceId: scope }]) };
   }
+  const sacredTaxonomyTopicsMatch = path.match(/^\/sacred\/taxonomy-topics\/(scriptures|mantras|bhajans|shlokas|puja-procedures)$/);
+  if (sacredTaxonomyTopicsMatch && verb === 'GET') {
+    const [, moduleId] = sacredTaxonomyTopicsMatch;
+    const actions = ['read', 'create', 'edit', 'manage'];
+    return { anyOf: [
+      ...actions.map((action) => ({ permissionId: `content.${moduleId}.${action}`, workspaceId: moduleId })),
+      ...actions.map((action) => ({ permissionId: `content.sacred-content.${action}`, workspaceId: 'sacred-content' })),
+    ] };
+  }
   const sacredMatch = path.match(/^\/sacred\/(scriptures|mantras|bhajans|shlokas|puja-procedures)(?:\/([^/]+)(?:\/(review|rights-review|revisions))?)?$/);
   if (sacredMatch) {
     const [, moduleId, recordId, suffix] = sacredMatch;

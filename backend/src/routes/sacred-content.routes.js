@@ -15,6 +15,7 @@ import {
   getAdminPujaProcedures,
   getAdminShlokas,
   getAdminScriptures,
+  getAdminSacredTaxonomyTopics,
   reviewAdminBhajan,
   reviewAdminBhajanRights,
   reviewAdminMantra,
@@ -52,6 +53,7 @@ import {
 
 const router = Router();
 router.use(authenticate, authorizeRoles(...ADMIN_ACCESS_ROLES));
+router.get('/taxonomy-topics/:workspaceId', getAdminSacredTaxonomyTopics);
 router.get('/:collection/:id/revisions', getAdminContentRevisionHistory);
 router.get('/scriptures', getAdminScriptures);
 router.post('/scriptures', validateRequest(createScriptureSchema), createAdminScripture);

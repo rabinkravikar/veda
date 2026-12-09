@@ -3,6 +3,7 @@ import { createLocalizedTextSchema } from './plugins/localized.schema.js';
 import { createAccessPolicySchema } from './plugins/access-policy.schema.js';
 import { createRightsReviewSchema } from './plugins/rights-review.schema.js';
 import { scriptureItemSourceProvenanceSchema } from './scripture-import-provenance.schema.js';
+import { createContentPathSchema } from './plugins/content-path.schema.js';
 
 const rightsSchema = new mongoose.Schema(
   {
@@ -44,6 +45,8 @@ const shlokaSchema = new mongoose.Schema(
   {
     scripture: { type: mongoose.Schema.Types.ObjectId, ref: 'Scripture', index: true },
     scriptureSlug: { type: String, required: true, index: true },
+    taxonomyTopicId: { type: String, trim: true, maxlength: 128, default: '', index: true },
+    contentPath: { type: createContentPathSchema(), default: undefined },
     chapterNumber: { type: Number, required: true },
     verseNumber: { type: Number, required: true },
     sanskritDevanagari: { type: String, default: '' },

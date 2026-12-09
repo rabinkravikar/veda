@@ -45,32 +45,32 @@ const blankLocalized = () => ({ en: '', ne: '', hi: '', sa: '' });
 const blankRights = () => ({ basis: 'unknown', translator: '', rightsHolder: '', sourceReference: '', publicDomainBasis: '', licenseName: '', licenseUrl: '', permissionReference: '' });
 const makeDraft = (kind) => {
   if (kind === 'scripture') return {
-    slug: '', title: blankLocalized(), tradition: 'Shruti', classification: 'Other', description: blankLocalized(),
+    slug: '', title: blankLocalized(), taxonomyTopicId: '', tradition: 'Shruti', classification: 'Other', description: blankLocalized(),
     sageCompiler: '', totalChapters: 0, totalVerses: 0, chapters: [], sourceReferences: [], coverImage: '', isFeatured: false,
     accessPolicy: { anyOf: ['public'] },
   };
   if (kind === 'mantra') return {
-    slug: '', title: blankLocalized(), category: MANTRA_CATEGORIES[0], deity: '', rishi: '', chandas: '', tradition: 'Vedic',
+    slug: '', title: blankLocalized(), taxonomyTopicId: '', category: MANTRA_CATEGORIES[0], deity: '', rishi: '', chandas: '', tradition: 'Vedic',
     sanskritText: '', transliterationIAST: '', sanskritRights: blankRights(), transliterationRights: blankRights(), meaning: blankLocalized(), meaningRights: blankRights(), viniyoga: blankLocalized(), viniyogaRights: blankRights(), nyasa: blankLocalized(), nyasaRights: blankRights(),
     traditionalReferences: [], audioPronunciationUrl: '', audioPronunciationRights: blankRights(), audioRecitationUrl: '', audioRecitationRights: blankRights(), japaInstructions: blankLocalized(), japaInstructionsRights: blankRights(), relatedPractices: [],
     recommendedCount: 108, initiationStatus: 'not_reviewed', initiationNote: blankLocalized(), initiationNoteRights: blankRights(), accessPolicy: { anyOf: ['public'] },
   };
   if (kind === 'bhajan') return {
-    slug: '', title: blankLocalized(), subtitle: blankLocalized(), subtitleRights: blankRights(), description: blankLocalized(), descriptionRights: blankRights(), deity: '', bhajanType: '', bhajanCategory: 'Other Bhajan', occasion: '', singer: '', composer: '',
+    slug: '', title: blankLocalized(), taxonomyTopicId: '', subtitle: blankLocalized(), subtitleRights: blankRights(), description: blankLocalized(), descriptionRights: blankRights(), deity: '', bhajanType: '', bhajanCategory: 'Other Bhajan', occasion: '', singer: '', composer: '',
     internalNotes: '',
     lyrics: '', lyricsRights: blankRights(), transliterationIAST: '', transliterationRights: blankRights(),
     meaning: blankLocalized(), meaningRights: blankRights(), sourceReferences: [], audioUrl: '', audioRights: blankRights(), videoUrl: '', videoRights: blankRights(), coverImage: '', coverImageRights: blankRights(),
     pdfUrl: '', pdfRights: blankRights(), tags: [], accessPolicy: { anyOf: ['public'] },
   };
   if (kind === 'shloka') return {
-    scriptureSlug: '', chapterNumber: 1, verseNumber: 1, sanskritDevanagari: '', sanskritRights: blankRights(), transliterationIAST: '', transliterationRights: blankRights(), padachheda: '', padachhedaRights: blankRights(),
+    scriptureSlug: '', taxonomyTopicId: '', chapterNumber: 1, verseNumber: 1, sanskritDevanagari: '', sanskritRights: blankRights(), transliterationIAST: '', transliterationRights: blankRights(), padachheda: '', padachhedaRights: blankRights(),
     wordByWordMeaning: [], translation: blankLocalized(), translationRights: blankRights(), bhavartha: blankLocalized(), bhavarthaRights: blankRights(),
     commentary: blankLocalized(), commentaryRights: blankRights(), traditionalCommentaries: [], sourceReferences: [], relatedVerses: [],
     chandas: '', audioUrl: '', audioRights: blankRights(), tags: [], isFeaturedDaily: false,
     accessPolicy: { anyOf: ['public'] },
   };
   return {
-    slug: '', title: blankLocalized(), category: PUJA_CATEGORIES[0], deity: '', occasion: '', durationMinutes: 0,
+    slug: '', title: blankLocalized(), taxonomyTopicId: '', category: PUJA_CATEGORIES[0], deity: '', occasion: '', durationMinutes: 0,
     difficultyLevel: 'Beginner', overview: blankLocalized(), samagriList: [], preparation: blankLocalized(), sankalpa: blankLocalized(),
     mantras: [], steps: [], relevantShlokas: [], closingProcedures: blankLocalized(), scripturalReferences: [], pdfUrl: '', pdfRights: blankRights(),
     vidhiNotes: blankLocalized(), procedureRights: blankRights(), initiationStatus: 'not_reviewed', initiationNote: blankLocalized(),
@@ -179,7 +179,11 @@ export default function AdminMantraPujaPanel({ isMasterAdmin = false, role = 'ad
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState('');
   const [recordsKind, setRecordsKind] = useState('');
+  const [taxonomyTopics, setTaxonomyTopics] = useState([]);
+  const [taxonomyLoading, setTaxonomyLoading] = useState(false);
+  const [taxonomyError, setTaxonomyError] = useState('');
   const listRequestSequence = useRef(0);
+  const taxonomyRequestSequence = useRef(0);
 
   const load = async () => {
     const requestId = ++listRequestSequence.current;
@@ -227,6 +231,20 @@ export default function AdminMantraPujaPanel({ isMasterAdmin = false, role = 'ad
     load();
     return () => { listRequestSequence.current += 1; };
   }, [kind, canRead, debouncedSearch, contentStatus, contentSort, contentPageNumber, contentPageSize]);
+  useEffect(() => {
+    const requestId = ++taxonomyRequestSequence.current;
+    const workspaceId = KINDS.find((item) => item.id === kind)?.workspaceId || '';
+    if (!(canRead || canCreate || canEdit) || !workspaceId) {
+      setTaxonomyTopics([]); setTaxonomyError(''); setTaxonomyLoading(false);
+      return () => { if (taxonomyRequestSequence.current === requestId) taxonomyRequestSequence.current += 1; };
+    }
+    setTaxonomyLoading(true); setTaxonomyError('');
+    apiClient.get(`/admin/sacred/taxonomy-topics/${encodeURIComponent(workspaceId)}`)
+      .then((response) => { if (taxonomyRequestSequence.current === requestId) setTaxonomyTopics(Array.isArray(response?.data) ? response.data : []); })
+      .catch((requestError) => { if (taxonomyRequestSequence.current === requestId) { setTaxonomyTopics([]); setTaxonomyError(requestError.message || 'Managed taxonomy topics could not be loaded.'); } })
+      .finally(() => { if (taxonomyRequestSequence.current === requestId) setTaxonomyLoading(false); });
+    return () => { if (taxonomyRequestSequence.current === requestId) taxonomyRequestSequence.current += 1; };
+  }, [kind, canRead, canCreate, canEdit]);
 
   const setField = (key, value) => setDraft((current) => ({ ...current, [key]: value }));
   const setLocalized = (key, language, value) => setDraft((current) => ({ ...current, [key]: { ...current[key], [language]: value } }));
@@ -250,7 +268,7 @@ export default function AdminMantraPujaPanel({ isMasterAdmin = false, role = 'ad
 
   const buildPayload = () => {
     const payload = { ...draft };
-    for (const key of ['_id', '__v', 'status', 'reviewedBy', 'publishedAt', 'rightsReview', 'createdAt', 'updatedAt', 'scripture', 'importProvenance', 'sourceProvenance', 'sourceOrder', 'sourceNumbering']) delete payload[key];
+    for (const key of ['_id', '__v', 'status', 'reviewedBy', 'publishedAt', 'rightsReview', 'createdAt', 'updatedAt', 'scripture', 'contentPath', 'importProvenance', 'sourceProvenance', 'sourceOrder', 'sourceNumbering']) delete payload[key];
     for (const field of ARRAY_FIELDS[kind]) {
       let parsed;
       try { parsed = JSON.parse(arrayText[field] || '[]'); }
@@ -415,6 +433,16 @@ export default function AdminMantraPujaPanel({ isMasterAdmin = false, role = 'ad
             <LocalizedEditor label="Entry title" value={draft.title} onChange={(language, value) => setLocalized('title', language, value)} requiredEnglish />
             {kind === 'bhajan' ? <div className="grid gap-3 sm:grid-cols-2"><Input label="Bhajan form / type (shown in public filters)" value={draft.bhajanType} required maxLength={120} onChange={(value) => setField('bhajanType', value)} placeholder="e.g. Aarti, Chalisa, Kirtan" /><Input label="Language category (standard suggestions; add more as needed)" value={draft.bhajanCategory} required maxLength={120} list="bhajan-language-categories" onChange={(value) => setField('bhajanCategory', value)} /><datalist id="bhajan-language-categories"><option value="Nepali Bhajan" /><option value="Hindi Bhajan" /><option value="Other Bhajan" /></datalist><Input label="Occasion / use" value={draft.occasion} onChange={(value) => setField('occasion', value)} /><Input label="Singer / performer" value={draft.singer} onChange={(value) => setField('singer', value)} /><Input label="Composer / author (if established)" value={draft.composer} onChange={(value) => setField('composer', value)} /></div> : <label className="block text-xs font-semibold text-earth-800">Category<select required value={draft.category} onChange={(event) => setField('category', event.target.value)} className={FIELD_CLASS}>{(kind === 'mantra' ? MANTRA_CATEGORIES : PUJA_CATEGORIES).map((category) => <option key={category}>{category}</option>)}</select></label>}
           </>}
+
+          <label className="block text-xs font-semibold text-earth-800">Managed taxonomy topic · optional
+            <select value={draft.taxonomyTopicId || ''} onChange={(event) => setField('taxonomyTopicId', event.target.value)} className={FIELD_CLASS}>
+              <option value="">Unlinked · keep this entry's existing category fields</option>
+              {draft.taxonomyTopicId && !taxonomyTopics.some((topic) => String(topic._id) === String(draft.taxonomyTopicId)) && <option value={draft.taxonomyTopicId} disabled>Existing topic link unavailable · {draft.contentPath?.topic || draft.taxonomyTopicId}</option>}
+              {taxonomyTopics.map((topic) => <option key={topic._id} value={topic._id}>{topic.label || topic.contentPath?.topic || topic._id}</option>)}
+            </select>
+            <span className="mt-1 block font-normal text-earth-600">{taxonomyLoading ? 'Loading active topics… ' : ''}Selecting a topic stores its link and a server-derived path. Existing language/category values are not mapped or overwritten.</span>
+          </label>
+          {taxonomyError && <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">{taxonomyError} Existing category fields remain unchanged.</p>}
 
           {kind === 'scripture' && <>
             <div className="grid gap-3 sm:grid-cols-2"><Input label="Canonical slug" value={draft.slug} required onChange={(value) => setField('slug', value)} placeholder="e.g. verified-text-name" /><Input label="Attributed sage / compiler (only when established)" value={draft.sageCompiler} onChange={(value) => setField('sageCompiler', value)} /></div>

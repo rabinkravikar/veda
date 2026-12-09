@@ -9,6 +9,13 @@ import { initializeLocalStore, persistLocalStore } from '../src/utils/localStore
 import { signAccessToken } from './helpers/auth.js';
 import { materialContentFingerprint } from '../src/services/rights-review.service.js';
 
+test('managed taxonomy metadata does not change a material rights fingerprint', () => {
+  const content = { title: { en: 'Reviewed Bhajan' }, bhajanCategory: 'Nepali Bhajan', text: 'Test-only content.' };
+  const linked = { ...content, taxonomyTopicId: 'topic-a', contentPath: { section: 'Devotion', topic: 'Morning prayer' } };
+  const relinked = { ...content, taxonomyTopicId: 'topic-b', contentPath: { section: 'Devotion', topic: 'Evening prayer' } };
+  assert.equal(materialContentFingerprint(linked), materialContentFingerprint(relinked));
+});
+
 const api = '/api/v1';
 const sacredAdmin = '/admin/sacred';
 const future = new Date(Date.now() + 30 * 86400000).toISOString();

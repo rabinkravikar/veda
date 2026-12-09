@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import { createLocalizedTextSchema } from './plugins/localized.schema.js';
 import { createAccessPolicySchema } from './plugins/access-policy.schema.js';
 import { createRightsReviewSchema } from './plugins/rights-review.schema.js';
+import { createContentPathSchema } from './plugins/content-path.schema.js';
 
 const contentRightsSchema = new mongoose.Schema({
   basis: { type: String, enum: ['unknown', 'original', 'public_domain', 'licensed'], default: 'unknown' },
@@ -84,6 +85,8 @@ const pujaProcedureSchema = new mongoose.Schema(
   {
     slug: { type: String, required: true, unique: true, lowercase: true, trim: true },
     title: { type: createLocalizedTextSchema(), required: true },
+    taxonomyTopicId: { type: String, trim: true, maxlength: 128, default: '', index: true },
+    contentPath: { type: createContentPathSchema(), default: undefined },
     category: { type: String, enum: PUJA_CATEGORIES, required: true, index: true },
     deity: { type: String, required: true, index: true },
     occasion: { type: String, default: '' },

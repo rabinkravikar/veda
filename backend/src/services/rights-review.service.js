@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 
 const EXCLUDED_FINGERPRINT_FIELDS = new Set([
   '_id', '__v', 'id', 'createdAt', 'updatedAt', 'status', 'reviewedBy', 'publishedAt', 'rightsReview',
-  'internalNotes',
+  'internalNotes', 'taxonomyTopicId', 'contentPath',
 ]);
 
 const canonicalize = (value) => {
