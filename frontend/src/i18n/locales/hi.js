@@ -12,7 +12,7 @@ export const hi = {
     filters: 'भजन छाँटें', searchLabel: 'प्रकाशित भजन खोजें', searchPlaceholder: 'शीर्षक, गीत, देवता, प्रकार या अर्थ खोजें', deity: 'देवता', deityPlaceholder: 'देवता के अनुसार छाँटें',
     type: 'भजन प्रकार', allTypes: 'सभी प्रकार', loading: 'समीक्षित भजन लोड हो रहे हैं…', loadError: 'भजन पुस्तकालय लोड नहीं हो सका। फिर प्रयास करें।',
     emptyTitle: 'कोई मेल खाता प्रकाशित भजन नहीं', emptyBody: 'यहाँ पहले से जोड़े गए अप्रमाणित गीत नहीं हैं। स्रोत और अधिकार का आधार दर्ज होने के बाद मुख्य प्रशासक भजन जोड़ सकते हैं; अलग अधिकार-समीक्षा और प्रकाशन आवश्यक है।',
-    occasion: 'अवसर', composer: 'रचनाकार / लेखक', lyrics: 'गीत के बोल', transliteration: 'IAST लिप्यंतरण', meaning: 'अर्थ', audio: 'श्रव्य सामग्री', openPdf: 'भजन PDF खोलें', sourceReferences: 'स्रोत संदर्भ', noSource: 'कोई संदर्भ दर्ज नहीं है।',
+    occasion: 'अवसर', composer: 'रचनाकार / लेखक', lyrics: 'गीत के बोल', transliteration: 'IAST लिप्यंतरण', meaning: 'अर्थ', tags: 'टैग', audio: 'श्रव्य सामग्री', openPdf: 'भजन PDF खोलें', sourceReferences: 'स्रोत संदर्भ', noSource: 'कोई संदर्भ दर्ज नहीं है।',
   },
   nav: {
     home: 'मुख्य पृष्ठ',

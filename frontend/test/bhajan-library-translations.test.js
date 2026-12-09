@@ -1,12 +1,17 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { en } from '../src/i18n/locales/en.js';
 import { ne } from '../src/i18n/locales/ne.js';
+import { hi } from '../src/i18n/locales/hi.js';
+import { sa } from '../src/i18n/locales/sa.js';
 import { buildBhajanCategoryChoices } from '../src/utils/bhajanCategories.js';
 import { buildSacredCategoryChoices, buildWorkspaceScopedSacredCategoryChoices } from '../src/utils/sacredCategories.js';
 
+const bhajanPage = readFileSync(new URL('../src/pages/BhajanLibraryPage.jsx', import.meta.url), 'utf8');
+
 test('Bhajan library public controls have English and Nepali copy', () => {
-  const keys = ['eyebrow', 'title', 'subtitle', 'filters', 'searchLabel', 'searchPlaceholder', 'deity', 'deityPlaceholder', 'type', 'allTypes', 'loading', 'loadError', 'emptyTitle', 'emptyBody', 'occasion', 'composer', 'lyrics', 'transliteration', 'meaning', 'audio', 'openPdf', 'sourceReferences', 'noSource'];
+  const keys = ['eyebrow', 'title', 'subtitle', 'filters', 'searchLabel', 'searchPlaceholder', 'deity', 'deityPlaceholder', 'type', 'allTypes', 'loading', 'loadError', 'emptyTitle', 'emptyBody', 'occasion', 'composer', 'lyrics', 'transliteration', 'meaning', 'tags', 'audio', 'openPdf', 'sourceReferences', 'noSource'];
   for (const key of keys) {
     assert.equal(typeof en.bhajanLibrary[key], 'string', `English ${key} is defined`);
     assert.ok(en.bhajanLibrary[key].trim(), `English ${key} is not empty`);
@@ -14,6 +19,17 @@ test('Bhajan library public controls have English and Nepali copy', () => {
     assert.ok(ne.bhajanLibrary[key].trim(), `Nepali ${key} is not empty`);
   }
   assert.notEqual(en.bhajanLibrary.title, ne.bhajanLibrary.title);
+});
+
+test('public Bhajan cards render stored nonempty tags with a label in every supported locale', () => {
+  assert.ok(bhajanPage.includes('item.tags.filter((tag) => typeof tag === \'string\').map((tag) => tag.trim()).filter(Boolean)'));
+  assert.ok(bhajanPage.includes('{tags.length > 0 && <section>'));
+  assert.ok(bhajanPage.includes('{tags.map((tag) => <li key={tag}'));
+
+  for (const [language, locale] of Object.entries({ en, ne, hi, sa })) {
+    assert.equal(typeof locale.bhajanLibrary.tags, 'string', `${language} tag label is defined`);
+    assert.ok(locale.bhajanLibrary.tags.trim(), `${language} tag label is not empty`);
+  }
 });
 
 test('Bhajan category choices include managed values and preserve legacy labels without duplicates', () => {

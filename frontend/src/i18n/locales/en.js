@@ -16,7 +16,7 @@ export const en = {
     emptyTitle: 'No matching published Bhajans',
     emptyBody: 'This library does not contain pre-filled devotional lyrics. Master Admin can add records when the source and rights basis are documented, then complete separate rights review and publication.',
     occasion: 'Occasion', composer: 'Composer / author', lyrics: 'Lyrics', transliteration: 'IAST transliteration',
-    meaning: 'Meaning', audio: 'Audio', openPdf: 'Open Bhajan PDF', sourceReferences: 'Source references', noSource: 'No reference is recorded.',
+    meaning: 'Meaning', tags: 'Tags', audio: 'Audio', openPdf: 'Open Bhajan PDF', sourceReferences: 'Source references', noSource: 'No reference is recorded.',
   },
   nav: {
     home: 'Home',

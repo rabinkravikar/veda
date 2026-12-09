@@ -86,6 +86,9 @@ export default function BhajanLibraryPage() {
           const meaning = localizedOr(item.meaning, language);
           const subtitle = localizedOr(item.subtitle, language);
           const description = localizedOr(item.description, language);
+          const tags = Array.isArray(item.tags)
+            ? [...new Set(item.tags.filter((tag) => typeof tag === 'string').map((tag) => tag.trim()).filter(Boolean))]
+            : [];
           return <article key={item._id || item.slug} className="sacred-manuscript-card sacred-double-border space-y-4 rounded-2xl p-6 sm:p-7">
             <header className="border-b border-gold-500/25 pb-4">
               <div className="flex flex-wrap gap-2 text-xs font-semibold">
@@ -101,6 +104,13 @@ export default function BhajanLibraryPage() {
               {item.composer && <p className="mt-1 text-xs text-earth-600">{t('bhajanLibrary.composer')}: {item.composer}</p>}
               {item.contributor && <p className="mt-1 text-xs text-earth-600">Author / contributor: {item.contributor}</p>}
             </header>
+
+            {tags.length > 0 && <section>
+              <h3 className="text-xs font-bold uppercase tracking-wide text-saffron-600">{t('bhajanLibrary.tags')}</h3>
+              <ul className="mt-2 flex flex-wrap gap-2">
+                {tags.map((tag) => <li key={tag} className="rounded-full border border-gold-500/40 bg-ivory-50 px-3 py-1 text-xs font-medium text-earth-700">{tag}</li>)}
+              </ul>
+            </section>}
 
             <section>
               <h3 className="text-xs font-bold uppercase tracking-wide text-saffron-600">{t('bhajanLibrary.lyrics')}</h3>

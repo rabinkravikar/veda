@@ -12,7 +12,7 @@ export const sa = {
     filters: 'भजनानि छानयतु', searchLabel: 'प्रकाशितभजनानि अन्वेषयतु', searchPlaceholder: 'शीर्षकं गीतं देवतां प्रकारं वा अर्थम् अन्वेषयतु', deity: 'देवता', deityPlaceholder: 'देवतया छानयतु',
     type: 'भजनप्रकारः', allTypes: 'सर्वे प्रकाराः', loading: 'समीक्षितभजनानि आनीयन्ते…', loadError: 'भजनपुस्तकालयः न लब्धः। पुनः प्रयतताम्।',
     emptyTitle: 'मेलितं प्रकाशितभजनं नास्ति', emptyBody: 'अत्र अप्रमाणितानि पूर्वस्थापितगीतानि न सन्ति। स्रोतः अधिकाराधारश्च लेखिते मुख्यप्रशासकः भजनानि योजयितुं शक्नोति; पृथक् अधिकारसमीक्षा प्रकाशनं च आवश्यकम्।',
-    occasion: 'अवसरः', composer: 'रचयिता / लेखकः', lyrics: 'गीतपदानि', transliteration: 'IAST लिप्यन्तरणम्', meaning: 'अर्थः', audio: 'श्रव्यसामग्री', openPdf: 'भजन PDF उद्घाटयतु', sourceReferences: 'स्रोतसन्दर्भाः', noSource: 'सन्दर्भः न लिखितः।',
+    occasion: 'अवसरः', composer: 'रचयिता / लेखकः', lyrics: 'गीतपदानि', transliteration: 'IAST लिप्यन्तरणम्', meaning: 'अर्थः', tags: 'सूचकशब्दाः', audio: 'श्रव्यसामग्री', openPdf: 'भजन PDF उद्घाटयतु', sourceReferences: 'स्रोतसन्दर्भाः', noSource: 'सन्दर्भः न लिखितः।',
   },
   nav: {
     home: 'मुख्यपृष्ठम्',
