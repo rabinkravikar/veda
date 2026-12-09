@@ -37,6 +37,15 @@ export const canReadAnyAdminArticle = (user) => user?.role === 'super_admin' ||
       && (user?.adminAccess?.permissions?.includes(`${prefix}.read`) || user?.adminAccess?.permissions?.includes(`${prefix}.manage`));
   });
 
+export const getReadableAdminArticleScopeIds = (user) => {
+  if (user?.role === 'super_admin') return Object.values(ARTICLE_ACCESS_SCOPES).map((scope) => scope.workspaceId);
+  return Object.values(ARTICLE_ACCESS_SCOPES)
+    .filter((scope) => user?.adminAccess?.workspaces?.includes(scope.workspaceId)
+      && (user?.adminAccess?.permissions?.includes(`${scope.permissionPrefix}.read`)
+        || user?.adminAccess?.permissions?.includes(`${scope.permissionPrefix}.manage`)))
+    .map((scope) => scope.workspaceId);
+};
+
 export const hasAnyAdminArticlePermission = (user, action) => user?.role === 'super_admin' ||
   ['articles', 'astrology-knowledge', 'astrology-news', 'religious-news'].some((workspaceId) => {
     const prefix = workspaceId === 'articles' ? 'content.articles' : `content.${workspaceId}`;

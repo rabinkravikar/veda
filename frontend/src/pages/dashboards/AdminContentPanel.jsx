@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { showToast } from '../../features/ui/uiSlice.js';
 import { contentService } from '../../services/contentService.js';
@@ -6,7 +6,6 @@ import { apiClient } from '../../services/api.js';
 import { formatPublicationDate } from '../../utils/publicationDate.js';
 import { canReadAstrologyWorkspace, hasAdminArticleAction, hasAdminContentPermission } from './adminDashboardNavigation.js';
 import AdminContentListControls from '../../components/admin/AdminContentListControls.jsx';
-import { filterSortPaginateContent } from '../../utils/contentList.js';
 
 const LANGUAGES = [['en', 'English'], ['ne', 'Nepali'], ['hi', 'Hindi'], ['sa', 'Sanskrit']];
 const PATH_LEVELS = [['section', 'Section'], ['subsection', 'Subsection'], ['category', 'Taxonomy category'], ['subcategory', 'Subcategory'], ['topic', 'Topic']];
@@ -67,6 +66,9 @@ export default function AdminContentPanel({ adminAccess, isMasterAdmin = false }
   const [articleSort, setArticleSort] = useState('updated_desc');
   const [articlePageNumber, setArticlePageNumber] = useState(1);
   const [articlePageSize, setArticlePageSize] = useState(10);
+  const [articleSearchQuery, setArticleSearchQuery] = useState('');
+  const [articleRefreshKey, setArticleRefreshKey] = useState(0);
+  const [articlePage, setArticlePage] = useState({ items: [], page: 1, pageSize: 10, totalItems: 0, totalPages: 1 });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [editingId, setEditingId] = useState('');
@@ -77,26 +79,45 @@ export default function AdminContentPanel({ adminAccess, isMasterAdmin = false }
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState('');
 
-  const load = () => {
-    const requestedLane = laneFilter === 'astrology' ? 'all' : laneFilter;
-    return apiClient.get(`/admin/articles?newsLane=${encodeURIComponent(requestedLane)}`)
-      .then((response) => {
-        const records = Array.isArray(response.data) ? response.data : [];
-        setArticles(laneFilter === 'astrology' ? records.filter((article) => article.moduleType === 'astrology_knowledge' || article.newsLane === 'astrology_news') : records);
-      })
-      .catch((requestError) => dispatch(showToast({ type: 'error', message: requestError.message || 'Could not load editorial drafts.' })))
-      .finally(() => setLoading(false));
-  };
   useEffect(() => {
-    load();
-  }, [user?.role, laneFilter]);
+    const timeout = window.setTimeout(() => setArticleSearchQuery(articleSearch.trim()), 250);
+    return () => window.clearTimeout(timeout);
+  }, [articleSearch]);
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    const params = new URLSearchParams({
+      search: articleSearchQuery,
+      status: articleStatus,
+      sortBy: articleSort,
+      page: String(articlePageNumber),
+      pageSize: String(articlePageSize),
+    });
+    if (laneFilter === 'astrology') params.set('scope', 'astrology');
+    else params.set('newsLane', laneFilter);
+    apiClient.get(`/admin/articles?${params.toString()}`)
+      .then((response) => {
+        if (!active) return;
+        const records = Array.isArray(response.data) ? response.data : [];
+        const pagination = response.meta?.pagination || {
+          page: articlePageNumber, pageSize: articlePageSize, totalItems: records.length, totalPages: Math.max(1, Math.ceil(records.length / articlePageSize)),
+        };
+        setArticles(records);
+        setArticlePage({ ...pagination, items: records });
+        if (pagination.page !== articlePageNumber) setArticlePageNumber(pagination.page);
+      })
+      .catch((requestError) => {
+        if (active) dispatch(showToast({ type: 'error', message: requestError.message || 'Could not load editorial drafts.' }));
+      })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [user?.role, effectiveAccess, laneFilter, articleSearchQuery, articleStatus, articleSort, articlePageNumber, articlePageSize, articleRefreshKey, dispatch]);
   useEffect(() => {
     if (user?.role === 'super_admin') {
       apiClient.get('/admin/taxonomy').then((response) => setTaxonomyNodes(response.data || [])).catch(() => setTaxonomyNodes([]));
     }
   }, [user?.role]);
-  const articlePage = useMemo(() => filterSortPaginateContent(articles, { search: articleSearch, status: articleStatus, sortBy: articleSort, page: articlePageNumber, pageSize: articlePageSize }), [articles, articleSearch, articleStatus, articleSort, articlePageNumber, articlePageSize]);
-  useEffect(() => { setArticlePageNumber(1); }, [laneFilter, articleSearch, articleStatus, articleSort, articlePageSize]);
+  const refreshArticles = () => setArticleRefreshKey((current) => current + 1);
   const setField = (key, value) => setDraft((current) => ({ ...current, [key]: value }));
   const setNewsLane = (value) => setDraft((current) => ({ ...current, newsLane: value, ...(value ? { moduleType: 'blog' } : {}) }));
   const creatableNewsLanes = NEWS_LANES.filter(([value]) => hasContentPermission(value === 'astrology_news' ? 'astrology-news' : 'religious-news', 'create'));
@@ -196,7 +217,7 @@ export default function AdminContentPanel({ adminAccess, isMasterAdmin = false }
         await contentService.createArticle(payload);
         dispatch(showToast({ type: 'success', message: 'Draft saved. It remains private until reviewed and published.' }));
       }
-      resetEditor(); await load();
+      resetEditor(); setArticlePageNumber(1); refreshArticles();
     } catch (requestError) {
       setError(requestError.message || 'Check the structured knowledge JSON and try again.');
       dispatch(showToast({ type: 'error', message: requestError.message || 'Article could not be saved.' }));
@@ -207,7 +228,7 @@ export default function AdminContentPanel({ adminAccess, isMasterAdmin = false }
     try {
       await apiClient.patch(`/admin/articles/${article._id}/review`, { status });
       dispatch(showToast({ type: 'success', message: status === 'archived' ? 'Article archived.' : `Article returned to ${status}.` }));
-      await load();
+      refreshArticles();
     } catch (requestError) { dispatch(showToast({ type: 'error', message: requestError.message || 'Review action failed.' })); }
   };
   const runWorkflowAction = async (article, action) => {
@@ -217,7 +238,7 @@ export default function AdminContentPanel({ adminAccess, isMasterAdmin = false }
       await apiClient.patch(`/admin/articles/${encodeURIComponent(article._id)}/${action}`, {});
       const successMessage = action === 'approve' ? 'Article approved; it remains private until separately published.' : action === 'publish' ? 'Approved article published.' : 'Article unpublished and returned to the approved private queue.';
       dispatch(showToast({ type: 'success', message: successMessage }));
-      await load();
+      refreshArticles();
     } catch (requestError) { dispatch(showToast({ type: 'error', message: requestError.message || 'Editorial workflow action failed.' })); }
   };
   const remove = async (article) => {
@@ -227,7 +248,7 @@ export default function AdminContentPanel({ adminAccess, isMasterAdmin = false }
       await apiClient.delete(`/admin/articles/${article._id}`);
       dispatch(showToast({ type: 'success', message: 'Article deleted.' }));
       if (editingId === article._id) resetEditor();
-      await load();
+      refreshArticles();
     } catch (requestError) { dispatch(showToast({ type: 'error', message: requestError.message || 'Article could not be deleted.' })); }
   };
   const toggleRevisionHistory = async (article) => {
@@ -326,11 +347,11 @@ export default function AdminContentPanel({ adminAccess, isMasterAdmin = false }
       </form>}
       <div>
         <label className="mb-3 block max-w-sm text-xs font-semibold text-earth-800">Review queue
-          <select value={laneFilter} onChange={(event) => setLaneFilter(event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm"><option value="all">All articles and news</option>{canReadAstrology && <option value="astrology">Astrology Knowledge & News</option>}{(hasGeneralArticleScope ? NEWS_LANES : visibleNewsLanes).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
+          <select value={laneFilter} onChange={(event) => { setLaneFilter(event.target.value); setArticlePageNumber(1); }} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm"><option value="all">All articles and news</option>{canReadAstrology && <option value="astrology">Astrology Knowledge & News</option>}{(hasGeneralArticleScope ? NEWS_LANES : visibleNewsLanes).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
         </label>
         <h3 className="mb-3 font-sacred text-xl font-bold text-maroon-900">Articles and review status</h3>
         <AdminContentListControls label="Articles" search={articleSearch} onSearchChange={(value) => { setArticleSearch(value); setArticlePageNumber(1); }} status={articleStatus} onStatusChange={(value) => { setArticleStatus(value); setArticlePageNumber(1); }} sortBy={articleSort} onSortChange={(value) => { setArticleSort(value); setArticlePageNumber(1); }} pageSize={articlePageSize} onPageSizeChange={(value) => { setArticlePageSize(value); setArticlePageNumber(1); }} pageResult={articlePage} onPageChange={setArticlePageNumber} />
-        {loading ? <p className="text-sm text-earth-600">Loading editorial records…</p> : articles.length === 0 ? <p className="rounded-xl bg-ivory-100 p-4 text-sm text-earth-700">{canCreate ? 'No article records. Create a draft above.' : 'No article records are currently available.'}</p> : articlePage.totalItems === 0 ? <p className="rounded-xl bg-ivory-100 p-4 text-sm text-earth-700">No articles match these search and status filters.</p> : <div className="space-y-3">{articlePage.items.map((article) => {
+        {loading ? <p className="text-sm text-earth-600">Loading editorial records…</p> : articlePage.totalItems === 0 && (articleSearch.trim() || articleStatus !== 'all') ? <p className="rounded-xl bg-ivory-100 p-4 text-sm text-earth-700">No articles match these search and status filters.</p> : articles.length === 0 ? <p className="rounded-xl bg-ivory-100 p-4 text-sm text-earth-700">{canCreate ? 'No article records. Create a draft above.' : 'No article records are currently available.'}</p> : <div className="space-y-3">{articlePage.items.map((article) => {
           const hasRealAuthor = Boolean(article.author);
           return <article key={article._id || article.slug} className="rounded-xl border border-gold-500/30 bg-ivory-50 p-4">
             <div className="flex flex-wrap items-start justify-between gap-3"><div><h4 className="font-semibold text-maroon-900">{article.title?.en || article.slug}</h4><p className="mt-1 text-xs text-earth-600">{article.author?.fullName || article.authorName || 'No linked author'} · {article.newsLane ? NEWS_LANE_LABELS[article.newsLane] || article.newsLane : article.moduleType || 'article'} · {article.status || 'draft'}{article.reviewedBy ? ` · approved${article.approvedBy?.fullName ? ` by ${article.approvedBy.fullName}` : ''}` : ' · not reviewed'}{article.publishedBy ? ` · published${article.publishedBy?.fullName ? ` by ${article.publishedBy.fullName}` : ''}` : ''}</p>{article.publicationDate && <p className="mt-1 text-[11px] text-earth-600">Publication date · {formatPublicationDate(article.publicationDate, user?.preferredLanguage || 'en')}</p>}<p className="mt-1 text-[11px] text-earth-600">Access: {(article.accessPolicy?.anyOf || ['public']).join(' OR ')}</p></div>

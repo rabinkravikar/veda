@@ -16,7 +16,8 @@ import { persistLocalStore } from '../utils/localStore.js';
 import { articlePublicationGaps } from '../services/provenance.service.js';
 import { getActiveTaxonomyTopic } from '../services/content-taxonomy.service.js';
 import { ensureArticleRevisionBaseline, recordArticleRevision } from '../services/article-revision.service.js';
-import { assertAdminArticlePermission, hasAdminArticlePermission } from '../services/article-workspace-access.service.js';
+import { assertAdminArticlePermission } from '../services/article-workspace-access.service.js';
+import { buildAdminArticleMongoFilter, findMatchingArticleAuthorIds, parseAdminArticleListQuery, readLocalAdminArticlePage, readMongoAdminArticlePagination } from '../services/admin-article-list.service.js';
 import { validateAdminAccessAssignment } from '../services/admin-access.service.js';
 import { notifyAccountRoleChanged, notifyAccountStatusChanged, notifyQueueAssignment, notifyQueueStatusChange } from '../services/notification.service.js';
 
@@ -386,17 +387,17 @@ export const updateUserStatus = asyncHandler(async (req, res) => {
   return res.json(new ApiResponse(200, safeAdminUser(account), `Account ${isActive ? 'reactivated' : 'suspended'}.`));
 });
 
-const NEWS_LANES = new Set(['religious_news', 'astrology_news']);
-
 export const getAdminArticles = asyncHandler(async (req, res) => {
-  const requestedLane = typeof req.query.newsLane === 'string' ? req.query.newsLane.trim() : '';
-  if (requestedLane && requestedLane !== 'all' && !NEWS_LANES.has(requestedLane)) throw new ApiError(400, 'Unsupported news lane.');
-  const query = requestedLane && requestedLane !== 'all' ? { newsLane: requestedLane } : {};
-  const items = isMongoConnected()
-    ? await Article.find(query).populate('author', 'fullName email').populate('reviewedBy', 'fullName email').populate('approvedBy', 'fullName email').populate('publishedBy', 'fullName email').sort({ updatedAt: -1 }).limit(500)
-    : memoryStore.articles.filter((article) => !query.newsLane || article.newsLane === query.newsLane);
-  const scopedItems = items.filter((article) => hasAdminArticlePermission(req.user, article, 'read'));
-  return res.json(new ApiResponse(200, scopedItems));
+  const query = parseAdminArticleListQuery(req.query);
+  let result;
+  if (isMongoConnected()) {
+    const matchingAuthorIds = await findMatchingArticleAuthorIds({ UserModel: User, search: query.search });
+    const filter = buildAdminArticleMongoFilter({ user: req.user, query, matchingAuthorIds });
+    result = await readMongoAdminArticlePagination({ ArticleModel: Article, filter, query });
+  } else {
+    result = readLocalAdminArticlePage({ records: memoryStore.articles, users: memoryStore.users, user: req.user, query });
+  }
+  return res.json(new ApiResponse(200, result.items, 'Admin articles loaded.', { pagination: result.pagination }));
 });
 
 const findArticleForModeration = async (id) => {
