@@ -472,6 +472,25 @@ export const getAuthorizedLocalMediaAsset = async (assetId, user) => {
   return { metadata, blobPath: stored.blobPath };
 };
 
+export const verifyLocalMediaAssetDigest = async (handle, metadata) => {
+  if (!handle || !Number.isSafeInteger(metadata?.size) || metadata.size < 1 || !HASH_PATTERN.test(metadata?.sha256 || '')) return false;
+  const initialStat = await handle.stat();
+  if (!initialStat.isFile() || initialStat.size !== metadata.size) return false;
+
+  const hash = createHash('sha256');
+  const buffer = Buffer.allocUnsafe(64 * 1024);
+  let offset = 0;
+  while (offset < metadata.size) {
+    const { bytesRead } = await handle.read(buffer, 0, Math.min(buffer.length, metadata.size - offset), offset);
+    if (!bytesRead) return false;
+    hash.update(buffer.subarray(0, bytesRead));
+    offset += bytesRead;
+  }
+
+  const finalStat = await handle.stat();
+  return offset === metadata.size && finalStat.isFile() && finalStat.size === metadata.size && hash.digest('hex') === metadata.sha256;
+};
+
 const hashFile = async (filePath) => {
   const hash = createHash('sha256');
   for await (const chunk of fs.createReadStream(filePath)) hash.update(chunk);

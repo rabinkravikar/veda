@@ -5,6 +5,7 @@ import path from 'node:path';
 import { PassThrough, Readable } from 'node:stream';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
+import app from '../src/app.js';
 import { memoryStore } from '../src/utils/seedData.js';
 import {
   getAuthorizedLocalMediaAsset,
@@ -204,6 +205,30 @@ test('private local media upload/read lifecycle enforces validation, attachment,
       article.coverImageRights = { basis: 'original', translator: 'Test creator' };
       article.knowledgeDetails.media = { pdfUrl: pdfAsset.url, pdfRights: { basis: 'unknown' } };
       assert.ok(await getAuthorizedLocalMediaAsset(imageAsset.assetId, null), 'published, reviewed, rights-complete media is publicly readable');
+      const server = app.listen(0, '127.0.0.1');
+      await new Promise((resolve, reject) => { server.once('listening', resolve); server.once('error', reject); });
+      const mediaUrl = `http://127.0.0.1:${server.address().port}/api/v1/media/${imageAsset.assetId}`;
+      const blobPath = path.join(mediaRoot, `${imageAsset.assetId}.bin`);
+      const originalBytes = readFileSync(blobPath);
+      try {
+        const validResponse = await fetch(mediaUrl);
+        assert.equal(validResponse.status, 200);
+        assert.deepEqual(Buffer.from(await validResponse.arrayBuffer()), createPng());
+
+        const sameLengthCorruption = Buffer.from(originalBytes);
+        sameLengthCorruption[sameLengthCorruption.length - 1] ^= 1;
+        writeFileSync(blobPath, sameLengthCorruption);
+        const corruptedResponse = await fetch(mediaUrl);
+        assert.equal(corruptedResponse.status, 404, 'same-size blob tampering must fail the stored SHA-256 check before delivery');
+        assert.notDeepEqual(Buffer.from(await corruptedResponse.arrayBuffer()), sameLengthCorruption, 'the error response must not contain corrupted media bytes');
+
+        writeFileSync(blobPath, originalBytes);
+        const restoredResponse = await fetch(mediaUrl);
+        assert.equal(restoredResponse.status, 200, 'restoring the verified bytes re-enables authorized delivery');
+        assert.deepEqual(Buffer.from(await restoredResponse.arrayBuffer()), createPng());
+      } finally {
+        await new Promise((resolve) => server.close(resolve));
+      }
       assert.equal(await getAuthorizedLocalMediaAsset(pdfAsset.assetId, null), null, 'incomplete current PDF rights block public delivery');
       article.knowledgeDetails.media.pdfRights = { basis: 'original', translator: 'Test creator' };
       assert.ok(await getAuthorizedLocalMediaAsset(pdfAsset.assetId, null), 'published supporting PDF with complete rights is publicly readable');

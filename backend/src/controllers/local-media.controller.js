@@ -3,7 +3,7 @@ import { pipeline } from 'node:stream';
 import { ApiError } from '../utils/ApiError.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
-import { getAuthorizedLocalMediaAsset, uploadLocalMediaAsset } from '../services/local-media.service.js';
+import { getAuthorizedLocalMediaAsset, uploadLocalMediaAsset, verifyLocalMediaAssetDigest } from '../services/local-media.service.js';
 
 export const uploadAdminLocalMedia = asyncHandler(async (req, res) => {
   const result = await uploadLocalMediaAsset({
@@ -31,7 +31,9 @@ export const readLocalMedia = asyncHandler(async (req, res) => {
     const noFollow = fs.constants.O_NOFOLLOW || 0;
     handle = await fs.promises.open(asset.blobPath, fs.constants.O_RDONLY | noFollow);
     const stat = await handle.stat();
-    if (!stat.isFile() || stat.size !== asset.metadata.size) throw new Error('Media asset changed or is unavailable.');
+    if (!stat.isFile() || stat.size !== asset.metadata.size || !(await verifyLocalMediaAssetDigest(handle, asset.metadata))) {
+      throw new Error('Media asset integrity verification failed.');
+    }
   } catch {
     try { await handle?.close(); } catch { /* no open handle */ }
     throw new ApiError(404, 'Media asset not found.');
