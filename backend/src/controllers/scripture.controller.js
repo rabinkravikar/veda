@@ -6,6 +6,7 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 import { memoryStore } from '../utils/seedData.js';
 import { canAccessContent, filterAccessibleContent, filterAccessibleShlokas } from '../services/access.service.js';
 import { isReviewedAndPublished, isReviewedBhajan, isReviewedScripture, isReviewedShloka } from '../services/publication.service.js';
+import { projectPublicMantra, projectPublicScripture, projectPublicShloka } from '../services/public-sacred-content-projection.service.js';
 
 export const getScriptures = asyncHandler(async (req, res) => {
   const { tradition, classification } = req.query;
@@ -23,7 +24,8 @@ export const getScriptures = asyncHandler(async (req, res) => {
     if (tradition) items = items.filter((scripture) => scripture.tradition === tradition);
     if (classification) items = items.filter((scripture) => scripture.classification === classification);
   }
-  return res.json(new ApiResponse(200, await filterAccessibleContent(items, req.user, { contentType: 'scripture' })));
+  const accessible = await filterAccessibleContent(items, req.user, { contentType: 'scripture' });
+  return res.json(new ApiResponse(200, accessible.map(projectPublicScripture)));
 });
 
 export const getScriptureBySlug = asyncHandler(async (req, res) => {
@@ -39,7 +41,11 @@ export const getScriptureBySlug = asyncHandler(async (req, res) => {
     if (!scripture || !isReviewedScripture(scripture) || !(await canAccessContent(scripture, req.user, 'scripture'))) throw new ApiError(404, 'Scripture not found');
     shlokas = memoryStore.shlokas.filter((item) => item.scriptureSlug === slug && isReviewedShloka(item));
   }
-  return res.json(new ApiResponse(200, { scripture, shlokas: await filterAccessibleShlokas(shlokas, req.user) }));
+  const accessibleShlokas = await filterAccessibleShlokas(shlokas, req.user);
+  return res.json(new ApiResponse(200, {
+    scripture: projectPublicScripture(scripture),
+    shlokas: accessibleShlokas.map(projectPublicShloka),
+  }));
 });
 
 export const getDailyShloka = asyncHandler(async (req, res) => {
@@ -50,7 +56,8 @@ export const getDailyShloka = asyncHandler(async (req, res) => {
     ? databaseItems.filter(isReviewedShloka)
     : memoryStore.shlokas.filter(isReviewedShloka);
   const accessible = await filterAccessibleShlokas(items, req.user);
-  return res.json(new ApiResponse(200, accessible.find((item) => item.isFeaturedDaily) || accessible[0] || null));
+  const selected = accessible.find((item) => item.isFeaturedDaily) || accessible[0] || null;
+  return res.json(new ApiResponse(200, selected ? projectPublicShloka(selected) : null));
 });
 
 export const getAllShlokas = asyncHandler(async (req, res) => {
@@ -63,7 +70,8 @@ export const getAllShlokas = asyncHandler(async (req, res) => {
     : memoryStore.shlokas.filter(isReviewedShloka);
   if (scriptureSlug) items = items.filter((item) => item.scriptureSlug === scriptureSlug);
   if (tag) items = items.filter((item) => item.tags?.includes(tag));
-  return res.json(new ApiResponse(200, await filterAccessibleShlokas(items, req.user)));
+  const accessible = await filterAccessibleShlokas(items, req.user);
+  return res.json(new ApiResponse(200, accessible.map(projectPublicShloka)));
 });
 
 export const getRelatedShlokas = asyncHandler(async (req, res) => {
@@ -88,7 +96,8 @@ export const getRelatedShlokas = asyncHandler(async (req, res) => {
       : memoryStore.shlokas.find((verse) => verse.scriptureSlug === relatedSlug && Number(verse.chapterNumber) === Number(relatedChapter) && Number(verse.verseNumber) === Number(relatedVerse));
     if (item) related.push(item);
   }
-  return res.json(new ApiResponse(200, await filterAccessibleShlokas(related, req.user)));
+  const accessible = await filterAccessibleShlokas(related, req.user);
+  return res.json(new ApiResponse(200, accessible.map(projectPublicShloka)));
 });
 
 const localizedValues = (value) => {
@@ -144,7 +153,8 @@ export const getMantras = asyncHandler(async (req, res) => {
       mantra.transliteration,
     ].some((value) => String(value || '').toLowerCase().includes(needle)));
   }
-  return res.json(new ApiResponse(200, await filterAccessibleContent(items, req.user, { contentType: 'mantra' })));
+  const accessible = await filterAccessibleContent(items, req.user, { contentType: 'mantra' });
+  return res.json(new ApiResponse(200, accessible.map(projectPublicMantra)));
 });
 
 export const getBhajans = asyncHandler(async (req, res) => {

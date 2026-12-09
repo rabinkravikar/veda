@@ -8,6 +8,7 @@ import { memoryStore } from '../utils/seedData.js';
 import { persistLocalStore } from '../utils/localStore.js';
 import { filterAccessibleContent } from '../services/access.service.js';
 import { ensureContentRevisionBaseline, recordContentRevision } from '../services/content-revision.service.js';
+import { projectPublicMantra, projectPublicPuja } from '../services/public-sacred-content-projection.service.js';
 import { isReviewedAndPublished, isReviewedScripture } from '../services/publication.service.js';
 import { bhajanPublicationGaps, mantraPublicationGaps, pujaPublicationGaps, shlokaPublicationGaps } from '../services/provenance.service.js';
 import {
@@ -462,7 +463,8 @@ export const getPublicMantras = asyncHandler(async (req, res) => {
     items = items.filter((item) => [item.title?.en, item.title?.ne, item.meaning?.en, item.deity, item.category, item.sanskritText, item.transliterationIAST, item.transliteration]
       .some((value) => String(value || '').toLowerCase().includes(needle)));
   }
-  return res.json(new ApiResponse(200, await filterAccessibleContent(items, req.user, { contentType: 'mantra' })));
+  const accessible = await filterAccessibleContent(items, req.user, { contentType: 'mantra' });
+  return res.json(new ApiResponse(200, accessible.map(projectPublicMantra)));
 });
 
 export const getPublicPujas = asyncHandler(async (req, res) => {
@@ -472,7 +474,8 @@ export const getPublicPujas = asyncHandler(async (req, res) => {
     : memoryStore.pujas.filter(isReviewedAndPublished);
   if (category) items = items.filter((item) => item.category === category);
   if (difficulty) items = items.filter((item) => item.difficultyLevel === difficulty);
-  return res.json(new ApiResponse(200, await filterAccessibleContent(items, req.user, { contentType: 'puja' })));
+  const accessible = await filterAccessibleContent(items, req.user, { contentType: 'puja' });
+  return res.json(new ApiResponse(200, accessible.map(projectPublicPuja)));
 });
 
 export const getAdminMantras = adminHandlers('mantra').list;

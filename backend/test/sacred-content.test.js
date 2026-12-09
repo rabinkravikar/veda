@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import app from '../src/app.js';
 import { memoryStore } from '../src/utils/seedData.js';
 import { initializeLocalStore, persistLocalStore } from '../src/utils/localStore.js';
+import { materialContentFingerprint } from '../src/services/rights-review.service.js';
 import { signAccessToken } from './helpers/auth.js';
 
 const api = '/api/v1';
@@ -68,6 +69,36 @@ const completePuja = (slug, accessTier = 'public') => ({
   initiationNote: {},
   accessPolicy: { anyOf: [accessTier] },
 });
+
+const internalPublicKeys = new Set([
+  'accessPolicy', 'allowedUserIds', 'anyOf', 'rightsReview', 'reviewedBy', 'publishedAt', 'status',
+  'createdAt', 'updatedAt', 'importProvenance', 'sourceProvenance', 'sourceOrder', 'sourceNumbering',
+  'relatedVerses', 'isFeaturedDaily', 'permissionReference', 'publicDomainBasis', 'reviewerId',
+  'reviewedAt', 'reviewNote', 'contentFingerprint', 'contentPath', 'taxonomyTopicId', 'auditMarker',
+]);
+
+const assertNoInternalPublicFields = (value, label) => {
+  const visit = (current, location) => {
+    if (Array.isArray(current)) return current.forEach((item, index) => visit(item, `${location}[${index}]`));
+    if (!current || typeof current !== 'object') return;
+    for (const [key, child] of Object.entries(current)) {
+      assert.equal(internalPublicKeys.has(key), false, `${label} exposed ${location}.${key}`);
+      visit(child, `${location}.${key}`);
+    }
+  };
+  visit(value, label);
+};
+
+const addInternalProjectionSentinels = (item) => {
+  item.importProvenance = { batchId: 'internal-import-batch-sentinel' };
+  item.sourceProvenance = { sourceUrl: 'internal-source-url-sentinel' };
+  item.accessPolicy = { ...item.accessPolicy, auditMarker: 'internal-access-policy-sentinel' };
+  item.rightsReview = { ...item.rightsReview, auditMarker: 'internal-rights-review-sentinel' };
+  item.createdAt = 'internal-created-at-sentinel';
+  item.updatedAt = 'internal-updated-at-sentinel';
+  item.rightsReview.contentFingerprint = materialContentFingerprint(item);
+  return item;
+};
 
 test('sacred-content CMS gates drafts, enforces Master Admin and paid tiers, and persists reviewed records', async (t) => {
   assert.deepEqual(memoryStore.mantras, [], 'runtime Mantra collection must not load demo seeds');
@@ -283,6 +314,16 @@ test('sacred-content CMS gates drafts, enforces Master Admin and paid tiers, and
   assert.deepEqual((await mantraList(premiumHeaders)).map((item) => item.slug).sort(), ['private-sacred-draft', 'tier-free', 'tier-paid'].sort());
   assert.deepEqual((await mantraList(sanghaHeaders)).map((item) => item.slug).sort(), ['private-sacred-draft', 'tier-free', 'tier-sangha'].sort());
   assert.equal((await mantraList(readerHeaders)).find((item) => item.slug === 'tier-free').contributor, 'Updated mantra contributor');
+  addInternalProjectionSentinels(memoryStore.mantras.find((item) => item.slug === 'tier-free'));
+  addInternalProjectionSentinels(memoryStore.mantras.find((item) => item.slug === 'tier-paid'));
+  const anonymousMantra = (await mantraList()).find((item) => item.slug === 'tier-free');
+  const entitledMantra = (await mantraList(premiumHeaders)).find((item) => item.slug === 'tier-paid');
+  assert.equal(anonymousMantra.sanskritText, 'Verified Sanskrit test text');
+  assert.equal(anonymousMantra.meaning.en, 'Reviewed edit for regression testing.');
+  assert.equal(anonymousMantra.initiationStatus, 'not_required');
+  assertNoInternalPublicFields(anonymousMantra, 'anonymous Mantra');
+  assert.equal(entitledMantra.sanskritText, 'Verified Sanskrit test text');
+  assertNoInternalPublicFields(entitledMantra, 'entitled Mantra');
 
   const adminListPage = await request(`${sacredAdmin}/mantras?search=tier&status=published&sortBy=title_asc&page=2&pageSize=1`, 'GET', masterHeaders);
   assert.equal(adminListPage.status, 200);
@@ -319,8 +360,18 @@ test('sacred-content CMS gates drafts, enforces Master Admin and paid tiers, and
   assert.equal(pujaPublish.status, 200);
   assert.equal((await (await request('/pujas', 'GET')).json()).data.some((item) => item.slug === puja.slug), false);
   assert.equal((await (await request('/pujas', 'GET', premiumHeaders)).json()).data.some((item) => item.slug === puja.slug), true);
+  addInternalProjectionSentinels(memoryStore.pujas.find((item) => item.slug === puja.slug));
   const publicPuja = (await (await request('/pujas', 'GET', premiumHeaders)).json()).data.find((item) => item.slug === puja.slug);
   assert.equal(publicPuja.contributor, 'Puja fixture contributor');
+  assert.equal(publicPuja.samagriList[0].item.en, 'Test-only item');
+  assert.equal(publicPuja.mantras[0].sanskritText, 'Verified test-only mantra text');
+  assertNoInternalPublicFields(publicPuja, 'entitled Puja list item');
+  const pujaDetailResponse = await request(`/pujas/${encodeURIComponent(puja.slug)}`, 'GET', premiumHeaders);
+  assert.equal(pujaDetailResponse.status, 200);
+  const publicPujaDetail = (await pujaDetailResponse.json()).data;
+  assert.equal(publicPujaDetail.steps[0].instruction.en, 'Test-only instruction.');
+  assertNoInternalPublicFields(publicPujaDetail, 'entitled Puja detail');
+  assert.equal((await request(`/pujas/${encodeURIComponent(puja.slug)}`, 'GET')).status, 404, 'detail access remains gated for anonymous readers');
 
   const editedSamagri = [{ item: { en: 'Verified test lamp oil', ne: 'परीक्षण बत्तीको तेल', hi: 'परीक्षण दीपक का तेल', sa: 'परीक्षणतैलम्' }, quantity: '2 spoons', isOptional: true }];
   const pujaSamagriEdit = await request(`${sacredAdmin}/puja-procedures/${puja._id}`, 'PATCH', masterHeaders, { samagriList: editedSamagri });
@@ -377,12 +428,19 @@ test('sacred-content CMS gates drafts, enforces Master Admin and paid tiers, and
   await approveRights('scripture', editedScripture);
   const scriptureReview = await request(`${sacredAdmin}/scriptures/${scripture._id}/review`, 'PATCH', masterHeaders, { status: 'published' });
   assert.equal(scriptureReview.status, 200);
+  const storedScripture = memoryStore.scriptures.find((item) => item.slug === scripture.slug);
+  storedScripture.chapters[0].sourceProvenance = { sourceUrl: 'internal-chapter-source-sentinel' };
+  addInternalProjectionSentinels(storedScripture);
   const publicScriptures = (await (await request('/scriptures', 'GET')).json()).data;
   const publicScripture = publicScriptures.find((item) => item.slug === scripture.slug);
   assert.ok(publicScripture);
   assert.equal(publicScripture.contributor, 'Scripture fixture contributor');
-  const publicScriptureDetail = (await (await request(`/scriptures/${encodeURIComponent(scripture.slug)}`, 'GET')).json()).data;
+  assert.equal(publicScripture.chapters[0].title.en, 'Test chapter');
+  assertNoInternalPublicFields(publicScripture, 'anonymous Scripture list item');
+  const publicScriptureDetail = (await (await request(`/scriptures/${encodeURIComponent(scripture.slug)}`, 'GET', readerHeaders)).json()).data;
   assert.equal(publicScriptureDetail.scripture.contributor, 'Scripture fixture contributor');
+  assert.equal(publicScriptureDetail.scripture.chapters[0].summary.en, 'Test-only chapter summary.');
+  assertNoInternalPublicFields(publicScriptureDetail, 'reader Scripture detail');
 
   const shlokaBody = {
     scriptureSlug: 'sacred-test-scripture', chapterNumber: 1, verseNumber: 1, contributor: 'Shloka fixture contributor',
@@ -410,11 +468,36 @@ test('sacred-content CMS gates drafts, enforces Master Admin and paid tiers, and
   await approveRights('shloka', editedShloka);
   const shlokaPublish = await request(`${sacredAdmin}/shlokas/${shloka._id}/review`, 'PATCH', masterHeaders, { status: 'published' });
   assert.equal(shlokaPublish.status, 200);
+  const storedShloka = addInternalProjectionSentinels(memoryStore.shlokas.find((item) => item._id === shloka._id));
+  storedShloka.isFeaturedDaily = true;
+  storedShloka.relatedVerses = ['sacred-test-scripture:1:4'];
+  storedShloka.rightsReview.contentFingerprint = materialContentFingerprint(storedShloka);
+  const relatedShloka = structuredClone(storedShloka);
+  relatedShloka._id = 'sacred-related-shloka';
+  relatedShloka.verseNumber = 4;
+  relatedShloka.relatedVerses = [];
+  relatedShloka.rightsReview.contentFingerprint = materialContentFingerprint(relatedShloka);
+  memoryStore.shlokas.push(relatedShloka);
+  persistLocalStore();
   assert.equal((await (await request('/scriptures/shlokas', 'GET', readerHeaders)).json()).data.length, 0);
   const publicSanghaShlokas = (await (await request('/scriptures/shlokas', 'GET', sanghaHeaders)).json()).data;
   const publicSanghaShloka = publicSanghaShlokas.find((item) => item._id === shloka._id);
   assert.ok(publicSanghaShloka);
   assert.equal(publicSanghaShloka.contributor, 'Shloka fixture contributor');
+  assert.equal(publicSanghaShloka.translation.en, 'Updated test translation requiring fresh rights review.');
+  assertNoInternalPublicFields(publicSanghaShloka, 'entitled Shloka list item');
+  const dailyShloka = (await (await request('/scriptures/daily-shloka', 'GET', sanghaHeaders)).json()).data;
+  assert.equal(dailyShloka._id, shloka._id);
+  assertNoInternalPublicFields(dailyShloka, 'entitled daily Shloka');
+  const relatedShlokas = (await (await request('/scriptures/related-verses?slug=sacred-test-scripture%3A1%3A1', 'GET', sanghaHeaders)).json()).data;
+  assert.equal(relatedShlokas.length, 1);
+  assert.equal(relatedShlokas[0].verseNumber, 4);
+  assertNoInternalPublicFields(relatedShlokas, 'entitled related Shlokas');
+  const anonymousScriptureDetail = (await (await request(`/scriptures/${encodeURIComponent(scripture.slug)}`, 'GET')).json()).data;
+  assert.equal(anonymousScriptureDetail.shlokas.length, 0, 'restricted Shlokas remain hidden in Scripture detail');
+  const entitledScriptureDetail = (await (await request(`/scriptures/${encodeURIComponent(scripture.slug)}`, 'GET', sanghaHeaders)).json()).data;
+  assert.equal(entitledScriptureDetail.shlokas.length, 2);
+  assertNoInternalPublicFields(entitledScriptureDetail, 'entitled Scripture detail with nested Shlokas');
 
   const unlicensedVerseResponse = await request(`${sacredAdmin}/shlokas`, 'POST', masterHeaders, {
     ...shlokaBody, verseNumber: 2, translationRights: { basis: 'unknown' },

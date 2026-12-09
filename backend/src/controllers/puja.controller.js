@@ -6,6 +6,7 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 import { memoryStore } from '../utils/seedData.js';
 import { canAccessContent, filterAccessibleContent } from '../services/access.service.js';
 import { isReviewedAndPublished } from '../services/publication.service.js';
+import { projectPublicPuja } from '../services/public-sacred-content-projection.service.js';
 
 export const getPujas = asyncHandler(async (req, res) => {
   const { category, difficulty } = req.query;
@@ -14,7 +15,8 @@ export const getPujas = asyncHandler(async (req, res) => {
     : memoryStore.pujas.filter(isReviewedAndPublished);
   if (category) items = items.filter((item) => item.category === category);
   if (difficulty) items = items.filter((item) => item.difficultyLevel === difficulty);
-  return res.json(new ApiResponse(200, await filterAccessibleContent(items, req.user, { contentType: 'puja' })));
+  const accessible = await filterAccessibleContent(items, req.user, { contentType: 'puja' });
+  return res.json(new ApiResponse(200, accessible.map(projectPublicPuja)));
 });
 
 export const getPujaBySlug = asyncHandler(async (req, res) => {
@@ -23,5 +25,5 @@ export const getPujaBySlug = asyncHandler(async (req, res) => {
     ? await PujaProcedure.findOne({ slug }).lean()
     : memoryStore.pujas.find((puja) => puja.slug === slug);
   if (!isReviewedAndPublished(item) || !(await canAccessContent(item, req.user, 'puja'))) throw new ApiError(404, 'Puja procedure not found');
-  return res.json(new ApiResponse(200, item));
+  return res.json(new ApiResponse(200, projectPublicPuja(item)));
 });
