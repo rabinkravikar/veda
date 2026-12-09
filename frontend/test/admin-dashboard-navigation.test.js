@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { ADMIN_DASHBOARD_NAVIGATION, canReadAstrologyWorkspace, getAdminDashboardNavigation, hasAdminArticleAction, hasAdminPermission, hasAdminSacredContentAction } from '../src/pages/dashboards/adminDashboardNavigation.js';
+import { ADMIN_DASHBOARD_NAVIGATION, canReadAstrologyWorkspace, getAdminDashboardNavigation, hasAdminArticleAction, hasAdminContentPermission, hasAdminPermission, hasAdminSacredContentAction } from '../src/pages/dashboards/adminDashboardNavigation.js';
 import { buildMobileNavigationLinks, DEFAULT_NAVIGATION_STRUCTURE, NAVIGATION_ORDER_IDS, isValidNavigationStructure, normalizeNavigationStructure, orderNavigationItems } from '../src/utils/navigationStructure.js';
 import { getAssignedAdminWorkspaceIds, getDashboardPathForRole, hasAssignedAdminWorkspace } from '../src/utils/dashboardAccess.js';
 import { NAVIGATION_ORDER_IDS as BACKEND_NAVIGATION_ORDER_IDS } from '../../backend/src/config/navigation-structure.js';
@@ -160,6 +160,24 @@ test('article actions require the exact record workspace, not a generic Articles
   const astrologyManagerNavigation = getAdminDashboardNavigation('astrologer', astrologyNewsManager).map((item) => item.id);
   assert.ok(astrologyManagerNavigation.includes('admin-astrology-management'), 'Manage opens the assigned Astrology workspace');
   assert.ok(astrologyManagerNavigation.includes('admin-articles'), 'Manage opens the shared editorial interface with scoped records');
+});
+
+test('scoped content Manage enables editor actions only within its assigned workspace', async () => {
+  const articleManager = { workspaces: ['articles'], permissions: ['content.articles.manage'] };
+  assert.equal(hasAdminContentPermission('admin', articleManager, 'articles', 'create'), true);
+  assert.equal(hasAdminContentPermission('admin', articleManager, 'articles', 'edit'), true);
+  assert.equal(hasAdminContentPermission('admin', articleManager, 'articles', 'read'), true);
+  assert.equal(hasAdminContentPermission('admin', articleManager, 'articles', 'manage'), true);
+  assert.equal(hasAdminContentPermission('admin', articleManager, 'astrology-news', 'create'), false);
+
+  const newsManager = { workspaces: ['astrology-news'], permissions: ['content.astrology-news.manage'] };
+  assert.equal(hasAdminContentPermission('astrologer', newsManager, 'astrology-news', 'create'), true);
+  assert.equal(hasAdminContentPermission('astrologer', newsManager, 'religious-news', 'create'), false);
+
+  const panel = await readFile(astrologyContentPanelPath, 'utf8');
+  assert.match(panel, /hasContentPermission = \(scope, action\) => hasAdminContentPermission/);
+  assert.match(panel, /const canCreate = \['articles', 'astrology-knowledge', 'astrology-news', 'religious-news'\]\.some\(\(scope\) => \{\s*return hasContentPermission\(scope, 'create'\);/);
+  assert.match(panel, /const canEdit = \['articles', 'astrology-knowledge', 'astrology-news', 'religious-news'\]\.some\(\(scope\) => hasContentPermission\(scope, 'edit'\)\)/);
 });
 
 test('public navigation config accepts only complete permutations and preserves all fixed items on fallback', () => {

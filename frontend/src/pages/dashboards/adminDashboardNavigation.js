@@ -34,6 +34,10 @@ export function hasAdminPermission(role, adminAccess, permissionId, workspaceId)
     && adminAccess.workspaces.includes(workspaceId);
 }
 
+export const hasAdminContentPermission = (role, adminAccess, scope, action) =>
+  hasAdminPermission(role, adminAccess, `content.${scope}.${action}`, scope)
+  || (action !== 'manage' && hasAdminPermission(role, adminAccess, `content.${scope}.manage`, scope));
+
 export const hasAdminSacredContentAction = (role, adminAccess, action, moduleId = '') => {
   const moduleScopes = moduleId ? [moduleId] : SACRED_CONTENT_WORKSPACE_IDS;
   return moduleScopes.some((scope) => hasAdminPermission(role, adminAccess, `content.${scope}.${action}`, scope)

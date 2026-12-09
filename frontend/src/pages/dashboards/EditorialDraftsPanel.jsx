@@ -2,7 +2,15 @@ import React, { useEffect, useState } from 'react';
 import { apiClient } from '../../services/api.js';
 
 const blankRights = () => ({ basis: 'unknown', translator: '', rightsHolder: '', sourceReference: '', publicDomainBasis: '', licenseName: '', licenseUrl: '', permissionReference: '' });
-const initialDraft = () => ({ slug: '', title: '', summary: '', body: '', sourceReferencesText: '', contentRights: blankRights() });
+const LANGUAGES = [['en', 'English'], ['ne', 'Nepali'], ['hi', 'Hindi'], ['sa', 'Sanskrit']];
+const blankLocalized = () => Object.fromEntries(LANGUAGES.map(([code]) => [code, '']));
+const localized = (value) => {
+  const result = blankLocalized();
+  if (typeof value === 'string') result.en = value;
+  else LANGUAGES.forEach(([code]) => { result[code] = value?.[code] || ''; });
+  return result;
+};
+const initialDraft = () => ({ slug: '', title: blankLocalized(), summary: blankLocalized(), body: blankLocalized(), sourceReferencesText: '', contentRights: blankRights() });
 const field = 'mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm';
 
 export default function EditorialDraftsPanel() {
@@ -21,14 +29,17 @@ export default function EditorialDraftsPanel() {
   useEffect(() => { load(); }, []);
   const startEdit = (item) => {
     setEditingId(item._id);
-    setDraft({ ...initialDraft(), slug: item.slug || '', title: item.title?.en || '', summary: item.summary?.en || '', body: item.body?.en || '', sourceReferencesText: (item.sourceReferences || []).join('\n'), contentRights: { ...blankRights(), ...(item.contentRights || {}) } });
+    setDraft({ ...initialDraft(), slug: item.slug || '', title: localized(item.title), summary: localized(item.summary), body: localized(item.body), sourceReferencesText: (item.sourceReferences || []).join('\n'), contentRights: { ...blankRights(), ...(item.contentRights || {}) } });
     setError('');
   };
+  const setLocalizedField = (key, language, value) => setDraft((current) => ({ ...current, [key]: { ...current[key], [language]: value } }));
   const save = async (event) => {
     event.preventDefault();
     setError(''); setSaving(true);
     const payload = {
-      slug: draft.slug.trim(), title: { en: draft.title.trim() }, summary: { en: draft.summary.trim() }, body: { en: draft.body.trim() },
+      slug: draft.slug.trim(), title: Object.fromEntries(LANGUAGES.map(([code]) => [code, draft.title[code].trim()])),
+      summary: Object.fromEntries(LANGUAGES.map(([code]) => [code, draft.summary[code].trim()])),
+      body: Object.fromEntries(LANGUAGES.map(([code]) => [code, draft.body[code].trim()])),
       moduleType: 'blog', sourceReferences: draft.sourceReferencesText.split('\n').map((value) => value.trim()).filter(Boolean), contentRights: draft.contentRights,
     };
     try {
@@ -43,10 +54,11 @@ export default function EditorialDraftsPanel() {
     <header><h2 className="font-sacred text-2xl font-bold text-maroon-900">My editorial drafts</h2><p className="mt-1 text-sm text-earth-700">Scholars and content editors can create and edit their own private article drafts. Only an administrator can review and publish; source and rights declarations are required before publication.</p></header>
     {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
     <form onSubmit={save} className="grid gap-3 md:grid-cols-2">
-      <label className="text-xs font-semibold text-earth-800">Title<input required minLength={1} maxLength={300} value={draft.title} onChange={(event) => setDraft((current) => ({ ...current, title: event.target.value }))} className={field} /></label>
       <label className="text-xs font-semibold text-earth-800">Slug<input required minLength={3} maxLength={160} pattern="[a-z0-9]+(-[a-z0-9]+)*" value={draft.slug} onChange={(event) => setDraft((current) => ({ ...current, slug: event.target.value }))} className={field} /></label>
-      <label className="text-xs font-semibold text-earth-800 md:col-span-2">Summary<textarea rows={2} value={draft.summary} onChange={(event) => setDraft((current) => ({ ...current, summary: event.target.value }))} className={field} /></label>
-      <label className="text-xs font-semibold text-earth-800 md:col-span-2">Article body<textarea required rows={7} value={draft.body} onChange={(event) => setDraft((current) => ({ ...current, body: event.target.value }))} className={field} /></label>
+      {LANGUAGES.map(([language, label]) => <label key={`title-${language}`} className="text-xs font-semibold text-earth-800">Title ({label})<input required={language === 'en'} minLength={language === 'en' ? 1 : undefined} maxLength={300} value={draft.title[language]} onChange={(event) => setLocalizedField('title', language, event.target.value)} className={field} /></label>)}
+      {LANGUAGES.map(([language, label]) => <label key={`summary-${language}`} className="text-xs font-semibold text-earth-800 md:col-span-2">Summary ({label})<textarea rows={2} value={draft.summary[language]} onChange={(event) => setLocalizedField('summary', language, event.target.value)} className={field} /></label>)}
+      {LANGUAGES.map(([language, label]) => <label key={`body-${language}`} className="text-xs font-semibold text-earth-800 md:col-span-2">Article body ({label})<textarea required={language === 'en'} rows={7} value={draft.body[language]} onChange={(event) => setLocalizedField('body', language, event.target.value)} className={field} /></label>)}
+      <p className="text-xs leading-relaxed text-earth-600 md:col-span-2">English title and article body are required. Nepali, Hindi, and Sanskrit versions are optional; saved translations remain attached when you edit a draft.</p>
       <label className="text-xs font-semibold text-earth-800 md:col-span-2">Source references, one per line<textarea rows={3} value={draft.sourceReferencesText} onChange={(event) => setDraft((current) => ({ ...current, sourceReferencesText: event.target.value }))} className={field} /></label>
       <label className="text-xs font-semibold text-earth-800">Rights basis<select value={draft.contentRights.basis} onChange={(event) => setDraft((current) => ({ ...current, contentRights: { ...current.contentRights, basis: event.target.value } }))} className={field}><option value="unknown">Not established — publication blocked</option><option value="original">Original/editorial work</option><option value="public_domain">Public domain (document basis)</option><option value="licensed">Licensed / permission granted</option></select></label>
       {['translator', 'rightsHolder', 'sourceReference', 'publicDomainBasis', 'licenseName', 'licenseUrl', 'permissionReference'].map((key) => <label key={key} className="text-xs font-semibold text-earth-800">{{ translator: 'Author/editor attribution', rightsHolder: 'Rights holder', sourceReference: 'Rights source / edition', publicDomainBasis: 'Public-domain basis', licenseName: 'License name', licenseUrl: 'License URL (HTTPS)', permissionReference: 'Permission reference' }[key]}<input value={draft.contentRights[key]} onChange={(event) => setDraft((current) => ({ ...current, contentRights: { ...current.contentRights, [key]: event.target.value } }))} className={field} /></label>)}

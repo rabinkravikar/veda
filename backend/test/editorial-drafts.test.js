@@ -31,7 +31,9 @@ test('content editors can create and edit only their own private article drafts'
   const base = `http://127.0.0.1:${server.address().port}/api/v1`;
   const headers = (user) => ({ authorization: `Bearer ${signAccessToken({ _id: user._id, email: user.email, role: user.role, fullName: user.fullName })}`, 'content-type': 'application/json' });
   const article = {
-    slug: 'owned-editorial-draft', title: { en: 'Owned Draft' }, summary: { en: 'Private draft summary.' }, body: { en: 'Private draft body.' },
+    slug: 'owned-editorial-draft', title: { en: 'Owned Draft', ne: 'सुरक्षित लेख', hi: 'सुरक्षित लेख', sa: 'रक्षितलेखः' },
+    summary: { en: 'Private draft summary.', ne: 'निजी सारांश।', hi: 'निजी सारांश।', sa: 'गोप्यसारांशः।' },
+    body: { en: 'Private draft body.', ne: 'निजी लेख।', hi: 'निजी लेख।', sa: 'गोप्यलेखः।' },
     moduleType: 'blog', tags: [], readingTimeMinutes: 3, accessPolicy: { anyOf: ['public'] },
   };
   const astrologyDraft = { ...article, slug: 'owned-astrology-knowledge-draft', moduleType: 'astrology_knowledge' };
@@ -56,6 +58,11 @@ test('content editors can create and edit only their own private article drafts'
   createdId = draft._id;
   assert.equal(draft.author, users[0]._id);
   assert.equal(draft.status, 'draft');
+  assert.equal(draft.title.ne, 'सुरक्षित लेख');
+  assert.equal(draft.title.hi, 'सुरक्षित लेख');
+  assert.equal(draft.title.sa, 'रक्षितलेखः');
+  assert.equal(draft.summary.sa, 'गोप्यसारांशः।');
+  assert.equal(draft.body.ne, 'निजी लेख।');
 
   const ownList = await fetch(`${base}/knowledge/articles/drafts/mine`, { headers: headers(users[0]) });
   const ownDrafts = (await ownList.json()).data;

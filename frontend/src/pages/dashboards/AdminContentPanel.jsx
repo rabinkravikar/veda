@@ -4,7 +4,7 @@ import { showToast } from '../../features/ui/uiSlice.js';
 import { contentService } from '../../services/contentService.js';
 import { apiClient } from '../../services/api.js';
 import { formatPublicationDate } from '../../utils/publicationDate.js';
-import { canReadAstrologyWorkspace, hasAdminArticleAction, hasAdminPermission } from './adminDashboardNavigation.js';
+import { canReadAstrologyWorkspace, hasAdminArticleAction, hasAdminContentPermission } from './adminDashboardNavigation.js';
 import AdminContentListControls from '../../components/admin/AdminContentListControls.jsx';
 import { filterSortPaginateContent } from '../../utils/contentList.js';
 
@@ -52,13 +52,13 @@ export default function AdminContentPanel({ adminAccess, isMasterAdmin = false }
   const role = isMasterAdmin ? 'super_admin' : user?.role;
   const effectiveAccess = adminAccess === undefined ? user?.adminAccess : adminAccess;
   const hasArticleAction = (action, article = {}) => hasAdminArticleAction(role, effectiveAccess, article, action);
+  const hasContentPermission = (scope, action) => hasAdminContentPermission(role, effectiveAccess, scope, action);
   const canReadAstrology = canReadAstrologyWorkspace(role, effectiveAccess);
-  const canCreateAstrologyNews = hasAdminPermission(role, effectiveAccess, 'content.astrology-news.create', 'astrology-news');
+  const canCreateAstrologyNews = hasContentPermission('astrology-news', 'create');
   const canCreate = ['articles', 'astrology-knowledge', 'astrology-news', 'religious-news'].some((scope) => {
-    const prefix = scope === 'articles' ? 'content.articles' : `content.${scope}`;
-    return hasAdminPermission(role, effectiveAccess, `${prefix}.create`, scope);
+    return hasContentPermission(scope, 'create');
   });
-  const canEdit = ['articles', 'astrology-knowledge', 'astrology-news', 'religious-news'].some((scope) => { const prefix = scope === 'articles' ? 'content.articles' : `content.${scope}`; return hasAdminPermission(role, effectiveAccess, `${prefix}.edit`, scope); });
+  const canEdit = ['articles', 'astrology-knowledge', 'astrology-news', 'religious-news'].some((scope) => hasContentPermission(scope, 'edit'));
   const [articles, setArticles] = useState([]);
   const [taxonomyNodes, setTaxonomyNodes] = useState([]);
   const [laneFilter, setLaneFilter] = useState('all');
@@ -99,19 +99,19 @@ export default function AdminContentPanel({ adminAccess, isMasterAdmin = false }
   useEffect(() => { setArticlePageNumber(1); }, [laneFilter, articleSearch, articleStatus, articleSort, articlePageSize]);
   const setField = (key, value) => setDraft((current) => ({ ...current, [key]: value }));
   const setNewsLane = (value) => setDraft((current) => ({ ...current, newsLane: value, ...(value ? { moduleType: 'blog' } : {}) }));
-  const creatableNewsLanes = NEWS_LANES.filter(([value]) => hasAdminPermission(role, effectiveAccess, `content.${value === 'astrology_news' ? 'astrology-news' : 'religious-news'}.create`, value === 'astrology_news' ? 'astrology-news' : 'religious-news'));
-  const canCreateAllArticles = hasAdminPermission(role, effectiveAccess, 'content.articles.create', 'articles');
-  const hasGeneralArticleScope = ['read', 'create', 'edit', 'review', 'delete'].some((action) => hasAdminPermission(role, effectiveAccess, `content.articles.${action}`, 'articles'));
+  const creatableNewsLanes = NEWS_LANES.filter(([value]) => hasContentPermission(value === 'astrology_news' ? 'astrology-news' : 'religious-news', 'create'));
+  const canCreateAllArticles = hasContentPermission('articles', 'create');
+  const hasGeneralArticleScope = ['read', 'create', 'edit', 'review', 'approve', 'delete', 'manage'].some((action) => hasContentPermission('articles', action));
   const visibleNewsLanes = NEWS_LANES.filter(([value]) => {
     const scope = value === 'astrology_news' ? 'astrology-news' : 'religious-news';
-    return ['read', 'create', 'edit', 'review', 'delete'].some((action) => hasAdminPermission(role, effectiveAccess, `content.${scope}.${action}`, scope));
+    return ['read', 'create', 'edit', 'review', 'approve', 'delete', 'manage'].some((action) => hasContentPermission(scope, action));
   });
-  const canCreateAstrologyKnowledge = hasAdminPermission(role, effectiveAccess, 'content.astrology-knowledge.create', 'astrology-knowledge');
-  const canManageGeneralArticles = ['create', 'edit'].some((action) => hasAdminPermission(role, effectiveAccess, `content.articles.${action}`, 'articles'));
-  const canManageAstrologyKnowledge = ['create', 'edit'].some((action) => hasAdminPermission(role, effectiveAccess, `content.astrology-knowledge.${action}`, 'astrology-knowledge'));
+  const canCreateAstrologyKnowledge = hasContentPermission('astrology-knowledge', 'create');
+  const canManageGeneralArticles = ['create', 'edit'].some((action) => hasContentPermission('articles', action));
+  const canManageAstrologyKnowledge = ['create', 'edit'].some((action) => hasContentPermission('astrology-knowledge', action));
   const manageableNewsLanes = NEWS_LANES.filter(([value]) => {
     const scope = value === 'astrology_news' ? 'astrology-news' : 'religious-news';
-    return ['create', 'edit'].some((action) => hasAdminPermission(role, effectiveAccess, `content.${scope}.${action}`, scope));
+    return ['create', 'edit'].some((action) => hasContentPermission(scope, action));
   });
   const moduleOptions = canManageGeneralArticles
     ? ['blog', 'vedic_knowledge', 'astrology_knowledge', 'tantra_agama', 'yoga_meditation']

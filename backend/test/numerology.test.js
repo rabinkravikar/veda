@@ -150,7 +150,12 @@ test('admin-configured alternative letter maps change Namank and are labeled non
     conventionId: 'admin_custom_v1',
     conventionLabel: 'Test alternative map',
     letterValues: Object.fromEntries('ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map((letter) => [letter, letter === 'A' ? 2 : defaultConfig.letterValues[letter]])),
-    numberContent: { ...defaultConfig.numberContent, 1: { ...defaultConfig.numberContent['1'], qualities: 'Admin-edited reflection text.' } },
+    numberContent: {
+      ...defaultConfig.numberContent,
+      1: { ...defaultConfig.numberContent['1'], qualities: 'Admin-edited reflection text.' },
+      4: { ...defaultConfig.numberContent['4'], qualities: 'Admin-edited Soul Urge reflection.' },
+      6: { ...defaultConfig.numberContent['6'], qualities: 'Admin-edited Personality reflection.' },
+    },
   };
   const fixed = calculateVedicNumerology({ fullName: 'A', dateOfBirth: '2000-01-01' });
   const custom = calculateVedicNumerology({ fullName: 'A', dateOfBirth: '2000-01-01' }, customConfig);
@@ -161,6 +166,15 @@ test('admin-configured alternative letter maps change Namank and are labeled non
   assert.match(custom.conventions.title, /admin-configured alternative.*non-canonical/i);
   assert.match(custom.conventions.namank, /non-canonical/i);
   assert.equal(custom.mulank.qualities, 'Admin-edited reflection text.');
+
+  const configuredComponents = calculateVedicNumerology({ fullName: 'Rama', dateOfBirth: '2000-01-01' }, customConfig);
+  assert.equal(configuredComponents.namank.soulUrge.number, 4);
+  assert.equal(configuredComponents.namank.soulUrge.qualities, 'Admin-edited Soul Urge reflection.');
+  assert.equal(configuredComponents.namank.personality.number, 6);
+  assert.equal(configuredComponents.namank.personality.qualities, 'Admin-edited Personality reflection.');
+  const advancedComponents = createAdvancedNumerologyReport(configuredComponents).detailedNumberAnalysis;
+  assert.equal(advancedComponents.find((item) => item.label.startsWith('Soul Urge')).interpretation, 'Admin-edited Soul Urge reflection.');
+  assert.equal(advancedComponents.find((item) => item.label.startsWith('Personality')).interpretation, 'Admin-edited Personality reflection.');
 });
 
 test('Master Admin settings are validated; display price and visibility never grant premium access', async () => {
