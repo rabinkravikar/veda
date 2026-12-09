@@ -176,3 +176,12 @@ export const getActiveArticleTaxonomyTopic = async (topicId, article = {}) => {
   }
   return taxonomy;
 };
+
+export const getActiveSacredTaxonomyTopic = async (topicId, currentItem = {}) => {
+  const taxonomy = await getActiveTaxonomyTopic(topicId);
+  if (taxonomy && isAstrologyTaxonomyPath(taxonomy.path)
+    && String(currentItem?.taxonomyTopicId || '') !== String(topicId)) {
+    throw new ApiError(403, 'Sacred content cannot be assigned to topics within an Astrology taxonomy branch.');
+  }
+  return taxonomy;
+};

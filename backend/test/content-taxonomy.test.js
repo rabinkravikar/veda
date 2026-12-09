@@ -8,7 +8,7 @@ import app from '../src/app.js';
 import { memoryStore } from '../src/utils/seedData.js';
 import { initializeLocalStore } from '../src/utils/localStore.js';
 import { signAccessToken } from '../src/utils/jwt.js';
-import { buildBhajanCategoryOptions, buildSacredCategoryOptions, sacredCategoryChoices } from '../src/services/content-taxonomy.service.js';
+import { buildBhajanCategoryOptions, buildSacredCategoryOptions, getActiveSacredTaxonomyTopic, sacredCategoryChoices } from '../src/services/content-taxonomy.service.js';
 
 const localized = (en, ne = '', hi = '', sa = '') => ({ en, ne, hi, sa });
 
@@ -190,10 +190,15 @@ test('Master Admin manages the unlimited localized taxonomy and articles enforce
   assert.equal(astrologySubsection.response.status, 201, JSON.stringify(astrologySubsection.payload));
   const astrologyCategory = await createAstrologyNode({ slug: 'graha', level: 'category', parentId: astrologySubsection.payload.data._id, name: localized('Graha') });
   assert.equal(astrologyCategory.response.status, 201, JSON.stringify(astrologyCategory.payload));
+  const astrologySubcategory = await createAstrologyNode({ slug: 'graha-varga', level: 'subcategory', parentId: astrologyCategory.payload.data._id, name: localized('Graha divisions') });
+  assert.equal(astrologySubcategory.response.status, 201, JSON.stringify(astrologySubcategory.payload));
+  const astrologyTopic = await createAstrologyNode({ slug: 'planetary-transits', level: 'topic', parentId: astrologySubcategory.payload.data._id, name: localized('Planetary transits') });
+  assert.equal(astrologyTopic.response.status, 201, JSON.stringify(astrologyTopic.payload));
+  const astrologyTopicId = String(astrologyTopic.payload.data._id);
   const scopedNodesResponse = await fetch(`${base}/admin/taxonomy/astrology`, { headers: astrologyHeaders });
   assert.equal(scopedNodesResponse.status, 200);
   const scopedNodes = (await scopedNodesResponse.json()).data;
-  assert.deepEqual(scopedNodes.map((node) => node.slug).sort(), ['astrology', 'graha', 'jyotisha-topics']);
+  assert.deepEqual(scopedNodes.map((node) => node.slug).sort(), ['astrology', 'graha', 'graha-varga', 'jyotisha-topics', 'planetary-transits']);
   assert.equal((await fetch(`${base}/admin/taxonomy`, { headers: astrologyHeaders })).status, 403, 'Astrology taxonomy access does not expose the full taxonomy');
 
   const crossBranchCreate = await createAstrologyNode({ slug: 'cross-branch-category', level: 'category', parentId: bhajanCategorySubsection.payload.data._id, name: localized('Should be blocked') });
@@ -229,7 +234,11 @@ test('Master Admin manages the unlimited localized taxonomy and articles enforce
 
   const sacredTopicOptions = await fetch(`${base}/admin/sacred/taxonomy-topics/mantras`, { headers: superHeaders });
   assert.equal(sacredTopicOptions.status, 200);
-  assert.ok((await sacredTopicOptions.json()).data.some((item) => item._id === topicIdsByKind.mantra));
+  const sacredTopics = (await sacredTopicOptions.json()).data;
+  assert.ok(sacredTopics.some((item) => item._id === topicIdsByKind.mantra));
+  assert.ok(!sacredTopics.some((item) => item._id === astrologyTopicId), 'Astrology branch topics are not offered in sacred-content selectors');
+  const retainedLegacyLink = await getActiveSacredTaxonomyTopic(astrologyTopicId, { taxonomyTopicId: astrologyTopicId });
+  assert.equal(retainedLegacyLink.contentPath.topic, 'Planetary transits', 'an exact existing legacy link remains valid for non-topic edits');
   const deniedTopicOptions = await fetch(`${base}/admin/sacred/taxonomy-topics/mantras`, { headers: adminHeaders });
   assert.equal(deniedTopicOptions.status, 403, 'topic options require a workspace permission');
 
@@ -335,6 +344,14 @@ test('Master Admin manages the unlimited localized taxonomy and articles enforce
   assert.equal(linkedSacred.bhajan.bhajanCategory, 'Nepali Bhajan');
   assert.equal(linkedSacred.bhajan.contributor, 'Bhajan fixture editor');
   assert.equal(linkedSacred.bhajan.contentPath.topic, 'Bhajan link topic');
+  const crossBranchBhajanCreate = await createLinkedSacred('bhajans', { slug: 'taxonomy-cross-branch-bhajan', title: localized('Blocked cross-branch fixture'), deity: 'Test deity', bhajanType: 'Kirtan', bhajanCategory: 'Nepali Bhajan', taxonomyTopicId: astrologyTopicId });
+  assert.equal(crossBranchBhajanCreate.response.status, 403, 'a sacred record cannot be created with an Astrology-only topic');
+  const crossBranchBhajanUpdate = await fetch(`${base}/admin/sacred/bhajans/${encodeURIComponent(linkedSacred.bhajan._id)}`, { method: 'PATCH', headers: superHeaders, body: JSON.stringify({ taxonomyTopicId: astrologyTopicId }) });
+  assert.equal(crossBranchBhajanUpdate.status, 403, 'a sacred record cannot be moved into the Astrology taxonomy branch');
+  const bhajanAfterRejectedUpdate = await fetch(`${base}/admin/sacred/bhajans?search=taxonomy-link-bhajan`, { headers: superHeaders });
+  assert.equal(bhajanAfterRejectedUpdate.status, 200);
+  const savedBhajanAfterRejectedUpdate = (await bhajanAfterRejectedUpdate.json()).data.find((item) => String(item._id) === String(linkedSacred.bhajan._id));
+  assert.equal(savedBhajanAfterRejectedUpdate?.taxonomyTopicId, topicIdsByKind.bhajan, 'a rejected assignment leaves the stored taxonomy link unchanged');
   const createdPuja = await createLinkedSacred('puja-procedures', { slug: 'taxonomy-link-puja', title: localized('Taxonomy link Puja'), category: 'Daily Puja', deity: 'Test deity', contributor: 'Puja fixture editor', taxonomyTopicId: topicIdsByKind.puja });
   assert.equal(createdPuja.response.status, 201, createdPuja.payload.message);
   linkedSacred.puja = createdPuja.payload.data;
@@ -378,7 +395,7 @@ test('Master Admin manages the unlimited localized taxonomy and articles enforce
   const database = new DatabaseSync(databasePath);
   const snapshot = JSON.parse(database.prepare('SELECT payload FROM application_state WHERE id = 1').get().payload);
   database.close();
-  assert.equal(snapshot.contentTaxonomyNodes.length, 16, 'the temporary SQLite state persists Astrology, Bhajan, and the remaining hierarchy nodes');
+  assert.equal(snapshot.contentTaxonomyNodes.length, 18, 'the temporary SQLite state persists Astrology, Bhajan, and the remaining hierarchy nodes');
   assert.equal(snapshot.articles.find((item) => item.slug === article.slug).taxonomyTopicId, topicId);
   assert.equal(snapshot.scriptures.find((item) => item.slug === 'taxonomy-link-scripture').taxonomyTopicId, topicIdsByKind.scripture);
   assert.equal(snapshot.scriptures.find((item) => item.slug === 'taxonomy-link-scripture').contributor, 'Scripture fixture editor');

@@ -19,7 +19,7 @@ import {
   rightsReviewIsCurrent,
 } from '../services/rights-review.service.js';
 import { buildAdminSacredMongoFilter, parseAdminSacredListQuery, readLocalAdminSacredPage, readMongoAdminSacredPage } from '../services/admin-sacred-list.service.js';
-import { buildBhajanCategoryOptions, sacredCategoryChoices, buildTaxonomyPath, contentPathFromTaxonomy, getActiveTaxonomyTopic, listContentTaxonomyNodes, localizedTaxonomyPath, taxonomyId } from '../services/content-taxonomy.service.js';
+import { buildBhajanCategoryOptions, sacredCategoryChoices, buildTaxonomyPath, contentPathFromTaxonomy, getActiveSacredTaxonomyTopic, isAstrologyTaxonomyPath, listContentTaxonomyNodes, localizedTaxonomyPath, taxonomyId } from '../services/content-taxonomy.service.js';
 
 const configs = {
   mantra: { Model: Mantra, collection: 'mantras', label: 'Mantra' },
@@ -45,7 +45,7 @@ const resolveSacredTaxonomyFields = async (body, currentItem = null) => {
   if (!Object.hasOwn(body, 'taxonomyTopicId')) return {};
   const topicId = String(body.taxonomyTopicId || '').trim();
   if (!topicId) return { taxonomyTopicId: '', contentPath: undefined };
-  const taxonomy = await getActiveTaxonomyTopic(topicId);
+  const taxonomy = await getActiveSacredTaxonomyTopic(topicId, currentItem);
   if (taxonomy) return { taxonomyTopicId: topicId, contentPath: taxonomy.contentPath };
   if (currentItem && topicId === String(currentItem.taxonomyTopicId || '')) {
     return { taxonomyTopicId: topicId, contentPath: currentItem.contentPath?.toObject?.() || currentItem.contentPath };
@@ -76,7 +76,7 @@ export const getAdminSacredTaxonomyTopics = asyncHandler(async (req, res) => {
   const nodes = await listContentTaxonomyNodes();
   const topics = nodes.filter((node) => node.level === 'topic' && node.isActive !== false).flatMap((node) => {
     const path = buildTaxonomyPath(taxonomyId(node), nodes, { requireActive: true });
-    if (!path) return [];
+    if (!path || isAstrologyTaxonomyPath(path)) return [];
     return [{
       _id: taxonomyId(node),
       label: path.map((part) => String(part.name?.en || '')).filter(Boolean).join(' › '),
