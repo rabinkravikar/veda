@@ -19,9 +19,9 @@ const authSlicePath = new URL('../src/features/auth/authSlice.js', import.meta.u
   assert.equal(new Set(ids).size, ids.length, 'navigation IDs must not collide');
   assert.ok(ADMIN_DASHBOARD_NAVIGATION.every((item) => item.label && item.roles.length > 0));
 
-  const [source, astrologySource, calendarEventsSource] = await Promise.all([readFile(adminDashboardPath, 'utf8'), readFile(astrologyContentPanelPath, 'utf8'), readFile(calendarEventsPanelPath, 'utf8')]);
+  const [source, contentPanelSource, calendarEventsSource] = await Promise.all([readFile(adminDashboardPath, 'utf8'), readFile(astrologyContentPanelPath, 'utf8'), readFile(calendarEventsPanelPath, 'utf8')]);
   for (const id of ids) {
-    const targetSource = id === 'admin-astrology-management' ? astrologySource : id === 'admin-calendar-events' ? calendarEventsSource : source;
+    const targetSource = ['admin-astrology-management', 'admin-religious-news'].includes(id) ? contentPanelSource : id === 'admin-calendar-events' ? calendarEventsSource : source;
     assert.ok(targetSource.includes(`id="${id}"`), `missing target for ${id}`);
   }
   assert.match(source, /href=\{`#\$\{item\.id\}`\}/, 'links should use the matching stable target ID');
@@ -91,6 +91,10 @@ test('explicit admin assignments filter navigation and require both permission a
   const astrologyNewsAssignment = { workspaces: ['astrology-news'], permissions: ['content.astrology-news.read'] };
   assert.equal(canReadAstrologyWorkspace('astrologer', astrologyNewsAssignment), true);
   assert.deepEqual(getAdminDashboardNavigation('astrologer', astrologyNewsAssignment).map((item) => item.id), ['admin-astrology-management', 'admin-articles'], 'Astrology News access exposes its dedicated entry and scoped editorial workspace');
+  const religiousNewsAssignment = { workspaces: ['religious-news'], permissions: ['content.religious-news.read'] };
+  assert.deepEqual(getAdminDashboardNavigation('admin', religiousNewsAssignment).map((item) => item.id), ['admin-religious-news', 'admin-articles'], 'Religious News access exposes its dedicated section and scoped editorial workspace');
+  assert.equal(getAdminDashboardNavigation('astrologer', { workspaces: ['religious-news'], permissions: [] }).length, 0, 'workspace without permission does not expose Religious News');
+  assert.equal(hasAdminContentPermission('astrologer', religiousNewsAssignment, 'astrology-news', 'read'), false, 'Religious News access does not grant Astrology News');
   assert.equal(canReadAstrologyWorkspace('astrologer', { workspaces: ['astrology-news'], permissions: [] }), false, 'workspace without read access does not expose Astrology management');
   assert.equal(canReadAstrologyWorkspace('astrologer', assignment), false, 'general article access alone does not expose Astrology management');
   const astrologyKnowledgeAssignment = { workspaces: ['astrology-knowledge'], permissions: ['content.astrology-knowledge.read'] };
@@ -133,6 +137,9 @@ test('sacred-content action grants are individually enforced in navigation and t
   assert.match(astrologyPanel, /id="admin-astrology-management"/, 'the direct dashboard entry lands on a focused Astrology content area');
   assert.match(astrologyPanel, /value="astrology">Astrology Knowledge & News/, 'the focused view can filter the existing Astrology records');
   assert.match(astrologyPanel, /canCreateAstrologyKnowledge &&/, 'Astrology Knowledge creation remains permission-gated');
+  assert.match(astrologyPanel, /id="admin-religious-news"/, 'the direct Religious News entry has a dedicated section target');
+  assert.match(astrologyPanel, /window\.location\.hash === '#admin-religious-news'/, 'opening the section filters the existing CMS to the Religious News lane');
+  assert.match(astrologyPanel, /canCreateReligiousNews &&/, 'Religious News draft creation remains permission-gated');
   const panel = await readFile(sacredContentPanelPath, 'utf8');
   assert.match(panel, /\(canCreate \|\| \(editingId && canEdit\)\)/, 'only create/edit users receive the editor form');
   assert.match(panel, /workspaceId: 'bhajans'/, 'each sacred-content type has an independent workspace scope');

@@ -11,6 +11,7 @@ export const ADMIN_DASHBOARD_NAVIGATION = Object.freeze([
   { id: 'admin-numerology', label: 'Numerology settings', roles: ['super_admin'] },
   { id: 'admin-jyotisha', label: 'Jyotisha settings', roles: ['super_admin'] },
   { id: 'admin-astrology-management', label: 'Astrology management', roles: ['admin', 'content_editor', 'vedic_scholar', 'astrologer', 'super_admin'] },
+  { id: 'admin-religious-news', label: 'Religious News', roles: ['admin', 'content_editor', 'vedic_scholar', 'astrologer', 'super_admin'] },
   { id: 'admin-calendar-events', label: 'Calendar events', roles: ['super_admin'] },
   { id: 'admin-ai-interpretation', label: 'AI interpretation status', roles: ['super_admin'] },
   { id: 'admin-analytics', label: 'Analytics', roles: ['super_admin'] },
@@ -86,6 +87,7 @@ export function getAdminDashboardNavigation(role, adminAccess = undefined) {
     if (!item.roles.includes(role)) return false;
     const required = REQUIRED_ACCESS[item.id];
     if (item.id === 'admin-astrology-management') return canReadAstrologyWorkspace(role, adminAccess);
+    if (item.id === 'admin-religious-news') return hasAdminContentPermission(role, adminAccess, 'religious-news', 'read');
     if (item.id === 'admin-articles') return canReadAnyArticleWorkspace(role, adminAccess);
     if (item.id === 'admin-sacred-content') return hasAdminSacredContentAction(role, adminAccess, 'read');
     return !required || hasAdminPermission(role, adminAccess, required[0], required[1]);

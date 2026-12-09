@@ -61,6 +61,7 @@ export default function AdminContentPanel({ adminAccess, isMasterAdmin = false }
   const hasContentPermission = (scope, action) => hasAdminContentPermission(role, effectiveAccess, scope, action);
   const canReadAstrology = canReadAstrologyWorkspace(role, effectiveAccess);
   const canCreateAstrologyNews = hasContentPermission('astrology-news', 'create');
+  const canCreateReligiousNews = hasContentPermission('religious-news', 'create');
   const canCreate = ['articles', 'astrology-knowledge', 'astrology-news', 'religious-news'].some((scope) => {
     return hasContentPermission(scope, 'create');
   });
@@ -86,6 +87,18 @@ export default function AdminContentPanel({ adminAccess, isMasterAdmin = false }
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState('');
   const canEditCurrentDraft = Boolean(editingId) && hasArticleAction('edit', { moduleType: draft.moduleType, newsLane: draft.newsLane });
+
+  useEffect(() => {
+    const focusReligiousNews = () => {
+      if (window.location.hash === '#admin-religious-news') {
+        setLaneFilter('religious_news');
+        setArticlePageNumber(1);
+      }
+    };
+    focusReligiousNews();
+    window.addEventListener('hashchange', focusReligiousNews);
+    return () => window.removeEventListener('hashchange', focusReligiousNews);
+  }, []);
 
   useEffect(() => {
     const timeout = window.setTimeout(() => setArticleSearchQuery(articleSearch.trim()), 250);
@@ -312,6 +325,14 @@ export default function AdminContentPanel({ adminAccess, isMasterAdmin = false }
           {canCreateAstrologyKnowledge && <button type="button" disabled={Boolean(editingId)} onClick={() => { setModuleType('astrology_knowledge'); document.getElementById('admin-article-editor')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} className="rounded-lg border border-gold-500/50 bg-white px-3 py-2 text-xs font-semibold text-maroon-900 disabled:opacity-50">New Astrology Knowledge draft</button>}
           {canCreateAstrologyNews && <button type="button" disabled={Boolean(editingId)} onClick={() => { setNewsLane('astrology_news'); document.getElementById('admin-article-editor')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} className="rounded-lg border border-gold-500/50 bg-white px-3 py-2 text-xs font-semibold text-maroon-900 disabled:opacity-50">New Astrology News draft</button>}
           {user?.role === 'super_admin' && <a href="#admin-taxonomy" className="rounded-lg border border-gold-500/50 bg-white px-3 py-2 text-xs font-semibold text-maroon-900">Manage categories & subcategories</a>}
+        </div>
+      </section>}
+      {visibleNewsLanes.some(([value]) => value === 'religious_news') && <section id="admin-religious-news" className="scroll-mt-6 rounded-xl border border-saffron-500/35 bg-amber-50/60 p-4">
+        <h2 className="font-sacred text-xl font-bold text-maroon-900">Religious News management</h2>
+        <p className="mt-1 text-xs leading-relaxed text-earth-700">Manage religious news, festival updates, temple news, events, announcements, and community updates in its own permission-scoped lane. Drafts remain private until separately approved and published.</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button type="button" onClick={() => { setLaneFilter('religious_news'); setArticlePageNumber(1); }} className="rounded-lg bg-maroon-800 px-3 py-2 text-xs font-semibold text-white">Show Religious News</button>
+          {canCreateReligiousNews && <button type="button" disabled={Boolean(editingId)} onClick={() => { setNewsLane('religious_news'); document.getElementById('admin-article-editor')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} className="rounded-lg border border-gold-500/50 bg-white px-3 py-2 text-xs font-semibold text-maroon-900 disabled:opacity-50">New Religious News draft</button>}
         </div>
       </section>}
       {(canCreate || (canEdit && Boolean(editingId))) && <form id="admin-article-editor" onSubmit={saveArticle} className="grid gap-3 md:grid-cols-2">
