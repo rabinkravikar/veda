@@ -25,6 +25,7 @@ const withAuditServer = async (middleware, callback) => {
   app.put('/api/v1/admin/access-control/templates/:id', (req, res) => res.status(200).json({ data: { _id: req.params.id } }));
   app.delete('/api/v1/admin/access-control/templates/:id', (req, res) => res.status(200).json({ data: { _id: req.params.id } }));
   app.patch('/api/v1/admin/taxonomy/reorder', (_req, res) => res.status(200).json({ data: [{ _id: 'taxonomy-section-first' }, { _id: 'taxonomy-section-second' }] }));
+  app.delete('/api/v1/admin/sacred/bhajans/:id', (req, res) => res.status(200).json({ data: { _id: req.params.id } }));
   app.post('/api/v1/:routeGroup/:resource?/:action?', (req, res) => {
     if (req.path === '/api/v1/admin/articles') return res.status(201).json({ data: { _id: 'created-article-1' } });
     if (req.path === '/api/v1/auth/login') return res.status(200).json({ data: { user: { _id: 'login-user-1' } } });
@@ -82,6 +83,7 @@ test('application audit middleware records authenticated mutations but excludes 
     assert.equal((await mutate('PATCH', `${base}/api/v1/admin/taxonomy/reorder`, { level: 'section', parentId: null, orderedIds: ['taxonomy-section-first', 'taxonomy-section-second'] })).status, 200);
     assert.equal((await mutate('POST', `${base}/api/v1/admin/calendar-events/calendar-event-approval-1/approve`, {})).status, 200);
     assert.equal((await mutate('POST', `${base}/api/v1/admin/calendar-events/calendar-event-archive-1/archive`, {})).status, 200);
+    assert.equal((await mutate('DELETE', `${base}/api/v1/admin/sacred/bhajans/bhajan-delete-1`, {})).status, 200);
     assert.equal((await post(`${base}/api/v1/contact`, true)).status, 202, 'public contact submissions are excluded even with optional identity');
     assert.equal((await post(`${base}/api/v1/jyotisha/calculate`, true)).status, 202, 'Jyotisha calculation requests are excluded');
     assert.equal((await post(`${base}/api/v1/calendar/numerology/calculate`, true)).status, 202, 'basic numerology calculation requests are excluded');
@@ -89,7 +91,7 @@ test('application audit middleware records authenticated mutations but excludes 
     assert.equal((await post(`${base}/api/v1/admin/ai-interpretation/generate`, true)).status, 202, 'AI generation requests are excluded');
   });
 
-  assert.equal(events.length, 13, 'authenticated mutations, approval/publication/archive transitions, taxonomy reorders, role-template changes, and successful login/logout are recorded');
+  assert.equal(events.length, 14, 'authenticated mutations, approval/publication/archive transitions, taxonomy reorders, role-template changes, sacred-content deletions, and successful login/logout are recorded');
   assert.deepEqual(events[0], {
     method: 'POST', routeGroup: 'admin', actorRole: 'super_admin', actorId: 'admin-audit-1', actorName: 'Audit Admin', action: 'created', resourceType: 'articles', resourceId: 'created-article-1', changedFields: [], statusCode: 201,
   });
@@ -128,6 +130,10 @@ test('application audit middleware records authenticated mutations but excludes 
   assert.equal(events[12].resourceType, 'calendar-events');
   assert.equal(events[12].resourceId, 'calendar-event-archive-1');
   assert.deepEqual(events[12].changedFields, ['status', 'archivedBy', 'archivedAt']);
+  assert.equal(events[13].action, 'deleted');
+  assert.equal(events[13].resourceType, 'bhajans');
+  assert.equal(events[13].resourceId, 'bhajan-delete-1');
+  assert.equal(events[13].statusCode, 200);
 });
 
 test('asset upload audit references the opaque asset and validated target without changing event semantics', async () => {
