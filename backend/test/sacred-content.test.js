@@ -266,6 +266,13 @@ test('sacred-content CMS gates drafts, enforces Master Admin and paid tiers, and
   assert.deepEqual((await mantraList(premiumHeaders)).map((item) => item.slug).sort(), ['private-sacred-draft', 'tier-free', 'tier-paid'].sort());
   assert.deepEqual((await mantraList(sanghaHeaders)).map((item) => item.slug).sort(), ['private-sacred-draft', 'tier-free', 'tier-sangha'].sort());
 
+  const adminListPage = await request(`${sacredAdmin}/mantras?search=tier&status=published&sortBy=title_asc&page=2&pageSize=1`, 'GET', masterHeaders);
+  assert.equal(adminListPage.status, 200);
+  const adminListPayload = await adminListPage.json();
+  assert.deepEqual(adminListPayload.data.map((item) => item.slug), ['tier-paid']);
+  assert.deepEqual(adminListPayload.meta.pagination, { page: 2, pageSize: 1, totalItems: 3, totalPages: 3 });
+  assert.equal((await request(`${sacredAdmin}/mantras?page=zero`, 'GET', masterHeaders)).status, 400, 'invalid page values are rejected before list retrieval');
+
   const integrityMantraCreate = await request(`${sacredAdmin}/mantras`, 'POST', masterHeaders, completeMantra('stale-rights-integrity-test'));
   assert.equal(integrityMantraCreate.status, 201);
   const integrityMantra = (await integrityMantraCreate.json()).data;

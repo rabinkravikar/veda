@@ -17,6 +17,7 @@ import {
   resetRightsReview,
   rightsReviewIsCurrent,
 } from '../services/rights-review.service.js';
+import { buildAdminSacredMongoFilter, parseAdminSacredListQuery, readLocalAdminSacredPage, readMongoAdminSacredPage } from '../services/admin-sacred-list.service.js';
 
 const configs = {
   mantra: { Model: Mantra, collection: 'mantras', label: 'Mantra' },
@@ -38,11 +39,14 @@ const findOne = async (kind, id) => {
   return memoryStore[collection].find((item) => String(item._id) === String(id)) || null;
 };
 
-const listAdminRecords = async (kind) => {
+const listAdminRecords = async (kind, requestQuery) => {
   const { Model, collection } = configFor(kind);
-  return isMongoConnected()
-    ? Model.find({}).sort({ updatedAt: -1 }).lean()
-    : [...memoryStore[collection]].sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+  const query = parseAdminSacredListQuery(requestQuery);
+  if (isMongoConnected()) {
+    const filter = buildAdminSacredMongoFilter(query);
+    return readMongoAdminSacredPage({ Model, filter, query });
+  }
+  return readLocalAdminSacredPage({ records: memoryStore[collection], query });
 };
 
 const ensureScripture = async (slug, requirePublished = false) => {
@@ -361,7 +365,10 @@ const deleteRecord = (kind) => asyncHandler(async (req, res) => {
 });
 
 const adminHandlers = (kind) => ({
-  list: asyncHandler(async (_req, res) => res.json(new ApiResponse(200, await listAdminRecords(kind)))),
+  list: asyncHandler(async (req, res) => {
+    const result = await listAdminRecords(kind, req.query);
+    return res.json(new ApiResponse(200, result.items, 'Sacred-content records loaded.', { pagination: result.pagination }));
+  }),
   create: createRecord(kind),
   update: updateRecord(kind),
   review: reviewRecord(kind),

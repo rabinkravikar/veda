@@ -1,8 +1,7 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { apiClient } from '../../services/api.js';
 import { hasAdminSacredContentAction } from './adminDashboardNavigation.js';
 import AdminContentListControls from '../../components/admin/AdminContentListControls.jsx';
-import { filterSortContentRecords, paginateContentRecords } from '../../utils/contentList.js';
 import { appendSamagriListItem, MAX_SAMAGRI_ITEMS, moveSamagriListItem, parseSamagriListText, patchSamagriListItem, removeSamagriListItem, serializeSamagriList } from '../../utils/samagriListEditor.js';
 
 const FIELD_CLASS = 'mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm text-earth-900';
@@ -158,10 +157,12 @@ export default function AdminMantraPujaPanel({ isMasterAdmin = false, role = 'ad
   const canPublish = canAct('publish');
   const canDelete = canAct('delete');
   const [contentSearch, setContentSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [contentStatus, setContentStatus] = useState('all');
   const [contentSort, setContentSort] = useState('updated_desc');
   const [contentPageNumber, setContentPageNumber] = useState(1);
   const [contentPageSize, setContentPageSize] = useState(10);
+  const [pagination, setPagination] = useState({ page: 1, pageSize: 10, totalItems: 0, totalPages: 1 });
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -178,19 +179,25 @@ export default function AdminMantraPujaPanel({ isMasterAdmin = false, role = 'ad
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState('');
   const [recordsKind, setRecordsKind] = useState('');
+  const listRequestSequence = useRef(0);
 
   const load = async () => {
+    const requestId = ++listRequestSequence.current;
     const requestedKind = kind;
-    if (!canRead) { setRecords([]); setRecordsKind(requestedKind); setLoading(false); return; }
+    if (!canRead) { setRecords([]); setRecordsKind(requestedKind); setPagination({ page: 1, pageSize: contentPageSize, totalItems: 0, totalPages: 1 }); setLoading(false); return; }
     setLoading(true);
+    setError('');
     try {
-      const response = await apiClient.get(ENDPOINTS[requestedKind]);
+      const params = new URLSearchParams({ search: debouncedSearch, status: contentStatus, sortBy: contentSort, page: String(contentPageNumber), pageSize: String(contentPageSize) });
+      const response = await apiClient.get(`${ENDPOINTS[requestedKind]}?${params.toString()}`);
+      if (requestId !== listRequestSequence.current) return;
       setRecords(Array.isArray(response?.data) ? response.data : []);
+      setPagination(response?.meta?.pagination || { page: contentPageNumber, pageSize: contentPageSize, totalItems: response?.data?.length || 0, totalPages: 1 });
       setRecordsKind(requestedKind);
     } catch (requestError) {
-      setError(requestError.message || 'Could not load sacred-content records.');
+      if (requestId === listRequestSequence.current) setError(requestError.message || 'Could not load sacred-content records.');
     } finally {
-      setLoading(false);
+      if (requestId === listRequestSequence.current) setLoading(false);
     }
   };
 
@@ -210,10 +217,16 @@ export default function AdminMantraPujaPanel({ isMasterAdmin = false, role = 'ad
     setArrayText(blankArrayText(kind));
     setError('');
     setNotice('');
-    if (canRead) load();
-    else { setRecords([]); setLoading(false); }
   }, [kind, canRead]);
   useEffect(() => { setContentPageNumber(1); }, [kind, contentSearch, contentStatus, contentSort, contentPageSize]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedSearch(contentSearch.trim()), 250);
+    return () => window.clearTimeout(timer);
+  }, [contentSearch]);
+  useEffect(() => {
+    load();
+    return () => { listRequestSequence.current += 1; };
+  }, [kind, canRead, debouncedSearch, contentStatus, contentSort, contentPageNumber, contentPageSize]);
 
   const setField = (key, value) => setDraft((current) => ({ ...current, [key]: value }));
   const setLocalized = (key, language, value) => setDraft((current) => ({ ...current, [key]: { ...current[key], [language]: value } }));
@@ -371,9 +384,9 @@ export default function AdminMantraPujaPanel({ isMasterAdmin = false, role = 'ad
   };
 
   const visibleRecords = canRead && recordsKind === kind ? records : [];
-  const allSortedRecords = useMemo(() => filterSortContentRecords(visibleRecords), [visibleRecords]);
-  const sortedRecords = useMemo(() => filterSortContentRecords(visibleRecords, { search: contentSearch, status: contentStatus, sortBy: contentSort }), [visibleRecords, contentSearch, contentStatus, contentSort]);
-  const contentPage = useMemo(() => paginateContentRecords(sortedRecords, { page: contentPageNumber, pageSize: contentPageSize }), [sortedRecords, contentPageNumber, contentPageSize]);
+  const allSortedRecords = visibleRecords;
+  const sortedRecords = visibleRecords;
+  const contentPage = { ...pagination, items: visibleRecords };
   const selectedRightsRecord = allSortedRecords.find((record) => record._id === selectedRightsId) || allSortedRecords[0];
   const selectedRightsForm = selectedRightsRecord ? rightsFormFor(selectedRightsRecord) : null;
 
@@ -506,10 +519,10 @@ export default function AdminMantraPujaPanel({ isMasterAdmin = false, role = 'ad
         </form>}
 
         <aside className="space-y-3">
-          <div className="flex items-center justify-between gap-2"><h3 className="font-sacred text-xl font-bold text-maroon-900">{KINDS.find((item) => item.id === kind)?.label} ({visibleRecords.length})</h3><button type="button" onClick={load} className="rounded-lg border border-gold-500/40 px-3 py-1.5 text-xs font-semibold text-maroon-900">Refresh</button></div>
-          {!loading && <AdminContentListControls label={KINDS.find((item) => item.id === kind)?.label || 'Sacred content'} search={contentSearch} onSearchChange={(value) => { setContentSearch(value); setContentPageNumber(1); }} status={contentStatus} onStatusChange={(value) => { setContentStatus(value); setContentPageNumber(1); }} sortBy={contentSort} onSortChange={(value) => { setContentSort(value); setContentPageNumber(1); }} pageSize={contentPageSize} onPageSizeChange={(value) => { setContentPageSize(value); setContentPageNumber(1); }} pageResult={contentPage} onPageChange={setContentPageNumber} />}
+          <div className="flex items-center justify-between gap-2"><h3 className="font-sacred text-xl font-bold text-maroon-900">{KINDS.find((item) => item.id === kind)?.label} ({pagination.totalItems})</h3><button type="button" onClick={load} className="rounded-lg border border-gold-500/40 px-3 py-1.5 text-xs font-semibold text-maroon-900">Refresh</button></div>
+          {!loading && <AdminContentListControls label={KINDS.find((item) => item.id === kind)?.label || 'Sacred content'} search={contentSearch} onSearchChange={(value) => { setContentSearch(value); setContentPageNumber(1); }} status={contentStatus} statusOptions={ [['all', 'All statuses'], ['draft', 'Draft'], ['published', 'Published'], ['archived', 'Archived']] } onStatusChange={(value) => { setContentStatus(value); setContentPageNumber(1); }} sortBy={contentSort} onSortChange={(value) => { setContentSort(value); setContentPageNumber(1); }} pageSize={contentPageSize} onPageSizeChange={(value) => { setContentPageSize(value); setContentPageNumber(1); }} pageResult={contentPage} onPageChange={setContentPageNumber} />}
           {loading && <p className="rounded-xl bg-ivory-100 p-4 text-sm text-earth-600">Loading records…</p>}
-          {!loading && sortedRecords.length === 0 && <p className="rounded-xl bg-ivory-100 p-4 text-sm text-earth-700">{visibleRecords.length === 0 ? 'No records yet. Create the first draft; it will remain private until reviewed and published.' : 'No records match these search and status filters.'}</p>}
+          {!loading && sortedRecords.length === 0 && <p className="rounded-xl bg-ivory-100 p-4 text-sm text-earth-700">{pagination.totalItems === 0 ? (debouncedSearch || contentStatus !== 'all' ? 'No records match these search and status filters.' : 'No records yet. Create the first draft; it will remain private until reviewed and published.') : 'No records are available on this page.'}</p>}
           {canApprove && selectedRightsRecord && selectedRightsForm && <section id="sacred-rights-review" className="space-y-3 rounded-xl border border-amber-300 bg-amber-50 p-4">
             <div><h3 className="text-sm font-bold text-amber-950">Separate rights review · Master Admin</h3><p className="mt-1 text-[11px] leading-relaxed text-amber-950">This records an internal human assertion only. It is not independent legal verification, legal advice, or a guarantee. Rights approval never publishes content; publication is a separate action.</p></div>
             <label className="block text-xs font-semibold text-earth-800">Record<select value={selectedRightsRecord._id} onChange={(event) => setSelectedRightsId(event.target.value)} className={FIELD_CLASS}>{allSortedRecords.map((record) => <option key={record._id} value={record._id}>{recordLabel(kind, record)} · rights {record.rightsReview?.status || 'pending'}</option>)}</select></label>

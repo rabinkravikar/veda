@@ -10,10 +10,11 @@ const SORT_OPTIONS = [
   ['publication_desc', 'Publication date · newest'],
   ['publication_asc', 'Publication date · oldest'],
 ];
+const STATUS_OPTIONS = [['all', 'All statuses'], ['draft', 'Draft'], ['approved', 'Approved'], ['published', 'Published'], ['archived', 'Archived']];
 
 export default function AdminContentListControls({
   label = 'Content', search, onSearchChange, status, onStatusChange, sortBy, onSortChange,
-  pageSize, onPageSizeChange, pageResult, onPageChange,
+  pageSize, onPageSizeChange, pageResult, onPageChange, statusOptions = STATUS_OPTIONS,
 }) {
   const { page, totalItems, totalPages, pageSize: normalizedPageSize } = pageResult;
   const startItem = totalItems ? ((page - 1) * normalizedPageSize) + 1 : 0;
@@ -26,11 +27,7 @@ export default function AdminContentListControls({
       </label>
       <label className="text-xs font-semibold text-earth-800">Status filter
         <select value={status} onChange={(event) => onStatusChange(event.target.value)} className={FIELD_CLASS}>
-          <option value="all">All statuses</option>
-          <option value="draft">Draft</option>
-          <option value="approved">Approved</option>
-          <option value="published">Published</option>
-          <option value="archived">Archived</option>
+          {statusOptions.map(([value, optionLabel]) => <option key={value} value={value}>{optionLabel}</option>)}
         </select>
       </label>
       <label className="text-xs font-semibold text-earth-800">Sort by
