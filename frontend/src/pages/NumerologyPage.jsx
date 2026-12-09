@@ -9,6 +9,7 @@ import SectionHeader from '../components/common/SectionHeader.jsx';
 import { contentService } from '../services/contentService.js';
 import { hasVerifiedNumerologySettings } from '../services/configurationGuards.js';
 import { isRealGregorianDate } from '../services/numerology-validation.js';
+import { getNumerologyConventionDisplay } from '../services/numerology-presentation.js';
 
 const schema = z.object({
   fullName: z.string().max(80, 'Name must be 80 characters or fewer').refine(
@@ -204,6 +205,8 @@ export default function NumerologyPage() {
   };
 
   const numberCards = report ? [report.mulank, report.bhagyank, report.namank].filter(Boolean) : [];
+  const conventionDisplay = getNumerologyConventionDisplay(report?.conventions);
+  const letterValueEntries = Object.entries(conventionDisplay.letterValues);
   const advancedAccess = access?.advanced;
   const checkoutMessage = advancedAccess?.paymentProvider?.message;
 
@@ -324,22 +327,22 @@ export default function NumerologyPage() {
 
               <section className="sacred-manuscript-card rounded-2xl p-5 sm:p-6">
                 <div className="flex items-center gap-2"><ShieldCheck className="h-5 w-5 text-maroon-800" /><h3 className="font-sacred text-xl font-bold text-maroon-900">Calculation conventions</h3></div>
-                <p className="mt-2 text-xs font-semibold text-saffron-700">{report.conventions.title}</p>
+                <p className="mt-2 text-xs font-semibold text-saffron-700">{conventionDisplay.title}</p>
                 <ul className="mt-3 space-y-2 text-sm leading-relaxed text-earth-700">
-                  <li><strong>Mulank:</strong> {report.conventions.mulank}</li>
-                  <li><strong>Bhagyank:</strong> {report.conventions.bhagyank}</li>
-                  <li><strong>Namank:</strong> {report.conventions.namank}</li>
-                  <li><strong>Name components:</strong> {report.conventions.nameComponents || 'Unavailable in this older saved report snapshot.'}</li>
-                  <li><strong>Master numbers:</strong> {report.conventions.masterNumbers || 'Unavailable in this older saved report snapshot.'}</li>
-                  <li><strong>Graha-Anka:</strong> {report.conventions.grahaAnka}</li>
-                  <li><strong>Alignment:</strong> {report.conventions.compatibility}</li>
+                  <li><strong>Mulank:</strong> {conventionDisplay.mulank}</li>
+                  <li><strong>Bhagyank:</strong> {conventionDisplay.bhagyank}</li>
+                  <li><strong>Namank:</strong> {conventionDisplay.namank}</li>
+                  <li><strong>Name components:</strong> {conventionDisplay.nameComponents}</li>
+                  <li><strong>Master numbers:</strong> {conventionDisplay.masterNumbers}</li>
+                  <li><strong>Graha-Anka:</strong> {conventionDisplay.grahaAnka}</li>
+                  <li><strong>Alignment:</strong> {conventionDisplay.compatibility}</li>
                 </ul>
-                <div className="mt-4 flex flex-wrap gap-2" aria-label={`${report.conventions.title} letter values`}>
-                  {Object.entries(report.conventions.letterValues).map(([letter, value]) => (
+                <div className="mt-4 flex flex-wrap gap-2" aria-label={`${conventionDisplay.title} letter values`}>
+                  {letterValueEntries.length ? letterValueEntries.map(([letter, value]) => (
                     <span key={letter} className="rounded-lg border border-gold-500/30 bg-ivory-50 px-2 py-1 text-xs text-earth-700">{letter}={value}</span>
-                  ))}
+                  )) : <p className="text-xs text-earth-600">The letter-value table was not saved with this report.</p>}
                 </div>
-                <p className="mt-4 text-xs leading-relaxed text-earth-600">{report.conventions.interpretation}</p>
+                <p className="mt-4 text-xs leading-relaxed text-earth-600">{conventionDisplay.interpretation}</p>
               </section>
 
               {settingsLoaded && settings?.advancedVisible !== false && <section className="rounded-2xl border border-maroon-800/15 bg-ivory-100 p-5 sm:p-6">

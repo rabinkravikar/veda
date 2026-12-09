@@ -10,6 +10,8 @@ test('Numerology UI submits and restores the selected method and explains additi
   assert.match(pageSource, /value="pythagorean_v1"/);
   assert.match(pageSource, /methodId: values\.methodId/);
   assert.match(pageSource, /setValue\('methodId', saved\.input\?\.methodId \|\| 'site_default'\)/);
+  assert.match(pageSource, /getNumerologyConventionDisplay\(report\?\.conventions\)/);
+  assert.match(pageSource, /conventionDisplay\.letterValues/);
   assert.match(pageSource, /date of birth on or before today/);
   assert.match(pageSource, /Destiny \/ Life Path/);
   assert.match(pageSource, /Soul Urge/);
