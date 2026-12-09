@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import app from '../src/app.js';
+import { getAdminAccessRequirement } from '../src/config/admin-access.js';
 import { memoryStore } from '../src/utils/seedData.js';
 import { signAccessToken } from './helpers/auth.js';
 
@@ -18,6 +19,23 @@ const send = (base, path, { token, method = 'GET', body } = {}) => fetch(`${base
   method,
   headers: { authorization: `Bearer ${token}`, ...(body ? { 'content-type': 'application/json' } : {}) },
   ...(body ? { body: JSON.stringify(body) } : {}),
+});
+
+test('sacred-content routes map to granular actions while retaining the legacy manage alias', () => {
+  const routes = [
+    ['GET', '/sacred/bhajans', 'read'],
+    ['GET', '/sacred/bhajans/example/revisions', 'read'],
+    ['POST', '/sacred/bhajans', 'create'],
+    ['PATCH', '/sacred/bhajans/example', 'edit'],
+    ['PATCH', '/sacred/bhajans/example/rights-review', 'approve'],
+    ['PATCH', '/sacred/bhajans/example/review', 'publish'],
+    ['DELETE', '/sacred/bhajans/example', 'delete'],
+  ];
+  for (const [method, path, action] of routes) {
+    const requirement = getAdminAccessRequirement(method, path);
+    assert.deepEqual(requirement.anyOf.map((item) => item.permissionId), [`content.sacred-content.${action}`, 'content.sacred-content.manage'], `${method} ${path} requires only its assigned action or the legacy alias`);
+    assert.ok(requirement.anyOf.every((item) => item.workspaceId === 'sacred-content'));
+  }
 });
 
 test('Master Admin can assign an admin account to a limited workspace and permission set', async () => {
@@ -55,6 +73,7 @@ test('Master Admin can assign an admin account to a limited workspace and permis
       assert.ok(catalog.permissions.some((item) => item.id === 'content.articles.publish'));
       assert.ok(catalog.permissions.some((item) => item.id === 'content.astrology-news.read'));
       assert.ok(catalog.permissions.some((item) => item.id === 'content.religious-news.read'));
+      for (const action of ['read', 'create', 'edit', 'approve', 'publish', 'delete']) assert.ok(catalog.permissions.some((item) => item.id === `content.sacred-content.${action}`), `catalog exposes sacred-content ${action}`);
       assert.ok(!catalog.permissions.some((item) => item.id === 'admin.users.manage'), 'ordinary admin cannot be granted Master Admin-only powers');
 
       const assigned = await send(base, `/admin/access-control/accounts/${scopedAdmin._id}`, {
@@ -126,6 +145,38 @@ test('Master Admin can assign an admin account to a limited workspace and permis
       });
       assert.equal(sacredContentAssignment.status, 200, await sacredContentAssignment.clone().text());
       assert.equal((await send(base, '/admin/sacred/bhajans', { token: astrologerToken })).status, 200, 'assigned astrologer can use the sacred-content workspace');
+      assert.equal((await send(base, '/admin/sacred/bhajans/missing-entry', { token: astrologerToken, method: 'PATCH', body: { slug: 'legacy-manage-edit' } })).status, 404, 'legacy manage still authorizes sacred-content edits');
+
+      const setSacredPermissions = (permissionIds) => send(base, `/admin/access-control/accounts/${astrologer._id}`, {
+        token: masterToken, method: 'PUT', body: { workspaceIds: ['sacred-content'], permissionIds },
+      });
+      const readOnlySacred = await setSacredPermissions(['content.sacred-content.read']);
+      assert.equal(readOnlySacred.status, 200, await readOnlySacred.clone().text());
+      assert.equal((await send(base, '/admin/sacred/bhajans', { token: astrologerToken })).status, 200, 'read grants still allow the assigned list');
+      assert.equal((await send(base, '/admin/sacred/bhajans', { token: astrologerToken, method: 'POST', body: {} })).status, 403, 'read alone cannot create');
+      assert.equal((await send(base, '/admin/sacred/bhajans/missing-entry', { token: astrologerToken, method: 'PATCH', body: { slug: 'attempted-edit' } })).status, 403, 'read alone cannot edit');
+      assert.equal((await send(base, '/admin/sacred/bhajans/missing-entry/rights-review', { token: astrologerToken, method: 'PATCH', body: { status: 'pending', note: 'Keep this review pending.' } })).status, 403, 'read alone cannot approve a rights review');
+      assert.equal((await send(base, '/admin/sacred/bhajans/missing-entry/review', { token: astrologerToken, method: 'PATCH', body: { status: 'published' } })).status, 403, 'read alone cannot publish');
+      assert.equal((await send(base, '/admin/sacred/bhajans/missing-entry', { token: astrologerToken, method: 'DELETE' })).status, 403, 'read alone cannot delete');
+
+      const missingReadDependency = await setSacredPermissions(['content.sacred-content.create']);
+      assert.equal(missingReadDependency.status, 400, 'write actions cannot be assigned without the required read grant');
+      const createOnly = await setSacredPermissions(['content.sacred-content.read', 'content.sacred-content.create']);
+      assert.equal(createOnly.status, 200);
+      assert.equal((await send(base, '/admin/sacred/bhajans', { token: astrologerToken, method: 'POST', body: {} })).status, 400, 'create grant reaches payload validation rather than being denied by access control');
+      const editOnly = await setSacredPermissions(['content.sacred-content.read', 'content.sacred-content.edit']);
+      assert.equal(editOnly.status, 200);
+      assert.equal((await send(base, '/admin/sacred/bhajans/missing-entry', { token: astrologerToken, method: 'PATCH', body: { slug: 'edit-check' } })).status, 404, 'edit grant reaches the record lookup');
+      const approveOnly = await setSacredPermissions(['content.sacred-content.read', 'content.sacred-content.approve']);
+      assert.equal(approveOnly.status, 200);
+      assert.equal((await send(base, '/admin/sacred/bhajans/missing-entry/rights-review', { token: astrologerToken, method: 'PATCH', body: { status: 'pending', note: 'Keep this review pending.' } })).status, 404, 'approve grant reaches the rights-review handler');
+      const publishOnly = await setSacredPermissions(['content.sacred-content.read', 'content.sacred-content.publish']);
+      assert.equal(publishOnly.status, 200);
+      assert.equal((await send(base, '/admin/sacred/bhajans/missing-entry/review', { token: astrologerToken, method: 'PATCH', body: { status: 'published' } })).status, 404, 'publish grant reaches the publication handler');
+      assert.equal((await send(base, '/admin/sacred/bhajans/missing-entry/review', { token: astrologerToken, method: 'PATCH', body: { status: 'invalid-transition' } })).status, 400, 'publish access is checked by route while status validation remains in the handler pipeline');
+      const deleteOnly = await setSacredPermissions(['content.sacred-content.read', 'content.sacred-content.delete']);
+      assert.equal(deleteOnly.status, 200);
+      assert.equal((await send(base, '/admin/sacred/bhajans/missing-entry', { token: astrologerToken, method: 'DELETE' })).status, 404, 'delete grant reaches the deletion handler');
 
       const queueAssignment = await send(base, `/admin/access-control/accounts/${scopedAdmin._id}`, {
         token: masterToken,

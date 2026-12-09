@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { apiClient } from '../../services/api.js';
+import { hasAdminSacredContentAction } from './adminDashboardNavigation.js';
 import { appendSamagriListItem, MAX_SAMAGRI_ITEMS, moveSamagriListItem, parseSamagriListText, patchSamagriListItem, removeSamagriListItem, serializeSamagriList } from '../../utils/samagriListEditor.js';
 
 const FIELD_CLASS = 'mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm text-earth-900';
@@ -141,7 +142,14 @@ function SamagriListEditor({ value, onChange }) {
   </section>;
 }
 
-export default function AdminMantraPujaPanel({ isMasterAdmin = false }) {
+export default function AdminMantraPujaPanel({ isMasterAdmin = false, role = 'admin', adminAccess = null }) {
+  const canAct = (action) => hasAdminSacredContentAction(role, adminAccess, action);
+  const canRead = canAct('read');
+  const canCreate = canAct('create');
+  const canEdit = canAct('edit');
+  const canApprove = canAct('approve');
+  const canPublish = canAct('publish');
+  const canDelete = canAct('delete');
   const [kind, setKind] = useState('mantra');
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -160,6 +168,7 @@ export default function AdminMantraPujaPanel({ isMasterAdmin = false }) {
   const [historyError, setHistoryError] = useState('');
 
   const load = async () => {
+    if (!canRead) { setRecords([]); setLoading(false); return; }
     setLoading(true);
     try {
       const response = await apiClient.get(ENDPOINTS[kind]);
@@ -181,8 +190,9 @@ export default function AdminMantraPujaPanel({ isMasterAdmin = false }) {
     setArrayText(blankArrayText(kind));
     setError('');
     setNotice('');
-    load();
-  }, [kind]);
+    if (canRead) load();
+    else { setRecords([]); setLoading(false); }
+  }, [kind, canRead]);
 
   const setField = (key, value) => setDraft((current) => ({ ...current, [key]: value }));
   const setLocalized = (key, language, value) => setDraft((current) => ({ ...current, [key]: { ...current[key], [language]: value } }));
@@ -237,6 +247,7 @@ export default function AdminMantraPujaPanel({ isMasterAdmin = false }) {
     event.preventDefault();
     setError('');
     setNotice('');
+    if (editingId ? !canEdit : !canCreate) { setError('This account is not assigned this sacred-content action.'); return; }
     if (!draft.accessPolicy?.anyOf?.length) { setError('Choose at least one access class.'); return; }
     setSaving(true);
     try {
@@ -245,7 +256,8 @@ export default function AdminMantraPujaPanel({ isMasterAdmin = false }) {
         ? await apiClient.patch(`${ENDPOINTS[kind]}/${encodeURIComponent(editingId)}`, payload)
         : await apiClient.post(ENDPOINTS[kind], payload);
       const saved = response?.data;
-      setEditingId(saved?._id || editingId);
+      if (editingId || canEdit) setEditingId(saved?._id || editingId);
+      else { setDraft(makeDraft(kind)); setArrayText(blankArrayText(kind)); setEditingId(''); }
       setNotice(saved?.status === 'published'
         ? 'Internal notes saved; published content and its current rights review are unchanged.'
         : 'Draft saved. Material text/source edits require a fresh rights review, then a separate publication action.');
@@ -272,6 +284,7 @@ export default function AdminMantraPujaPanel({ isMasterAdmin = false }) {
   };
 
   const review = async (record, status) => {
+    if (!canPublish) { setError('This account is not assigned to publish or archive sacred content.'); return; }
     if (status === 'archived' && !window.confirm(`Archive this ${kind} entry “${recordLabel(kind, record)}”? It will no longer appear publicly. You can return it to draft later.`)) return;
     setError(''); setNotice('');
     try {
@@ -290,6 +303,7 @@ export default function AdminMantraPujaPanel({ isMasterAdmin = false }) {
     [record._id]: { ...rightsFormFor(record), [key]: value },
   }));
   const decideRightsReview = async (record, status) => {
+    if (!canApprove) { setError('This account is not assigned to approve sacred-content rights reviews.'); return; }
     const form = rightsFormFor(record);
     if (form.note.trim().length < 10) { setError('Add a review note or rejection reason of at least 10 characters.'); return; }
     if (status === 'reviewed' && (form.sourceEdition.trim().length < 3 || form.licenseBasis.trim().length < 10)) {
@@ -309,6 +323,7 @@ export default function AdminMantraPujaPanel({ isMasterAdmin = false }) {
   };
 
   const remove = async (record) => {
+    if (!canDelete) { setError('This account is not assigned to delete sacred content.'); return; }
     if (record.status === 'published') { setError('Archive a published entry before deleting it.'); return; }
     if (!window.confirm(`Delete this ${kind} entry “${recordLabel(kind, record)}”? This cannot be undone.`)) return;
     setError(''); setNotice('');
@@ -321,6 +336,7 @@ export default function AdminMantraPujaPanel({ isMasterAdmin = false }) {
   };
 
   const toggleRevisionHistory = async (record) => {
+    if (!canRead) return;
     const contentId = String(record._id || '');
     if (!contentId) return;
     if (historyFor === contentId) { setHistoryFor(''); setRevisionHistory([]); setHistoryError(''); return; }
@@ -354,7 +370,7 @@ export default function AdminMantraPujaPanel({ isMasterAdmin = false }) {
       {notice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">{notice}</p>}
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1.35fr)_minmax(18rem,0.85fr)]">
-        <form onSubmit={save} className="space-y-4">
+        {(canCreate || (editingId && canEdit)) && <form onSubmit={save} className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-sacred text-xl font-bold text-maroon-900">{editingId ? 'Edit entry' : 'New private draft'}</h3>{editingId && <button type="button" onClick={resetEditor} className="rounded-lg border border-gold-500/40 px-3 py-1.5 text-xs font-semibold text-maroon-900">New entry / cancel</button>}</div>
 
           {(kind === 'mantra' || kind === 'puja' || kind === 'bhajan') && <>
@@ -458,18 +474,18 @@ export default function AdminMantraPujaPanel({ isMasterAdmin = false }) {
           <fieldset className="rounded-xl border border-gold-500/30 p-3"><legend className="px-1 text-xs font-bold text-maroon-900">Access classification · any selected tier can view</legend><div className="grid gap-2 sm:grid-cols-2">{[['public', 'Free'], ['premium', 'Paid membership'], ['sangha', 'Sangha membership'], ['individual_purchase', 'Individual purchase (manual admin attestation)']].map(([tier, label]) => <label key={tier} className="flex items-center gap-2 text-sm text-earth-800"><input type="checkbox" checked={draft.accessPolicy.anyOf.includes(tier)} onChange={() => toggleTier(tier)} />{label}</label>)}</div><p className="mt-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs leading-relaxed text-amber-950">Paid membership remains fail-closed without an active payment-verified membership. An individual entitlement is a Master Admin’s manual record tied to one user and item, requiring an external reference and verification note; the app does not process or independently verify payment or refunds. No checkout is triggered.</p></fieldset>
 
           <div className="flex flex-wrap gap-2">
-            <button type="submit" disabled={saving} className="flex-1 rounded-xl bg-maroon-800 px-4 py-3 text-sm font-semibold text-white hover:bg-maroon-900 disabled:opacity-50">{saving ? 'Saving…' : editingId ? 'Save changes' : 'Save private draft'}</button>
+            {(editingId ? canEdit : canCreate) && <button type="submit" disabled={saving} className="flex-1 rounded-xl bg-maroon-800 px-4 py-3 text-sm font-semibold text-white hover:bg-maroon-900 disabled:opacity-50">{saving ? 'Saving…' : editingId ? 'Save changes' : 'Save private draft'}</button>}
             {editingId && records.find((entry) => entry._id === editingId)?.rightsReview?.status !== 'reviewed' && <span className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-950">Current rights review required before publication</span>}
-            {editingId && records.find((entry) => entry._id === editingId)?.rightsReview?.status === 'reviewed' && <button type="button" onClick={() => { const item = records.find((entry) => entry._id === editingId); if (item && item.status !== 'published') review(item, 'published'); }} disabled={saving || records.find((entry) => entry._id === editingId)?.status === 'published'} className="rounded-xl bg-emerald-800 px-4 py-3 text-sm font-semibold text-white disabled:opacity-50">Review & publish</button>}
+            {editingId && canPublish && records.find((entry) => entry._id === editingId)?.rightsReview?.status === 'reviewed' && <button type="button" onClick={() => { const item = records.find((entry) => entry._id === editingId); if (item && item.status !== 'published') review(item, 'published'); }} disabled={saving || records.find((entry) => entry._id === editingId)?.status === 'published'} className="rounded-xl bg-emerald-800 px-4 py-3 text-sm font-semibold text-white disabled:opacity-50">Review & publish</button>}
           </div>
           <p className="text-[11px] leading-relaxed text-earth-600">A new record is saved as a draft first. Use the entry list to publish after saving; publication checks current rights approval, required text fields, and the initiation classification.</p>
-        </form>
+        </form>}
 
         <aside className="space-y-3">
           <div className="flex items-center justify-between gap-2"><h3 className="font-sacred text-xl font-bold text-maroon-900">{KINDS.find((item) => item.id === kind)?.label} ({records.length})</h3><button type="button" onClick={load} className="rounded-lg border border-gold-500/40 px-3 py-1.5 text-xs font-semibold text-maroon-900">Refresh</button></div>
           {loading && <p className="rounded-xl bg-ivory-100 p-4 text-sm text-earth-600">Loading records…</p>}
           {!loading && sortedRecords.length === 0 && <p className="rounded-xl bg-ivory-100 p-4 text-sm text-earth-700">No records yet. Create the first draft; it will remain private until reviewed and published.</p>}
-          {selectedRightsRecord && selectedRightsForm && <section id="sacred-rights-review" className="space-y-3 rounded-xl border border-amber-300 bg-amber-50 p-4">
+          {canApprove && selectedRightsRecord && selectedRightsForm && <section id="sacred-rights-review" className="space-y-3 rounded-xl border border-amber-300 bg-amber-50 p-4">
             <div><h3 className="text-sm font-bold text-amber-950">Separate rights review · Master Admin</h3><p className="mt-1 text-[11px] leading-relaxed text-amber-950">This records an internal human assertion only. It is not independent legal verification, legal advice, or a guarantee. Rights approval never publishes content; publication is a separate action.</p></div>
             <label className="block text-xs font-semibold text-earth-800">Record<select value={selectedRightsRecord._id} onChange={(event) => setSelectedRightsId(event.target.value)} className={FIELD_CLASS}>{sortedRecords.map((record) => <option key={record._id} value={record._id}>{recordLabel(kind, record)} · rights {record.rightsReview?.status || 'pending'}</option>)}</select></label>
             <div className="rounded-lg bg-white p-3 text-xs text-earth-800"><strong>Current rights state: {selectedRightsRecord.rightsReview?.status || 'pending'}</strong>{selectedRightsRecord.rightsReview?.reviewerId && <p>Reviewer ID: {selectedRightsRecord.rightsReview.reviewerId}</p>}{selectedRightsRecord.rightsReview?.reviewedAt && <p>Decision time: {new Date(selectedRightsRecord.rightsReview.reviewedAt).toLocaleString()}</p>}{selectedRightsRecord.rightsReview?.sourceEdition && <p>Source / edition: {selectedRightsRecord.rightsReview.sourceEdition}</p>}{selectedRightsRecord.rightsReview?.licenseBasis && <p>License basis: {selectedRightsRecord.rightsReview.licenseBasis}</p>}{selectedRightsRecord.rightsReview?.reviewNote && <p>Note: {selectedRightsRecord.rightsReview.reviewNote}</p>}</div>
@@ -484,7 +500,7 @@ export default function AdminMantraPujaPanel({ isMasterAdmin = false }) {
             <p className="mt-2 text-[11px] text-earth-600">Access: {accessLabel(record)}{record.initiationStatus ? ` · Initiation: ${record.initiationStatus.replaceAll('_', ' ')}` : ''}</p>
             {kind === 'scripture' && record.importProvenance && <div className="mt-3 rounded-lg border border-gold-500/30 bg-white p-3 text-[11px] leading-relaxed text-earth-700"><strong className="text-maroon-900">Read-only import provenance</strong><p>Package: {record.importProvenance.importerId} · SHA-256: <code className="break-all">{record.importProvenance.packageSha256}</code></p><p>Attribution: {record.importProvenance.attribution} · License: {record.importProvenance.license?.spdxId || 'not recorded'}</p><p>Source index revision: {record.importProvenance.sourceIndex?.revisionId} · Review: {record.importProvenance.packageReviewStatus?.replaceAll('_', ' ')}</p>{record.importProvenance.license?.additionalConditionsNotice && <p>{record.importProvenance.license.additionalConditionsNotice}</p>}{(record.chapters || []).filter((chapter) => chapter.sourceProvenance).map((chapter) => <p key={chapter.number}>Chapter {chapter.number}: {chapter.sourceProvenance.site}, revision {chapter.sourceProvenance.sourceRevisionId} · <a className="underline" href={chapter.sourceProvenance.sourceUrl} target="_blank" rel="noreferrer">source revision</a></p>)}</div>}
             {kind === 'shloka' && record.sourceProvenance && <div className="mt-3 rounded-lg border border-gold-500/30 bg-white p-3 text-[11px] leading-relaxed text-earth-700"><strong className="text-maroon-900">Read-only verse provenance</strong><p>{record.sourceProvenance.attribution} · {record.sourceProvenance.licenseSpdxId} · revision {record.sourceProvenance.sourceRevisionId} · package {record.sourceProvenance.importerId}</p><p><a className="underline" href={record.sourceProvenance.sourceUrl} target="_blank" rel="noreferrer">Wikisource source revision</a> · index revision {record.sourceProvenance.indexRevisionId}</p><p>{record.sourceProvenance.licenseAdditionalConditionsNotice}</p></div>}
-            <div className="mt-3 flex flex-wrap gap-2"><span className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-[11px] font-semibold text-amber-950">Rights: {record.rightsReview?.status || 'pending'}</span><button type="button" onClick={() => { setSelectedRightsId(record._id); window.setTimeout(() => document.getElementById('sacred-rights-review')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 0); }} className="rounded-lg border border-gold-500/50 px-3 py-1.5 text-xs font-semibold text-maroon-900">Review rights</button><button type="button" onClick={() => editRecord(record)} className="rounded-lg border border-gold-500/50 px-3 py-1.5 text-xs font-semibold text-maroon-900">Edit all fields</button><button type="button" onClick={() => toggleRevisionHistory(record)} className="rounded-lg border border-saffron-600/50 px-3 py-1.5 text-xs font-semibold text-saffron-800">{historyFor === String(record._id) ? 'Hide history' : 'Revision history'}</button>{record.status !== 'published' && record.rightsReview?.status === 'reviewed' && <button type="button" onClick={() => review(record, 'published')} className="rounded-lg bg-emerald-800 px-3 py-1.5 text-xs font-semibold text-white">Review & publish</button>}{record.rightsReview?.status !== 'reviewed' && <span className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-[11px] font-semibold text-amber-950">Publication blocked until rights are reviewed</span>}{record.status !== 'archived' && <button type="button" onClick={() => review(record, 'archived')} className="rounded-lg border border-red-300 px-3 py-1.5 text-xs font-semibold text-red-800">Archive</button>}{record.status !== 'published' && <button type="button" onClick={() => remove(record)} className="rounded-lg border border-red-300 px-3 py-1.5 text-xs font-semibold text-red-800">Delete</button>}</div>
+            <div className="mt-3 flex flex-wrap gap-2"><span className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-[11px] font-semibold text-amber-950">Rights: {record.rightsReview?.status || 'pending'}</span>{canApprove && <button type="button" onClick={() => { setSelectedRightsId(record._id); window.setTimeout(() => document.getElementById('sacred-rights-review')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 0); }} className="rounded-lg border border-gold-500/50 px-3 py-1.5 text-xs font-semibold text-maroon-900">Review rights</button>}{canEdit && <button type="button" onClick={() => editRecord(record)} className="rounded-lg border border-gold-500/50 px-3 py-1.5 text-xs font-semibold text-maroon-900">Edit all fields</button>}{canRead && <button type="button" onClick={() => toggleRevisionHistory(record)} className="rounded-lg border border-saffron-600/50 px-3 py-1.5 text-xs font-semibold text-saffron-800">{historyFor === String(record._id) ? 'Hide history' : 'Revision history'}</button>}{canPublish && record.status !== 'published' && record.rightsReview?.status === 'reviewed' && <button type="button" onClick={() => review(record, 'published')} className="rounded-lg bg-emerald-800 px-3 py-1.5 text-xs font-semibold text-white">Review & publish</button>}{record.rightsReview?.status !== 'reviewed' && <span className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-[11px] font-semibold text-amber-950">Publication blocked until rights are reviewed</span>}{canPublish && record.status !== 'archived' && <button type="button" onClick={() => review(record, 'archived')} className="rounded-lg border border-red-300 px-3 py-1.5 text-xs font-semibold text-red-800">Archive</button>}{canDelete && record.status !== 'published' && <button type="button" onClick={() => remove(record)} className="rounded-lg border border-red-300 px-3 py-1.5 text-xs font-semibold text-red-800">Delete</button>}</div>
             {historyFor === String(record._id) && <div className="mt-3 rounded-xl border border-saffron-600/30 bg-white p-3"><h5 className="text-sm font-semibold text-maroon-900">Read-only revision history</h5><p className="mt-1 text-[11px] leading-relaxed text-earth-600">Snapshots record the saved content state, action, authenticated editor role, and server time. Restoring a version is not available.</p>{historyLoading ? <p className="mt-3 text-xs text-earth-600">Loading revisions…</p> : historyError ? <p role="alert" className="mt-3 text-xs text-red-800">{historyError}</p> : revisionHistory.length === 0 ? <p className="mt-3 text-xs text-earth-600">No saved revisions are available yet.</p> : <div className="mt-3 space-y-2">{[...revisionHistory].reverse().map((revision) => <details key={`${revision.contentType}-${revision.contentId}-${revision.revisionNumber}`} className="rounded-lg border border-gold-500/25 bg-ivory-50 p-3"><summary className="cursor-pointer text-xs font-semibold text-maroon-900">Revision {revision.revisionNumber} · {revision.action} · {new Date(revision.createdAt).toLocaleString()}</summary><p className="mt-2 text-[11px] text-earth-600">Recorded by {revision.actorRole} · account ID {revision.actorId}</p><pre className="mt-2 max-h-80 overflow-auto rounded-lg bg-white p-3 text-[10px] leading-relaxed text-earth-800">{JSON.stringify(revision.snapshot, null, 2)}</pre></details>)}</div>}</div>}
           </article>)}</div>
         </aside>

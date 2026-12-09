@@ -17,6 +17,7 @@ const assignmentDependencies = new Map([
   ['content.articles.review', 'content.articles.read'],
   ['content.articles.delete', 'content.articles.read'],
   ...['astrology-knowledge', 'astrology-news', 'religious-news'].flatMap((scope) => ['create', 'edit', 'review', 'approve', 'publish', 'delete'].map((action) => [`content.${scope}.${action}`, `content.${scope}.read`])),
+  ...['create', 'edit', 'approve', 'publish', 'delete'].map((action) => [`content.sacred-content.${action}`, 'content.sacred-content.read']),
   ['content.articles.approve', 'content.articles.read'],
   ['content.articles.publish', 'content.articles.read'],
 ]);
@@ -32,7 +33,7 @@ export const validateAdminAccessAssignment = ({ workspaceIds, permissionIds, acc
   }
   if (workspaceIds.some((id) => !workspaceById.has(id) || !assignableWorkspaceIds.has(id))) throw new ApiError(400, 'Choose only supported workspaces.');
   if (!ADMIN_ASSIGNABLE_ROLES.includes(accountRole)) throw new ApiError(400, 'This role cannot receive an assigned admin workspace.');
-  if (permissionIds.some((id) => !assignablePermissionIds.has(id) || (accountRole !== 'admin' && !/^content\.(?:articles|astrology-knowledge|astrology-news|religious-news)\./.test(id) && id !== 'content.sacred-content.manage'))) {
+  if (permissionIds.some((id) => !assignablePermissionIds.has(id) || (accountRole !== 'admin' && !/^content\.(?:articles|astrology-knowledge|astrology-news|religious-news|sacred-content)\./.test(id)))) {
     throw new ApiError(400, 'One or more permissions cannot be assigned to this account role.');
   }
   const workspaceSet = new Set(workspaceIds);

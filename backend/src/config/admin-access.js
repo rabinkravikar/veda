@@ -46,7 +46,8 @@ export const ADMIN_ACCESS_PERMISSIONS = Object.freeze([
   permission('admin.practitioners.manage', 'practitioners', 'Create, edit, and verify practitioner profiles'),
   permission('admin.users.manage', 'users', 'Manage account roles and status'),
   permission('content.taxonomy.manage', 'taxonomy', 'Manage content taxonomy'),
-  permission('content.sacred-content.manage', 'sacred-content', 'Manage scriptures, mantras, shlokas, bhajans, and puja procedures'),
+  ...['read', 'create', 'edit', 'approve', 'publish', 'delete'].map((action) => permission(`content.sacred-content.${action}`, 'sacred-content', `${action[0].toUpperCase()}${action.slice(1)} scriptures, mantras, shlokas, bhajans, and puja procedures`)),
+  permission('content.sacred-content.manage', 'sacred-content', 'Legacy full access to sacred content (backward compatibility)'),
   permission('content.entitlements.manage', 'entitlements', 'Grant or revoke individual content access'),
   permission('content.homepage.manage', 'homepage', 'Configure homepage module order'),
   permission('content.navigation.manage', 'navigation', 'Configure public navigation'),
@@ -73,6 +74,7 @@ export const ADMIN_ROLE_ASSIGNABLE_PERMISSION_IDS = Object.freeze([
   'content.articles.publish',
   'content.articles.delete',
   ...['astrology-knowledge', 'astrology-news', 'religious-news'].flatMap((scope) => ['read', 'create', 'edit', 'review', 'approve', 'publish', 'delete'].map((action) => `content.${scope}.${action}`)),
+  ...['read', 'create', 'edit', 'approve', 'publish', 'delete'].map((action) => `content.sacred-content.${action}`),
   'content.sacred-content.manage',
 ]);
 
@@ -100,7 +102,23 @@ export const getAdminAccessRequirement = (method, rawPath) => {
   if (articleAction) {
     return { anyOf: articleScopes.map((scope) => ({ permissionId: `content.${scope}.${articleAction}`, workspaceId: scope })) };
   }
-  if (pathMatches(path, /^\/sacred\/(?:scriptures|mantras|bhajans|shlokas|puja-procedures)(?:\/[^/]+(?:\/(?:review|rights-review|revisions))?)?$/) && ['GET', 'POST', 'PATCH', 'DELETE'].includes(verb)) return { permissionId: 'content.sacred-content.manage', workspaceId: 'sacred-content' };
+  const sacredMatch = path.match(/^\/sacred\/(scriptures|mantras|bhajans|shlokas|puja-procedures)(?:\/([^/]+)(?:\/(review|rights-review|revisions))?)?$/);
+  if (sacredMatch) {
+    const [, , recordId, suffix] = sacredMatch;
+    let action = '';
+    if (!recordId && verb === 'GET') action = 'read';
+    else if (!recordId && verb === 'POST') action = 'create';
+    else if (recordId && !suffix && verb === 'GET') action = 'read';
+    else if (recordId && suffix === 'revisions' && verb === 'GET') action = 'read';
+    else if (recordId && suffix === 'rights-review' && verb === 'PATCH') action = 'approve';
+    else if (recordId && suffix === 'review' && verb === 'PATCH') action = 'publish';
+    else if (recordId && !suffix && verb === 'PATCH') action = 'edit';
+    else if (recordId && !suffix && verb === 'DELETE') action = 'delete';
+    if (action) return { anyOf: [
+      { permissionId: `content.sacred-content.${action}`, workspaceId: 'sacred-content' },
+      { permissionId: 'content.sacred-content.manage', workspaceId: 'sacred-content' },
+    ] };
+  }
   if (path === '/articles' && verb === 'POST') return { permissionId: 'content.articles.create', workspaceId: 'articles' };
   if (pathMatches(path, /^\/articles\/[^/]+\/revisions$/) && verb === 'GET') return { permissionId: 'content.articles.read', workspaceId: 'articles' };
   if (pathMatches(path, /^\/articles\/[^/]+\/review$/) && verb === 'PATCH') return { permissionId: 'content.articles.review', workspaceId: 'articles' };
@@ -128,9 +146,5 @@ export const getAdminAccessRequirement = (method, rawPath) => {
   if (path === '/activity' && verb === 'GET') return { permissionId: 'admin.activity.read', workspaceId: 'activity' };
   if (pathMatches(path, /^\/ai-interpretation\/(?:status|generate)$/) && ['GET', 'POST'].includes(verb)) return { permissionId: 'admin.ai-interpretation.manage', workspaceId: 'ai-interpretation' };
   if (path === '/scripture-imports/bhagavad-gita-sanskrit' && verb === 'POST') return { permissionId: 'admin.scripture-imports.manage', workspaceId: 'scripture-imports' };
-  if (pathMatches(path, /^\/sacred\/(?:scriptures|mantras|bhajans|shlokas|puja-procedures)(?:\/[^/]+(?:\/(?:review|rights-review|revisions))?)?$/)) {
-    if (['GET', 'POST', 'PATCH', 'DELETE'].includes(verb)) return { permissionId: 'content.sacred-content.manage', workspaceId: 'sacred-content' };
-  }
-
   return null;
 };

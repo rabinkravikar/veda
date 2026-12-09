@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { ADMIN_DASHBOARD_NAVIGATION, getAdminDashboardNavigation, hasAdminArticleAction, hasAdminPermission } from '../src/pages/dashboards/adminDashboardNavigation.js';
+import { ADMIN_DASHBOARD_NAVIGATION, getAdminDashboardNavigation, hasAdminArticleAction, hasAdminPermission, hasAdminSacredContentAction } from '../src/pages/dashboards/adminDashboardNavigation.js';
 import { buildMobileNavigationLinks, DEFAULT_NAVIGATION_STRUCTURE, NAVIGATION_ORDER_IDS, isValidNavigationStructure, normalizeNavigationStructure, orderNavigationItems } from '../src/utils/navigationStructure.js';
 import { getAssignedAdminWorkspaceIds, getDashboardPathForRole, hasAssignedAdminWorkspace } from '../src/utils/dashboardAccess.js';
 import { NAVIGATION_ORDER_IDS as BACKEND_NAVIGATION_ORDER_IDS } from '../../backend/src/config/navigation-structure.js';
 
 const adminDashboardPath = new URL('../src/pages/dashboards/AdminDashboardPage.jsx', import.meta.url);
+const sacredContentPanelPath = new URL('../src/pages/dashboards/AdminMantraPujaPanel.jsx', import.meta.url);
 const navbarPath = new URL('../src/components/common/Navbar.jsx', import.meta.url);
 const dashboardLayoutPath = new URL('../src/layouts/DashboardLayout.jsx', import.meta.url);
 const authSlicePath = new URL('../src/features/auth/authSlice.js', import.meta.url);
@@ -79,6 +80,24 @@ test('explicit admin assignments filter navigation and require both permission a
   const sacredContentAssignment = { workspaces: ['sacred-content'], permissions: ['content.sacred-content.manage'] };
   assert.deepEqual(getAdminDashboardNavigation('astrologer', sacredContentAssignment).map((item) => item.id), ['admin-sacred-content'], 'assigned astrologers see the sacred-content workspace they can manage');
   assert.deepEqual(getAdminDashboardNavigation('content_editor', { workspaces: ['sacred-content'], permissions: [] }), [], 'workspace presence without its permission does not reveal sacred-content navigation');
+});
+
+test('sacred-content action grants are individually enforced in navigation and the editor UI', async () => {
+  const readOnly = { workspaces: ['sacred-content'], permissions: ['content.sacred-content.read'] };
+  assert.deepEqual(getAdminDashboardNavigation('astrologer', readOnly).map((item) => item.id), ['admin-sacred-content']);
+  assert.equal(hasAdminSacredContentAction('astrologer', readOnly, 'read'), true);
+  for (const action of ['create', 'edit', 'approve', 'publish', 'delete']) assert.equal(hasAdminSacredContentAction('astrologer', readOnly, action), false, `${action} is not inherited from read access`);
+  const editor = { workspaces: ['sacred-content'], permissions: ['content.sacred-content.read', 'content.sacred-content.edit'] };
+  assert.equal(hasAdminSacredContentAction('astrologer', editor, 'edit'), true);
+  assert.equal(hasAdminSacredContentAction('astrologer', editor, 'publish'), false);
+  const legacy = { workspaces: ['sacred-content'], permissions: ['content.sacred-content.manage'] };
+  for (const action of ['read', 'create', 'edit', 'approve', 'publish', 'delete']) assert.equal(hasAdminSacredContentAction('astrologer', legacy, action), true, 'legacy manage assignments retain full access');
+
+  const panel = await readFile(sacredContentPanelPath, 'utf8');
+  assert.match(panel, /\(canCreate \|\| \(editingId && canEdit\)\)/, 'only create/edit users receive the editor form');
+  assert.match(panel, /canApprove && selectedRightsRecord/, 'rights-review tools require approval permission');
+  assert.match(panel, /canPublish && record\.status !== 'published'/, 'publication actions require publish permission');
+  assert.match(panel, /canDelete && record\.status !== 'published'/, 'delete actions require delete permission');
 });
 
 test('article actions require the exact record workspace, not a generic Articles permission fallback', () => {

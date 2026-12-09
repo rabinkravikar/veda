@@ -24,7 +24,7 @@ import AdminActivityHistoryPanel from './AdminActivityHistoryPanel.jsx';
 import AdminContactInquiriesPanel from './AdminContactInquiriesPanel.jsx';
 import AdminHomepageModuleOrderPanel from './AdminHomepageModuleOrderPanel.jsx';
 import AdminNavigationConfigPanel from './AdminNavigationConfigPanel.jsx';
-import { canReadAnyArticleWorkspace, getAdminDashboardNavigation, hasAdminPermission } from './adminDashboardNavigation.js';
+import { canReadAnyArticleWorkspace, getAdminDashboardNavigation, hasAdminPermission, hasAdminSacredContentAction } from './adminDashboardNavigation.js';
 import { hasAssignedAdminWorkspace } from '../../utils/dashboardAccess.js';
 
 export default function AdminDashboardPage() {
@@ -187,7 +187,7 @@ export default function AdminDashboardPage() {
       {user?.role === 'super_admin' && <div id="admin-activity-history" className="scroll-mt-6"><AdminActivityHistoryPanel /></div>}
       {user?.role === 'super_admin' && <div id="admin-contact-inquiries" className="scroll-mt-6"><AdminContactInquiriesPanel /></div>}
       {user?.role === 'super_admin' && <div id="admin-content-entitlements" className="scroll-mt-6"><AdminContentEntitlementPanel currentUserId={user?._id || user?.id} /></div>}
-      {hasAdminPermission(user?.role, effectiveAdminAccess, 'content.sacred-content.manage', 'sacred-content') && <div id="admin-sacred-content" className="scroll-mt-6"><AdminMantraPujaPanel isMasterAdmin={user?.role === 'super_admin'} /></div>}
+      {hasAdminSacredContentAction(user?.role, effectiveAdminAccess, 'read') && <div id="admin-sacred-content" className="scroll-mt-6"><AdminMantraPujaPanel role={user?.role} adminAccess={effectiveAdminAccess} isMasterAdmin={user?.role === 'super_admin'} /></div>}
       {user?.role === 'super_admin' && <div id="admin-taxonomy" className="scroll-mt-6"><AdminTaxonomyPanel /></div>}
       {user?.role === 'super_admin' && <div id="admin-homepage-order" className="scroll-mt-6"><AdminHomepageModuleOrderPanel /></div>}
       {user?.role === 'super_admin' && <div id="admin-navigation-structure" className="scroll-mt-6"><AdminNavigationConfigPanel /></div>}

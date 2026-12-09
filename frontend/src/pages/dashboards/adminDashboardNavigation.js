@@ -31,6 +31,10 @@ export function hasAdminPermission(role, adminAccess, permissionId, workspaceId)
     && adminAccess.workspaces.includes(workspaceId);
 }
 
+export const hasAdminSacredContentAction = (role, adminAccess, action) =>
+  hasAdminPermission(role, adminAccess, `content.sacred-content.${action}`, 'sacred-content')
+  || hasAdminPermission(role, adminAccess, 'content.sacred-content.manage', 'sacred-content');
+
 export const getArticleWorkspaceScope = (article = {}) => article.newsLane === 'astrology_news'
   ? ['content.astrology-news', 'astrology-news']
   : article.newsLane === 'religious_news'
@@ -54,7 +58,6 @@ const REQUIRED_ACCESS = {
   'admin-user-directory': ['admin.overview.read', 'overview'],
   'admin-governance': ['admin.overview.read', 'overview'],
   'admin-articles': ['content.articles.read', 'articles'],
-  'admin-sacred-content': ['content.sacred-content.manage', 'sacred-content'],
 };
 
 export function getAdminDashboardNavigation(role, adminAccess = undefined) {
@@ -62,6 +65,7 @@ export function getAdminDashboardNavigation(role, adminAccess = undefined) {
     if (!item.roles.includes(role)) return false;
     const required = REQUIRED_ACCESS[item.id];
     if (item.id === 'admin-articles') return canReadAnyArticleWorkspace(role, adminAccess);
+    if (item.id === 'admin-sacred-content') return hasAdminSacredContentAction(role, adminAccess, 'read');
     return !required || hasAdminPermission(role, adminAccess, required[0], required[1]);
   });
 }
