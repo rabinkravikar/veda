@@ -56,8 +56,10 @@ export const sa = {
       practitionerDesk: 'आचार्यसेवापटलम्',
       adminConsole: 'प्रशासननियन्त्रणपटलम्',
       scriptureSvadhyaya: 'शास्त्रस्वाध्यायः',
+      assignedWorkspaces: 'नियोजितकार्यस्थानानि', assignmentTitle: 'नियोजितपदम्', noAssignedWorkspaceTitle: 'प्रशासनिककार्यस्थानं न नियोजितम्', noAssignedWorkspaceText: 'अस्मिन् खाते सक्रियकार्यस्थानं क्रियानुमतिश्च न स्तः। स्वभूमिकायै आवश्यकान् विभागान् क्रियाश्च नियोजयितुं मुख्यप्रशासकं प्रार्थयतु।',
       returnHome: 'आध्यात्मिकगृहे प्रत्यागच्छतु',
     },
+    workspaces: { overview: 'प्रशासनावलोकनम्', queues: 'आरक्षणानि परामर्शाश्च', articles: 'लेखाः ज्ञानविषयाश्च', 'astrology-knowledge': 'ज्योतिषज्ञानम्', 'astrology-news': 'ज्योतिषवार्ताः', 'religious-news': 'धर्मवार्ताः', 'sacred-content': 'पवित्रविषयाः' },
     roles: {
       user: 'साधकः', pandit: 'पण्डितः', astrologer: 'ज्योतिषी', numerologist: 'अङ्कशास्त्रज्ञः',
       vedic_scholar: 'वैदिकविद्वान्', content_editor: 'विषयसम्पादकः', admin: 'प्रशासकः', super_admin: 'मुख्यप्रशासकः',
@@ -113,7 +115,7 @@ export const sa = {
   search: {
     eyebrow: 'वेदधर्मपुस्तकालये अन्वेषयतु', title: 'समग्रान्वेषणम्', subtitle: 'उपलब्धशास्त्राणि श्लोकान् मन्त्रान् पूजाविधीन् समीक्षितज्योतिषज्ञानं धर्मवार्ताः ज्योतिषवार्ताः अन्यलेखान् प्रशासकेन अनुमोदितसेवाप्रदातॄंश्च अन्वेषयतु।',
     inputLabel: 'वेदधर्मम् अन्वेषयतु', placeholder: 'आङ्ग्लं नेपाली हिन्दी देवनागरी संस्कृतम् अथवा IAST', submit: 'अन्वेषयतु', filters: 'अन्वेषणविकल्पाः',
-    all: 'सर्वे', scriptures: 'शास्त्राणि', verses: 'श्लोकाः', mantras: 'मन्त्राः', puja: 'पूजा', articles: 'लेखाः', vedicKnowledge: 'वैदिकज्ञानम्', astrologyKnowledge: 'ज्योतिषज्ञानम्', religionNews: 'धर्मवार्ताः', astrologyNews: 'ज्योतिषवार्ताः', tantraAgama: 'तन्त्र / आगम', yogaDhyana: 'योग / ध्यानम्', practitioners: 'सेवाप्रदातारः',
+    all: 'सर्वे', scriptures: 'शास्त्राणि', verses: 'श्लोकाः', mantras: 'मन्त्राः', bhajans: 'भजनानि', puja: 'पूजा', articles: 'लेखाः', vedicKnowledge: 'वैदिकज्ञानम्', astrologyKnowledge: 'ज्योतिषज्ञानम्', religionNews: 'धर्मवार्ताः', astrologyNews: 'ज्योतिषवार्ताः', tantraAgama: 'तन्त्र / आगम', yogaDhyana: 'योग / ध्यानम्', practitioners: 'सेवाप्रदातारः',
     enterTwo: 'पुस्तकालयान्वेषणाय न्यूनातिन्यूनं द्वौ वर्णौ लिखतु।', searching: 'अन्वेषणं क्रियते', noResults: 'वर्तमानोपलब्धविषयेषु परिणामाः न लब्धाः। अननुक्रमितशास्त्राणि अत्र सन्ति इति न निष्पद्यते।', matchingTitles: 'मिलितशीर्षकानि', result: 'परिणामः', results: 'परिणामाः',
   },
   articlesPage: {
@@ -162,7 +164,7 @@ export const sa = {
     failedPayments: 'विफलभुगतानानि', bookingRevenue: 'प्रमाणिताचार्यआरक्षणायः', consultationRevenue: 'प्रमाणितपरामर्शायः', noBookingPayments: 'सफलानि आरक्षणभुगतानानि न सन्ति।', noConsultationPayments: 'सफलपरामर्शभुगतानानि न सन्ति।',
     popularReadingContent: 'अधिकपठितविषयाः (रक्षितेतिहासः)', popularBookmarkedContent: 'अधिकरक्षितविषयाः', noPopularContent: 'सञ्चितसहभागितालेखाः न सन्ति।', freePaidBreakdown: 'निःशुल्क / शुल्कयुक्तोपयोक्तृविभागः', sanghaMembers: 'सङ्घसदस्याः', subscriptionRevenue: 'सदस्यतायः', refundRecords: 'प्रमाणितप्रतिदानानि',
     noRefunds: 'प्रमाणितप्रतिदानलेखाः न सन्ति।', verifiedRevenueNote: 'केवलं सफलभुगतानलेखाः गणिताः; प्रदर्शितमूल्यानि सदस्यताभुगतानसूचनाः अप्रदत्तयाचनाश्च न गणिताः।', analyticsLoadError: 'विश्लेषणं न लब्धम्। पुनः प्रयतताम्।', analyticsDownloadError: 'CSV प्रतिवेदनम् अवतारयितुं न शक्यते। पुनः प्रयतताम्।',
-    freePaidUnavailableReason: 'निःशुल्कशुल्कयुक्ताधिकारान् सूचयितुं विश्वसनीयं सञ्चितविवरणं नास्ति।', sanghaUnavailableReason: 'पृथक् सङ्घसदस्यसूची प्रमाणितसदस्यतावर्गीकरणं वा नास्ति।', subscriptionRevenueUnavailableReason: 'सञ्चितभुगतानलेखाः केवलम् आरक्षणैः परामर्शैश्च सम्बद्धाः; प्रमाणितसदस्यताभुगतानसम्बन्धः न सञ्चितः।', contentPurchasesUnavailableReason: 'विषयक्रयलेखः प्रमाणितभुगतानसन्दर्भो वा न सञ्चितः।', popularSearchesUnavailableReason: 'अन्वेषणपदानि न सङ्गृह्यन्ते न सञ्चीयन्ते च।', renewalUnavailableReason: 'सदस्यतानवीकरणघटनाः न सञ्चिताः; वर्तमानसदस्यताक्षेत्राणि नवीकरणं न प्रमाणयन्ति।', refundsUnavailableReason: 'प्रतिदत्तस्थितियुक्तभुगतानलेखाः न सञ्चिताः।', activityUnavailableReason: 'गतिविधिघटनालेखाः न सञ्चिताः।',
+    freePaidUnavailableReason: 'निःशुल्कशुल्कयुक्ताधिकारान् सूचयितुं विश्वसनीयं सञ्चितविवरणं नास्ति।', sanghaUnavailableReason: 'पृथक् सङ्घसदस्यसूची प्रमाणितसदस्यतावर्गीकरणं वा नास्ति।', subscriptionRevenueUnavailableReason: 'सञ्चितभुगतानलेखाः केवलम् आरक्षणैः परामर्शैश्च सम्बद्धाः; प्रमाणितसदस्यताभुगतानसम्बन्धः न सञ्चितः।', contentPurchasesUnavailableReason: 'विषयक्रयलेखः प्रमाणितभुगतानसन्दर्भो वा न सञ्चितः।', popularSearchesUnavailableReason: 'अन्वेषणपदानि न सङ्गृह्यन्ते न सञ्चीयन्ते च।', renewalUnavailableReason: 'सदस्यतानवीकरणघटनाः न सञ्चिताः; वर्तमानसदस्यताक्षेत्राणि नवीकरणं न प्रमाणयन्ति।', refundsUnavailableReason: 'प्रतिदत्तस्थितियुक्तभुगतानलेखाः न सञ्चिताः।', activityUnavailableReason: 'गतिविधिघटनालेखाः न सञ्चिताः।', activityRecord: 'लेखसन्दर्भः', activityChangedFields: 'परिवर्तितक्षेत्राणि',
   },
   inquiry: {
     title: 'निःशुल्कपरामर्शजिज्ञासा', description: 'भविष्यज्ज्योतिषाङ्कशास्त्रवास्तुजन्मकुण्डलीमेलनपरामर्शाय जन्मविवरणानि प्रश्नांश्च लिखतु। अयं प्रपत्रं जिज्ञासामेव सञ्चिनोति, परामर्शसमयं न आरक्षति।',

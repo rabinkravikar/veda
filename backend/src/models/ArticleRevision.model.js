@@ -6,7 +6,7 @@ const articleRevisionSchema = new mongoose.Schema({
   action: {
     type: String,
     required: true,
-    enum: ['created', 'baseline', 'edited', 'drafted', 'published', 'archived', 'deleted'],
+    enum: ['created', 'baseline', 'edited', 'drafted', 'approved', 'published', 'unpublished', 'archived', 'deleted'],
     immutable: true,
   },
   actorId: { type: String, required: true, trim: true, maxlength: 200, immutable: true },

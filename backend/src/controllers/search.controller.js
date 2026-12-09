@@ -1,11 +1,11 @@
 import { isMongoConnected } from '../config/db.js';
-import { Article, Mantra, PanditProfile, PujaProcedure, Scripture, Shloka } from '../models/index.js';
+import { Article, Bhajan, Mantra, PanditProfile, PujaProcedure, Scripture, Shloka } from '../models/index.js';
 import { ApiError } from '../utils/ApiError.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { memoryStore } from '../utils/seedData.js';
 import { filterAccessibleContent, filterAccessibleShlokas } from '../services/access.service.js';
-import { isReviewedAndPublished, isReviewedScripture, isReviewedShloka } from '../services/publication.service.js';
+import { isReviewedAndPublished, isReviewedBhajan, isReviewedScripture, isReviewedShloka } from '../services/publication.service.js';
 
 const readText = (value) => {
   if (typeof value === 'string' || typeof value === 'number') return String(value);
@@ -45,7 +45,7 @@ export const searchAllContent = asyncHandler(async (req, res) => {
   const q = String(req.query.q || '').trim();
   const requestedType = String(req.query.type || req.query.category || 'all').toLowerCase();
   const allowedTypes = new Set([
-    'all', 'scripture', 'scriptures', 'verse', 'shloka', 'mantra', 'mantras', 'puja', 'pujas',
+    'all', 'scripture', 'scriptures', 'verse', 'shloka', 'mantra', 'mantras', 'bhajan', 'bhajans', 'puja', 'pujas',
     'article', 'articles', 'practitioner', 'practitioners', 'vedic_knowledge', 'astrology_knowledge', 'tantra_agama',
     'yoga_meditation', 'blog', 'religious_news', 'astrology_news',
   ]);
@@ -98,6 +98,25 @@ export const searchAllContent = asyncHandler(async (req, res) => {
     for (const item of items) {
       if (!searchable(item, ['title', 'category', 'deity', 'tradition', 'sanskritText', 'transliteration', 'transliterationIAST', 'meaning', 'viniyoga', 'nyasa', 'japaInstructions', 'relatedPractices', 'traditionalReferences', 'rishi', 'chandas'], terms)) continue;
       results.push({ id: String(item._id || item.slug), type: 'mantra', slug: item.slug, title: item.title, subtitle: item.deity || item.tradition || item.category || '', excerpt: excerpt(item.meaning || item.sanskritText) });
+    }
+  }
+
+  if (include('bhajan', 'bhajans')) {
+    let items = await fromAuthoritativeSource(
+      () => Bhajan.find({ status: 'published' }).limit(2000),
+      memoryStore.bhajans,
+    );
+    items = await filterAccessibleContent(items.filter(isReviewedBhajan), req.user, { contentType: 'bhajan' });
+    for (const item of items) {
+      if (!searchable(item, ['title', 'subtitle', 'description', 'deity', 'bhajanType', 'bhajanCategory', 'occasion', 'singer', 'composer', 'lyrics', 'transliterationIAST', 'meaning', 'tags', 'sourceReferences'], terms)) continue;
+      results.push({
+        id: String(item._id || item.slug),
+        type: 'bhajan',
+        slug: item.slug,
+        title: item.title,
+        subtitle: item.bhajanCategory || item.bhajanType || item.deity || '',
+        excerpt: excerpt(item.description || item.meaning || item.lyrics),
+      });
     }
   }
 

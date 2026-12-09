@@ -36,6 +36,8 @@ export const isReviewedBhajan = (item) =>
   (!hasText(item.transliterationIAST) || rightsAreComplete(item.transliterationRights)) &&
   (!hasText(item.meaning) || rightsAreComplete(item.meaningRights)) &&
   (!String(item.audioUrl || '').trim() || rightsAreComplete(item.audioRights)) &&
+  (!String(item.videoUrl || '').trim() || rightsAreComplete(item.videoRights)) &&
+  (!String(item.coverImage || '').trim() || rightsAreComplete(item.coverImageRights)) &&
   (!String(item.pdfUrl || '').trim() || rightsAreComplete(item.pdfRights));
 
 export const isReviewedShloka = (item) => {

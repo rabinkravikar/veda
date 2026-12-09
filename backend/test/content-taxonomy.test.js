@@ -156,8 +156,13 @@ test('Master Admin manages the unlimited localized taxonomy and articles enforce
     subcategory: 'Upanishads', topic: 'Isha Upanishad (updated)',
   }, 'article path is derived from the current taxonomy, not arbitrary submitted labels');
 
-  const publish = await fetch(`${base}/admin/articles/${encodeURIComponent(createdArticle._id)}/review`, {
-    method: 'PATCH', headers: superHeaders, body: JSON.stringify({ status: 'published' }),
+  const approval = await fetch(`${base}/admin/articles/${encodeURIComponent(createdArticle._id)}/approve`, {
+    method: 'PATCH', headers: superHeaders, body: '{}',
+  });
+  assert.equal(approval.status, 200, await approval.clone().text());
+  assert.equal((await approval.json()).data.status, 'approved');
+  const publish = await fetch(`${base}/admin/articles/${encodeURIComponent(createdArticle._id)}/publish`, {
+    method: 'PATCH', headers: superHeaders, body: '{}',
   });
   assert.equal(publish.status, 200, 'the fixture article has the rights and source fields required by publication review');
 

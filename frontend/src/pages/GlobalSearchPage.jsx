@@ -7,7 +7,7 @@ import { useTranslation } from '../i18n/index.js';
 
 const FILTERS = [
   ['all', 'all'], ['scripture', 'scriptures'], ['verse', 'verses'],
-  ['mantra', 'mantras'], ['puja', 'puja'], ['article', 'articles'],
+  ['mantra', 'mantras'], ['bhajan', 'bhajans'], ['puja', 'puja'], ['article', 'articles'],
   ['religious_news', 'religionNews'], ['astrology_news', 'astrologyNews'],
   ['vedic_knowledge', 'vedicKnowledge'], ['astrology_knowledge', 'astrologyKnowledge'], ['tantra_agama', 'tantraAgama'], ['yoga_meditation', 'yogaDhyana'],
   ['practitioner', 'practitioners'],
@@ -16,13 +16,14 @@ const linkFor = (result) => {
   if (result.type === 'scripture') return `/scriptures?selected=${encodeURIComponent(result.slug)}`;
   if (result.type === 'verse') return `/scriptures?selected=${encodeURIComponent(result.scriptureSlug)}&q=${encodeURIComponent(result.subtitle || '')}`;
   if (result.type === 'mantra') return '/mantras';
+  if (result.type === 'bhajan') return '/bhajans';
   if (result.type === 'puja') return '/puja-paddhati';
   if (result.type === 'article') return `/articles/${encodeURIComponent(result.slug)}`;
   if (result.type === 'practitioner') return `/pandits?select=${encodeURIComponent(result.slug)}`;
   return '/';
 };
 const resultTypeKey = {
-  scripture: 'scriptures', verse: 'verses', mantra: 'mantras', puja: 'puja',
+  scripture: 'scriptures', verse: 'verses', mantra: 'mantras', bhajan: 'bhajans', puja: 'puja',
   article: 'articles', practitioner: 'practitioners',
 };
 const resultLabelKey = (result) => {

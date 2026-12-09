@@ -41,7 +41,10 @@ export const getArticleWorkspaceScope = (article = {}) => article.newsLane === '
 
 export const hasAdminArticleAction = (role, adminAccess, article, action) => {
   const [permissionPrefix, workspaceId] = getArticleWorkspaceScope(article);
-  return hasAdminPermission(role, adminAccess, `${permissionPrefix}.${action}`, workspaceId);
+  const permissionIds = action === 'approve'
+    ? [`${permissionPrefix}.approve`, `${permissionPrefix}.review`]
+    : [`${permissionPrefix}.${action}`];
+  return permissionIds.some((permissionId) => hasAdminPermission(role, adminAccess, permissionId, workspaceId));
 };
 
 const REQUIRED_ACCESS = {

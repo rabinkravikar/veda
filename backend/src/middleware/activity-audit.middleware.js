@@ -27,6 +27,58 @@ const report = (logger, message) => {
   if (typeof logger?.error === 'function') logger.error(message);
 };
 
+const SAFE_RESOURCE_ID = /^[A-Za-z0-9_-]{1,128}$/;
+const getResponseResourceId = (body) => {
+  const candidates = [body, body?.data, body?.data?.data, body?.data?.article, body?.data?.item, body?.data?.record, body?.data?.user, body?.article, body?.item, body?.record, body?.user];
+  for (const candidate of candidates) {
+    const value = candidate?._id ?? candidate?.id;
+    if (value === undefined || value === null) continue;
+    const id = String(value);
+    if (SAFE_RESOURCE_ID.test(id)) return id;
+  }
+  return '';
+};
+
+const getMutationAction = ({ routeGroup, segments, method, path, body, statusCode }) => {
+  if (routeGroup === 'auth') return segments[1] === 'login' ? 'login' : 'logout';
+  const route = String(path || '').toLowerCase();
+  const status = String(body?.status || '').toLowerCase();
+  if (route.includes('/rights-review')) return 'rights_reviewed';
+  if (route.endsWith('/approve')) return 'approved';
+  if (route.endsWith('/unpublish')) return 'unpublished';
+  if (route.endsWith('/publish')) return 'published';
+  if (route.includes('/review')) {
+    if (status === 'published') return statusCode >= 400 ? 'publication_rejected' : 'published';
+    if (status === 'approved') return 'approved';
+    if (status === 'rejected') return 'rejected';
+    if (status === 'archived') return 'archived';
+    if (status === 'draft') return 'returned_to_draft';
+    return 'reviewed';
+  }
+  if (route.includes('/access-control/templates')) {
+    if (method === 'DELETE') return 'role_template_deleted';
+    if (method === 'POST') return 'role_template_created';
+    if (method === 'PUT' || method === 'PATCH') return 'role_template_updated';
+  }
+  if (route.includes('/access-control/accounts') && (method === 'PUT' || method === 'PATCH')) {
+    return Array.isArray(body?.permissionIds) && body.permissionIds.length === 0
+      && Array.isArray(body?.workspaceIds) && body.workspaceIds.length === 0
+      ? 'permissions_revoked'
+      : 'permissions_assigned';
+  }
+  if (method === 'POST') return 'created';
+  if (method === 'DELETE') return 'deleted';
+  if (method === 'PATCH' || method === 'PUT') return 'updated';
+  return 'changed';
+};
+
+const getTransitionChangedFields = (path) => {
+  const route = String(path || '').toLowerCase();
+  if (route.endsWith('/approve')) return ['status', 'reviewedBy', 'approvedBy', 'approvedAt', 'publishedBy', 'publishedAt', 'isScholarVerified', 'verifiedBy'];
+  if (route.endsWith('/publish') || route.endsWith('/unpublish')) return ['status', 'publishedBy', 'publishedAt'];
+  return [];
+};
+
 export const createActivityAuditMiddleware = ({
   nodeEnv = env.nodeEnv,
   isMongoConnected: mongoConnected = isMongoConnected,
@@ -36,6 +88,12 @@ export const createActivityAuditMiddleware = ({
   recordMongoMutationActivity: recordMongo = recordMongoMutationActivity,
   logger = console,
 } = {}) => (req, res, next) => {
+  const originalJson = res.json;
+  res.json = function captureAuditResourceId(body) {
+    const responseId = getResponseResourceId(body);
+    if (responseId) res.locals.auditResourceId = responseId;
+    return originalJson.call(this, body);
+  };
   res.once('finish', () => {
     void (async () => {
       const method = String(req.method || '').toUpperCase();
@@ -51,14 +109,15 @@ export const createActivityAuditMiddleware = ({
         && segments.length > 0
         && !isExcludedMutation(segments)
         && authenticatedActor) {
-        const action = routeGroup === 'auth' ? (segments[1] === 'login' ? 'login' : 'logout')
-          : method === 'POST' ? 'created' : method === 'DELETE' ? 'deleted'
-            : (String(req.path || '').includes('/review') && req.body?.status === 'published') ? 'published'
-              : (String(req.path || '').includes('/review') && req.body?.status === 'archived') ? 'archived'
-                : method === 'PATCH' || method === 'PUT' ? 'updated' : 'changed';
-        const resourceType = routeGroup === 'admin' && segments[1] === 'sacred' ? segments[2] : (segments[1] || routeGroup);
-        const resourceId = typeof req.params?.id === 'string' ? req.params.id : '';
-        const changedFields = Object.keys(req.body || {}).filter((key) => !/(password|secret|token|authorization|card|cvv|otp)/i.test(key));
+        const action = getMutationAction({ routeGroup, segments, method, path: req.path, body: req.body, statusCode: res.statusCode });
+        const permissionMutation = String(req.path || '').includes('/access-control/accounts');
+        const roleTemplateMutation = String(req.path || '').includes('/access-control/templates');
+        const resourceType = roleTemplateMutation ? 'role_templates' : permissionMutation ? 'permissions'
+          : routeGroup === 'admin' && segments[1] === 'sacred' ? segments[2] : (segments[1] || routeGroup);
+        const parameterId = typeof req.params?.id === 'string' && SAFE_RESOURCE_ID.test(req.params.id) ? req.params.id : '';
+        const resourceId = parameterId || res.locals?.auditResourceId || '';
+        const changedFields = res.statusCode >= 400 ? [] : [...new Set([...Object.keys(req.body || {}), ...getTransitionChangedFields(req.path)])]
+          .filter((key) => !/(password|secret|token|authorization|card|cvv|otp)/i.test(key));
         const activity = { method, routeGroup, actorRole, actorId, actorName: actor.fullName || actor.name, action, resourceType, resourceId, changedFields, statusCode: res.statusCode };
         if (mongoConnected()) {
           try {

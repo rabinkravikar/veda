@@ -1,11 +1,14 @@
 import { Router } from 'express';
 import {
   createPractitioner,
+  approveArticle,
   deleteAdminArticle,
   getAdminArticles,
   getAdminQueues,
   getAdminOverview,
   reviewArticle,
+  publishArticle,
+  unpublishArticle,
   updateAdminArticle,
   updateAdminQueueRecord,
   updatePractitioner,
@@ -63,8 +66,8 @@ import { importBhagavadGitaSanskrit } from '../controllers/scripture-import.cont
 import { scriptureImportConfirmationSchema } from '../validators/scripture-import.validator.js';
 import { updateHomepageModuleOrderSchema } from '../validators/homepage-module-order.validator.js';
 import { updateNavigationConfigSchema } from '../validators/navigation-config.validator.js';
-import { getAdminAccessControlAccounts, getAdminAccessControlCatalog, getCurrentAdminAccess, updateAdminAccessAssignment } from '../controllers/admin-access.controller.js';
-import { adminAccessAssignmentSchema } from '../validators/admin-access.validator.js';
+import { createAdminRoleTemplate, getAdminAccessControlAccounts, getAdminAccessControlCatalog, getAdminRoleTemplates, getCurrentAdminAccess, removeAdminRoleTemplate, updateAdminAccessAssignment, updateAdminRoleTemplate } from '../controllers/admin-access.controller.js';
+import { adminAccessAssignmentSchema, adminRoleTemplateSchema } from '../validators/admin-access.validator.js';
 import { enforceAssignedAdminAccess } from '../middleware/admin-access.middleware.js';
 
 const router = Router();
@@ -73,6 +76,10 @@ router.get('/access-control/me', authenticate, authorizeRoles(...ADMIN_ACCESS_RO
 router.use(authenticate, authorizeRoles(...ADMIN_ACCESS_ROLES), enforceAssignedAdminAccess);
 router.get('/access-control/catalog', authorizeRoles(...MASTER_ADMIN_ROLES), getAdminAccessControlCatalog);
 router.get('/access-control/accounts', authorizeRoles(...MASTER_ADMIN_ROLES), getAdminAccessControlAccounts);
+router.get('/access-control/templates', authorizeRoles(...MASTER_ADMIN_ROLES), getAdminRoleTemplates);
+router.post('/access-control/templates', authorizeRoles(...MASTER_ADMIN_ROLES), validateRequest(adminRoleTemplateSchema), createAdminRoleTemplate);
+router.put('/access-control/templates/:id', authorizeRoles(...MASTER_ADMIN_ROLES), validateRequest(adminRoleTemplateSchema), updateAdminRoleTemplate);
+router.delete('/access-control/templates/:id', authorizeRoles(...MASTER_ADMIN_ROLES), removeAdminRoleTemplate);
 router.put('/access-control/accounts/:id', authorizeRoles(...MASTER_ADMIN_ROLES), validateRequest(adminAccessAssignmentSchema), updateAdminAccessAssignment);
 router.get('/overview', getAdminOverview);
 router.get('/ai-interpretation/status', authorizeRoles(...MASTER_ADMIN_ROLES), getAdminAIInterpretationStatus);
@@ -107,6 +114,9 @@ router.patch('/navigation/config', authorizeRoles(...MASTER_ADMIN_ROLES), valida
 router.post('/articles', validateRequest(createArticleSchema), createArticle);
 router.patch('/articles/:id', validateRequest(updateArticleSchema), updateAdminArticle);
 router.delete('/articles/:id', deleteAdminArticle);
+router.patch('/articles/:id/approve', approveArticle);
+router.patch('/articles/:id/publish', publishArticle);
+router.patch('/articles/:id/unpublish', unpublishArticle);
 router.patch('/articles/:id/review', reviewArticle);
 router.get('/memberships', authorizeRoles(...MASTER_ADMIN_ROLES), getAdminMembershipData);
 router.patch('/membership-plans/:slug', authorizeRoles(...MASTER_ADMIN_ROLES), updateMembershipPlan);

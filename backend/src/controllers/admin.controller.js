@@ -393,43 +393,97 @@ export const getAdminArticles = asyncHandler(async (req, res) => {
   if (requestedLane && requestedLane !== 'all' && !NEWS_LANES.has(requestedLane)) throw new ApiError(400, 'Unsupported news lane.');
   const query = requestedLane && requestedLane !== 'all' ? { newsLane: requestedLane } : {};
   const items = isMongoConnected()
-    ? await Article.find(query).populate('author', 'fullName email').populate('reviewedBy', 'fullName email').sort({ updatedAt: -1 }).limit(500)
+    ? await Article.find(query).populate('author', 'fullName email').populate('reviewedBy', 'fullName email').populate('approvedBy', 'fullName email').populate('publishedBy', 'fullName email').sort({ updatedAt: -1 }).limit(500)
     : memoryStore.articles.filter((article) => !query.newsLane || article.newsLane === query.newsLane);
   const scopedItems = items.filter((article) => hasAdminArticlePermission(req.user, article, 'read'));
   return res.json(new ApiResponse(200, scopedItems));
 });
 
+const findArticleForModeration = async (id) => {
+  if (isMongoConnected()) {
+    if (!/^[0-9a-fA-F]{24}$/.test(String(id))) throw new ApiError(400, 'Invalid article id.');
+    const article = await Article.findById(id);
+    if (!article) throw new ApiError(404, 'Article not found.');
+    return article;
+  }
+  const article = memoryStore.articles.find((item) => String(item._id) === String(id));
+  if (!article) throw new ApiError(404, 'Article not found.');
+  return article;
+};
+
+const saveModeratedArticle = async (article, actor, action) => {
+  await ensureArticleRevisionBaseline(article, actor);
+  if (isMongoConnected()) await article.save();
+  else {
+    article.updatedAt = new Date().toISOString();
+    persistLocalStore();
+  }
+  await recordArticleRevision({ article, actor, action });
+};
+
+export const approveArticle = asyncHandler(async (req, res) => {
+  const article = await findArticleForModeration(req.params.id);
+  assertAdminArticlePermission(req.user, article, 'approve');
+  if (article.status !== 'draft') throw new ApiError(409, 'Only a private draft can be approved; return archived or published content to draft first.');
+  article.status = 'approved';
+  article.reviewedBy = req.user.id;
+  article.approvedBy = req.user.id;
+  article.approvedAt = new Date();
+  article.publishedBy = undefined;
+  article.publishedAt = undefined;
+  article.isScholarVerified = false;
+  article.verifiedBy = undefined;
+  await saveModeratedArticle(article, req.user, 'approved');
+  return res.json(new ApiResponse(200, article, 'Article approved. It remains private until separately published.'));
+});
+
+export const publishArticle = asyncHandler(async (req, res) => {
+  const article = await findArticleForModeration(req.params.id);
+  assertAdminArticlePermission(req.user, article, 'publish');
+  if (article.status !== 'approved' || !article.approvedBy) throw new ApiError(409, 'Only approved article content can be published.');
+  if (!article.author) throw new ApiError(409, 'An article needs a linked real author account before it can be published.');
+  const gaps = articlePublicationGaps(article);
+  if (gaps.length) throw new ApiError(409, `Article publication is blocked until you record ${gaps.join(' and ')}.`);
+  article.status = 'published';
+  article.publishedBy = req.user.id;
+  article.publishedAt = new Date();
+  await saveModeratedArticle(article, req.user, 'published');
+  return res.json(new ApiResponse(200, article, 'Approved article published.'));
+});
+
+export const unpublishArticle = asyncHandler(async (req, res) => {
+  const article = await findArticleForModeration(req.params.id);
+  assertAdminArticlePermission(req.user, article, 'publish');
+  if (article.status !== 'published') throw new ApiError(409, 'Only a published article can be unpublished.');
+  article.status = 'approved';
+  article.publishedBy = undefined;
+  article.publishedAt = undefined;
+  await saveModeratedArticle(article, req.user, 'unpublished');
+  return res.json(new ApiResponse(200, article, 'Article unpublished and returned to the approved private queue.'));
+});
+
 export const reviewArticle = asyncHandler(async (req, res) => {
   const { status } = req.body;
-  if (!['draft', 'published', 'archived'].includes(status)) throw new ApiError(400, 'Unsupported article status.');
-  if (isMongoConnected()) {
-    if (!/^[0-9a-fA-F]{24}$/.test(String(req.params.id))) throw new ApiError(400, 'Invalid article id.');
-    const article = await Article.findById(req.params.id);
-    if (!article) throw new ApiError(404, 'Article not found.');
-    assertAdminArticlePermission(req.user, article, 'review');
-    if (status === 'published' && !article.author) throw new ApiError(409, 'An article needs a linked real author account before it can be published.');
-    if (status === 'published') { const gaps = articlePublicationGaps(article); if (gaps.length) throw new ApiError(409, `Article publication is blocked until you record ${gaps.join(' and ')}.`); }
-    await ensureArticleRevisionBaseline(article, req.user);
-    article.status = status;
-    article.isScholarVerified = false;
-    article.verifiedBy = undefined;
-    article.reviewedBy = status === 'published' ? req.user.id : undefined;
-    await article.save();
-    await recordArticleRevision({ article, actor: req.user, action: status === 'published' ? 'published' : status === 'archived' ? 'archived' : 'drafted' });
-    return res.json(new ApiResponse(200, article, status === 'published' ? 'Article reviewed and published.' : 'Article status updated.'));
-  }
-  const article = memoryStore.articles.find((item) => String(item._id) === String(req.params.id));
-  if (!article) throw new ApiError(404, 'Article not found.');
+  const article = await findArticleForModeration(req.params.id);
   assertAdminArticlePermission(req.user, article, 'review');
-  if (status === 'published' && !article.author) throw new ApiError(409, 'An article needs a linked real author account before it can be published.');
-  if (status === 'published') { const gaps = articlePublicationGaps(article); if (gaps.length) throw new ApiError(409, `Article publication is blocked until you record ${gaps.join(' and ')}.`); }
-  await ensureArticleRevisionBaseline(article, req.user);
+  if (status === 'published') throw new ApiError(409, 'Publishing requires a separate approval and publish transition.');
+  if (!['draft', 'archived'].includes(status)) throw new ApiError(400, 'Unsupported article status.');
+  if (article.status === 'published' && req.user.role !== 'super_admin') assertAdminArticlePermission(req.user, article, 'publish');
   article.status = status;
   article.isScholarVerified = false;
-  article.verifiedBy = '';
-  article.reviewedBy = status === 'published' ? req.user.id : '';
-  await recordArticleRevision({ article, actor: req.user, action: status === 'published' ? 'published' : status === 'archived' ? 'archived' : 'drafted' });
-  return res.json(new ApiResponse(200, article, status === 'published' ? 'Article reviewed and published.' : 'Article status updated.'));
+  article.verifiedBy = undefined;
+  if (status === 'draft') {
+    article.reviewedBy = undefined;
+    article.approvedBy = undefined;
+    article.approvedAt = undefined;
+    article.publishedBy = undefined;
+    article.publishedAt = undefined;
+  } else {
+    article.publishedBy = undefined;
+    article.publishedAt = undefined;
+  }
+  await saveModeratedArticle(article, req.user, status === 'archived' ? 'archived' : 'drafted');
+  return res.json(new ApiResponse(200, article, 'Article status updated.'));
 });
 
 
@@ -472,9 +526,13 @@ export const updateAdminArticle = asyncHandler(async (req, res) => {
     if (updates.contentPath) updates.contentPath = { ...(article.contentPath?.toObject?.() || article.contentPath || {}), ...updates.contentPath };
     await ensureArticleRevisionBaseline(article, req.user);
     Object.assign(article, updates);
-    if (article.status === 'published') {
+    if (['approved', 'published'].includes(article.status)) {
       article.status = 'draft';
       article.reviewedBy = undefined;
+      article.approvedBy = undefined;
+      article.approvedAt = undefined;
+      article.publishedBy = undefined;
+      article.publishedAt = undefined;
       article.isScholarVerified = false;
       article.verifiedBy = undefined;
     }
@@ -492,9 +550,13 @@ export const updateAdminArticle = asyncHandler(async (req, res) => {
   if (updates.contentPath) updates.contentPath = { ...(article.contentPath || {}), ...updates.contentPath };
   await ensureArticleRevisionBaseline(article, req.user);
   Object.assign(article, updates);
-  if (article.status === 'published') {
+  if (['approved', 'published'].includes(article.status)) {
     article.status = 'draft';
     article.reviewedBy = '';
+    article.approvedBy = '';
+    article.approvedAt = null;
+    article.publishedBy = '';
+    article.publishedAt = null;
     article.isScholarVerified = false;
     article.verifiedBy = '';
   }

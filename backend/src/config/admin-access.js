@@ -35,11 +35,13 @@ export const ADMIN_ACCESS_PERMISSIONS = Object.freeze([
   permission('content.articles.read', 'articles', 'Read articles and revisions'),
   permission('content.articles.create', 'articles', 'Create articles'),
   permission('content.articles.edit', 'articles', 'Edit articles'),
-  permission('content.articles.review', 'articles', 'Review and publish articles'),
+  permission('content.articles.review', 'articles', 'Legacy review permission (approval only)'),
+  permission('content.articles.approve', 'articles', 'Approve article content'),
+  permission('content.articles.publish', 'articles', 'Publish and unpublish articles'),
   permission('content.articles.delete', 'articles', 'Delete unpublished articles'),
-  ...['read', 'create', 'edit', 'review', 'delete'].map((action) => permission(`content.astrology-knowledge.${action}`, 'astrology-knowledge', `${action[0].toUpperCase()}${action.slice(1)} Jyotisha knowledge`)),
-  ...['read', 'create', 'edit', 'review', 'delete'].map((action) => permission(`content.astrology-news.${action}`, 'astrology-news', `${action[0].toUpperCase()}${action.slice(1)} Astrology News`)),
-  ...['read', 'create', 'edit', 'review', 'delete'].map((action) => permission(`content.religious-news.${action}`, 'religious-news', `${action[0].toUpperCase()}${action.slice(1)} Religious News`)),
+  ...['read', 'create', 'edit', 'review', 'approve', 'publish', 'delete'].map((action) => permission(`content.astrology-knowledge.${action}`, 'astrology-knowledge', `${action[0].toUpperCase()}${action.slice(1)} Jyotisha knowledge`)),
+  ...['read', 'create', 'edit', 'review', 'approve', 'publish', 'delete'].map((action) => permission(`content.astrology-news.${action}`, 'astrology-news', `${action[0].toUpperCase()}${action.slice(1)} Astrology News`)),
+  ...['read', 'create', 'edit', 'review', 'approve', 'publish', 'delete'].map((action) => permission(`content.religious-news.${action}`, 'religious-news', `${action[0].toUpperCase()}${action.slice(1)} Religious News`)),
   permission('admin.access.manage', 'access-control', 'Assign admin workspaces and permissions'),
   permission('admin.practitioners.manage', 'practitioners', 'Create, edit, and verify practitioner profiles'),
   permission('admin.users.manage', 'users', 'Manage account roles and status'),
@@ -67,8 +69,10 @@ export const ADMIN_ROLE_ASSIGNABLE_PERMISSION_IDS = Object.freeze([
   'content.articles.create',
   'content.articles.edit',
   'content.articles.review',
+  'content.articles.approve',
+  'content.articles.publish',
   'content.articles.delete',
-  ...['astrology-knowledge', 'astrology-news', 'religious-news'].flatMap((scope) => ['read', 'create', 'edit', 'review', 'delete'].map((action) => `content.${scope}.${action}`)),
+  ...['astrology-knowledge', 'astrology-news', 'religious-news'].flatMap((scope) => ['read', 'create', 'edit', 'review', 'approve', 'publish', 'delete'].map((action) => `content.${scope}.${action}`)),
   'content.sacred-content.manage',
 ]);
 
@@ -82,10 +86,19 @@ export const getAdminAccessRequirement = (method, rawPath) => {
   if (['/queues', '/bookings', '/consultations'].includes(path) && verb === 'GET') return { permissionId: 'admin.queues.read', workspaceId: 'queues' };
   if ((path === '/queues' || pathMatches(path, /^\/queues\/[^/]+\/[^/]+$/) || pathMatches(path, /^\/(?:bookings|consultations)\/[^/]+$/)) && verb === 'PATCH') return { permissionId: 'admin.queues.manage', workspaceId: 'queues' };
 
-  const articleAction = path === '/articles' && verb === 'GET' ? 'read' : path === '/articles' && verb === 'POST' ? 'create' : pathMatches(path, /^\/articles\/[^/]+\/revisions$/) && verb === 'GET' ? 'read' : pathMatches(path, /^\/articles\/[^/]+\/review$/) && verb === 'PATCH' ? 'review' : pathMatches(path, /^\/articles\/[^/]+$/) && verb === 'PATCH' ? 'edit' : pathMatches(path, /^\/articles\/[^/]+$/) && verb === 'DELETE' ? 'delete' : '';
+  const articleScopes = ['articles', 'astrology-knowledge', 'astrology-news', 'religious-news'];
+  if (pathMatches(path, /^\/articles\/[^/]+\/approve$/) && verb === 'PATCH') {
+    return { anyOf: articleScopes.flatMap((scope) => ['approve', 'review'].map((action) => ({ permissionId: `content.${scope}.${action}`, workspaceId: scope }))) };
+  }
+  if (pathMatches(path, /^\/articles\/[^/]+\/(?:publish|unpublish)$/) && verb === 'PATCH') {
+    return { anyOf: articleScopes.map((scope) => ({ permissionId: `content.${scope}.publish`, workspaceId: scope })) };
+  }
+  if (pathMatches(path, /^\/articles\/[^/]+\/review$/) && verb === 'PATCH') {
+    return { anyOf: articleScopes.flatMap((scope) => ['approve', 'review'].map((action) => ({ permissionId: `content.${scope}.${action}`, workspaceId: scope }))) };
+  }
+  const articleAction = path === '/articles' && verb === 'GET' ? 'read' : path === '/articles' && verb === 'POST' ? 'create' : pathMatches(path, /^\/articles\/[^/]+\/revisions$/) && verb === 'GET' ? 'read' : pathMatches(path, /^\/articles\/[^/]+$/) && verb === 'PATCH' ? 'edit' : pathMatches(path, /^\/articles\/[^/]+$/) && verb === 'DELETE' ? 'delete' : '';
   if (articleAction) {
-    const scopes = ['articles', 'astrology-knowledge', 'astrology-news', 'religious-news'];
-    return { anyOf: scopes.map((scope) => ({ permissionId: `content.${scope}.${articleAction}`, workspaceId: scope })) };
+    return { anyOf: articleScopes.map((scope) => ({ permissionId: `content.${scope}.${articleAction}`, workspaceId: scope })) };
   }
   if (pathMatches(path, /^\/sacred\/(?:scriptures|mantras|bhajans|shlokas|puja-procedures)(?:\/[^/]+(?:\/(?:review|rights-review|revisions))?)?$/) && ['GET', 'POST', 'PATCH', 'DELETE'].includes(verb)) return { permissionId: 'content.sacred-content.manage', workspaceId: 'sacred-content' };
   if (path === '/articles' && verb === 'POST') return { permissionId: 'content.articles.create', workspaceId: 'articles' };

@@ -5,7 +5,7 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { registerUser } from '../features/auth/authSlice.js';
-import { getDashboardPathForRole } from '../components/common/Navbar.jsx';
+import { getDashboardPathForRole } from '../utils/dashboardAccess.js';
 
 const schema = z.object({
   fullName: z.string().min(2, 'Full name must be at least 2 characters'),
@@ -39,7 +39,7 @@ export default function RegisterPage() {
   const onSubmit = async (values) => {
     const result = await dispatch(registerUser(values));
     if (registerUser.fulfilled.match(result)) {
-      navigate(getDashboardPathForRole(result.payload.user.role));
+      navigate(getDashboardPathForRole(result.payload.user.role, result.payload.user.adminAccess));
     }
   };
 

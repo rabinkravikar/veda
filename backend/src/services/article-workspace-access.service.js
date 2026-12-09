@@ -16,11 +16,11 @@ export const getArticleAccessScope = (article = {}) => {
 
 export const hasAdminArticlePermission = (user, article, action) => {
   if (user?.role === 'super_admin') return true;
-  if (action === 'create' && ['content_editor', 'vedic_scholar'].includes(user?.role)) return true;
   const access = user?.adminAccess;
   if (!access || !Array.isArray(access.permissions) || !Array.isArray(access.workspaces)) return false;
   const scope = getArticleAccessScope(article);
-  return access.permissions.includes(`${scope.permissionPrefix}.${action}`) && access.workspaces.includes(scope.workspaceId);
+  const permissionIds = action === 'approve' ? [`${scope.permissionPrefix}.approve`, `${scope.permissionPrefix}.review`] : [`${scope.permissionPrefix}.${action}`];
+  return permissionIds.some((permissionId) => access.permissions.includes(permissionId)) && access.workspaces.includes(scope.workspaceId);
 };
 
 export const assertAdminArticlePermission = (user, article, action) => {

@@ -19,7 +19,7 @@ test('content editors can create and edit only their own private article drafts'
   process.env.VEDA_LOCAL_DB_PATH = path.join(directory, 'editorial.sqlite');
   initializeLocalStore();
   const users = [
-    { _id: 'editorial-editor-a', fullName: 'Editor A', email: 'editor-a@example.test', role: 'content_editor', isActive: true },
+    { _id: 'editorial-editor-a', fullName: 'Editor A', email: 'editor-a@example.test', role: 'content_editor', isActive: true, adminAccess: { workspaces: ['articles'], permissions: ['content.articles.read', 'content.articles.create', 'content.articles.edit'] } },
     { _id: 'editorial-editor-b', fullName: 'Editor B', email: 'editor-b@example.test', role: 'vedic_scholar', isActive: true },
     { _id: 'editorial-reader', fullName: 'Reader', email: 'reader@example.test', role: 'user', isActive: true },
     { _id: 'editorial-admin', fullName: 'Administrator', email: 'admin@example.test', role: 'admin', isActive: true },
@@ -48,6 +48,8 @@ test('content editors can create and edit only their own private article drafts'
 
   const denied = await fetch(`${base}/knowledge/articles/drafts`, { method: 'POST', headers: headers(users[2]), body: JSON.stringify(article) });
   assert.equal(denied.status, 403);
+  const deniedUnassignedEditor = await fetch(`${base}/knowledge/articles/drafts`, { method: 'POST', headers: headers(users[1]), body: JSON.stringify({ ...article, slug: 'unassigned-editor-draft' }) });
+  assert.equal(deniedUnassignedEditor.status, 403, 'a generic editorial role without an explicit workspace assignment cannot create drafts');
   const created = await fetch(`${base}/knowledge/articles/drafts`, { method: 'POST', headers: headers(users[0]), body: JSON.stringify(article) });
   assert.equal(created.status, 201);
   const draft = (await created.json()).data;
@@ -66,6 +68,12 @@ test('content editors can create and edit only their own private article drafts'
   const ownEdit = await fetch(`${base}/knowledge/articles/drafts/${createdId}`, { method: 'PATCH', headers: headers(users[0]), body: JSON.stringify({ summary: { en: 'Updated private draft.' } }) });
   assert.equal(ownEdit.status, 200);
   assert.equal((await ownEdit.json()).data.status, 'draft');
+  users[0].adminAccess = { workspaces: [], permissions: [] };
+  const revokedEdit = await fetch(`${base}/knowledge/articles/drafts/${createdId}`, { method: 'PATCH', headers: headers(users[0]), body: JSON.stringify({ summary: { en: 'Edit after revocation.' } }) });
+  assert.equal(revokedEdit.status, 403, 'revoking the editor assignment blocks edits to an existing owned draft');
+  const hiddenAfterRevocation = await fetch(`${base}/knowledge/articles/drafts/mine`, { headers: headers(users[0]) });
+  assert.deepEqual((await hiddenAfterRevocation.json()).data, [], 'revoked workspace access hides the editor draft list');
+  users[0].adminAccess = { workspaces: ['articles'], permissions: ['content.articles.read', 'content.articles.create', 'content.articles.edit'] };
   const editorPublish = await fetch(`${base}/admin/articles/${createdId}/review`, { method: 'PATCH', headers: headers(users[0]), body: JSON.stringify({ status: 'published' }) });
   assert.equal(editorPublish.status, 403);
   const stillPrivate = await fetch(`${base}/knowledge/articles/${article.slug}`);

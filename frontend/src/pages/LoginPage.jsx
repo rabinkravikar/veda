@@ -5,7 +5,7 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { loginUser } from '../features/auth/authSlice.js';
-import { getDashboardPathForRole } from '../components/common/Navbar.jsx';
+import { getDashboardPathForRole } from '../utils/dashboardAccess.js';
 import { useTranslation } from '../i18n/index.js';
 
 const schema = z.object({
@@ -41,7 +41,7 @@ export default function LoginPage() {
   const onSubmit = async (values) => {
     const result = await dispatch(loginUser(values));
     if (loginUser.fulfilled.match(result)) {
-      navigate(getDashboardPathForRole(result.payload.user.role));
+      navigate(getDashboardPathForRole(result.payload.user.role, result.payload.user.adminAccess));
     }
   };
 

@@ -1,4 +1,5 @@
 export { User } from './User.model.js';
+export { AdminRoleTemplate } from './AdminRoleTemplate.model.js';
 export { Category } from './Category.model.js';
 export { ContentTaxonomyNode } from './ContentTaxonomyNode.model.js';
 export { ContentEntitlement } from './ContentEntitlement.model.js';

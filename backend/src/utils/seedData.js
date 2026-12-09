@@ -781,6 +781,7 @@ export const SEED_ARTICLES = [
 // notifications, or paid transactions are preloaded.
 export const memoryStore = {
   users: process.env.NODE_ENV === 'production' ? [] : [...SEED_USERS],
+  adminRoleTemplates: [],
   scriptures: [],
   shlokas: [],
   // Sacred text and ritual procedures are supplied by reviewed CMS records only.

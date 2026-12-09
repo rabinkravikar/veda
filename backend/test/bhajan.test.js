@@ -7,6 +7,7 @@ import app from '../src/app.js';
 import { memoryStore } from '../src/utils/seedData.js';
 import { initializeLocalStore, persistLocalStore } from '../src/utils/localStore.js';
 import { signAccessToken } from './helpers/auth.js';
+import { materialContentFingerprint } from '../src/services/rights-review.service.js';
 
 const api = '/api/v1';
 const sacredAdmin = '/admin/sacred';
@@ -44,6 +45,20 @@ const completeBhajan = (slug, accessTier = 'public') => ({
   tags: ['fixture'],
   accessPolicy: { anyOf: [accessTier] },
 });
+
+const legacyPublishedWithAsset = (slug, reviewerId, asset) => {
+  const item = {
+    _id: `legacy-${slug}`,
+    ...completeBhajan(slug),
+    ...asset,
+    status: 'published',
+    reviewedBy: reviewerId,
+    publishedAt: new Date().toISOString(),
+    rightsReview: { status: 'reviewed', reviewerId, reviewedAt: new Date().toISOString(), sourceEdition: 'Legacy test source', licenseBasis: 'Legacy test review', reviewNote: 'Regression fixture only.', contentFingerprint: '' },
+  };
+  item.rightsReview.contentFingerprint = materialContentFingerprint(item);
+  return item;
+};
 
 test('Bhajan CMS requires reviewed provenance and enforces the existing publication and access policies', async (t) => {
   assert.deepEqual(memoryStore.bhajans, [], 'runtime Bhajan collection must start empty');
@@ -100,6 +115,11 @@ test('Bhajan CMS requires reviewed provenance and enforces the existing publicat
     assert.equal(response.status, 200);
     return (await response.json()).data;
   };
+  const bhajanSearch = async (query, headers) => {
+    const response = await request(`/search?q=${encodeURIComponent(query)}&type=bhajan`, 'GET', headers);
+    assert.equal(response.status, 200, await response.clone().text());
+    return (await response.json()).data.results;
+  };
 
   t.after(async () => {
     await new Promise((resolve) => server.close(resolve));
@@ -127,6 +147,7 @@ test('Bhajan CMS requires reviewed provenance and enforces the existing publicat
   await rightsReview(incomplete);
   assert.equal((await publish(incomplete)).status, 409, 'a rights review alone cannot publish content without lyrics/source/rights');
   assert.equal((await publicList()).some((item) => item._id === incomplete._id), false);
+  assert.deepEqual(await bhajanSearch('incomplete-fixture'), [], 'draft Bhajans are excluded from global search');
 
   const unlicensedAudio = await create({
     ...completeBhajan('unlicensed-audio'), audioUrl: 'https://example.test/audio.mp3', audioRights: { basis: 'unknown' },
@@ -155,13 +176,26 @@ test('Bhajan CMS requires reviewed provenance and enforces the existing publicat
   assert.equal((await publicList()).some((item) => item._id === premiumBhajan._id), false, 'premium Bhajan must be hidden from anonymous readers');
   assert.equal((await publicList(freeHeaders)).some((item) => item._id === premiumBhajan._id), false, 'premium Bhajan must be hidden from free accounts');
   assert.equal((await publicList(premiumHeaders)).some((item) => item._id === premiumBhajan._id), true, 'active payment-verified premium membership may access the Bhajan');
+  assert.deepEqual(await bhajanSearch('premium-fixture'), [], 'global search respects the Bhajan access policy for anonymous readers');
+  assert.ok((await bhajanSearch('premium-fixture', premiumHeaders)).some((item) => item.slug === premiumBhajan.slug), 'authorized members can find accessible premium Bhajans');
 
   const publicBhajan = await create({ ...completeBhajan('public-fixture'), internalNotes: 'Private editorial context before publication.' });
   assert.equal((await rightsReview(publicBhajan)).status, 200);
   const publicBhajanPublication = await publish(publicBhajan);
   assert.equal(publicBhajanPublication.status, 200);
   const publishedPublicRecord = (await publicBhajanPublication.json()).data;
-  const publicEntry = (await publicList()).find((item) => item._id === publicBhajan._id);
+  const legacyVideo = legacyPublishedWithAsset('legacy-video-rights', admin._id, { videoUrl: 'https://example.test/legacy-video.mp4', videoRights: { basis: 'unknown' } });
+  const legacyCover = legacyPublishedWithAsset('legacy-cover-rights', admin._id, { coverImage: 'https://example.test/legacy-cover.jpg', coverImageRights: { basis: 'unknown' } });
+  memoryStore.bhajans.push(legacyVideo, legacyCover);
+  const publishedList = await publicList();
+  assert.equal(publishedList.some((item) => item.slug === legacyVideo.slug), false, 'a previously published record with unreviewed video rights stays hidden');
+  assert.equal(publishedList.some((item) => item.slug === legacyCover.slug), false, 'a previously published record with unreviewed cover rights stays hidden');
+  assert.deepEqual(await bhajanSearch('legacy-video-rights'), [], 'global search also excludes legacy records with incomplete asset rights');
+  const publicEntry = publishedList.find((item) => item._id === publicBhajan._id);
+  const globalResults = await bhajanSearch('public-fixture');
+  assert.deepEqual(globalResults.map((item) => item.slug), ['public-fixture'], 'published public Bhajans appear in global search');
+  assert.equal(globalResults[0].type, 'bhajan');
+  assert.equal(JSON.stringify(globalResults).includes('internalNotes'), false, 'global search results never expose private editorial notes');
   assert.ok(publicEntry, 'reviewed public Bhajan is visible');
   assert.equal(publicEntry.internalNotes, undefined, 'private notes are excluded from public responses');
   assert.equal(publicEntry.rightsReview, undefined, 'rights-review metadata is not part of the public Bhajan DTO');
@@ -188,6 +222,7 @@ test('Bhajan CMS requires reviewed provenance and enforces the existing publicat
   assert.equal(publicAfterNotesEdit.internalNotes, undefined);
   assert.equal(publicAfterNotesEdit.rightsReview, undefined);
   assert.equal(publicAfterNotesEdit.accessPolicy, undefined);
+  assert.deepEqual(await bhajanSearch('Updated private editorial context'), [], 'global search does not index private Bhajan notes');
   const adminList = await request(`${sacredAdmin}/bhajans`, 'GET', masterHeaders);
   assert.equal(adminList.status, 200);
   assert.equal((await adminList.json()).data.find((item) => item._id === publicBhajan._id).internalNotes, 'Updated private editorial context.', 'Master Admin can retrieve internal notes');

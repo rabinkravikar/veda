@@ -6,6 +6,8 @@ import { SUPPORTED_LANGUAGES } from './plugins/localized.schema.js';
 const adminAccessSchema = new mongoose.Schema({
   permissions: [{ type: String, maxlength: 80 }],
   workspaces: [{ type: String, maxlength: 80 }],
+  assignmentTitle: { type: String, trim: true, maxlength: 80, default: '' },
+  templateId: { type: String, trim: true, maxlength: 80, default: '' },
   assignedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
   updatedAt: { type: Date, default: Date.now },
 }, { _id: false });

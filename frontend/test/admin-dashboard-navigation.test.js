@@ -3,10 +3,13 @@ import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { ADMIN_DASHBOARD_NAVIGATION, getAdminDashboardNavigation, hasAdminArticleAction, hasAdminPermission } from '../src/pages/dashboards/adminDashboardNavigation.js';
 import { buildMobileNavigationLinks, DEFAULT_NAVIGATION_STRUCTURE, NAVIGATION_ORDER_IDS, isValidNavigationStructure, normalizeNavigationStructure, orderNavigationItems } from '../src/utils/navigationStructure.js';
+import { getAssignedAdminWorkspaceIds, getDashboardPathForRole, hasAssignedAdminWorkspace } from '../src/utils/dashboardAccess.js';
 import { NAVIGATION_ORDER_IDS as BACKEND_NAVIGATION_ORDER_IDS } from '../../backend/src/config/navigation-structure.js';
 
 const adminDashboardPath = new URL('../src/pages/dashboards/AdminDashboardPage.jsx', import.meta.url);
 const navbarPath = new URL('../src/components/common/Navbar.jsx', import.meta.url);
+const dashboardLayoutPath = new URL('../src/layouts/DashboardLayout.jsx', import.meta.url);
+const authSlicePath = new URL('../src/features/auth/authSlice.js', import.meta.url);
 
  test('Admin Console section links are unique and each has a stable anchor target', async () => {
   const ids = ADMIN_DASHBOARD_NAVIGATION.map((item) => item.id);
@@ -92,6 +95,12 @@ test('article actions require the exact record workspace, not a generic Articles
     permissions: [...generalOnly.permissions, 'content.astrology-news.edit'],
   };
   assert.equal(hasAdminArticleAction('astrologer', astrologyEditor, { newsLane: 'astrology_news' }, 'edit'), true);
+  const legacyReviewer = { workspaces: ['astrology-news'], permissions: ['content.astrology-news.read', 'content.astrology-news.review'] };
+  assert.equal(hasAdminArticleAction('astrologer', legacyReviewer, { newsLane: 'astrology_news' }, 'approve'), true);
+  assert.equal(hasAdminArticleAction('astrologer', legacyReviewer, { newsLane: 'astrology_news' }, 'publish'), false, 'legacy review permission cannot publish');
+  const separatePublisher = { workspaces: ['astrology-news'], permissions: ['content.astrology-news.read', 'content.astrology-news.approve', 'content.astrology-news.publish'] };
+  assert.equal(hasAdminArticleAction('astrologer', separatePublisher, { newsLane: 'astrology_news' }, 'approve'), true);
+  assert.equal(hasAdminArticleAction('astrologer', separatePublisher, { newsLane: 'astrology_news' }, 'publish'), true);
 });
 
 test('public navigation config accepts only complete permutations and preserves all fixed items on fallback', () => {
@@ -105,4 +114,29 @@ test('public navigation config accepts only complete permutations and preserves 
   const items = [{ id: 'a', to: '/a' }, { id: 'b', to: '/b' }, { id: 'c', to: '/c' }];
   assert.deepEqual(orderNavigationItems(items, ['c', 'a', 'b']).map((item) => item.id), ['c', 'a', 'b']);
   assert.deepEqual(orderNavigationItems(items, ['c', 'missing']).map((item) => item.id), ['c', 'a', 'b'], 'unknown or missing IDs cannot hide any existing link');
+});
+
+test('assigned staff can enter the admin console and see only matching assigned workspaces', async () => {
+  const assigned = { workspaces: ['articles', 'astrology-news'], permissions: ['content.articles.read', 'content.astrology-news.edit'] };
+  assert.equal(hasAssignedAdminWorkspace(assigned), true);
+  assert.deepEqual(getAssignedAdminWorkspaceIds(assigned), ['articles', 'astrology-news']);
+  assert.equal(getDashboardPathForRole('astrologer', assigned), '/dashboard/admin');
+  assert.equal(getDashboardPathForRole('astrologer', null), '/dashboard/practitioner');
+  assert.equal(getDashboardPathForRole('admin', null), '/dashboard/practitioner');
+  assert.equal(getDashboardPathForRole('super_admin', null), '/dashboard/admin');
+  assert.equal(hasAssignedAdminWorkspace({ workspaces: ['articles'], permissions: ['content.astrology-news.read'] }), false, 'a permission for a different workspace cannot expose the admin console');
+
+  const [navbarSource, layoutSource, adminSource, authSliceSource] = await Promise.all([
+    readFile(navbarPath, 'utf8'), readFile(dashboardLayoutPath, 'utf8'), readFile(adminDashboardPath, 'utf8'), readFile(authSlicePath, 'utf8'),
+  ]);
+  assert.equal((navbarSource.match(/getDashboardPathForRole\(user\.role, user\.adminAccess\)/g) || []).length, 2);
+  assert.match(layoutSource, /assignedWorkspaceIds\.map/);
+  assert.match(layoutSource, /if \(item\.id === 'admin-console'\) return canOpenAdminConsole/);
+  assert.match(adminSource, /hasAssignedAdminWorkspace\(effectiveAdminAccess\)/);
+  assert.match(adminSource, /noAssignedWorkspaceTitle/);
+  assert.match(layoutSource, /dispatch\(fetchCurrentAdminAccess\(userId\)\)/);
+  assert.match(layoutSource, /window\.addEventListener\('focus', refreshAssignment\)/);
+  assert.match(authSliceSource, /fetchCurrentAdminAccess\.fulfilled/);
+  assert.match(authSliceSource, /localStorage\.setItem\('vd_user', JSON\.stringify\(state\.user\)\)/);
+  assert.match(adminSource, /const effectiveAdminAccess = user\?\.adminAccess \?\? null/);
 });

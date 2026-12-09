@@ -6,6 +6,7 @@ import { bookingService } from '../../services/bookingService.js';
 import { apiClient } from '../../services/api.js';
 import { chatService } from '../../services/chatService.js';
 import { showToast } from '../../features/ui/uiSlice.js';
+import { useTranslation } from '../../i18n/index.js';
 import AdminGovernancePanel from './AdminGovernancePanel.jsx';
 import AdminAccessControlPanel from './AdminAccessControlPanel.jsx';
 import AdminMembershipPanel from './AdminMembershipPanel.jsx';
@@ -24,35 +25,22 @@ import AdminContactInquiriesPanel from './AdminContactInquiriesPanel.jsx';
 import AdminHomepageModuleOrderPanel from './AdminHomepageModuleOrderPanel.jsx';
 import AdminNavigationConfigPanel from './AdminNavigationConfigPanel.jsx';
 import { canReadAnyArticleWorkspace, getAdminDashboardNavigation, hasAdminPermission } from './adminDashboardNavigation.js';
+import { hasAssignedAdminWorkspace } from '../../utils/dashboardAccess.js';
 
 export default function AdminDashboardPage() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  const { user } = useSelector((state) => state.auth);
+  const { t } = useTranslation();
+  const { user, adminAccessStatus } = useSelector((state) => state.auth);
   const [overview, setOverview] = useState(null);
   const [queues, setQueues] = useState({ bookings: [], consultations: [] });
   const [queueKind, setQueueKind] = useState('all');
   const [queueStatus, setQueueStatus] = useState('');
   const [queueSearch, setQueueSearch] = useState('');
   const [queueBusy, setQueueBusy] = useState(false);
-  const [effectiveAdminAccess, setEffectiveAdminAccess] = useState(user?.adminAccess ?? null);
-  const [accessLoaded, setAccessLoaded] = useState(user?.role === 'super_admin');
+  const effectiveAdminAccess = user?.adminAccess ?? null;
+  const accessLoaded = user?.role === 'super_admin' || ['succeeded', 'failed'].includes(adminAccessStatus);
   const [overviewError, setOverviewError] = useState('');
-
-  useEffect(() => {
-    if (user?.role === 'super_admin') {
-      setEffectiveAdminAccess(null);
-      setAccessLoaded(true);
-      return undefined;
-    }
-    let active = true;
-    setAccessLoaded(false);
-    apiClient.get('/admin/access-control/me')
-      .then((response) => { if (active) setEffectiveAdminAccess(response.data?.adminAccess ?? null); })
-      .catch(() => { if (active) setEffectiveAdminAccess(user?.adminAccess ?? null); })
-      .finally(() => { if (active) setAccessLoaded(true); });
-    return () => { active = false; };
-  }, [user?.role, user?._id, user?.id]);
 
   const canViewOverview = hasAdminPermission(user?.role, effectiveAdminAccess, 'admin.overview.read', 'overview');
   const canViewQueues = hasAdminPermission(user?.role, effectiveAdminAccess, 'admin.queues.read', 'queues');
@@ -109,6 +97,12 @@ export default function AdminDashboardPage() {
   const m = overview?.metrics || { totalUsers: 0, totalPractitioners: 0, pendingVerifications: 0, totalBookings: 0, totalConsultations: 0, totalArticles: 0 };
   const verifiedPractitioners = (overview?.practitioners || []).filter((profile) => profile.verificationStatus === 'verified');
   const consoleNavigation = getAdminDashboardNavigation(user?.role, effectiveAdminAccess);
+  if (user?.role !== 'super_admin' && !hasAssignedAdminWorkspace(effectiveAdminAccess)) {
+    return <section className="sacred-manuscript-card rounded-2xl p-6 sm:p-8" role="status">
+      <h1 className="font-sacred text-2xl font-bold text-maroon-900">{t('shell.dashboard.noAssignedWorkspaceTitle')}</h1>
+      <p className="mt-2 max-w-2xl text-sm text-earth-700">{t('shell.dashboard.noAssignedWorkspaceText')}</p>
+    </section>;
+  }
 
   return (
     <div className="space-y-8">

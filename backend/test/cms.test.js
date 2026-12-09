@@ -19,7 +19,7 @@ test('administrator CMS drafts, review, publication, access rules, hierarchy edi
   const admin = {
     _id: 'cms-admin-fixture', fullName: 'CMS Administrator', email: 'cms-admin@example.test',
     role: 'admin', passwordHash: 'test-only-not-a-real-secret', memberships: [],
-    adminAccess: { permissions: ['content.articles.read', 'content.articles.create', 'content.articles.edit', 'content.articles.review', 'content.articles.delete', 'content.astrology-knowledge.read', 'content.astrology-knowledge.create', 'content.astrology-knowledge.edit', 'content.astrology-knowledge.review', 'content.astrology-knowledge.delete'], workspaces: ['articles', 'astrology-knowledge'] },
+    adminAccess: { permissions: ['content.articles.read', 'content.articles.create', 'content.articles.edit', 'content.articles.review', 'content.articles.approve', 'content.articles.publish', 'content.articles.delete', 'content.astrology-knowledge.read', 'content.astrology-knowledge.create', 'content.astrology-knowledge.edit', 'content.astrology-knowledge.review', 'content.astrology-knowledge.approve', 'content.astrology-knowledge.publish', 'content.astrology-knowledge.delete'], workspaces: ['articles', 'astrology-knowledge'] },
   };
   const editor = {
     _id: 'cms-editor-fixture', fullName: 'CMS Editor', email: 'cms-editor@example.test',
@@ -54,6 +54,11 @@ test('administrator CMS drafts, review, publication, access rules, hierarchy edi
   const editorHeaders = headersFor(editor);
   const readerHeaders = headersFor(reader);
   const sanghaHeaders = headersFor(sanghaReader);
+  const approveAndPublish = async (articleId) => {
+    const approved = await fetch(`${base}/admin/articles/${articleId}/approve`, { method: 'PATCH', headers: adminHeaders, body: '{}' });
+    assert.equal(approved.status, 200, await approved.clone().text());
+    return fetch(`${base}/admin/articles/${articleId}/publish`, { method: 'PATCH', headers: adminHeaders, body: '{}' });
+  };
   const baseArticle = {
     slug: 'cms-regression-article',
     title: { en: 'CMS Regression Article', ne: 'सिएमएस परीक्षण लेख' },
@@ -135,9 +140,7 @@ test('administrator CMS drafts, review, publication, access rules, hierarchy edi
   const unpublishedDetail = await fetch(`${base}/knowledge/articles/${baseArticle.slug}`);
   assert.equal(unpublishedDetail.status, 404);
 
-  const publish = await fetch(`${base}/admin/articles/${created._id}/review`, {
-    method: 'PATCH', headers: adminHeaders, body: JSON.stringify({ status: 'published' }),
-  });
+  const publish = await approveAndPublish(created._id);
   assert.equal(publish.status, 200);
   const published = (await publish.json()).data;
   assert.equal(published.status, 'published');
@@ -167,7 +170,7 @@ test('administrator CMS drafts, review, publication, access rules, hierarchy edi
   assert.equal((await fetch(`${base}/knowledge/articles/${jyotishaArticle.slug}`)).status, 404, 'the Jyotisha draft remains private');
   const unpublishedJyotishaSearch = await fetch(`${base}/search?q=Jyotisha%20editorial%20fixture&type=astrology_knowledge`);
   assert.deepEqual((await unpublishedJyotishaSearch.json()).data.results, [], 'unpublished Jyotisha drafts are not searchable');
-  const jyotishaPublish = await fetch(`${base}/admin/articles/${jyotishaDraft._id}/review`, { method: 'PATCH', headers: adminHeaders, body: JSON.stringify({ status: 'published' }) });
+  const jyotishaPublish = await approveAndPublish(jyotishaDraft._id);
   assert.equal(jyotishaPublish.status, 200);
   const jyotishaListResponse = await fetch(`${base}/knowledge/articles?moduleType=astrology_knowledge`);
   assert.equal(jyotishaListResponse.status, 200);
@@ -198,9 +201,9 @@ test('administrator CMS drafts, review, publication, access rules, hierarchy edi
   const unverifiedAssetCreate = await fetch(`${base}/admin/articles`, { method: 'POST', headers: adminHeaders, body: JSON.stringify(unverifiedAssetBody) });
   assert.equal(unverifiedAssetCreate.status, 201);
   const unverifiedAssetDraft = (await unverifiedAssetCreate.json()).data;
-  const unverifiedAssetPublish = await fetch(`${base}/admin/articles/${unverifiedAssetDraft._id}/review`, {
-    method: 'PATCH', headers: adminHeaders, body: JSON.stringify({ status: 'published' }),
-  });
+  const unverifiedAssetApproval = await fetch(`${base}/admin/articles/${unverifiedAssetDraft._id}/approve`, { method: 'PATCH', headers: adminHeaders, body: '{}' });
+  assert.equal(unverifiedAssetApproval.status, 200, 'editorial approval remains separate from media publication checks');
+  const unverifiedAssetPublish = await fetch(`${base}/admin/articles/${unverifiedAssetDraft._id}/publish`, { method: 'PATCH', headers: adminHeaders, body: '{}' });
   assert.equal(unverifiedAssetPublish.status, 409, 'cover, embedded, and lesson media without complete rights must not publish');
 
   const rightsRotationCreate = await fetch(`${base}/admin/articles`, {
@@ -215,9 +218,7 @@ test('administrator CMS drafts, review, publication, access rules, hierarchy edi
   });
   assert.equal(rightsRotationEdit.status, 200);
   assert.equal((await rightsRotationEdit.json()).data.coverImageRights.basis, 'unknown');
-  const rightsRotationPublish = await fetch(`${base}/admin/articles/${rightsRotationDraft._id}/review`, {
-    method: 'PATCH', headers: adminHeaders, body: JSON.stringify({ status: 'published' }),
-  });
+  const rightsRotationPublish = await approveAndPublish(rightsRotationDraft._id);
   assert.equal(rightsRotationPublish.status, 409, 'replacing a cover image with unknown rights must require a fresh rights declaration');
 
   const partialEdit = await fetch(`${base}/admin/articles/${created._id}`, {
@@ -234,9 +235,7 @@ test('administrator CMS drafts, review, publication, access rules, hierarchy edi
   const privateAfterEdit = await fetch(`${base}/knowledge/articles/${baseArticle.slug}`);
   assert.equal(privateAfterEdit.status, 404);
 
-  const republish = await fetch(`${base}/admin/articles/${created._id}/review`, {
-    method: 'PATCH', headers: adminHeaders, body: JSON.stringify({ status: 'published' }),
-  });
+  const republish = await approveAndPublish(created._id);
   assert.equal(republish.status, 200);
 
   const premiumCreate = await fetch(`${base}/admin/articles`, {
@@ -245,9 +244,7 @@ test('administrator CMS drafts, review, publication, access rules, hierarchy edi
   });
   assert.equal(premiumCreate.status, 201);
   const premiumDraft = (await premiumCreate.json()).data;
-  const premiumPublish = await fetch(`${base}/admin/articles/${premiumDraft._id}/review`, {
-    method: 'PATCH', headers: adminHeaders, body: JSON.stringify({ status: 'published' }),
-  });
+  const premiumPublish = await approveAndPublish(premiumDraft._id);
   assert.equal(premiumPublish.status, 200);
   const premiumReaderDetail = await fetch(`${base}/knowledge/articles/cms-premium-article`, { headers: readerHeaders });
   assert.equal(premiumReaderDetail.status, 404);
@@ -278,7 +275,7 @@ test('administrator CMS drafts, review, publication, access rules, hierarchy edi
   const courseCreate = await fetch(`${base}/admin/articles`, { method: 'POST', headers: adminHeaders, body: JSON.stringify(courseBody) });
   assert.equal(courseCreate.status, 201);
   const courseDraft = (await courseCreate.json()).data;
-  const coursePublish = await fetch(`${base}/admin/articles/${courseDraft._id}/review`, { method: 'PATCH', headers: adminHeaders, body: JSON.stringify({ status: 'published' }) });
+  const coursePublish = await approveAndPublish(courseDraft._id);
   assert.equal(coursePublish.status, 200);
   const courseDenied = await fetch(`${base}/users/course-progress/${courseBody.slug}`, { headers: readerHeaders });
   assert.equal(courseDenied.status, 403, 'a free account cannot read progress for a Sangha-only course');
@@ -345,7 +342,7 @@ test('administrator CMS drafts, review, publication, access rules, hierarchy edi
   const restrictedCreate = await fetch(`${base}/admin/articles`, { method: 'POST', headers: adminHeaders, body: JSON.stringify(restrictedBody) });
   assert.equal(restrictedCreate.status, 201);
   const restrictedDraft = (await restrictedCreate.json()).data;
-  const restrictedPublish = await fetch(`${base}/admin/articles/${restrictedDraft._id}/review`, { method: 'PATCH', headers: adminHeaders, body: JSON.stringify({ status: 'published' }) });
+  const restrictedPublish = await approveAndPublish(restrictedDraft._id);
   assert.equal(restrictedPublish.status, 200);
   const restrictedDetail = await fetch(`${base}/knowledge/articles/${restrictedBody.slug}`);
   assert.equal(restrictedDetail.status, 200);

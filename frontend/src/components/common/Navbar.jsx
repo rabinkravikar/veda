@@ -17,14 +17,7 @@ import { showToast } from '../../features/ui/uiSlice.js';
 import { authService } from '../../services/authService.js';
 import { usePublicNavigationStructure } from '../../hooks/usePublicNavigationStructure.js';
 import { buildMobileNavigationLinks, orderNavigationItems } from '../../utils/navigationStructure.js';
-
-export const getDashboardPathForRole = (role) => {
-  if (role === 'admin' || role === 'super_admin') return '/dashboard/admin';
-  if (['pandit', 'astrologer', 'numerologist', 'vedic_scholar', 'content_editor'].includes(role)) {
-    return '/dashboard/practitioner';
-  }
-  return '/dashboard/user';
-};
+import { getDashboardPathForRole } from '../../utils/dashboardAccess.js';
 
 export default function Navbar() {
   const { t } = useTranslation();
@@ -173,7 +166,7 @@ export default function Navbar() {
           {isAuthenticated && user ? (
             <div className="flex items-center gap-2">
               <Link
-                to={getDashboardPathForRole(user.role)}
+                to={getDashboardPathForRole(user.role, user.adminAccess)}
                 className="inline-flex items-center gap-1.5 rounded-xl border border-gold-500/50 bg-ivory-100 px-3 py-1.5 text-xs font-semibold text-maroon-900 hover:bg-gold-200/50"
               >
                 <LayoutDashboard className="h-3.5 w-3.5 text-saffron-600" />
@@ -251,7 +244,7 @@ export default function Navbar() {
             {isAuthenticated && user ? (
               <>
                 <Link
-                  to={getDashboardPathForRole(user.role)}
+                  to={getDashboardPathForRole(user.role, user.adminAccess)}
                   onClick={() => setMobileOpen(false)}
                   className="inline-flex items-center gap-2 rounded-xl bg-maroon-800 px-4 py-2 text-xs font-semibold text-ivory-50"
                 >

@@ -14,15 +14,17 @@ test('Religious News and Astrology News have immutable Article lanes separate fr
   process.env.VEDA_LOCAL_DB_PATH = path.join(directory, 'news.sqlite');
   initializeLocalStore();
   const admin = { _id: 'news-lane-master-fixture', fullName: 'News Lane Master', email: 'news-lane-master@example.test', role: 'super_admin', isActive: true, authVersion: 0, memberships: [] };
-  const editor = { _id: 'news-lane-editor-fixture', fullName: 'News Lane Editor', email: 'news-lane-editor@example.test', role: 'content_editor', isActive: true, authVersion: 0, memberships: [] };
-  memoryStore.users.push(admin, editor);
+  const editor = { _id: 'news-lane-editor-fixture', fullName: 'News Lane Editor', email: 'news-lane-editor@example.test', role: 'content_editor', isActive: true, authVersion: 0, memberships: [], adminAccess: { workspaces: ['astrology-news'], permissions: ['content.astrology-news.read', 'content.astrology-news.create', 'content.astrology-news.edit'] } };
+  const unassignedEditor = { _id: 'news-lane-unassigned-editor-fixture', fullName: 'Unassigned News Editor', email: 'news-lane-unassigned@example.test', role: 'content_editor', isActive: true, authVersion: 0, memberships: [] };
+  memoryStore.users.push(admin, editor, unassignedEditor);
   const server = app.listen(0, '127.0.0.1');
   await new Promise((resolve, reject) => { server.once('listening', resolve); server.once('error', reject); });
   const base = `http://127.0.0.1:${server.address().port}/api/v1`;
   const headersFor = (user) => ({ authorization: `Bearer ${signAccessToken({ _id: user._id, email: user.email, role: user.role, fullName: user.fullName })}`, 'content-type': 'application/json' });
   const adminHeaders = headersFor(admin);
   const editorHeaders = headersFor(editor);
-  const slugs = new Set(['news-lane-religious-fixture', 'news-lane-astrology-fixture', 'news-lane-jyotisha-fixture', 'news-lane-editor-fixture']);
+  const unassignedHeaders = headersFor(unassignedEditor);
+  const slugs = new Set(['news-lane-religious-fixture', 'news-lane-astrology-fixture', 'news-lane-jyotisha-fixture', 'news-lane-editor-fixture', 'news-lane-unassigned-fixture', 'news-lane-cross-scope-fixture']);
   const ids = new Set();
   const article = (slug, title, newsLane, moduleType = 'blog') => ({
     slug, title: { en: title }, summary: { en: 'Temporary lane-isolation fixture.' },
@@ -33,7 +35,7 @@ test('Religious News and Astrology News have immutable Article lanes separate fr
   });
   t.after(async () => {
     await new Promise((resolve) => server.close(resolve));
-    memoryStore.users = memoryStore.users.filter((user) => user !== admin && user !== editor);
+    memoryStore.users = memoryStore.users.filter((user) => user !== admin && user !== editor && user !== unassignedEditor);
     memoryStore.articles = memoryStore.articles.filter((item) => !slugs.has(item.slug));
     memoryStore.articleRevisions = memoryStore.articleRevisions.filter((item) => !ids.has(String(item.articleId)) && !slugs.has(item.snapshot?.slug));
     if (previousDbPath === undefined) delete process.env.VEDA_LOCAL_DB_PATH;
@@ -64,6 +66,10 @@ test('Religious News and Astrology News have immutable Article lanes separate fr
   assert.equal((await create(article('news-lane-invalid', 'Invalid lane', 'unclassified_news'))).response.status, 400);
   assert.equal((await create(article('news-lane-mixed-module', 'Mixed module', 'astrology_news', 'astrology_knowledge'))).response.status, 400);
 
+  const unassignedCreate = await create(article('news-lane-unassigned-fixture', 'Unassigned Astrology News boundarysignal draft', 'astrology_news'), '/knowledge/articles/drafts', unassignedHeaders);
+  assert.equal(unassignedCreate.response.status, 403, 'a generic editor without an assigned workspace cannot create a news draft');
+  const crossLaneCreate = await create(article('news-lane-cross-scope-fixture', 'Wrong lane boundarysignal draft', 'religious_news'), '/knowledge/articles/drafts', editorHeaders);
+  assert.equal(crossLaneCreate.response.status, 403, 'an Astrology News assignment cannot create a Religious News draft');
   const editorDraft = await create(article('news-lane-editor-fixture', 'Editor Astrology News boundarysignal draft', 'astrology_news'), '/knowledge/articles/drafts', editorHeaders);
   assert.equal(editorDraft.response.status, 201);
   assert.equal(editorDraft.body.data.newsLane, 'astrology_news');
@@ -72,10 +78,25 @@ test('Religious News and Astrology News have immutable Article lanes separate fr
   assert.equal(editorLaneEdit.status, 400);
   const editorModuleEdit = await fetch(`${base}/knowledge/articles/drafts/${editorDraft.body.data._id}`, { method: 'PATCH', headers: editorHeaders, body: JSON.stringify({ moduleType: 'astrology_knowledge' }) });
   assert.equal(editorModuleEdit.status, 409);
+  editor.adminAccess = { workspaces: [], permissions: [] };
+  const revokedDraftEdit = await fetch(`${base}/knowledge/articles/drafts/${editorDraft.body.data._id}`, { method: 'PATCH', headers: editorHeaders, body: JSON.stringify({ summary: { en: 'Permission was revoked.' } }) });
+  assert.equal(revokedDraftEdit.status, 403, 'revoked lane access immediately blocks editing an existing private draft');
+  const revokedDraftList = await fetch(`${base}/knowledge/articles/drafts/mine`, { headers: editorHeaders });
+  assert.deepEqual((await revokedDraftList.json()).data, [], 'revoked lane access hides the assigned-user draft list');
+  editor.adminAccess = { workspaces: ['astrology-news'], permissions: ['content.astrology-news.read', 'content.astrology-news.create', 'content.astrology-news.edit'] };
+
+  const directPublish = await fetch(`${base}/admin/articles/${religious.body.data._id}/review`, { method: 'PATCH', headers: adminHeaders, body: JSON.stringify({ status: 'published' }) });
+  assert.equal(directPublish.status, 409, 'even a Super Admin must use the separate approval and publication workflow');
+  assert.equal(memoryStore.articles.find((item) => item._id === religious.body.data._id).status, 'draft');
+  assert.equal((await fetch(`${base}/knowledge/articles/${religious.body.data.slug}`)).status, 404, 'a rejected direct publish keeps the draft private');
 
   for (const draft of [religious.body.data, astrology.body.data, jyotisha.body.data]) {
-    const response = await fetch(`${base}/admin/articles/${draft._id}/review`, { method: 'PATCH', headers: adminHeaders, body: JSON.stringify({ status: 'published' }) });
-    assert.equal(response.status, 200, JSON.stringify(await response.clone().json()));
+    const approved = await fetch(`${base}/admin/articles/${draft._id}/approve`, { method: 'PATCH', headers: adminHeaders, body: '{}' });
+    assert.equal(approved.status, 200, JSON.stringify(await approved.clone().json()));
+    assert.equal((await approved.json()).data.status, 'approved');
+    assert.equal((await fetch(`${base}/knowledge/articles/${draft.slug}`)).status, 404, 'an approved article remains private until publication');
+    const published = await fetch(`${base}/admin/articles/${draft._id}/publish`, { method: 'PATCH', headers: adminHeaders, body: '{}' });
+    assert.equal(published.status, 200, JSON.stringify(await published.clone().json()));
   }
   const adminQueue = await fetch(`${base}/admin/articles?newsLane=astrology_news`, { headers: adminHeaders });
   const queueSlugs = (await adminQueue.json()).data.map((item) => item.slug);

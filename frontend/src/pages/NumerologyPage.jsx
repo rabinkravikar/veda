@@ -8,13 +8,7 @@ import { Hash, LockKeyhole, ShieldCheck, Sparkles, Save, FolderOpen, Trash2 } fr
 import SectionHeader from '../components/common/SectionHeader.jsx';
 import { contentService } from '../services/contentService.js';
 import { hasVerifiedNumerologySettings } from '../services/configurationGuards.js';
-
-const isRealGregorianDate = (value) => {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value || '')) return false;
-  const [year, month, day] = value.split('-').map(Number);
-  const candidate = new Date(Date.UTC(year, month - 1, day));
-  return candidate.getUTCFullYear() === year && candidate.getUTCMonth() === month - 1 && candidate.getUTCDate() === day;
-};
+import { isRealGregorianDate } from '../services/numerology-validation.js';
 
 const schema = z.object({
   fullName: z.string().max(80, 'Name must be 80 characters or fewer').refine(
@@ -26,10 +20,10 @@ const schema = z.object({
     },
     'Use one consistent Latin-script spelling for Namank; mixed or non-Latin letters are not transliterated automatically, or leave the name blank.'
   ),
-  dateOfBirth: z.string().refine(isRealGregorianDate, 'Enter a real Gregorian date of birth.'),
+  dateOfBirth: z.string().refine(isRealGregorianDate, 'Enter a real Gregorian date of birth on or before today.'),
   comparisonDateOfBirth: z.string().refine(
     (value) => !value || isRealGregorianDate(value),
-    'Enter a real Gregorian comparison date.'
+    'Enter a real Gregorian comparison date on or before today.'
   ),
   methodId: z.enum(['site_default', 'fixed_chaldean_v1', 'pythagorean_v1']),
 });
@@ -322,8 +316,8 @@ export default function NumerologyPage() {
                   <p className="mt-3 text-xs text-earth-600">Calculation: <span className="font-mono">{item.calculation}</span></p>
                   <p className="mt-3 text-sm leading-relaxed text-earth-800">{item.qualities}</p>
                   {item.compoundNumber !== undefined && <p className="mt-2 text-xs text-earth-600">Name-letter total: {item.compoundNumber} → {item.number}</p>}
-                  {item.soulUrge && <div className="mt-3 rounded-xl bg-ivory-100 p-3"><p className="text-sm font-semibold text-maroon-900">Soul Urge: {item.soulUrge.number} {item.soulUrge.graha ? `· ${item.soulUrge.graha}` : ''}</p><p className="mt-1 text-xs text-earth-600">{item.soulUrge.calculation}</p></div>}
-                  {item.personality && <div className="mt-2 rounded-xl bg-ivory-100 p-3"><p className="text-sm font-semibold text-maroon-900">Personality: {item.personality.number} {item.personality.graha ? `· ${item.personality.graha}` : ''}</p><p className="mt-1 text-xs text-earth-600">{item.personality.calculation}</p></div>}
+                  {item.soulUrge && <div className="mt-3 rounded-xl bg-ivory-100 p-3"><p className="text-sm font-semibold text-maroon-900">Soul Urge: {item.soulUrge.number} {item.soulUrge.graha ? `· ${item.soulUrge.graha}` : ''}</p><p className="mt-1 text-xs text-earth-600">{item.soulUrge.calculation}</p>{item.soulUrge.qualities && <p className="mt-2 text-sm leading-relaxed text-earth-800">{item.soulUrge.qualities}</p>}<details className="mt-2 text-xs text-earth-700"><summary className="cursor-pointer font-semibold">Further reflection</summary>{item.soulUrge.sadhanaAdvice && <p className="mt-2"><strong>Practice:</strong> {item.soulUrge.sadhanaAdvice}</p>}{item.soulUrge.careerReflection && <p className="mt-1"><strong>Career:</strong> {item.soulUrge.careerReflection}</p>}{item.soulUrge.financialReflection && <p className="mt-1"><strong>Financial:</strong> {item.soulUrge.financialReflection}</p>}</details></div>}
+                  {item.personality && <div className="mt-2 rounded-xl bg-ivory-100 p-3"><p className="text-sm font-semibold text-maroon-900">Personality: {item.personality.number} {item.personality.graha ? `· ${item.personality.graha}` : ''}</p><p className="mt-1 text-xs text-earth-600">{item.personality.calculation}</p>{item.personality.qualities && <p className="mt-2 text-sm leading-relaxed text-earth-800">{item.personality.qualities}</p>}<details className="mt-2 text-xs text-earth-700"><summary className="cursor-pointer font-semibold">Further reflection</summary>{item.personality.sadhanaAdvice && <p className="mt-2"><strong>Practice:</strong> {item.personality.sadhanaAdvice}</p>}{item.personality.careerReflection && <p className="mt-1"><strong>Career:</strong> {item.personality.careerReflection}</p>}{item.personality.financialReflection && <p className="mt-1"><strong>Financial:</strong> {item.personality.financialReflection}</p>}</details></div>}
                   {item.isMasterNumber && <p className="mt-2 text-xs font-semibold text-saffron-800">Preserved master number under the selected method; the app does not assign it a Graha profile.</p>}
                 </article>
               ))}

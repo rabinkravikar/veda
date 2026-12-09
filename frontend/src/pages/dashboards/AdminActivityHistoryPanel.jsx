@@ -5,10 +5,10 @@ import { useTranslation } from '../../i18n/index.js';
 
 const PAGE_SIZE = 25;
 const csvCell = (value) => `"${String(value ?? '').replaceAll('"', '""')}"`;
-const ACTIVITY_COLUMNS = ['createdAt', 'actorId', 'actorRole', 'type', 'routeGroup', 'outcome'];
+const ACTIVITY_COLUMNS = ['createdAt', 'actorName', 'actorId', 'actorRole', 'action', 'resourceType', 'resourceId', 'changedFields', 'outcome'];
 
 function downloadCsv(items) {
-  const rows = [ACTIVITY_COLUMNS, ...items.map((item) => ACTIVITY_COLUMNS.map((key) => item[key] ?? ''))];
+  const rows = [ACTIVITY_COLUMNS, ...items.map((item) => ACTIVITY_COLUMNS.map((key) => Array.isArray(item[key]) ? item[key].join(' | ') : item[key] ?? ''))];
   const csv = `${rows.map((row) => row.map(csvCell).join(',')).join('\n')}\n`;
   const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
   const anchor = document.createElement('a');
@@ -91,14 +91,16 @@ export function AdminActivityHistoryPanel() {
 
     {!!items.length && <>
       <div className="overflow-x-auto rounded-xl border border-gold-500/25">
-        <table className="w-full min-w-[760px] text-left text-xs">
-          <thead className="bg-ivory-100 text-maroon-900"><tr>{[t('admin.activityWhen'), t('admin.activityActor'), t('admin.activityRole'), t('admin.activityAction'), t('admin.activityModule'), t('admin.activityResult')].map((heading) => <th key={heading} className="px-3 py-2.5 font-semibold">{heading}</th>)}</tr></thead>
+        <table className="w-full min-w-[1050px] text-left text-xs">
+          <thead className="bg-ivory-100 text-maroon-900"><tr>{[t('admin.activityWhen'), t('admin.activityActor'), t('admin.activityRole'), t('admin.activityAction'), t('admin.activityModule'), t('admin.activityRecord'), t('admin.activityChangedFields'), t('admin.activityResult')].map((heading) => <th key={heading} className="px-3 py-2.5 font-semibold">{heading}</th>)}</tr></thead>
           <tbody className="divide-y divide-gold-500/15 bg-white/60">{items.map((item) => <tr key={item.id}>
             <td className="px-3 py-2.5 text-earth-700">{new Date(item.createdAt).toLocaleString()}</td>
-            <td className="px-3 py-2.5 font-mono text-earth-700">{item.actorId || '—'}</td>
+            <td className="px-3 py-2.5 text-earth-700"><span className="font-semibold">{item.actorName || item.actorId || '—'}</span>{item.actorName && item.actorId && <span className="mt-0.5 block break-all font-mono text-[10px] text-earth-500">{item.actorId}</span>}</td>
             <td className="px-3 py-2.5 text-earth-700">{item.actorRole}</td>
-            <td className="px-3 py-2.5 font-semibold text-maroon-900">{item.type}</td>
-            <td className="px-3 py-2.5 text-earth-700">{item.routeGroup}</td>
+            <td className="px-3 py-2.5 font-semibold text-maroon-900">{item.action || item.type}<span className="mt-0.5 block text-[10px] font-normal text-earth-500">{item.method}</span></td>
+            <td className="px-3 py-2.5 text-earth-700">{item.resourceType || item.routeGroup}</td>
+            <td className="px-3 py-2.5 break-all font-mono text-earth-700">{item.resourceId || '—'}</td>
+            <td className="px-3 py-2.5 text-earth-700">{item.changedFields?.length ? item.changedFields.join(', ') : '—'}</td>
             <td className="px-3 py-2.5 text-earth-700">{item.outcome}</td>
           </tr>)}</tbody>
         </table>

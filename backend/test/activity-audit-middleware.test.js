@@ -5,12 +5,24 @@ import { createActivityAuditMiddleware } from '../src/middleware/activity-audit.
 
 const withAuditServer = async (middleware, callback) => {
   const app = express();
+  app.use(express.json());
   app.use((req, _res, next) => {
     if (req.get('x-test-actor') === 'yes') req.user = { id: 'admin-audit-1', role: 'super_admin', fullName: 'Audit Admin' };
     next();
   });
   app.use(middleware);
-  app.post('/api/v1/:routeGroup/:resource?/:action?', (_req, res) => res.status(202).json({ accepted: true }));
+  app.patch('/api/v1/admin/articles/:id/review', (req, res) => res.status(req.body.status === 'published' ? 409 : 200).json({ data: { _id: req.params.id, status: req.body.status } }));
+  app.patch('/api/v1/admin/articles/:id/approve', (req, res) => res.status(200).json({ data: { _id: req.params.id, status: 'approved' } }));
+  app.patch('/api/v1/admin/articles/:id/publish', (req, res) => res.status(200).json({ data: { _id: req.params.id, status: 'published' } }));
+  app.patch('/api/v1/admin/articles/:id/unpublish', (req, res) => res.status(200).json({ data: { _id: req.params.id, status: 'approved' } }));
+  app.post('/api/v1/admin/access-control/templates', (_req, res) => res.status(201).json({ data: { _id: 'role-template-created' } }));
+  app.put('/api/v1/admin/access-control/templates/:id', (req, res) => res.status(200).json({ data: { _id: req.params.id } }));
+  app.delete('/api/v1/admin/access-control/templates/:id', (req, res) => res.status(200).json({ data: { _id: req.params.id } }));
+  app.post('/api/v1/:routeGroup/:resource?/:action?', (req, res) => {
+    if (req.path === '/api/v1/admin/articles') return res.status(201).json({ data: { _id: 'created-article-1' } });
+    if (req.path === '/api/v1/auth/login') return res.status(200).json({ data: { user: { _id: 'login-user-1' } } });
+    return res.status(202).json({ accepted: true });
+  });
   const server = app.listen(0, '127.0.0.1');
   await new Promise((resolve, reject) => { server.once('listening', resolve); server.once('error', reject); });
   try {
@@ -25,6 +37,18 @@ const post = (url, actor = false) => fetch(url, {
   headers: actor ? { 'x-test-actor': 'yes' } : {},
 });
 
+const patch = (url, payload, actor = true) => fetch(url, {
+  method: 'PATCH',
+  headers: { 'content-type': 'application/json', ...(actor ? { 'x-test-actor': 'yes' } : {}) },
+  body: JSON.stringify(payload),
+});
+
+const mutate = (method, url, payload, actor = true) => fetch(url, {
+  method,
+  headers: { 'content-type': 'application/json', ...(actor ? { 'x-test-actor': 'yes' } : {}) },
+  body: JSON.stringify(payload || {}),
+});
+
 test('application audit middleware records authenticated mutations but excludes auth, guests, and non-persistent operations', async () => {
   const events = [];
   const middleware = createActivityAuditMiddleware({
@@ -37,10 +61,17 @@ test('application audit middleware records authenticated mutations but excludes 
   });
 
   await withAuditServer(middleware, async (base) => {
-    assert.equal((await post(`${base}/api/v1/admin/articles`, true)).status, 202);
-    assert.equal((await post(`${base}/api/v1/admin/articles`)).status, 202, 'unauthenticated writes are not audited');
-    assert.equal((await post(`${base}/api/v1/auth/login`, true)).status, 202);
+    assert.equal((await post(`${base}/api/v1/admin/articles`, true)).status, 201);
+    assert.equal((await post(`${base}/api/v1/admin/articles`)).status, 201, 'unauthenticated writes are not audited');
+    assert.equal((await post(`${base}/api/v1/auth/login`, true)).status, 200);
     assert.equal((await post(`${base}/api/v1/auth/logout`, true)).status, 202);
+    assert.equal((await patch(`${base}/api/v1/admin/articles/article-review-1/review`, { status: 'published' })).status, 409);
+    assert.equal((await patch(`${base}/api/v1/admin/articles/article-approve-1/approve`, {})).status, 200);
+    assert.equal((await patch(`${base}/api/v1/admin/articles/article-publish-1/publish`, {})).status, 200);
+    assert.equal((await patch(`${base}/api/v1/admin/articles/article-unpublish-1/unpublish`, {})).status, 200);
+    assert.equal((await mutate('POST', `${base}/api/v1/admin/access-control/templates`, { name: 'News reviewer' })).status, 201);
+    assert.equal((await mutate('PUT', `${base}/api/v1/admin/access-control/templates/role-template-updated`, { name: 'News publisher' })).status, 200);
+    assert.equal((await mutate('DELETE', `${base}/api/v1/admin/access-control/templates/role-template-deleted`, {})).status, 200);
     assert.equal((await post(`${base}/api/v1/contact`, true)).status, 202, 'public contact submissions are excluded even with optional identity');
     assert.equal((await post(`${base}/api/v1/jyotisha/calculate`, true)).status, 202, 'Jyotisha calculation requests are excluded');
     assert.equal((await post(`${base}/api/v1/calendar/numerology/calculate`, true)).status, 202, 'basic numerology calculation requests are excluded');
@@ -48,13 +79,34 @@ test('application audit middleware records authenticated mutations but excludes 
     assert.equal((await post(`${base}/api/v1/admin/ai-interpretation/generate`, true)).status, 202, 'AI generation requests are excluded');
   });
 
-  assert.equal(events.length, 3, 'authenticated admin mutations and successful login/logout are recorded');
+  assert.equal(events.length, 10, 'authenticated mutations, publication transitions, role-template changes, and successful login/logout are recorded');
   assert.deepEqual(events[0], {
-    method: 'POST', routeGroup: 'admin', actorRole: 'super_admin', actorId: 'admin-audit-1', actorName: 'Audit Admin', action: 'created', resourceType: 'articles', resourceId: '', changedFields: [], statusCode: 202,
+    method: 'POST', routeGroup: 'admin', actorRole: 'super_admin', actorId: 'admin-audit-1', actorName: 'Audit Admin', action: 'created', resourceType: 'articles', resourceId: 'created-article-1', changedFields: [], statusCode: 201,
   });
   assert.equal(events[1].routeGroup, 'auth');
   assert.equal(events[1].action, 'login');
+  assert.equal(events[1].resourceId, 'login-user-1');
   assert.equal(events[2].action, 'logout');
+  assert.equal(events[3].action, 'publication_rejected', 'a rejected legacy publish attempt must not appear as a completed publication');
+  assert.equal(events[3].resourceId, 'article-review-1');
+  assert.deepEqual(events[3].changedFields, [], 'rejected requests do not claim that record fields changed');
+  assert.equal(events[3].statusCode, 409);
+  assert.equal(events[4].action, 'approved');
+  assert.equal(events[4].resourceId, 'article-approve-1');
+  assert.deepEqual(events[4].changedFields, ['status', 'reviewedBy', 'approvedBy', 'approvedAt', 'publishedBy', 'publishedAt', 'isScholarVerified', 'verifiedBy']);
+  assert.equal(events[5].action, 'published');
+  assert.deepEqual(events[5].changedFields, ['status', 'publishedBy', 'publishedAt']);
+  assert.equal(events[6].action, 'unpublished');
+  assert.deepEqual(events[6].changedFields, ['status', 'publishedBy', 'publishedAt']);
+  assert.equal(events[7].action, 'role_template_created');
+  assert.equal(events[7].resourceType, 'role_templates');
+  assert.equal(events[7].resourceId, 'role-template-created');
+  assert.equal(events[8].action, 'role_template_updated');
+  assert.equal(events[8].resourceType, 'role_templates');
+  assert.equal(events[8].resourceId, 'role-template-updated');
+  assert.equal(events[9].action, 'role_template_deleted');
+  assert.equal(events[9].resourceType, 'role_templates');
+  assert.equal(events[9].resourceId, 'role-template-deleted');
 });
 
 test('Mongo audit failure is best-effort after response and produces an operational warning', async () => {
@@ -70,7 +122,7 @@ test('Mongo audit failure is best-effort after response and produces an operatio
 
   await withAuditServer(middleware, async (base) => {
     const response = await post(`${base}/api/v1/admin/articles`, true);
-    assert.equal(response.status, 202, 'the already-completed business response remains successful');
+    assert.equal(response.status, 201, 'the already-completed business response remains successful');
   });
   assert.deepEqual(errors, ['[Audit] Mongo activity write failed after three attempts; this event may be missing.']);
 });

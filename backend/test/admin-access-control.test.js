@@ -31,7 +31,7 @@ test('Master Admin can assign an admin account to a limited workspace and permis
   const astrologer = { _id: 'access-test-astrologer', email: 'astrologer@example.test', fullName: 'Astrologer Editor', role: 'astrologer', isActive: true };
   memoryStore.users.push(master, legacyAdmin, scopedAdmin, member, astrologer);
   memoryStore.articles.push(
-    { _id: 'access-astro-news', slug: 'access-astro-news', title: { en: 'Astrology news' }, newsLane: 'astrology_news', moduleType: 'blog', status: 'draft' },
+    { _id: 'access-astro-news', slug: 'access-astro-news', title: { en: 'Astrology news' }, newsLane: 'astrology_news', moduleType: 'blog', status: 'draft', author: 'access-test-astrologer', sourceReferences: ['Test source record'], contentRights: { basis: 'original', translator: 'Test editor' } },
     { _id: 'access-religious-news', slug: 'access-religious-news', title: { en: 'Religious news' }, newsLane: 'religious_news', moduleType: 'blog', status: 'draft' },
     { _id: 'access-astrology-knowledge', slug: 'access-astrology-knowledge', title: { en: 'Astrology knowledge' }, moduleType: 'astrology_knowledge', status: 'draft' },
   );
@@ -51,6 +51,8 @@ test('Master Admin can assign an admin account to a limited workspace and permis
       const catalog = (await catalogResponse.json()).data;
       assert.deepEqual(catalog.workspaces.map((item) => item.id), ['overview', 'queues', 'articles', 'astrology-knowledge', 'astrology-news', 'religious-news', 'sacred-content']);
       assert.ok(catalog.permissions.some((item) => item.id === 'content.articles.read'));
+      assert.ok(catalog.permissions.some((item) => item.id === 'content.articles.approve'));
+      assert.ok(catalog.permissions.some((item) => item.id === 'content.articles.publish'));
       assert.ok(catalog.permissions.some((item) => item.id === 'content.astrology-news.read'));
       assert.ok(catalog.permissions.some((item) => item.id === 'content.religious-news.read'));
       assert.ok(!catalog.permissions.some((item) => item.id === 'admin.users.manage'), 'ordinary admin cannot be granted Master Admin-only powers');
@@ -58,12 +60,16 @@ test('Master Admin can assign an admin account to a limited workspace and permis
       const assigned = await send(base, `/admin/access-control/accounts/${scopedAdmin._id}`, {
         token: masterToken,
         method: 'PUT',
-        body: { workspaceIds: ['articles'], permissionIds: ['content.articles.read', 'content.articles.create'] },
+        body: { workspaceIds: ['articles'], permissionIds: ['content.articles.read', 'content.articles.create'], assignmentTitle: 'Article editor' },
       });
       assert.equal(assigned.status, 200);
       const assignedAccount = (await assigned.json()).data;
       assert.equal(assignedAccount.adminAccess.assignedBy, master._id);
+      assert.equal(assignedAccount.adminAccess.assignmentTitle, 'Article editor');
       assert.deepEqual(assignedAccount.adminAccess.permissions, ['content.articles.read', 'content.articles.create']);
+      const currentAccess = await send(base, '/admin/access-control/me', { token: scopedToken });
+      assert.equal(currentAccess.status, 200);
+      assert.equal((await currentAccess.json()).data.adminAccess.assignmentTitle, 'Article editor', 'authenticated access projection includes assignment display metadata');
 
       const generalArticles = await send(base, '/admin/articles', { token: scopedToken });
       assert.equal(generalArticles.status, 200, 'assigned article workspace works without reissuing token');
@@ -79,7 +85,7 @@ test('Master Admin can assign an admin account to a limited workspace and permis
       assert.equal((await send(base, '/admin/unmapped-route', { token: scopedToken })).status, 403, 'unmapped admin routes fail closed for assigned accounts');
 
       const scopedAstrologerAssignment = await send(base, `/admin/access-control/accounts/${astrologer._id}`, {
-        token: masterToken, method: 'PUT', body: { workspaceIds: ['astrology-news'], permissionIds: ['content.astrology-news.read', 'content.astrology-news.create'] },
+        token: masterToken, method: 'PUT', body: { workspaceIds: ['astrology-news'], permissionIds: ['content.astrology-news.read', 'content.astrology-news.create', 'content.astrology-news.approve'] },
       });
       assert.equal(scopedAstrologerAssignment.status, 200, await scopedAstrologerAssignment.clone().text());
       const astrologyRecords = await send(base, '/admin/articles?newsLane=astrology_news', { token: astrologerToken });
@@ -88,6 +94,21 @@ test('Master Admin can assign an admin account to a limited workspace and permis
       const astrologerDraft = { slug: 'access-astrology-news-create', title: { en: 'Astrology News draft' }, body: { en: 'Test-only draft.' }, newsLane: 'astrology_news' };
       const createdAstrologyDraft = await send(base, '/admin/articles', { token: astrologerToken, method: 'POST', body: astrologerDraft });
       assert.equal(createdAstrologyDraft.status, 201, await createdAstrologyDraft.clone().text());
+      const approvedAstrologyArticle = await send(base, '/admin/articles/access-astro-news/approve', { token: astrologerToken, method: 'PATCH', body: {} });
+      assert.equal(approvedAstrologyArticle.status, 200, await approvedAstrologyArticle.clone().text());
+      assert.equal((await approvedAstrologyArticle.json()).data.status, 'approved');
+      const deniedPublishWithoutCapability = await send(base, '/admin/articles/access-astro-news/publish', { token: astrologerToken, method: 'PATCH', body: {} });
+      assert.equal(deniedPublishWithoutCapability.status, 403, 'approval does not imply publication permission');
+      const astrologerPublishAssignment = await send(base, `/admin/access-control/accounts/${astrologer._id}`, {
+        token: masterToken, method: 'PUT', body: { workspaceIds: ['astrology-news'], permissionIds: ['content.astrology-news.read', 'content.astrology-news.create', 'content.astrology-news.approve', 'content.astrology-news.publish'] },
+      });
+      assert.equal(astrologerPublishAssignment.status, 200);
+      const publishedAstrologyArticle = await send(base, '/admin/articles/access-astro-news/publish', { token: astrologerToken, method: 'PATCH', body: {} });
+      assert.equal(publishedAstrologyArticle.status, 200, await publishedAstrologyArticle.clone().text());
+      assert.equal((await publishedAstrologyArticle.json()).data.status, 'published');
+      const unpublishedAstrologyArticle = await send(base, '/admin/articles/access-astro-news/unpublish', { token: astrologerToken, method: 'PATCH', body: {} });
+      assert.equal(unpublishedAstrologyArticle.status, 200, await unpublishedAstrologyArticle.clone().text());
+      assert.equal((await unpublishedAstrologyArticle.json()).data.status, 'approved');
       const crossLaneDraft = await send(base, '/admin/articles', { token: astrologerToken, method: 'POST', body: { ...astrologerDraft, slug: 'access-religious-news-create', newsLane: 'religious_news' } });
       assert.equal(crossLaneDraft.status, 403, 'an Astrology News assignment cannot create Religious News');
       const otherLaneRecords = await send(base, '/admin/articles?newsLane=religious_news', { token: astrologerToken });
@@ -125,6 +146,12 @@ test('Master Admin can assign an admin account to a limited workspace and permis
         body: { workspaceIds: ['users'], permissionIds: ['admin.users.manage'] },
       });
       assert.equal(invalidCapability.status, 400);
+      const workspaceWithoutPermission = await send(base, `/admin/access-control/accounts/${scopedAdmin._id}`, {
+        token: masterToken,
+        method: 'PUT',
+        body: { workspaceIds: ['navigation'], permissionIds: [] },
+      });
+      assert.equal(workspaceWithoutPermission.status, 400, 'a workspace without an explicit matching permission cannot be assigned');
       const missingDependency = await send(base, `/admin/access-control/accounts/${scopedAdmin._id}`, {
         token: masterToken,
         method: 'PUT',

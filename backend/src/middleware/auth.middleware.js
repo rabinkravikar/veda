@@ -21,6 +21,8 @@ const applyTokenUser = (payload, account = null) => ({
   adminAccess: account?.adminAccess ? {
     permissions: Array.isArray(account.adminAccess.permissions) ? [...account.adminAccess.permissions] : [],
     workspaces: Array.isArray(account.adminAccess.workspaces) ? [...account.adminAccess.workspaces] : [],
+    assignmentTitle: String(account.adminAccess.assignmentTitle || ''),
+    templateId: String(account.adminAccess.templateId || ''),
   } : undefined,
 });
 

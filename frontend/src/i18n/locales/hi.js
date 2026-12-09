@@ -56,8 +56,10 @@ export const hi = {
       practitionerDesk: 'पंडित / आचार्य डेस्क',
       adminConsole: 'प्रशासन प्रबंधन कक्ष',
       scriptureSvadhyaya: 'शास्त्र स्वाध्याय',
+      assignedWorkspaces: 'निर्धारित कार्यक्षेत्र', assignmentTitle: 'निर्धारित पद', noAssignedWorkspaceTitle: 'कोई प्रशासनिक कार्यक्षेत्र निर्धारित नहीं है', noAssignedWorkspaceText: 'इस खाते के लिए कोई सक्रिय कार्यक्षेत्र और कार्रवाई-अनुमति नहीं है। अपनी भूमिका के आवश्यक मॉड्यूल और कार्रवाइयाँ निर्धारित कराने के लिए मास्टर एडमिन से अनुरोध करें।',
       returnHome: 'आध्यात्मिक मुख्य पृष्ठ पर लौटें',
     },
+    workspaces: { overview: 'प्रशासनिक अवलोकन', queues: 'बुकिंग और परामर्श', articles: 'लेख एवं ज्ञान CMS', 'astrology-knowledge': 'ज्योतिष ज्ञान', 'astrology-news': 'ज्योतिष समाचार', 'religious-news': 'धार्मिक समाचार', 'sacred-content': 'पवित्र सामग्री' },
     roles: {
       user: 'साधक', pandit: 'पंडित', astrologer: 'ज्योतिषी', numerologist: 'अंकज्योतिषी',
       vedic_scholar: 'वैदिक विद्वान', content_editor: 'सामग्री संपादक', admin: 'प्रशासक', super_admin: 'मुख्य प्रशासक',
@@ -113,7 +115,7 @@ export const hi = {
   search: {
     eyebrow: 'वेद धर्म पुस्तकालय खोजें', title: 'वैश्विक खोज', subtitle: 'उपलब्ध शास्त्र, श्लोक, मंत्र, पूजा मार्गदर्शिका, समीक्षित ज्योतिष ज्ञान, धर्म समाचार, ज्योतिष समाचार, अन्य लेख और प्रशासक द्वारा अनुमोदित सेवा-प्रदाताओं को खोजें।',
     inputLabel: 'वेद धर्म खोजें', placeholder: 'अंग्रेज़ी, नेपाली, हिंदी, देवनागरी, संस्कृत या IAST', submit: 'खोजें', filters: 'खोज फ़िल्टर',
-    all: 'सभी', scriptures: 'शास्त्र', verses: 'श्लोक', mantras: 'मंत्र', puja: 'पूजा', articles: 'लेख', vedicKnowledge: 'वैदिक ज्ञान', astrologyKnowledge: 'ज्योतिष ज्ञान', religionNews: 'धर्म समाचार', astrologyNews: 'ज्योतिष समाचार', tantraAgama: 'तंत्र / आगम', yogaDhyana: 'योग / ध्यान', practitioners: 'सेवा-प्रदाता',
+    all: 'सभी', scriptures: 'शास्त्र', verses: 'श्लोक', mantras: 'मंत्र', bhajans: 'भजन', puja: 'पूजा', articles: 'लेख', vedicKnowledge: 'वैदिक ज्ञान', astrologyKnowledge: 'ज्योतिष ज्ञान', religionNews: 'धर्म समाचार', astrologyNews: 'ज्योतिष समाचार', tantraAgama: 'तंत्र / आगम', yogaDhyana: 'योग / ध्यान', practitioners: 'सेवा-प्रदाता',
     enterTwo: 'उपलब्ध पुस्तकालय खोजने के लिए कम से कम दो अक्षर लिखें।', searching: 'खोज रहा है', noResults: 'वर्तमान उपलब्ध सामग्री में कोई परिणाम नहीं मिला। इससे यह निष्कर्ष नहीं निकलता कि अनुक्रमित न किए गए ग्रंथ यहाँ मौजूद हैं।', matchingTitles: 'मिलते शीर्षक', result: 'परिणाम', results: 'परिणाम',
   },
   articlesPage: {
@@ -162,7 +164,7 @@ export const hi = {
     failedPayments: 'विफल भुगतान', bookingRevenue: 'सत्यापित पंडित बुकिंग आय', consultationRevenue: 'सत्यापित परामर्श आय', noBookingPayments: 'कोई सफल बुकिंग भुगतान नहीं।', noConsultationPayments: 'कोई सफल परामर्श भुगतान नहीं।',
     popularReadingContent: 'सबसे अधिक पढ़ी गई सामग्री (सहेजा इतिहास)', popularBookmarkedContent: 'सबसे अधिक सहेजी गई सामग्री', noPopularContent: 'संग्रहीत सहभागिता अभिलेख नहीं हैं।', freePaidBreakdown: 'निःशुल्क / सशुल्क उपयोगकर्ता विवरण', sanghaMembers: 'संघ सदस्य', subscriptionRevenue: 'सदस्यता आय', refundRecords: 'सत्यापित रिफंड',
     noRefunds: 'कोई सत्यापित रिफंड अभिलेख नहीं है।', verifiedRevenueNote: 'केवल सफल भुगतान अभिलेख गिने जाते हैं; प्रदर्शित मूल्य, सदस्यता भुगतान संकेत और अवैतनिक अनुरोध शामिल नहीं हैं।', analyticsLoadError: 'विश्लेषण लोड नहीं हो सका। कृपया फिर प्रयास करें।', analyticsDownloadError: 'CSV रिपोर्ट डाउनलोड नहीं हो सकी। कृपया फिर प्रयास करें।',
-    freePaidUnavailableReason: 'उपयोगकर्ताओं की निःशुल्क या सशुल्क पहुँच बताने वाला विश्वसनीय संग्रहीत विवरण नहीं है।', sanghaUnavailableReason: 'अलग संघ सदस्य सूची या सत्यापित सदस्यता वर्गीकरण उपलब्ध नहीं है।', subscriptionRevenueUnavailableReason: 'संग्रहीत भुगतान अभिलेख केवल बुकिंग या परामर्श से जुड़े हैं; सत्यापित सदस्यता-भुगतान संबंध संग्रहीत नहीं है।', contentPurchasesUnavailableReason: 'सामग्री खरीद का लेखा या सत्यापित भुगतान संदर्भ संग्रहीत नहीं है।', popularSearchesUnavailableReason: 'खोज क्वेरी एकत्र या संग्रहीत नहीं की जाती हैं।', renewalUnavailableReason: 'सदस्यता नवीनीकरण घटनाएँ संग्रहीत नहीं हैं; वर्तमान सदस्यता फ़ील्ड नवीनीकरण सिद्ध नहीं करते।', refundsUnavailableReason: 'रिफंड स्थिति वाले भुगतान अभिलेख संग्रहीत नहीं हैं।', activityUnavailableReason: 'गतिविधि-घटना अभिलेख संग्रहीत नहीं हैं।',
+    freePaidUnavailableReason: 'उपयोगकर्ताओं की निःशुल्क या सशुल्क पहुँच बताने वाला विश्वसनीय संग्रहीत विवरण नहीं है।', sanghaUnavailableReason: 'अलग संघ सदस्य सूची या सत्यापित सदस्यता वर्गीकरण उपलब्ध नहीं है।', subscriptionRevenueUnavailableReason: 'संग्रहीत भुगतान अभिलेख केवल बुकिंग या परामर्श से जुड़े हैं; सत्यापित सदस्यता-भुगतान संबंध संग्रहीत नहीं है।', contentPurchasesUnavailableReason: 'सामग्री खरीद का लेखा या सत्यापित भुगतान संदर्भ संग्रहीत नहीं है।', popularSearchesUnavailableReason: 'खोज क्वेरी एकत्र या संग्रहीत नहीं की जाती हैं।', renewalUnavailableReason: 'सदस्यता नवीनीकरण घटनाएँ संग्रहीत नहीं हैं; वर्तमान सदस्यता फ़ील्ड नवीनीकरण सिद्ध नहीं करते।', refundsUnavailableReason: 'रिफंड स्थिति वाले भुगतान अभिलेख संग्रहीत नहीं हैं।', activityUnavailableReason: 'गतिविधि-घटना अभिलेख संग्रहीत नहीं हैं।', activityRecord: 'अभिलेख संदर्भ', activityChangedFields: 'बदले गए फ़ील्ड',
   },
   inquiry: {
     title: 'निःशुल्क परामर्श पूछताछ', description: 'भविष्य में ज्योतिष, अंकशास्त्र, वास्तु या कुंडली-मिलान परामर्श के लिए जन्म-विवरण और प्रश्न साझा करें। यह फ़ॉर्म केवल पूछताछ दर्ज करता है; परामर्श का समय आरक्षित नहीं करता।',
