@@ -36,6 +36,8 @@ const requireMongoUserId = (userId) => {
   if (!mongoose.isValidObjectId(userId)) throw new ApiError(400, 'The authenticated account ID is not a valid MongoDB user ID.');
 };
 
+const hasAdvancedNumerologyAccess = (user) => canAccessContent({ accessPolicy: { anyOf: ['premium'] } }, user);
+
 const reportDocument = (document) => document?.toObject ? document.toObject() : document;
 
 export const createMyNumerologyReport = asyncHandler(async (req, res) => {
@@ -86,15 +88,16 @@ export const createMyNumerologyReport = asyncHandler(async (req, res) => {
 export const getMyNumerologyReports = asyncHandler(async (req, res) => {
   const config = await getNumerologyConfig();
   if (!config.isVisible) throw new ApiError(404, 'Numerology is currently unavailable.', [], 'FEATURE_UNAVAILABLE');
+  const canReadAdvanced = config.advancedVisible && await hasAdvancedNumerologyAccess(req.user);
   if (isMongoConnected()) {
     requireMongoUserId(req.user.id);
-    const query = { user: req.user.id, ...(!config.advancedVisible ? { reportType: { $ne: 'advanced' } } : {}) };
+    const query = { user: req.user.id, ...(!canReadAdvanced ? { reportType: { $ne: 'advanced' } } : {}) };
     const items = await NumerologyReport.find(query).sort({ createdAt: -1 }).limit(100);
     return res.json(new ApiResponse(200, items));
   }
   const items = memoryStore.numerologyReports
     .filter((item) => String(item.user) === String(req.user.id))
-    .filter((item) => item.reportType !== 'advanced' || config.advancedVisible)
+    .filter((item) => item.reportType !== 'advanced' || canReadAdvanced)
     .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
     .slice(0, 100);
   return res.json(new ApiResponse(200, items));
@@ -107,11 +110,15 @@ export const getMyNumerologyReport = asyncHandler(async (req, res) => {
     if (!mongoose.isValidObjectId(req.params.id)) throw new ApiError(404, 'Numerology report not found.');
     requireMongoUserId(req.user.id);
     const item = await NumerologyReport.findOne({ _id: req.params.id, user: req.user.id });
-    if (!item || (item.reportType === 'advanced' && !config.advancedVisible)) throw new ApiError(404, 'Numerology report not found.');
+    if (!item || (item.reportType === 'advanced' && (!config.advancedVisible || !(await hasAdvancedNumerologyAccess(req.user))))) {
+      throw new ApiError(404, 'Numerology report not found.');
+    }
     return res.json(new ApiResponse(200, item));
   }
   const item = memoryStore.numerologyReports.find((record) => String(record._id) === String(req.params.id) && String(record.user) === String(req.user.id));
-  if (!item || (item.reportType === 'advanced' && !config.advancedVisible)) throw new ApiError(404, 'Numerology report not found.');
+  if (!item || (item.reportType === 'advanced' && (!config.advancedVisible || !(await hasAdvancedNumerologyAccess(req.user))))) {
+    throw new ApiError(404, 'Numerology report not found.');
+  }
   return res.json(new ApiResponse(200, item));
 });
 

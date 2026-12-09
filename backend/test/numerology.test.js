@@ -370,15 +370,32 @@ test('numerology API keeps basic calculations free and gates advanced reports by
     assert.ok(paidData.advanced.detailedNumberAnalysis.length >= 2);
     assert.ok(paidData.advanced.careerAndFinancialReflection);
 
-    const savedPaidAdvanced = await fetch(`${apiRoot}/users/numerology-reports`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${paidToken}` },
-      body: JSON.stringify({ ...input, reportType: 'advanced' }),
+    const paidReportRequest = (path, method = 'GET', body) => fetch(`${apiRoot}${path}`, {
+      method,
+      headers: {
+        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+        authorization: `Bearer ${paidToken}`,
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
+    const savedPaidBasic = await paidReportRequest('/users/numerology-reports', 'POST', { ...input, reportType: 'basic' });
+    assert.equal(savedPaidBasic.status, 201);
+    const savedPaidBasicData = (await savedPaidBasic.json()).data;
+    const savedPaidAdvanced = await paidReportRequest('/users/numerology-reports', 'POST', { ...input, reportType: 'advanced' });
     assert.equal(savedPaidAdvanced.status, 201);
     const savedPaidData = (await savedPaidAdvanced.json()).data;
     assert.equal(savedPaidData.user, 'numerology-paid-user');
     assert.ok(savedPaidData.advanced?.detailedNumberAnalysis?.length);
+
+    const activeReports = (await (await paidReportRequest('/users/numerology-reports')).json()).data;
+    assert.ok(activeReports.some((item) => item._id === savedPaidData._id));
+    assert.equal((await paidReportRequest(`/users/numerology-reports/${savedPaidData._id}`)).status, 200);
+    validMembership.expiresAt = new Date(Date.now() - 86_400_000).toISOString();
+    const reportsAfterExpiry = (await (await paidReportRequest('/users/numerology-reports')).json()).data;
+    assert.ok(reportsAfterExpiry.some((item) => item._id === savedPaidBasicData._id), 'basic saved reports remain available after premium expiry');
+    assert.equal(reportsAfterExpiry.some((item) => item._id === savedPaidData._id), false, 'advanced saved reports are hidden after premium expiry');
+    assert.equal((await paidReportRequest(`/users/numerology-reports/${savedPaidData._id}`)).status, 404, 'direct retrieval of an expired advanced report is denied');
+    assert.equal((await paidReportRequest(`/users/numerology-reports/${savedPaidBasicData._id}`)).status, 200, 'basic saved reports remain retrievable after premium expiry');
   } finally {
     memoryStore.memberships = memoryStore.memberships.filter((item) => item !== validMembership && item !== expiredMembership);
     memoryStore.membershipPlans = memoryStore.membershipPlans.filter((item) => item !== plan);
