@@ -180,6 +180,20 @@ test('Master Admin manages the unlimited localized taxonomy and articles enforce
     subcategory: 'Upanishads', topic: 'Isha Upanishad (updated)',
   }, 'article path is derived from the current taxonomy, not arbitrary submitted labels');
 
+  const clearArticleTopic = await fetch(`${base}/admin/articles/${encodeURIComponent(createdArticle._id)}`, {
+    method: 'PATCH', headers: superHeaders, body: JSON.stringify({ taxonomyTopicId: '' }),
+  });
+  assert.equal(clearArticleTopic.status, 200);
+  const unlinkedArticle = (await clearArticleTopic.json()).data;
+  assert.equal(unlinkedArticle.taxonomyTopicId, '');
+  assert.equal(Object.values(unlinkedArticle.contentPath || {}).some(Boolean), false, 'unlinking a topic clears its derived content path');
+
+  const relinkArticleTopic = await fetch(`${base}/knowledge/articles/drafts/${encodeURIComponent(createdArticle._id)}`, {
+    method: 'PATCH', headers: superHeaders, body: JSON.stringify({ taxonomyTopicId: topicId }),
+  });
+  assert.equal(relinkArticleTopic.status, 200);
+  assert.deepEqual((await relinkArticleTopic.json()).data.contentPath, createdArticle.contentPath, 'relinking derives the complete path again');
+
   const approval = await fetch(`${base}/admin/articles/${encodeURIComponent(createdArticle._id)}/approve`, {
     method: 'PATCH', headers: superHeaders, body: '{}',
   });

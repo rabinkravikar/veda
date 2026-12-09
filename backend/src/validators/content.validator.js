@@ -191,7 +191,7 @@ export const updateArticleSchema = z.object({
   jyotishaType: z.enum(JYOTISHA_KNOWLEDGE_TYPES).optional(),
   jyotishaDetails: jyotishaDetailsSchema.optional(),
   categoryLabel: z.string().max(120).optional(),
-  taxonomyTopicId: z.string().trim().min(1).max(120).nullable().optional(),
+  taxonomyTopicId: z.string().trim().max(120).nullable().optional(),
   contentPath: contentPathSchema.optional(),
   knowledgeDetails: knowledgeDetailsSchema.optional(),
   sourceReferences: z.array(z.string().trim().min(1).max(2000)).max(200).optional(),

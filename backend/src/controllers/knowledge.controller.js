@@ -312,8 +312,10 @@ export const updateMyArticleDraft = asyncHandler(async (req, res) => {
     throw new ApiError(409, 'News-lane articles must remain in the blog base module.');
   }
   if (Object.hasOwn(updates, 'taxonomyTopicId')) {
-    if (!updates.taxonomyTopicId) updates.taxonomyTopicId = '';
-    else {
+    if (!updates.taxonomyTopicId) {
+      updates.taxonomyTopicId = '';
+      updates.contentPath = undefined;
+    } else {
       const taxonomy = await getActiveTaxonomyTopic(updates.taxonomyTopicId);
       if (!taxonomy) throw new ApiError(400, 'Choose an active topic with a complete section-to-topic hierarchy.');
       updates.contentPath = {

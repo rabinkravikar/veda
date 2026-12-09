@@ -515,6 +515,7 @@ const validateArticleTaxonomyAssignment = async (updates, article) => {
   if (!Object.hasOwn(updates, 'taxonomyTopicId')) return;
   if (!updates.taxonomyTopicId) {
     updates.taxonomyTopicId = '';
+    updates.contentPath = undefined;
     return;
   }
   const taxonomy = await getActiveTaxonomyTopic(updates.taxonomyTopicId);
