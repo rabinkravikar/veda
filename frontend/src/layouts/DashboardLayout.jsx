@@ -8,6 +8,7 @@ import {
   ShieldCheck,
   ArrowLeft,
   BookOpen,
+  Sparkles,
 } from 'lucide-react';
 import Navbar from '../components/common/Navbar.jsx';
 import Footer from '../components/common/Footer.jsx';
@@ -50,6 +51,13 @@ export default function DashboardLayout() {
       roles: ['pandit', 'astrologer', 'numerologist', 'vedic_scholar', 'content_editor', 'admin', 'super_admin'],
     },
     {
+      id: 'astrologer-desk',
+      to: '/dashboard/practitioner',
+      label: t('shell.dashboard.astrologerDesk'),
+      icon: Sparkles,
+      roles: ['super_admin'],
+    },
+    {
       id: 'admin-console',
       to: '/dashboard/admin',
       label: t('shell.dashboard.adminConsole'),
@@ -61,7 +69,12 @@ export default function DashboardLayout() {
     if (item.id === 'admin-console') return canOpenAdminConsole;
     return item.roles.includes('*') || item.roles.includes(role);
   });
-  const orderedNavItems = orderNavigationItems(navItems, navigationStructure.sidebarOrder);
+  const sidebarOrder = [...navigationStructure.sidebarOrder];
+  if (!sidebarOrder.includes('astrologer-desk')) {
+    const practitionerDeskIndex = sidebarOrder.indexOf('practitioner-desk');
+    sidebarOrder.splice(practitionerDeskIndex < 0 ? sidebarOrder.length : practitionerDeskIndex + 1, 0, 'astrologer-desk');
+  }
+  const orderedNavItems = orderNavigationItems(navItems, sidebarOrder);
 
   return (
     <div className="flex min-h-screen flex-col bg-ivory-50">
@@ -92,11 +105,11 @@ export default function DashboardLayout() {
                 const Icon = item.icon;
                 return (
                   <NavLink
-                    key={item.to}
+                    key={item.id}
                     to={item.to}
                     className={({ isActive }) =>
                       `flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm font-medium transition ${
-                        isActive
+                        isActive && !(role === 'super_admin' && item.id === 'practitioner-desk')
                           ? 'bg-maroon-800 text-ivory-50'
                           : 'text-earth-800 hover:bg-gold-200/40'
                       }`

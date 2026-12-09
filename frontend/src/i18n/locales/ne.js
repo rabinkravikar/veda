@@ -66,6 +66,7 @@ export const ne = {
     dashboard: {
       seekerOverview: 'साधकको विवरण र बुकिङ',
       practitionerDesk: 'पण्डित / आचार्य डेस्क',
+      astrologerDesk: 'ज्योतिषी डेस्क',
       adminConsole: 'प्रशासन व्यवस्थापन कक्ष',
       scriptureSvadhyaya: 'शास्त्र स्वाध्याय',
       assignedWorkspaces: 'तोकिएका कार्यक्षेत्र', assignmentTitle: 'तोकिएको पद', noAssignedWorkspaceTitle: 'प्रशासनिक कार्यक्षेत्र तोकिएको छैन', noAssignedWorkspaceText: 'यस खातामा सक्रिय कार्यक्षेत्र वा कार्य अनुमति छैन। आफ्नो भूमिकाका आवश्यक मोड्युल र कार्य तोक्न मुख्य प्रशासकलाई अनुरोध गर्नुहोस्।',

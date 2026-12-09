@@ -66,6 +66,7 @@ export const en = {
     dashboard: {
       seekerOverview: 'Seeker Overview & Bookings',
       practitionerDesk: 'Pandit / Acharya Desk',
+      astrologerDesk: 'Astrologer Desk',
       adminConsole: 'Admin Governance Console',
       scriptureSvadhyaya: 'Scripture Svadhyaya',
       assignedWorkspaces: 'Assigned workspaces', assignmentTitle: 'Assignment title', noAssignedWorkspaceTitle: 'No admin workspace is assigned', noAssignedWorkspaceText: 'This account has no active workspace and action assignment. Ask the Master Admin to assign the specific modules and actions needed for your role.',

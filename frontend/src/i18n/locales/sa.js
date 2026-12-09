@@ -62,6 +62,7 @@ export const sa = {
     dashboard: {
       seekerOverview: 'साधकविवरणम् आरक्षणानि च',
       practitionerDesk: 'आचार्यसेवापटलम्',
+      astrologerDesk: 'ज्योतिषसेवापटलम्',
       adminConsole: 'प्रशासननियन्त्रणपटलम्',
       scriptureSvadhyaya: 'शास्त्रस्वाध्यायः',
       assignedWorkspaces: 'नियोजितकार्यस्थानानि', assignmentTitle: 'नियोजितपदम्', noAssignedWorkspaceTitle: 'प्रशासनिककार्यस्थानं न नियोजितम्', noAssignedWorkspaceText: 'अस्मिन् खाते सक्रियकार्यस्थानं क्रियानुमतिश्च न स्तः। स्वभूमिकायै आवश्यकान् विभागान् क्रियाश्च नियोजयितुं मुख्यप्रशासकं प्रार्थयतु।',

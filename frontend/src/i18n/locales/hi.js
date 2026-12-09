@@ -62,6 +62,7 @@ export const hi = {
     dashboard: {
       seekerOverview: 'साधक विवरण एवं बुकिंग',
       practitionerDesk: 'पंडित / आचार्य डेस्क',
+      astrologerDesk: 'ज्योतिषी डेस्क',
       adminConsole: 'प्रशासन प्रबंधन कक्ष',
       scriptureSvadhyaya: 'शास्त्र स्वाध्याय',
       assignedWorkspaces: 'निर्धारित कार्यक्षेत्र', assignmentTitle: 'निर्धारित पद', noAssignedWorkspaceTitle: 'कोई प्रशासनिक कार्यक्षेत्र निर्धारित नहीं है', noAssignedWorkspaceText: 'इस खाते के लिए कोई सक्रिय कार्यक्षेत्र और कार्रवाई-अनुमति नहीं है। अपनी भूमिका के आवश्यक मॉड्यूल और कार्रवाइयाँ निर्धारित कराने के लिए मास्टर एडमिन से अनुरोध करें।',

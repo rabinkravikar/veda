@@ -17,7 +17,7 @@ const requiredPaths = [
   'footer.shastraSadhana', 'footer.jyotishaSeva', 'footer.communityPortal',
   'footer.practitionerOnboarding', 'footer.globalSanctuary', 'footer.allRightsReserved',
   'shell.tithi', 'shell.nakshatra', 'shell.vikramSamvat', 'shell.authMotto',
-  'shell.dashboard.seekerOverview', 'shell.dashboard.practitionerDesk', 'shell.dashboard.adminConsole',
+  'shell.dashboard.seekerOverview', 'shell.dashboard.practitionerDesk', 'shell.dashboard.astrologerDesk', 'shell.dashboard.adminConsole',
   'shell.dashboard.scriptureSvadhyaya', 'shell.dashboard.returnHome',
   'shell.roles.user', 'shell.roles.pandit', 'shell.roles.astrologer', 'shell.roles.numerologist',
   'shell.roles.vedic_scholar', 'shell.roles.content_editor', 'shell.roles.admin', 'shell.roles.super_admin',

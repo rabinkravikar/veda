@@ -239,3 +239,15 @@ test('assigned staff can enter the admin console and see only matching assigned 
   assert.match(authSliceSource, /localStorage\.setItem\('vd_user', JSON\.stringify\(state\.user\)\)/);
   assert.match(adminSource, /const effectiveAdminAccess = user\?\.adminAccess \?\? null/);
 });
+
+test('Super Admin has direct Astrologer Desk access through the existing protected practitioner route', async () => {
+  const [layoutSource, routerSource] = await Promise.all([
+    readFile(dashboardLayoutPath, 'utf8'),
+    readFile(new URL('../src/routes/AppRouter.jsx', import.meta.url), 'utf8'),
+  ]);
+  assert.match(layoutSource, /id: 'astrologer-desk',[\s\S]*?to: '\/dashboard\/practitioner',[\s\S]*?label: t\('shell\.dashboard\.astrologerDesk'\)/);
+  assert.match(layoutSource, /id: 'astrologer-desk',[\s\S]*?roles: \['super_admin'\]/);
+  assert.match(layoutSource, /sidebarOrder\.splice\(practitionerDeskIndex < 0 \? sidebarOrder\.length : practitionerDeskIndex \+ 1, 0, 'astrologer-desk'\)/);
+  assert.match(layoutSource, /key=\{item\.id\}/, 'the shortcut and existing desk route have distinct stable navigation keys');
+  assert.match(routerSource, /path="practitioner"[\s\S]*?'super_admin'[\s\S]*?<PanditDashboardPage \/>/);
+});
