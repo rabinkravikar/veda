@@ -15,6 +15,7 @@ export const ADMIN_ACCESS_WORKSPACES = Object.freeze([
   { id: 'queues', label: 'Bookings and consultations' },
   { id: 'articles', label: 'Articles and knowledge CMS' },
   { id: 'astrology-knowledge', label: 'Astrology knowledge content' },
+  { id: 'astrology-taxonomy', label: 'Astrology taxonomy' },
   { id: 'astrology-news', label: 'Astrology news' },
   { id: 'religious-news', label: 'Religious news' },
   { id: 'access-control', label: 'Role and access control' },
@@ -51,6 +52,7 @@ export const ADMIN_ACCESS_PERMISSIONS = Object.freeze([
   permission('content.articles.delete', 'articles', 'Delete unpublished articles'),
   permission('content.articles.manage', 'articles', 'Manage general articles'),
   ...['read', 'create', 'edit', 'review', 'approve', 'publish', 'delete', 'manage'].map((action) => permission(`content.astrology-knowledge.${action}`, 'astrology-knowledge', `${action[0].toUpperCase()}${action.slice(1)} Jyotisha knowledge`)),
+  permission('content.astrology-taxonomy.manage', 'astrology-taxonomy', 'Manage only Astrology taxonomy branches'),
   ...['read', 'create', 'edit', 'review', 'approve', 'publish', 'delete', 'manage'].map((action) => permission(`content.astrology-news.${action}`, 'astrology-news', `${action[0].toUpperCase()}${action.slice(1)} Astrology News`)),
   ...['read', 'create', 'edit', 'review', 'approve', 'publish', 'delete', 'manage'].map((action) => permission(`content.religious-news.${action}`, 'religious-news', `${action[0].toUpperCase()}${action.slice(1)} Religious News`)),
   permission('admin.access.manage', 'access-control', 'Assign admin workspaces and permissions'),
@@ -90,6 +92,7 @@ export const ADMIN_ROLE_ASSIGNABLE_PERMISSION_IDS = Object.freeze([
   'content.articles.delete',
   'content.articles.manage',
   ...['astrology-knowledge', 'astrology-news', 'religious-news'].flatMap((scope) => ['read', 'create', 'edit', 'review', 'approve', 'publish', 'delete', 'manage'].map((action) => `content.${scope}.${action}`)),
+  'content.astrology-taxonomy.manage',
   ...['read', 'create', 'edit', 'approve', 'publish', 'delete'].map((action) => `content.sacred-content.${action}`),
   'content.sacred-content.manage',
   ...ADMIN_SACRED_CONTENT_MODULES.flatMap(({ id }) => ADMIN_SACRED_CONTENT_ACTIONS.map((action) => `content.${id}.${action}`)),
@@ -188,6 +191,9 @@ export const getAdminAccessRequirement = (method, rawPath) => {
 
   if (pathMatches(path, /^\/pandits(?:\/[^/]+(?:\/verify)?)?$/) && ['POST', 'PATCH'].includes(verb)) return { permissionId: 'admin.practitioners.manage', workspaceId: 'practitioners' };
   if (pathMatches(path, /^\/users\/[^/]+\/(?:role|status)$/) && verb === 'PATCH') return { permissionId: 'admin.users.manage', workspaceId: 'users' };
+  if (path === '/taxonomy/astrology' && ['GET', 'POST'].includes(verb)) return { permissionId: 'content.astrology-taxonomy.manage', workspaceId: 'astrology-taxonomy' };
+  if (path === '/taxonomy/astrology/reorder' && verb === 'PATCH') return { permissionId: 'content.astrology-taxonomy.manage', workspaceId: 'astrology-taxonomy' };
+  if (pathMatches(path, /^\/taxonomy\/astrology\/[^/]+$/) && ['PATCH', 'DELETE'].includes(verb)) return { permissionId: 'content.astrology-taxonomy.manage', workspaceId: 'astrology-taxonomy' };
   if (path === '/taxonomy' && ['GET', 'POST'].includes(verb)) return { permissionId: 'content.taxonomy.manage', workspaceId: 'taxonomy' };
   if (path === '/taxonomy/reorder' && verb === 'PATCH') return { permissionId: 'content.taxonomy.manage', workspaceId: 'taxonomy' };
   if (pathMatches(path, /^\/taxonomy\/[^/]+$/) && ['PATCH', 'DELETE'].includes(verb)) return { permissionId: 'content.taxonomy.manage', workspaceId: 'taxonomy' };

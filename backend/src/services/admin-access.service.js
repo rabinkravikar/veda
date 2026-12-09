@@ -10,7 +10,7 @@ const assignablePermissionIds = new Set(ADMIN_ROLE_ASSIGNABLE_PERMISSION_IDS);
 const workspaceById = new Map(ADMIN_ACCESS_WORKSPACES.map((workspace) => [workspace.id, workspace]));
 const permissionById = new Map(ADMIN_ACCESS_PERMISSIONS.map((item) => [item.id, item]));
 const assignableWorkspaceIds = new Set([...permissionById.values()].filter((item) => assignablePermissionIds.has(item.id)).map((item) => item.workspaceId));
-const contentPermissionPrefixes = ['articles', 'astrology-knowledge', 'astrology-news', 'religious-news', 'sacred-content', ...ADMIN_SACRED_CONTENT_MODULES.map(({ id }) => id)].map((scope) => `content.${scope}.`);
+const contentPermissionPrefixes = ['articles', 'astrology-knowledge', 'astrology-taxonomy', 'astrology-news', 'religious-news', 'sacred-content', ...ADMIN_SACRED_CONTENT_MODULES.map(({ id }) => id)].map((scope) => `content.${scope}.`);
 const assignmentDependencies = new Map([
   ['admin.queues.manage', 'admin.queues.read'],
   ['content.articles.create', 'content.articles.read'],
@@ -58,7 +58,7 @@ export const validateAdminAccessAssignment = ({ workspaceIds, permissionIds, acc
 };
 
 export const getAdminAccessCatalog = () => {
-  const catalogWorkspaceIds = new Set(['overview', 'queues', 'articles', 'astrology-knowledge', 'astrology-news', 'religious-news', 'sacred-content', ...ADMIN_SACRED_CONTENT_MODULES.map(({ id }) => id)]);
+  const catalogWorkspaceIds = new Set(['overview', 'queues', 'articles', 'astrology-knowledge', 'astrology-taxonomy', 'astrology-news', 'religious-news', 'sacred-content', ...ADMIN_SACRED_CONTENT_MODULES.map(({ id }) => id)]);
   const workspaces = ADMIN_ACCESS_WORKSPACES.filter((item) => catalogWorkspaceIds.has(item.id));
   const allowedWorkspaces = new Set(workspaces.map((item) => item.id));
   const permissions = ADMIN_ACCESS_PERMISSIONS.filter((item) => assignablePermissionIds.has(item.id) && allowedWorkspaces.has(item.workspaceId));

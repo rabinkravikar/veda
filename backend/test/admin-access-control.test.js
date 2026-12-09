@@ -44,6 +44,21 @@ test('sacred-content routes map to module-specific actions while retaining share
   }
 });
 
+test('Astrology taxonomy endpoints use a separate branch-management capability', () => {
+  for (const [method, path] of [
+    ['GET', '/taxonomy/astrology'],
+    ['POST', '/taxonomy/astrology'],
+    ['PATCH', '/taxonomy/astrology/reorder'],
+    ['PATCH', '/taxonomy/astrology/example-node'],
+    ['DELETE', '/taxonomy/astrology/example-node'],
+  ]) {
+    assert.deepEqual(getAdminAccessRequirement(method, path), {
+      permissionId: 'content.astrology-taxonomy.manage', workspaceId: 'astrology-taxonomy',
+    }, `${method} ${path} is limited to Astrology taxonomy managers`);
+  }
+  assert.deepEqual(getAdminAccessRequirement('GET', '/taxonomy'), { permissionId: 'content.taxonomy.manage', workspaceId: 'taxonomy' }, 'the existing whole-taxonomy endpoint remains separate');
+});
+
 test('sacred category-option reads use exact Mantra/Puja workspace grants', () => {
   for (const moduleId of ['mantras', 'puja-procedures']) {
     const requirement = getAdminAccessRequirement('GET', `/sacred/category-options/${moduleId}`);
@@ -96,13 +111,14 @@ test('Master Admin can assign an admin account to a limited workspace and permis
       const catalogResponse = await send(base, '/admin/access-control/catalog', { token: masterToken });
       assert.equal(catalogResponse.status, 200);
       const catalog = (await catalogResponse.json()).data;
-      assert.deepEqual(catalog.workspaces.map((item) => item.id), ['overview', 'queues', 'articles', 'astrology-knowledge', 'astrology-news', 'religious-news', 'sacred-content', 'scriptures', 'mantras', 'bhajans', 'shlokas', 'puja-procedures']);
+      assert.deepEqual(catalog.workspaces.map((item) => item.id), ['overview', 'queues', 'articles', 'astrology-knowledge', 'astrology-taxonomy', 'astrology-news', 'religious-news', 'sacred-content', 'scriptures', 'mantras', 'bhajans', 'shlokas', 'puja-procedures']);
       assert.ok(catalog.permissions.some((item) => item.id === 'content.articles.read'));
       assert.ok(catalog.permissions.some((item) => item.id === 'content.articles.approve'));
       assert.ok(catalog.permissions.some((item) => item.id === 'content.articles.publish'));
       assert.ok(catalog.permissions.some((item) => item.id === 'content.articles.manage'));
       assert.ok(catalog.permissions.some((item) => item.id === 'content.astrology-news.read'));
       assert.ok(catalog.permissions.some((item) => item.id === 'content.astrology-news.manage'));
+      assert.ok(catalog.permissions.some((item) => item.id === 'content.astrology-taxonomy.manage'));
       assert.ok(catalog.permissions.some((item) => item.id === 'content.religious-news.read'));
       for (const action of ['read', 'create', 'edit', 'approve', 'publish', 'delete']) assert.ok(catalog.permissions.some((item) => item.id === `content.sacred-content.${action}`), `catalog exposes sacred-content ${action}`);
       for (const moduleId of ['scriptures', 'mantras', 'bhajans', 'shlokas', 'puja-procedures']) {
@@ -189,6 +205,12 @@ test('Master Admin can assign an admin account to a limited workspace and permis
       assert.equal(scopedKnowledgeAssignment.status, 200);
       const crossWorkspaceMove = await send(base, '/admin/articles/access-astrology-knowledge', { token: astrologerToken, method: 'PATCH', body: { moduleType: 'blog' } });
       assert.equal(crossWorkspaceMove.status, 403, 'an edit cannot move a scoped article into a workspace the editor cannot edit');
+      const astrologyTaxonomyAssignment = await send(base, `/admin/access-control/accounts/${astrologer._id}`, {
+        token: masterToken, method: 'PUT', body: { workspaceIds: ['astrology-taxonomy'], permissionIds: ['content.astrology-taxonomy.manage'] },
+      });
+      assert.equal(astrologyTaxonomyAssignment.status, 200, await astrologyTaxonomyAssignment.clone().text());
+      assert.equal((await send(base, '/admin/taxonomy/astrology', { token: astrologerToken })).status, 200, 'the assigned astrologer can access the Astrology-only taxonomy endpoint');
+      assert.equal((await send(base, '/admin/taxonomy', { token: astrologerToken })).status, 403, 'the assigned astrologer still cannot access the full taxonomy');
       const sacredContentAssignment = await send(base, `/admin/access-control/accounts/${astrologer._id}`, {
         token: masterToken, method: 'PUT', body: { workspaceIds: ['sacred-content'], permissionIds: ['content.sacred-content.manage'] },
       });

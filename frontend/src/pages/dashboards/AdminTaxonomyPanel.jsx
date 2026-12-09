@@ -28,8 +28,10 @@ const pathLabel = (node, nodes) => {
 };
 const fieldClass = 'mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm';
 
-export default function AdminTaxonomyPanel() {
+export default function AdminTaxonomyPanel({ scope = '' } = {}) {
   const dispatch = useDispatch();
+  const isAstrologyScope = scope === 'astrology';
+  const taxonomyEndpoint = isAstrologyScope ? '/admin/taxonomy/astrology' : '/admin/taxonomy';
   const [nodes, setNodes] = useState([]);
   const [draft, setDraft] = useState(blankForm);
   const [editingId, setEditingId] = useState('');
@@ -40,7 +42,7 @@ export default function AdminTaxonomyPanel() {
   const load = async () => {
     setLoading(true);
     try {
-      const response = await apiClient.get('/admin/taxonomy');
+      const response = await apiClient.get(taxonomyEndpoint);
       setNodes(response.data || []);
     } catch (requestError) {
       setError(requestError.message || 'Could not load the managed content hierarchy.');
@@ -50,7 +52,12 @@ export default function AdminTaxonomyPanel() {
   };
   useEffect(() => { load(); }, []);
 
-  const reset = () => { setDraft(blankForm()); setEditingId(''); setError(''); };
+  const reset = (nextNodes = nodes) => {
+    const activeRoot = isAstrologyScope ? nextNodes.find((node) => node.level === 'section' && node.isActive !== false) : null;
+    setDraft({ ...blankForm(), ...(activeRoot ? { level: 'subsection', parentId: nodeId(activeRoot) } : {}) });
+    setEditingId('');
+    setError('');
+  };
   const parentOptions = nodes.filter((node) => node.level === PARENT_LEVEL[draft.level] && node.isActive !== false);
   const siblings = (node) => nodes
     .filter((candidate) => candidate.level === node.level && parentId(candidate) === parentId(node))
@@ -88,13 +95,18 @@ export default function AdminTaxonomyPanel() {
     try {
       const payload = {
         ...draft,
-        slug: (draft.slug || slugify(draft.name.en)).trim(),
+        slug: isAstrologyScope && draft.level === 'section' && !editingId ? 'astrology' : (draft.slug || slugify(draft.name.en)).trim(),
         parentId: draft.level === 'section' ? null : draft.parentId,
       };
-      if (editingId) await apiClient.patch(`/admin/taxonomy/${encodeURIComponent(editingId)}`, payload);
-      else await apiClient.post('/admin/taxonomy', payload);
+      const response = editingId
+        ? await apiClient.patch(`${taxonomyEndpoint}/${encodeURIComponent(editingId)}`, payload)
+        : await apiClient.post(taxonomyEndpoint, payload);
       dispatch(showToast({ type: 'success', message: editingId ? 'Taxonomy node updated.' : 'Taxonomy node created.' }));
-      reset();
+      const savedNode = response.data;
+      const nextNodes = editingId
+        ? nodes.map((node) => nodeId(node) === nodeId(savedNode) ? savedNode : node)
+        : [...nodes, savedNode];
+      reset(nextNodes);
       await load();
     } catch (requestError) {
       setError(requestError.message || 'Could not save this taxonomy node.');
@@ -110,7 +122,7 @@ export default function AdminTaxonomyPanel() {
     if (nextIndex < 0 || nextIndex >= ordered.length) return;
     [ordered[index], ordered[nextIndex]] = [ordered[nextIndex], ordered[index]];
     try {
-      await apiClient.patch('/admin/taxonomy/reorder', {
+      await apiClient.patch(`${taxonomyEndpoint}/reorder`, {
         level: node.level,
         parentId: parentId(node) || null,
         orderedIds: ordered.map(nodeId),
@@ -124,7 +136,7 @@ export default function AdminTaxonomyPanel() {
   const remove = async (node) => {
     if (!window.confirm(`Delete “${node.name?.en || node.slug}”? Nodes with children or linked articles are protected and must be reassigned first.`)) return;
     try {
-      await apiClient.delete(`/admin/taxonomy/${encodeURIComponent(nodeId(node))}`);
+      await apiClient.delete(`${taxonomyEndpoint}/${encodeURIComponent(nodeId(node))}`);
       dispatch(showToast({ type: 'success', message: 'Empty taxonomy node deleted.' }));
       if (editingId === nodeId(node)) reset();
       await load();
@@ -135,16 +147,18 @@ export default function AdminTaxonomyPanel() {
 
   return <section className="sacred-manuscript-card space-y-5 rounded-2xl p-6">
     <header>
-      <h2 className="font-sacred text-2xl font-bold text-maroon-900">Master Admin · Content taxonomy</h2>
+      <h2 className="font-sacred text-2xl font-bold text-maroon-900">{isAstrologyScope ? 'Astrology · Content taxonomy' : 'Master Admin · Content taxonomy'}</h2>
       <p className="mt-1 text-sm text-earth-700">Build and reorder the live hierarchy: Main Section → Subsection → Category → Subcategory → Topic → Article. Add as many nodes as needed and maintain English, Nepali, Hindi, and Sanskrit names. Existing text labels and content records are preserved.</p>
-      <p className="mt-2 rounded-lg border border-gold-500/30 bg-ivory-50 p-3 text-xs leading-relaxed text-earth-700">To add Bhajan language categories, create Main Section “Bhajans”, Subsection “Language / category”, then Category leaves. Active English names appear in the Bhajan editor. Keep each English label stable after it is used; deactivate a category rather than renaming it so existing Bhajan labels remain intact.</p>
+      {isAstrologyScope
+        ? <p className="mt-2 rounded-lg border border-gold-500/30 bg-ivory-50 p-3 text-xs leading-relaxed text-earth-700">This workspace is restricted to Astrology/Jyotisha taxonomy branches. If none exists yet, create the main section “Astrology”; other taxonomy sections cannot be viewed or changed here.</p>
+        : <p className="mt-2 rounded-lg border border-gold-500/30 bg-ivory-50 p-3 text-xs leading-relaxed text-earth-700">To add Bhajan language categories, create Main Section “Bhajans”, Subsection “Language / category”, then Category leaves. Active English names appear in the Bhajan editor. Keep each English label stable after it is used; deactivate a category rather than renaming it so existing Bhajan labels remain intact.</p>}
     </header>
 
     <form onSubmit={save} className="grid gap-3 rounded-xl border border-gold-500/30 bg-ivory-50 p-4 md:grid-cols-2">
       <h3 className="font-semibold text-maroon-900 md:col-span-2">{editingId ? 'Edit taxonomy node' : 'Create taxonomy node'}</h3>
       <label className="text-xs font-semibold text-earth-800">Hierarchy level
         <select required value={draft.level} disabled={Boolean(editingId)} onChange={(event) => setDraft((current) => ({ ...current, level: event.target.value, parentId: '' }))} className={fieldClass}>
-          {LEVELS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          {LEVELS.map(([value, label]) => <option key={value} value={value} disabled={isAstrologyScope && value === 'section' && nodes.some((node) => node.level === 'section')}>{label}</option>)}
         </select>
       </label>
       {draft.level !== 'section' && <label className="text-xs font-semibold text-earth-800">Parent {PARENT_LEVEL[draft.level]}
@@ -154,10 +168,10 @@ export default function AdminTaxonomyPanel() {
         </select>
       </label>}
       {LANGUAGES.map(([code, label]) => <label key={`name-${code}`} className="text-xs font-semibold text-earth-800">Name ({label}){code === 'en' && <span aria-hidden="true"> *</span>}
-        <input required={code === 'en'} maxLength={240} value={draft.name[code]} onChange={(event) => setDraft((current) => ({ ...current, name: { ...current.name, [code]: event.target.value }, ...(code === 'en' && !editingId ? { slug: slugify(event.target.value) } : {}) }))} className={fieldClass} />
+        <input required={code === 'en'} maxLength={240} value={draft.name[code]} onChange={(event) => setDraft((current) => ({ ...current, name: { ...current.name, [code]: event.target.value }, ...(code === 'en' && !editingId ? { slug: isAstrologyScope && current.level === 'section' ? 'astrology' : slugify(event.target.value) } : {}) }))} className={fieldClass} />
       </label>)}
       <label className="text-xs font-semibold text-earth-800">Stable slug
-        <input required minLength={2} maxLength={160} pattern="[a-z0-9]+(-[a-z0-9]+)*" value={draft.slug} onChange={(event) => setDraft((current) => ({ ...current, slug: event.target.value }))} className={fieldClass} />
+        <input required minLength={2} maxLength={160} pattern="[a-z0-9]+(-[a-z0-9]+)*" readOnly={isAstrologyScope && draft.level === 'section'} value={draft.slug} onChange={(event) => setDraft((current) => ({ ...current, slug: event.target.value }))} className={fieldClass} />
       </label>
       <label className="flex items-center gap-2 self-end pb-2 text-xs font-semibold text-earth-800">
         <input type="checkbox" checked={draft.isActive} onChange={(event) => setDraft((current) => ({ ...current, isActive: event.target.checked }))} /> Active for new article assignments
@@ -178,7 +192,7 @@ export default function AdminTaxonomyPanel() {
     <div>
       <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold text-maroon-900">Managed nodes ({nodes.length})</h3><button type="button" onClick={load} className="rounded-lg border border-gold-500/40 px-3 py-1.5 text-xs font-semibold">Refresh</button></div>
       <p className="mt-1 text-xs text-earth-600">Reorder within a parent using the arrows. A node with descendants or linked articles cannot be deleted; reassign those records first.</p>
-      {loading ? <p className="mt-3 text-sm text-earth-600">Loading taxonomy…</p> : nodes.length === 0 ? <p className="mt-3 rounded-lg bg-ivory-100 p-4 text-sm text-earth-700">No managed taxonomy nodes yet. Existing article hierarchy labels remain available until you create a managed tree.</p> : <div className="mt-3 space-y-2">{sortedNodes.map((node) => {
+      {loading ? <p className="mt-3 text-sm text-earth-600">Loading taxonomy…</p> : nodes.length === 0 ? <p className="mt-3 rounded-lg bg-ivory-100 p-4 text-sm text-earth-700">{isAstrologyScope ? 'No Astrology taxonomy exists yet. Create the main section “Astrology” to begin; unrelated branches remain inaccessible.' : 'No managed taxonomy nodes yet. Existing article hierarchy labels remain available until you create a managed tree.'}</p> : <div className="mt-3 space-y-2">{sortedNodes.map((node) => {
         const orderedSiblings = siblings(node);
         const index = orderedSiblings.findIndex((item) => nodeId(item) === nodeId(node));
         const levelLabel = LEVELS.find(([level]) => level === node.level)?.[1] || node.level;

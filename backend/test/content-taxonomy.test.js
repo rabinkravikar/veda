@@ -60,6 +60,11 @@ test('Master Admin manages the unlimited localized taxonomy and articles enforce
     _id: 'taxonomy-admin-fixture', fullName: 'Taxonomy Admin', email: 'taxonomy-admin@example.test',
     role: 'admin', passwordHash: 'test-only-not-a-real-secret', memberships: [],
   };
+  const astrologer = {
+    _id: 'taxonomy-astrologer-fixture', fullName: 'Taxonomy Astrologer', email: 'taxonomy-astrologer@example.test',
+    role: 'astrologer', isActive: true, passwordHash: 'test-only-not-a-real-secret', memberships: [],
+    adminAccess: { workspaces: ['astrology-taxonomy'], permissions: ['content.astrology-taxonomy.manage'] },
+  };
   const reader = {
     _id: 'taxonomy-reader-fixture', fullName: 'Ordinary Reader', email: 'taxonomy-reader@example.test',
     role: 'user', passwordHash: 'test-only-not-a-real-secret', memberships: [],
@@ -72,7 +77,7 @@ test('Master Admin manages the unlimited localized taxonomy and articles enforce
     _id: 'taxonomy-sangha-membership-fixture', user: sanghaReader._id, planSlug: 'sangha-monthly',
     status: 'active', paymentStatus: 'paid', expiresAt: new Date(Date.now() + 30 * 86400000).toISOString(),
   };
-  memoryStore.users.push(superAdmin, admin, reader, sanghaReader);
+  memoryStore.users.push(superAdmin, admin, astrologer, reader, sanghaReader);
   memoryStore.memberships.push(membership);
 
   const server = app.listen(0, '127.0.0.1');
@@ -87,6 +92,7 @@ test('Master Admin manages the unlimited localized taxonomy and articles enforce
   });
   const superHeaders = headersFor(superAdmin);
   const adminHeaders = headersFor(admin);
+  const astrologyHeaders = headersFor(astrologer);
   const readerHeaders = headersFor(reader);
   const sanghaHeaders = headersFor(sanghaReader);
   const createdIds = [];
@@ -96,10 +102,16 @@ test('Master Admin manages the unlimited localized taxonomy and articles enforce
     if (response.ok) createdIds.push(String(payload.data._id));
     return { response, payload };
   };
+  const createAstrologyNode = async (data) => {
+    const response = await fetch(`${base}/admin/taxonomy/astrology`, { method: 'POST', headers: astrologyHeaders, body: JSON.stringify(data) });
+    const payload = await response.json();
+    if (response.ok) createdIds.push(String(payload.data._id));
+    return { response, payload };
+  };
 
   t.after(async () => {
     await new Promise((resolve) => server.close(resolve));
-    memoryStore.users = memoryStore.users.filter((user) => ![superAdmin, admin, reader, sanghaReader].includes(user));
+    memoryStore.users = memoryStore.users.filter((user) => ![superAdmin, admin, astrologer, reader, sanghaReader].includes(user));
     memoryStore.memberships = memoryStore.memberships.filter((item) => item !== membership);
     memoryStore.contentTaxonomyNodes = memoryStore.contentTaxonomyNodes.filter((node) => !createdIds.includes(String(node._id)));
     memoryStore.articles = memoryStore.articles.filter((article) => article.slug !== 'taxonomy-sangha-or-purchase-fixture');
@@ -117,6 +129,7 @@ test('Master Admin manages the unlimited localized taxonomy and articles enforce
   assert.equal((await fetch(`${base}/admin/taxonomy`, { headers: readerHeaders })).status, 403, 'ordinary users cannot read or manage the admin taxonomy');
   assert.equal((await fetch(`${base}/admin/taxonomy`, { headers: adminHeaders })).status, 403, 'taxonomy management is restricted to Master Admin');
   assert.equal((await fetch(`${base}/admin/taxonomy`, { headers: superHeaders })).status, 200);
+  assert.equal((await fetch(`${base}/admin/taxonomy/astrology`, { headers: adminHeaders })).status, 403, 'an unassigned admin cannot enter the Astrology taxonomy workspace');
 
   const firstSection = await createNode({
     slug: 'knowledge-main', level: 'section', parentId: null,
@@ -169,6 +182,43 @@ test('Master Admin manages the unlimited localized taxonomy and articles enforce
   assert.equal(bhajanCategorySubsection.response.status, 201);
   const bhajanCategoryNode = await createNode({ slug: 'maithili-bhajan', level: 'category', parentId: bhajanCategorySubsection.payload.data._id, name: localized('Maithili Bhajan', 'मैथिली भजन') });
   assert.equal(bhajanCategoryNode.response.status, 201);
+
+  const astrologyRoot = await createAstrologyNode({ slug: 'astrology', level: 'section', parentId: null, name: localized('Astrology') });
+  assert.equal(astrologyRoot.response.status, 201, JSON.stringify(astrologyRoot.payload));
+  const astrologyRootId = String(astrologyRoot.payload.data._id);
+  const astrologySubsection = await createAstrologyNode({ slug: 'jyotisha-topics', level: 'subsection', parentId: astrologyRootId, name: localized('Jyotisha topics') });
+  assert.equal(astrologySubsection.response.status, 201, JSON.stringify(astrologySubsection.payload));
+  const astrologyCategory = await createAstrologyNode({ slug: 'graha', level: 'category', parentId: astrologySubsection.payload.data._id, name: localized('Graha') });
+  assert.equal(astrologyCategory.response.status, 201, JSON.stringify(astrologyCategory.payload));
+  const scopedNodesResponse = await fetch(`${base}/admin/taxonomy/astrology`, { headers: astrologyHeaders });
+  assert.equal(scopedNodesResponse.status, 200);
+  const scopedNodes = (await scopedNodesResponse.json()).data;
+  assert.deepEqual(scopedNodes.map((node) => node.slug).sort(), ['astrology', 'graha', 'jyotisha-topics']);
+  assert.equal((await fetch(`${base}/admin/taxonomy`, { headers: astrologyHeaders })).status, 403, 'Astrology taxonomy access does not expose the full taxonomy');
+
+  const crossBranchCreate = await createAstrologyNode({ slug: 'cross-branch-category', level: 'category', parentId: bhajanCategorySubsection.payload.data._id, name: localized('Should be blocked') });
+  assert.equal(crossBranchCreate.response.status, 403, 'an Astrology grant cannot create beneath the Bhajan branch');
+  const crossBranchEdit = await fetch(`${base}/admin/taxonomy/astrology/${encodeURIComponent(String(bhajanSection.payload.data._id))}`, {
+    method: 'PATCH', headers: astrologyHeaders, body: JSON.stringify({ name: localized('Unauthorized change') }),
+  });
+  assert.equal(crossBranchEdit.status, 403, 'an Astrology grant cannot edit the Bhajan section');
+  const crossBranchDelete = await fetch(`${base}/admin/taxonomy/astrology/${encodeURIComponent(String(bhajanSection.payload.data._id))}`, { method: 'DELETE', headers: astrologyHeaders });
+  assert.equal(crossBranchDelete.status, 403, 'an Astrology grant cannot delete the Bhajan section');
+  const rootMoveAttempt = await fetch(`${base}/admin/taxonomy/astrology/${encodeURIComponent(astrologyRootId)}`, {
+    method: 'PATCH', headers: astrologyHeaders, body: JSON.stringify({ slug: 'bhajans' }),
+  });
+  assert.equal(rootMoveAttempt.status, 403, 'an Astrology root cannot be renamed into another taxonomy branch');
+  const crossBranchReorder = await fetch(`${base}/admin/taxonomy/astrology/reorder`, {
+    method: 'PATCH', headers: astrologyHeaders,
+    body: JSON.stringify({ level: 'section', parentId: null, orderedIds: [String(bhajanSection.payload.data._id)] }),
+  });
+  assert.equal(crossBranchReorder.status, 400, 'Astrology root reordering cannot include unrelated section IDs');
+  const scopedReorder = await fetch(`${base}/admin/taxonomy/astrology/reorder`, {
+    method: 'PATCH', headers: astrologyHeaders,
+    body: JSON.stringify({ level: 'section', parentId: null, orderedIds: [astrologyRootId] }),
+  });
+  assert.equal(scopedReorder.status, 200, await scopedReorder.clone().text());
+
   const bhajanCategoriesResponse = await fetch(`${base}/admin/sacred/bhajan-categories`, { headers: superHeaders });
   assert.equal(bhajanCategoriesResponse.status, 200);
   const bhajanCategories = (await bhajanCategoriesResponse.json()).data;
@@ -185,12 +235,12 @@ test('Master Admin manages the unlimited localized taxonomy and articles enforce
 
   const reorder = await fetch(`${base}/admin/taxonomy/reorder`, {
     method: 'PATCH', headers: superHeaders,
-    body: JSON.stringify({ level: 'section', parentId: null, orderedIds: [secondSection.payload.data._id, firstSection.payload.data._id, bhajanSection.payload.data._id] }),
+    body: JSON.stringify({ level: 'section', parentId: null, orderedIds: [secondSection.payload.data._id, firstSection.payload.data._id, bhajanSection.payload.data._id, astrologyRootId] }),
   });
   assert.equal(reorder.status, 200, 'Master Admin can reorder root sections');
   const orderedSections = (await reorder.json()).data;
-  assert.deepEqual(orderedSections.map((node) => node.slug), ['community-main', 'knowledge-main', 'bhajans']);
-  assert.deepEqual(orderedSections.map((node) => node.order), [0, 1, 2]);
+  assert.deepEqual(orderedSections.map((node) => node.slug), ['community-main', 'knowledge-main', 'bhajans', 'astrology']);
+  assert.deepEqual(orderedSections.map((node) => node.order), [0, 1, 2, 3]);
 
   const incompleteReorder = await fetch(`${base}/admin/taxonomy/reorder`, {
     method: 'PATCH', headers: superHeaders,
@@ -328,7 +378,7 @@ test('Master Admin manages the unlimited localized taxonomy and articles enforce
   const database = new DatabaseSync(databasePath);
   const snapshot = JSON.parse(database.prepare('SELECT payload FROM application_state WHERE id = 1').get().payload);
   database.close();
-  assert.equal(snapshot.contentTaxonomyNodes.length, 13, 'the temporary SQLite state persists the Bhajan category branch and all remaining hierarchy nodes');
+  assert.equal(snapshot.contentTaxonomyNodes.length, 16, 'the temporary SQLite state persists Astrology, Bhajan, and the remaining hierarchy nodes');
   assert.equal(snapshot.articles.find((item) => item.slug === article.slug).taxonomyTopicId, topicId);
   assert.equal(snapshot.scriptures.find((item) => item.slug === 'taxonomy-link-scripture').taxonomyTopicId, topicIdsByKind.scripture);
   assert.equal(snapshot.scriptures.find((item) => item.slug === 'taxonomy-link-scripture').contributor, 'Scripture fixture editor');

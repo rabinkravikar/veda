@@ -18,6 +18,26 @@ import {
 
 const normalizeNode = (node) => node?.toObject?.() || { ...node };
 const validMongoId = (id) => /^[0-9a-fA-F]{24}$/.test(String(id));
+const ASTROLOGY_ROOT_SLUGS = new Set(['astrology', 'astrology-jyotisha', 'astrology-knowledge', 'vedic-astrology', 'jyotish', 'jyotish-knowledge', 'jyotish-shastra', 'jyotisha', 'jyotisha-knowledge', 'jyotisha-shastra']);
+
+const isAstrologyTaxonomyNode = (node, nodes) => {
+  if (!node) return false;
+  const byId = new Map(nodes.map((candidate) => [taxonomyId(candidate), candidate]));
+  const visited = new Set();
+  let current = node;
+  while (current) {
+    const id = taxonomyId(current);
+    if (visited.has(id)) return false;
+    visited.add(id);
+    if (current.level === 'section') return ASTROLOGY_ROOT_SLUGS.has(String(current.slug || '').toLowerCase());
+    current = byId.get(taxonomyParentId(current));
+  }
+  return false;
+};
+
+const assertAstrologyNodeScope = (node, nodes) => {
+  if (!isAstrologyTaxonomyNode(node, nodes)) throw new ApiError(403, 'This taxonomy node is outside the Astrology workspace.');
+};
 
 const assertParent = async (level, parentId) => {
   const expectedParentLevel = TAXONOMY_PARENT_LEVEL[level];
@@ -49,8 +69,11 @@ const loadNodeOrThrow = async (id) => {
   return node;
 };
 
-export const getAdminContentTaxonomy = asyncHandler(async (_req, res) => {
-  const nodes = await listContentTaxonomyNodes();
+export const getAdminContentTaxonomy = asyncHandler(async (req, res) => {
+  const allNodes = await listContentTaxonomyNodes();
+  const nodes = req.taxonomyScope === 'astrology'
+    ? allNodes.filter((node) => isAstrologyTaxonomyNode(node, allNodes))
+    : allNodes;
   const levelOrder = new Map(TAXONOMY_LEVELS.map((level, index) => [level, index]));
   const sorted = [...nodes].sort((a, b) =>
     (levelOrder.get(a.level) - levelOrder.get(b.level)) ||
@@ -62,9 +85,20 @@ export const getAdminContentTaxonomy = asyncHandler(async (_req, res) => {
 });
 
 export const createContentTaxonomyNode = asyncHandler(async (req, res) => {
+  const allNodes = await listContentTaxonomyNodes();
   const parentId = await assertParent(req.body.level, req.body.parentId ?? null);
+  if (req.taxonomyScope === 'astrology') {
+    if (req.body.level === 'section') {
+      if (req.body.slug !== 'astrology') throw new ApiError(403, 'Create the Astrology workspace root with the canonical astrology slug.');
+      if (allNodes.some((node) => node.level === 'section' && ASTROLOGY_ROOT_SLUGS.has(String(node.slug || '').toLowerCase()))) {
+        throw new ApiError(409, 'An Astrology taxonomy root already exists. Add new nodes beneath it.');
+      }
+    } else {
+      assertAstrologyNodeScope(allNodes.find((node) => taxonomyId(node) === parentId), allNodes);
+    }
+  }
   await assertSiblingSlugAvailable({ slug: req.body.slug, parentId });
-  const siblings = (await listContentTaxonomyNodes()).filter((node) =>
+  const siblings = allNodes.filter((node) =>
     node.level === req.body.level && (taxonomyParentId(node) || '') === (parentId || '')
   );
   const payload = {
@@ -91,10 +125,18 @@ export const createContentTaxonomyNode = asyncHandler(async (req, res) => {
 
 export const updateContentTaxonomyNode = asyncHandler(async (req, res) => {
   const node = await loadNodeOrThrow(req.params.id);
+  const allNodes = await listContentTaxonomyNodes();
+  if (req.taxonomyScope === 'astrology') assertAstrologyNodeScope(node, allNodes);
   const updates = { ...req.body };
   if (!Object.keys(updates).length) throw new ApiError(400, 'No taxonomy fields were supplied.');
   const parentId = Object.hasOwn(updates, 'parentId') ? updates.parentId : taxonomyParentId(node);
   const normalizedParentId = await assertParent(node.level, parentId);
+  if (req.taxonomyScope === 'astrology') {
+    if (normalizedParentId) assertAstrologyNodeScope(allNodes.find((candidate) => taxonomyId(candidate) === normalizedParentId), allNodes);
+    if (node.level === 'section' && updates.slug && !ASTROLOGY_ROOT_SLUGS.has(String(updates.slug).toLowerCase())) {
+      throw new ApiError(403, 'An Astrology workspace root cannot be moved into another taxonomy branch.');
+    }
+  }
   if (updates.slug) await assertSiblingSlugAvailable({ slug: updates.slug, parentId: normalizedParentId, exceptId: req.params.id });
   updates.parentId = normalizedParentId;
 
@@ -116,6 +158,7 @@ export const updateContentTaxonomyNode = asyncHandler(async (req, res) => {
 
 export const deleteContentTaxonomyNode = asyncHandler(async (req, res) => {
   const node = await loadNodeOrThrow(req.params.id);
+  if (req.taxonomyScope === 'astrology') assertAstrologyNodeScope(node, await listContentTaxonomyNodes());
   const id = taxonomyId(node);
   const children = (await listContentTaxonomyNodes()).some((candidate) => taxonomyParentId(candidate) === id);
   const hasLinkedContent = await hasContentTaxonomyReferences({
@@ -137,10 +180,15 @@ export const deleteContentTaxonomyNode = asyncHandler(async (req, res) => {
 
 export const reorderContentTaxonomySiblings = asyncHandler(async (req, res) => {
   const { level, orderedIds } = req.body;
+  const allNodes = await listContentTaxonomyNodes();
   const parentId = await assertParent(level, req.body.parentId ?? null);
+  if (req.taxonomyScope === 'astrology' && parentId) {
+    assertAstrologyNodeScope(allNodes.find((node) => taxonomyId(node) === parentId), allNodes);
+  }
   if (new Set(orderedIds).size !== orderedIds.length) throw new ApiError(400, 'The reorder list contains duplicate IDs.');
-  const siblings = (await listContentTaxonomyNodes()).filter((node) =>
+  const siblings = allNodes.filter((node) =>
     node.level === level && (taxonomyParentId(node) || '') === (parentId || '')
+      && (req.taxonomyScope !== 'astrology' || isAstrologyTaxonomyNode(node, allNodes))
   );
   const expected = siblings.map(taxonomyId).sort();
   const supplied = [...orderedIds].sort();
@@ -161,5 +209,6 @@ export const reorderContentTaxonomySiblings = asyncHandler(async (req, res) => {
   const updated = await listContentTaxonomyNodes();
   return res.json(new ApiResponse(200, updated.filter((node) =>
     node.level === level && (taxonomyParentId(node) || '') === (parentId || '')
+      && (req.taxonomyScope !== 'astrology' || isAstrologyTaxonomyNode(node, updated))
   ).sort((a, b) => Number(a.order) - Number(b.order)).map(normalizeNode), 'Taxonomy order updated.'));
 });

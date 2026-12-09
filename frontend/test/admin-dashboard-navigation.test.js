@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { ADMIN_DASHBOARD_NAVIGATION, canReadAstrologyNewsWorkspace, canReadAstrologyWorkspace, getAdminDashboardNavigation, hasAdminArticleAction, hasAdminContentPermission, hasAdminPermission, hasAdminSacredContentAction } from '../src/pages/dashboards/adminDashboardNavigation.js';
+import { ADMIN_DASHBOARD_NAVIGATION, canManageAstrologyTaxonomy, canReadAstrologyNewsWorkspace, canReadAstrologyWorkspace, getAdminDashboardNavigation, hasAdminArticleAction, hasAdminContentPermission, hasAdminPermission, hasAdminSacredContentAction } from '../src/pages/dashboards/adminDashboardNavigation.js';
 import { buildMobileNavigationLinks, DEFAULT_NAVIGATION_STRUCTURE, FOOTER_NAVIGATION_IDS, NAVIGATION_ORDER_IDS, isValidFooterSections, isValidNavigationStructure, normalizeNavigationStructure, orderNavigationItems } from '../src/utils/navigationStructure.js';
 import { getAssignedAdminWorkspaceIds, getDashboardPathForRole, hasAssignedAdminWorkspace } from '../src/utils/dashboardAccess.js';
 import { NAVIGATION_ORDER_IDS as BACKEND_NAVIGATION_ORDER_IDS } from '../../backend/src/config/navigation-structure.js';
@@ -100,6 +100,10 @@ test('explicit admin assignments filter navigation and require both permission a
   assert.equal(canReadAstrologyWorkspace('astrologer', assignment), false, 'general article access alone does not expose Astrology management');
   const astrologyKnowledgeAssignment = { workspaces: ['astrology-knowledge'], permissions: ['content.astrology-knowledge.read'] };
   assert.deepEqual(getAdminDashboardNavigation('astrologer', astrologyKnowledgeAssignment).map((item) => item.id), ['admin-astrology-management', 'admin-articles']);
+  const astrologyTaxonomyAssignment = { workspaces: ['astrology-taxonomy'], permissions: ['content.astrology-taxonomy.manage'] };
+  assert.equal(canManageAstrologyTaxonomy('astrologer', astrologyTaxonomyAssignment), true);
+  assert.equal(canManageAstrologyTaxonomy('astrologer', { workspaces: ['astrology-taxonomy'], permissions: [] }), false);
+  assert.deepEqual(getAdminDashboardNavigation('astrologer', astrologyTaxonomyAssignment).map((item) => item.id), ['admin-astrology-taxonomy']);
   const sacredContentAssignment = { workspaces: ['sacred-content'], permissions: ['content.sacred-content.manage'] };
   assert.deepEqual(getAdminDashboardNavigation('astrologer', sacredContentAssignment).map((item) => item.id), ['admin-sacred-content'], 'assigned astrologers see the sacred-content workspace they can manage');
   assert.deepEqual(getAdminDashboardNavigation('content_editor', { workspaces: ['sacred-content'], permissions: [] }), [], 'workspace presence without its permission does not reveal sacred-content navigation');
@@ -120,6 +124,18 @@ test('explicit admin assignments filter navigation and require both permission a
     assert.equal(hasAdminSacredContentAction('astrologer', bhajanManager, action, 'mantras'), false, `Bhajan Manage does not include ${action} for Mantras`);
   }
   assert.deepEqual(getAdminDashboardNavigation('astrologer', bhajanManager).map((item) => item.id), ['admin-sacred-content']);
+});
+
+test('Astrology taxonomy UI reuses the editor with branch-specific routes and an isolated dashboard entry', async () => {
+  const [dashboard, panel] = await Promise.all([
+    readFile(adminDashboardPath, 'utf8'),
+    readFile(new URL('../src/pages/dashboards/AdminTaxonomyPanel.jsx', import.meta.url), 'utf8'),
+  ]);
+  assert.match(dashboard, /canManageAstrologyTaxonomy && <div id="admin-astrology-taxonomy"[\s\S]*?<AdminTaxonomyPanel scope="astrology" \/>/);
+  assert.match(dashboard, /user\?\.role === 'super_admin' && <div id="admin-taxonomy"[\s\S]*?<AdminTaxonomyPanel \/>/, 'the full taxonomy editor remains Master Admin-only');
+  assert.match(panel, /taxonomyEndpoint = isAstrologyScope \? '\/admin\/taxonomy\/astrology' : '\/admin\/taxonomy'/);
+  assert.match(panel, /other taxonomy sections cannot be viewed or changed here/);
+  assert.match(panel, /isAstrologyScope && draft\.level === 'section' && !editingId \? 'astrology'/, 'new Astrology roots use the canonical branch slug');
 });
 
 test('sacred-content action grants are individually enforced in navigation and the editor UI', async () => {

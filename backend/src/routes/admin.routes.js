@@ -84,6 +84,10 @@ import { adminAccessAssignmentSchema, adminRoleTemplateSchema } from '../validat
 import { enforceAssignedAdminAccess } from '../middleware/admin-access.middleware.js';
 
 const router = Router();
+const applyAstrologyTaxonomyScope = (req, _res, next) => {
+  req.taxonomyScope = 'astrology';
+  return next();
+};
 const mediaUploadLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 12,
@@ -124,6 +128,11 @@ router.post('/calendar-events/:id/publish', authorizeRoles(...MASTER_ADMIN_ROLES
 router.post('/calendar-events/:id/unpublish', authorizeRoles(...MASTER_ADMIN_ROLES), unpublishAdminCalendarEvent);
 router.post('/calendar-events/:id/archive', authorizeRoles(...MASTER_ADMIN_ROLES), archiveAdminCalendarEvent);
 router.delete('/calendar-events/:id', authorizeRoles(...MASTER_ADMIN_ROLES), deleteAdminCalendarEvent);
+router.get('/taxonomy/astrology', applyAstrologyTaxonomyScope, getAdminContentTaxonomy);
+router.post('/taxonomy/astrology', applyAstrologyTaxonomyScope, validateRequest(createContentTaxonomyNodeSchema), createContentTaxonomyNode);
+router.patch('/taxonomy/astrology/reorder', applyAstrologyTaxonomyScope, validateRequest(reorderContentTaxonomySchema), reorderContentTaxonomySiblings);
+router.patch('/taxonomy/astrology/:id', applyAstrologyTaxonomyScope, validateRequest(updateContentTaxonomyNodeSchema), updateContentTaxonomyNode);
+router.delete('/taxonomy/astrology/:id', applyAstrologyTaxonomyScope, deleteContentTaxonomyNode);
 router.get('/taxonomy', authorizeRoles(...MASTER_ADMIN_ROLES), getAdminContentTaxonomy);
 router.post('/taxonomy', authorizeRoles(...MASTER_ADMIN_ROLES), validateRequest(createContentTaxonomyNodeSchema), createContentTaxonomyNode);
 router.patch('/taxonomy/reorder', authorizeRoles(...MASTER_ADMIN_ROLES), validateRequest(reorderContentTaxonomySchema), reorderContentTaxonomySiblings);

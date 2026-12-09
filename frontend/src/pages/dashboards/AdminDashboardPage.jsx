@@ -25,7 +25,7 @@ import AdminActivityHistoryPanel from './AdminActivityHistoryPanel.jsx';
 import AdminContactInquiriesPanel from './AdminContactInquiriesPanel.jsx';
 import AdminHomepageModuleOrderPanel from './AdminHomepageModuleOrderPanel.jsx';
 import AdminNavigationConfigPanel from './AdminNavigationConfigPanel.jsx';
-import { canReadAnyArticleWorkspace, getAdminDashboardNavigation, hasAdminPermission, hasAdminSacredContentAction } from './adminDashboardNavigation.js';
+import { canManageAstrologyTaxonomy as canManageAstrologyTaxonomyWorkspace, canReadAnyArticleWorkspace, getAdminDashboardNavigation, hasAdminPermission, hasAdminSacredContentAction } from './adminDashboardNavigation.js';
 import { hasAssignedAdminWorkspace } from '../../utils/dashboardAccess.js';
 
 export default function AdminDashboardPage() {
@@ -47,6 +47,7 @@ export default function AdminDashboardPage() {
   const canViewQueues = hasAdminPermission(user?.role, effectiveAdminAccess, 'admin.queues.read', 'queues');
   const canManageQueues = hasAdminPermission(user?.role, effectiveAdminAccess, 'admin.queues.manage', 'queues');
   const canViewArticles = canReadAnyArticleWorkspace(user?.role, effectiveAdminAccess);
+  const canManageAstrologyTaxonomy = canManageAstrologyTaxonomyWorkspace(user?.role, effectiveAdminAccess);
 
   const loadOverview = () => {
     setOverviewError('');
@@ -190,6 +191,7 @@ export default function AdminDashboardPage() {
       {user?.role === 'super_admin' && <div id="admin-contact-inquiries" className="scroll-mt-6"><AdminContactInquiriesPanel /></div>}
       {user?.role === 'super_admin' && <div id="admin-content-entitlements" className="scroll-mt-6"><AdminContentEntitlementPanel currentUserId={user?._id || user?.id} /></div>}
       {hasAdminSacredContentAction(user?.role, effectiveAdminAccess, 'read') && <div id="admin-sacred-content" className="scroll-mt-6"><AdminMantraPujaPanel role={user?.role} adminAccess={effectiveAdminAccess} isMasterAdmin={user?.role === 'super_admin'} /></div>}
+      {canManageAstrologyTaxonomy && <div id="admin-astrology-taxonomy" className="scroll-mt-6"><AdminTaxonomyPanel scope="astrology" /></div>}
       {user?.role === 'super_admin' && <div id="admin-taxonomy" className="scroll-mt-6"><AdminTaxonomyPanel /></div>}
       {user?.role === 'super_admin' && <div id="admin-homepage-order" className="scroll-mt-6"><AdminHomepageModuleOrderPanel /></div>}
       {user?.role === 'super_admin' && <div id="admin-navigation-structure" className="scroll-mt-6"><AdminNavigationConfigPanel /></div>}
