@@ -12,11 +12,12 @@ import { persistLocalStore } from '../utils/localStore.js';
 
 const HISTORY_LIMIT = 50;
 const plain = (revision) => revision?.toObject ? revision.toObject() : revision;
-const cloneStructure = (structure) => Object.fromEntries(
-  Object.keys(NAVIGATION_ORDER_IDS).map((key) => [key, [...structure[key]]])
-);
+const cloneStructure = (structure) => ({
+  ...Object.fromEntries(Object.keys(NAVIGATION_ORDER_IDS).map((key) => [key, [...structure[key]]])),
+  footerSections: structure.footerSections.map((section) => ({ ...section, title: { ...section.title }, itemIds: [...section.itemIds] })),
+});
 const sameStructure = (left, right) => isValidNavigationStructure(left) && isValidNavigationStructure(right) &&
-  Object.keys(NAVIGATION_ORDER_IDS).every((key) => left[key].every((id, index) => id === right[key][index]));
+  JSON.stringify(left) === JSON.stringify(right);
 const storedRevisionNumber = (revision) => {
   const value = revision?.revisionNumber;
   return Number.isSafeInteger(value) && value > 0 ? value : 0;
@@ -61,7 +62,7 @@ export const getAdminNavigationConfig = async () => ({
 
 export const saveNavigationStructure = async (structure, actor) => {
   if (!isValidNavigationStructure(structure)) {
-    throw new Error('Navigation structure must contain every code-defined menu item exactly once.');
+    throw new Error('Navigation structure contains an invalid order, footer section, or unapproved internal link.');
   }
   const actorId = String(actor?.id ?? actor?._id ?? '').trim();
   const actorRole = String(actor?.role ?? '').trim();

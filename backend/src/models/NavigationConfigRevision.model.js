@@ -1,11 +1,25 @@
 import mongoose from 'mongoose';
-import { NAVIGATION_ORDER_IDS, isValidNavigationStructure } from '../config/navigation-structure.js';
+import { FOOTER_NAVIGATION_IDS, NAVIGATION_ORDER_IDS, isValidNavigationStructure } from '../config/navigation-structure.js';
 
 const navigationStructureSchema = new mongoose.Schema({
   headerOrder: { type: [{ type: String, enum: NAVIGATION_ORDER_IDS.headerOrder }], required: true, immutable: true },
   knowledgeOrder: { type: [{ type: String, enum: NAVIGATION_ORDER_IDS.knowledgeOrder }], required: true, immutable: true },
   servicesOrder: { type: [{ type: String, enum: NAVIGATION_ORDER_IDS.servicesOrder }], required: true, immutable: true },
   sidebarOrder: { type: [{ type: String, enum: NAVIGATION_ORDER_IDS.sidebarOrder }], required: true, immutable: true },
+  footerSections: {
+    type: [{
+      id: { type: String, required: true, trim: true, maxlength: 40 },
+      title: {
+        en: { type: String, required: true, trim: true, maxlength: 80 },
+        ne: { type: String, required: true, trim: true, maxlength: 80 },
+        hi: { type: String, required: true, trim: true, maxlength: 80 },
+        sa: { type: String, required: true, trim: true, maxlength: 80 },
+      },
+      itemIds: { type: [{ type: String, enum: FOOTER_NAVIGATION_IDS }], required: true },
+    }],
+    required: true,
+    immutable: true,
+  },
 }, { _id: false, strict: 'throw' });
 
 const navigationConfigRevisionSchema = new mongoose.Schema({

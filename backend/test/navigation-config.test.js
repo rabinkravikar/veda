@@ -40,13 +40,13 @@ test('navigation revision schema accepts the Jyotisha Knowledge and Bhajans allo
 });
 
 test('navigation upgrades preserve custom order when Jyotisha Knowledge or older Bhajans entries are added', () => {
-  const withoutJyotisha = cloneDefaultNavigationStructure();
+  const withoutJyotisha = Object.fromEntries(Object.entries(cloneDefaultNavigationStructure()).filter(([key]) => key !== 'footerSections'));
   withoutJyotisha.knowledgeOrder = withoutJyotisha.knowledgeOrder.filter((id) => id !== 'jyotisha-knowledge').reverse();
   const expectedCurrentMigration = [...withoutJyotisha.knowledgeOrder];
   expectedCurrentMigration.splice(expectedCurrentMigration.indexOf('vedic-knowledge') + 1, 0, 'jyotisha-knowledge');
   assert.deepEqual(upgradeStoredNavigationStructure(withoutJyotisha).knowledgeOrder, expectedCurrentMigration);
 
-  const olderThanBhajans = cloneDefaultNavigationStructure();
+  const olderThanBhajans = Object.fromEntries(Object.entries(cloneDefaultNavigationStructure()).filter(([key]) => key !== 'footerSections'));
   olderThanBhajans.knowledgeOrder = olderThanBhajans.knowledgeOrder.filter((id) => !['bhajans', 'jyotisha-knowledge'].includes(id)).reverse();
   const expectedOlderMigration = [...olderThanBhajans.knowledgeOrder];
   expectedOlderMigration.splice(expectedOlderMigration.indexOf('vedic-knowledge') + 1, 0, 'jyotisha-knowledge');
@@ -115,12 +115,21 @@ test('navigation config is code-allowlisted, public-sanitized, Master-Admin-only
   assert.deepEqual(initialAdminData.history, [], 'malformed stored history is retained but never exposed');
 
   const reversed = reverseStructure(cloneDefaultNavigationStructure());
+  reversed.footerSections = [
+    { id: 'custom-sanctuary', title: { en: 'Custom Sanctuary', ne: 'विशेष आध्यात्मिक मञ्च', hi: 'विशेष आध्यात्मिक केंद्र', sa: 'विशिष्टः आध्यात्मिकाश्रयः' }, itemIds: ['religion-news', 'jivan-darshan', 'articles'] },
+    { id: 'custom-community', title: { en: 'Custom Community', ne: 'विशेष समुदाय', hi: 'विशेष समुदाय', sa: 'विशिष्टः समुदायः' }, itemIds: ['contact', 'sign-in'] },
+  ];
   const invalidStructures = [
     { ...reversed, headerOrder: reversed.headerOrder.slice(1) },
     { ...reversed, headerOrder: [...reversed.headerOrder.slice(1), 'unknown-route'] },
     { ...reversed, headerOrder: [reversed.headerOrder[0], ...reversed.headerOrder.slice(1, -1), reversed.headerOrder[0]] },
     { ...reversed, knowledgeOrder: [...reversed.knowledgeOrder.slice(1), 'javascript:alert(1)'] },
     { ...reversed, href: 'https://untrusted.example/path' },
+    { ...reversed, footerSections: [] },
+    { ...reversed, footerSections: [{ ...reversed.footerSections[0], itemIds: ['https://untrusted.example/path'] }] },
+    { ...reversed, footerSections: [reversed.footerSections[0], { ...reversed.footerSections[1], itemIds: [reversed.footerSections[0].itemIds[0]] }, ...reversed.footerSections.slice(2)] },
+    { ...reversed, footerSections: [reversed.footerSections[0], { ...reversed.footerSections[1], id: reversed.footerSections[0].id }, ...reversed.footerSections.slice(2)] },
+    { ...reversed, footerSections: [{ ...reversed.footerSections[0], title: { en: reversed.footerSections[0].title.en } }, ...reversed.footerSections.slice(1)] },
   ];
   for (const structure of invalidStructures) {
     const invalid = await fetch(`${base}/admin/navigation/config`, {
@@ -151,6 +160,7 @@ test('navigation config is code-allowlisted, public-sanitized, Master-Admin-only
   const publicUpdated = await fetch(`${base}/navigation/config`);
   const publicUpdatedBody = (await publicUpdated.json()).data;
   assert.deepEqual(publicUpdatedBody.structure, reversed);
+  assert.deepEqual(publicUpdatedBody.structure.footerSections, reversed.footerSections, 'saved footer titles, ordering, and allowlisted links are immediately available to the public Footer');
   assert.deepEqual(Object.keys(publicUpdatedBody), ['structure'], 'public output cannot expose change-history metadata');
 
   const historyResponse = await fetch(`${base}/admin/navigation/config`, { headers: masterHeaders });
@@ -181,8 +191,13 @@ test('navigation config is code-allowlisted, public-sanitized, Master-Admin-only
   assert.deepEqual(restoredRevision.structure, reversed, 'the saved order survives a fresh local-store initialization');
   assert.ok(memoryStore.articles.some((article) => article._id === preservedArticle._id), 'restart also preserves pre-existing article data');
 
-  const legacyOrder = cloneDefaultNavigationStructure();
-  legacyOrder.knowledgeOrder = legacyOrder.knowledgeOrder.filter((id) => !['bhajans', 'jyotisha-knowledge'].includes(id)).reverse();
+  const currentDefaults = cloneDefaultNavigationStructure();
+  const legacyOrder = {
+    headerOrder: [...currentDefaults.headerOrder],
+    knowledgeOrder: currentDefaults.knowledgeOrder.filter((id) => !['jyotisha-knowledge', 'bhajans', 'religion-news', 'jivan-darshan', 'astrology-news'].includes(id)).reverse(),
+    servicesOrder: [...currentDefaults.servicesOrder],
+    sidebarOrder: [...currentDefaults.sidebarOrder],
+  };
   const legacyRevision = {
     revisionNumber: 2,
     structure: legacyOrder,
@@ -196,11 +211,16 @@ test('navigation config is code-allowlisted, public-sanitized, Master-Admin-only
   const expectedLegacyOrder = [...legacyOrder.knowledgeOrder];
   expectedLegacyOrder.splice(expectedLegacyOrder.indexOf('vedic-knowledge') + 1, 0, 'jyotisha-knowledge');
   expectedLegacyOrder.splice(expectedLegacyOrder.indexOf('mantras') + 1, 0, 'bhajans');
-  assert.deepEqual((await migratedLegacyPublic.json()).data.structure.knowledgeOrder, expectedLegacyOrder, 'the new link is inserted after Mantras without resetting an older custom order');
+  expectedLegacyOrder.splice(expectedLegacyOrder.indexOf('articles') + 1, 0, 'religion-news');
+  expectedLegacyOrder.splice(expectedLegacyOrder.indexOf('religion-news') + 1, 0, 'jivan-darshan');
+  expectedLegacyOrder.splice(expectedLegacyOrder.indexOf('jivan-darshan') + 1, 0, 'astrology-news');
+  const migratedLegacyStructure = (await migratedLegacyPublic.json()).data.structure;
+  assert.deepEqual(migratedLegacyStructure.knowledgeOrder, expectedLegacyOrder, 'new pages are inserted beside related links without resetting the prior custom order');
+  assert.deepEqual(migratedLegacyStructure.footerSections, cloneDefaultNavigationStructure().footerSections, 'legacy revisions gain default footer groups without dropping their existing navigation order');
   const noOpLegacySave = await fetch(`${base}/admin/navigation/config`, {
-    method: 'PATCH', headers: masterHeaders, body: JSON.stringify({ structure: { ...legacyOrder, knowledgeOrder: expectedLegacyOrder } }),
+    method: 'PATCH', headers: masterHeaders, body: JSON.stringify({ structure: { ...legacyOrder, knowledgeOrder: expectedLegacyOrder, footerSections: migratedLegacyStructure.footerSections } }),
   });
   assert.equal(noOpLegacySave.status, 200);
   assert.equal((await noOpLegacySave.json()).data.revision.revisionNumber, 2, 'saving the upgraded equivalent does not create a false revision');
-  assert.deepEqual(Object.keys(reversed), Object.keys(NAVIGATION_ORDER_IDS));
+  assert.deepEqual(Object.keys(reversed), [...Object.keys(NAVIGATION_ORDER_IDS), 'footerSections']);
 });

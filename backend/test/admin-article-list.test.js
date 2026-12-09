@@ -136,6 +136,44 @@ const makeArticle = ({ id, lane = null, moduleType = 'blog', index, titlePrefix,
   });
 });
 
+test('Jivan Darshan admin filtering is module-specific and remains intersected with workspace permissions', async (t) => {
+  const previousUsers = [...memoryStore.users];
+  const previousArticles = [...memoryStore.articles];
+  const articleReader = {
+    _id: 'admin-jivan-darshan-reader', email: 'jivan-reader@example.test', fullName: 'Jivan editor', role: 'content_editor', isActive: true,
+    adminAccess: { workspaces: ['articles'], permissions: ['content.articles.read'] },
+  };
+  const astrologyNewsReader = {
+    _id: 'admin-jivan-darshan-news-reader', email: 'jivan-news-reader@example.test', fullName: 'News editor', role: 'astrologer', isActive: true,
+    adminAccess: { workspaces: ['astrology-news'], permissions: ['content.astrology-news.read'] },
+  };
+  memoryStore.users.push(articleReader, astrologyNewsReader);
+  memoryStore.articles.push(
+    makeArticle({ id: 'jivan-darshan-one', moduleType: 'jivan_darshan', index: 1, titlePrefix: 'Saint biography', status: 'draft', updatedAt: Date.UTC(2026, 5, 1) }),
+    makeArticle({ id: 'jivan-darshan-two', moduleType: 'jivan_darshan', index: 2, titlePrefix: 'Saint teaching', status: 'published', updatedAt: Date.UTC(2026, 5, 2) }),
+    makeArticle({ id: 'jivan-darshan-news-lane', lane: 'astrology_news', index: 3, titlePrefix: 'Not Jivan', status: 'published', updatedAt: Date.UTC(2026, 5, 3) }),
+  );
+  t.after(() => {
+    memoryStore.users = previousUsers;
+    memoryStore.articles = previousArticles;
+  });
+
+  await withServer(async (base) => {
+    const response = await fetch(`${base}/admin/articles?moduleType=jivan_darshan&pageSize=50`, { headers: headersFor(articleReader) });
+    assert.equal(response.status, 200);
+    const result = await response.json();
+    assert.deepEqual(result.data.map((article) => article._id).sort(), ['jivan-darshan-one', 'jivan-darshan-two']);
+    assert.ok(result.data.every((article) => article.moduleType === 'jivan_darshan'));
+
+    const deniedScope = await fetch(`${base}/admin/articles?moduleType=jivan_darshan`, { headers: headersFor(astrologyNewsReader) });
+    assert.equal(deniedScope.status, 200);
+    assert.deepEqual((await deniedScope.json()).data, [], 'the requested module filter cannot grant Article workspace access');
+
+    const invalidModule = await fetch(`${base}/admin/articles?moduleType=unknown-module`, { headers: headersFor(articleReader) });
+    assert.equal(invalidModule.status, 400);
+  });
+});
+
 test('Mongo Article list populates creator and last-editor account labels', async () => {
   const populatedPaths = [];
   const ArticleModel = {

@@ -12,7 +12,7 @@ const request = async (path) => {
   return fetch(`http://127.0.0.1:${server.address().port}/api/v1/search${path}`);
 };
 
-test('global search filters knowledge articles by each public module category', async () => {
+test('global search filters public Articles by each module category, including Jivan Darshan', async () => {
   const original = memoryStore.articles;
   const common = { status: 'published', author: 'author-1', reviewedBy: 'reviewer-1', title: { en: 'Yoga Knowledge' }, summary: { en: 'A searchable entry' }, body: { en: 'A searchable body' }, accessPolicy: { anyOf: ['public'] } };
   memoryStore.articles = [
@@ -20,13 +20,14 @@ test('global search filters knowledge articles by each public module category', 
     { ...common, slug: 'jyotisha-entry', moduleType: 'astrology_knowledge', categoryLabel: 'Jyotisha' },
     { ...common, slug: 'tantra-entry', moduleType: 'tantra_agama', categoryLabel: 'Agama' },
     { ...common, slug: 'yoga-entry', moduleType: 'yoga_meditation', categoryLabel: 'Yoga' },
+    { ...common, slug: 'jivan-entry', moduleType: 'jivan_darshan', categoryLabel: 'Jivan Darshan' },
   ];
   try {
-    for (const category of ['vedic_knowledge', 'astrology_knowledge', 'tantra_agama', 'yoga_meditation']) {
+    for (const category of ['vedic_knowledge', 'astrology_knowledge', 'tantra_agama', 'yoga_meditation', 'jivan_darshan']) {
       const response = await request(`?q=searchable&type=${category}`);
       assert.equal(response.status, 200);
       const body = await response.json();
-      const expectedPrefix = { vedic_knowledge: 'vedic', astrology_knowledge: 'jyotisha', tantra_agama: 'tantra', yoga_meditation: 'yoga' }[category];
+      const expectedPrefix = { vedic_knowledge: 'vedic', astrology_knowledge: 'jyotisha', tantra_agama: 'tantra', yoga_meditation: 'yoga', jivan_darshan: 'jivan' }[category];
       assert.deepEqual(body.data.results.map((item) => item.slug), [`${expectedPrefix}-entry`]);
     }
   } finally {
@@ -47,6 +48,26 @@ test('Jyotisha Knowledge search includes only reviewed, published, accessible ar
     const response = await request('?q=safety&type=astrology_knowledge');
     assert.equal(response.status, 200);
     assert.deepEqual((await response.json()).data.results.map((item) => item.slug), ['jyotisha-visible']);
+  } finally {
+    memoryStore.articles = original;
+  }
+});
+
+test('Jivan Darshan public search keeps author, review, publication, and access gates', async () => {
+  const original = memoryStore.articles;
+  const matching = { title: { en: 'safety saint biography test' }, body: { en: 'safety saint biography test' }, moduleType: 'jivan_darshan' };
+  memoryStore.articles = [
+    { ...matching, slug: 'jivan-visible', status: 'published', author: 'author-1', reviewedBy: 'reviewer-1', accessPolicy: { anyOf: ['public'] } },
+    { ...matching, slug: 'jivan-draft', status: 'draft', author: 'author-1', reviewedBy: 'reviewer-1', accessPolicy: { anyOf: ['public'] } },
+    { ...matching, slug: 'jivan-unreviewed', status: 'published', author: 'author-1', accessPolicy: { anyOf: ['public'] } },
+    { ...matching, slug: 'jivan-premium', status: 'published', author: 'author-1', reviewedBy: 'reviewer-1', accessPolicy: { anyOf: ['premium'] } },
+  ];
+  try {
+    const response = await request('?q=safety&type=jivan_darshan');
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.deepEqual(body.data.results.map((item) => item.slug), ['jivan-visible']);
+    assert.equal(body.data.results[0].subtitle, 'Jivan Darshan', 'search labels the saint-content category clearly');
   } finally {
     memoryStore.articles = original;
   }

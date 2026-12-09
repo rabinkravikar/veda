@@ -1,9 +1,36 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from '../../i18n/index.js';
+import { usePublicNavigationStructure } from '../../hooks/usePublicNavigationStructure.js';
+
+const FOOTER_LINKS = Object.freeze({
+  'vedic-knowledge': { to: '/vedic-knowledge', key: 'nav.knowledge' },
+  'jyotisha-knowledge': { to: '/jyotisha-knowledge', key: 'nav.astrologyKnowledge' },
+  scriptures: { to: '/scriptures', key: 'nav.scriptures' },
+  mantras: { to: '/mantras', key: 'nav.mantras' },
+  bhajans: { to: '/bhajans', key: 'nav.bhajans' },
+  shlokas: { to: '/shlokas', key: 'nav.shlokas' },
+  puja: { to: '/puja-paddhati', key: 'nav.puja' },
+  tantra: { to: '/tantra-agama', key: 'nav.tantra' },
+  yoga: { to: '/yoga-meditation', key: 'nav.yoga' },
+  articles: { to: '/articles', key: 'nav.articles' },
+  'religion-news': { to: '/dharmik-news', key: 'nav.religionNews' },
+  'jivan-darshan': { to: '/jivan-darshan', key: 'nav.jivanDarshan' },
+  'astrology-news': { to: '/astrology-news', key: 'nav.astrologyNews' },
+  calendar: { to: '/calendar', key: 'nav.calendar' },
+  pandits: { to: '/pandits', key: 'nav.pandits' },
+  consultations: { to: '/consultations', key: 'nav.consultations' },
+  astrology: { to: '/astrology', key: 'nav.astrology' },
+  numerology: { to: '/numerology', key: 'nav.numerology' },
+  about: { to: '/about', key: 'nav.about' },
+  contact: { to: '/contact', key: 'nav.contact' },
+  'sign-in': { to: '/login', key: 'nav.signIn' },
+  'practitioner-onboarding': { to: '/register', key: 'footer.practitionerOnboarding' },
+});
 
 export default function Footer() {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
+  const navigation = usePublicNavigationStructure();
 
   return (
     <footer className="border-t-2 border-gold-500/40 bg-maroon-950 text-ivory-100">
@@ -29,48 +56,18 @@ export default function Footer() {
             </p>
           </div>
 
-          <div>
-            <h4 className="font-sacred text-lg font-semibold text-gold-400">
-              {t('footer.shastraSadhana')}
-            </h4>
-            <ul className="mt-3 space-y-2 text-sm text-ivory-200/80">
-              <li><Link to="/vedic-knowledge" className="hover:text-gold-400">{t('nav.knowledge')}</Link></li>
-              <li><Link to="/scriptures" className="hover:text-gold-400">{t('nav.scriptures')}</Link></li>
-              <li><Link to="/mantras" className="hover:text-gold-400">{t('nav.mantras')}</Link></li>
-              <li><Link to="/puja-paddhati" className="hover:text-gold-400">{t('nav.puja')}</Link></li>
-              <li><Link to="/tantra-agama" className="hover:text-gold-400">{t('nav.tantra')}</Link></li>
-              <li><Link to="/yoga-meditation" className="hover:text-gold-400">{t('nav.yoga')}</Link></li>
-            </ul>
-          </div>
-
-          <div>
-            <h4 className="font-sacred text-lg font-semibold text-gold-400">
-              {t('footer.jyotishaSeva')}
-            </h4>
-            <ul className="mt-3 space-y-2 text-sm text-ivory-200/80">
-              <li><Link to="/calendar" className="hover:text-gold-400">{t('nav.calendar')}</Link></li>
-              <li><Link to="/pandits" className="hover:text-gold-400">{t('nav.pandits')}</Link></li>
-              <li><Link to="/consultations" className="hover:text-gold-400">{t('nav.consultations')}</Link></li>
-              <li><Link to="/astrology" className="hover:text-gold-400">{t('nav.astrology')}</Link></li>
-              <li><Link to="/jyotisha-knowledge" className="hover:text-gold-400">{t('nav.astrologyKnowledge')}</Link></li>
-              <li><Link to="/numerology" className="hover:text-gold-400">{t('nav.numerology')}</Link></li>
-            </ul>
-          </div>
-
-          <div>
-            <h4 className="font-sacred text-lg font-semibold text-gold-400">
-              {t('footer.communityPortal')}
-            </h4>
-            <ul className="mt-3 space-y-2 text-sm text-ivory-200/80">
-              <li><Link to="/about" className="hover:text-gold-400">{t('nav.about')}</Link></li>
-              <li><Link to="/articles" className="hover:text-gold-400">{t('nav.articles')}</Link></li>
-              <li><Link to="/religion-news" className="hover:text-gold-400">{t('nav.religionNews')}</Link></li>
-              <li><Link to="/astrology-news" className="hover:text-gold-400">{t('nav.astrologyNews')}</Link></li>
-              <li><Link to="/contact" className="hover:text-gold-400">{t('nav.contact')}</Link></li>
-              <li><Link to="/login" className="hover:text-gold-400">{t('nav.signIn')}</Link></li>
-              <li><Link to="/register" className="hover:text-gold-400">{t('footer.practitionerOnboarding')}</Link></li>
-            </ul>
-          </div>
+          {(navigation.footerSections || []).map((section) => (
+            <div key={section.id}>
+              <h4 className="font-sacred text-lg font-semibold text-gold-400">{section.title?.[language] || section.title?.en || section.id}</h4>
+              <ul className="mt-3 space-y-2 text-sm text-ivory-200/80">
+                {(section.itemIds || []).map((id) => {
+                  const item = FOOTER_LINKS[id];
+                  if (!item) return null;
+                  return <li key={id}><Link to={item.to} className="hover:text-gold-400">{t(item.key)}</Link></li>;
+                })}
+              </ul>
+            </div>
+          ))}
         </div>
 
         <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-gold-500/20 pt-6 text-xs text-ivory-200/65 sm:flex-row">

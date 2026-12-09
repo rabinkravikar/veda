@@ -33,7 +33,7 @@ export const en = {
     pandits: 'Book Pandit',
     consultations: 'Consultations',
     articles: 'Articles',
-    religionNews: 'Religion News', astrologyNews: 'Astrology News',
+    religionNews: 'Dharmik News', jivanDarshan: 'Jivan Darshan', astrologyNews: 'Astrology News',
     tantra: 'Tantra & Agama',
     yoga: 'Yoga & Dhyana',
     contact: 'Contact',
@@ -126,9 +126,9 @@ export const en = {
     deleteKundaliConfirm: 'Delete saved Kundali', kundaliDeleted: 'Saved Kundali deleted.', kundaliDeleteFailed: 'Saved Kundali could not be deleted.', languageSaveFailed: 'Language changed on this device, but your account preference could not be saved.',
   },
   search: {
-    eyebrow: 'Search the Veda Dharma library', title: 'Global Search', subtitle: 'Search available scriptures, verses, mantras, puja guides, reviewed Jyotisha knowledge, Religion News, Astrology News, other articles, and administrator-approved practitioner profiles.',
+    eyebrow: 'Search the Veda Dharma library', title: 'Global Search', subtitle: 'Search available scriptures, verses, mantras, puja guides, reviewed Jyotisha knowledge, Dharmik News, Jivan Darshan, Astrology News, other articles, and administrator-approved practitioner profiles.',
     inputLabel: 'Search Veda Dharma', placeholder: 'English, Nepali, Hindi, Devanagari, Sanskrit or IAST', submit: 'Search', filters: 'Search filters',
-    all: 'All', scriptures: 'Scriptures', verses: 'Verses', mantras: 'Mantras', bhajans: 'Bhajans', puja: 'Puja', articles: 'Articles', vedicKnowledge: 'Vedic Knowledge', astrologyKnowledge: 'Jyotisha Knowledge', religionNews: 'Religion News', astrologyNews: 'Astrology News', tantraAgama: 'Tantra / Agama', yogaDhyana: 'Yoga / Dhyana', practitioners: 'Practitioners',
+    all: 'All', scriptures: 'Scriptures', verses: 'Verses', mantras: 'Mantras', bhajans: 'Bhajans', puja: 'Puja', articles: 'Articles', vedicKnowledge: 'Vedic Knowledge', astrologyKnowledge: 'Jyotisha Knowledge', religionNews: 'Dharmik News', jivanDarshan: 'Jivan Darshan', astrologyNews: 'Astrology News', tantraAgama: 'Tantra / Agama', yogaDhyana: 'Yoga / Dhyana', practitioners: 'Practitioners',
     enterTwo: 'Enter at least two characters to search the available library.', searching: 'Searching', noResults: 'No results in the currently available content. This does not imply that unindexed canonical texts are present.', matchingTitles: 'Matching titles', result: 'result', results: 'results',
   },
   articlesPage: {
@@ -140,18 +140,23 @@ export const en = {
       empty: 'No reviewed articles are currently published in this category. Only author-attributed, reviewed, published articles appear here.',
     },
     religionNews: {
-      eyebrow: 'Religion News · Reviewed stories', title: 'Religion News',
-      subtitle: 'Read Religion News stories published through Veda Dharma. Only author-attributed, reviewed, published stories available under your current access are shown.',
-      empty: 'No published Religion News stories are currently available to you. This list shows only attributed, reviewed, published stories within your access.',
+      eyebrow: 'Dharmik News · Reviewed stories', title: 'Dharmik News',
+      subtitle: 'Read Dharmik News stories published through Veda Dharma. Only author-attributed, reviewed, published stories available under your current access are shown.',
+      empty: 'No published Dharmik News stories are currently available to you. This list shows only attributed, reviewed, published stories within your access.',
     },
     astrologyNews: {
       eyebrow: 'Astrology News · Reviewed stories', title: 'Astrology News',
       subtitle: 'Read Astrology News stories published through Veda Dharma. Only author-attributed, reviewed, published stories available under your current access are shown.',
       empty: 'No published Astrology News stories are currently available to you. This list shows only attributed, reviewed, published stories within your access.',
     },
+    jivanDarshan: {
+      eyebrow: 'Jivan Darshan · Lives of Saints', title: 'Jivan Darshan',
+      subtitle: 'Explore reviewed stories, teachings, and life accounts of saints, published through the Veda Dharma Article CMS.',
+      empty: 'No Jivan Darshan entries are currently published. Only author-attributed, reviewed, published entries appear here.',
+    },
     loading: 'Loading reviewed articles…', loadError: 'Articles could not be loaded. Please try again.', retry: 'Retry',
     minutesRead: 'min read', by: 'By', authorFallback: 'Author', adminReviewed: 'Admin-reviewed', readArticle: 'Read article',
-    backToArticles: 'Back to articles', backToReligionNews: 'Back to Religion News', backToAstrologyNews: 'Back to Astrology News',
+    backToArticles: 'Back to articles', backToReligionNews: 'Back to Dharmik News', backToJivanDarshan: 'Back to Jivan Darshan', backToAstrologyNews: 'Back to Astrology News',
     detail: {
       loading: 'Loading article…', unavailableTitle: 'Article unavailable', unavailableText: 'This article may not be published or may not be available for this account.', readingTimeUnit: 'min read', access: 'Access:', free: 'Free', paid: 'Paid', sangha: 'Sangha', restricted: 'Restricted', individualPurchase: 'Individual purchase', adminReviewed: 'Admin-reviewed',
       initiationRestricted: 'Initiation-restricted scholarly context', traditionDependent: 'Tradition-dependent', scholarlyEntry: 'Scholarly entry', restrictedNoticeTitle: 'Initiation-restricted classification.', restrictedNoticeBody: 'This entry shows public scholarly context and references only; practice instructions and technique-specific details are intentionally withheld.', traditionNotice: 'Practice details are tradition-dependent. Follow the cited lineage and qualified teacher rather than treating this entry as universal instruction.',

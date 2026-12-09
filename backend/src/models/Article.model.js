@@ -88,7 +88,7 @@ const articleSchema = new mongoose.Schema(
     notes: { type: String, trim: true, maxlength: 4000, default: '' },
     moduleType: {
       type: String,
-      enum: ['vedic_knowledge', 'blog', 'tantra_agama', 'yoga_meditation', 'astrology_knowledge'],
+      enum: ['vedic_knowledge', 'blog', 'tantra_agama', 'yoga_meditation', 'astrology_knowledge', 'jivan_darshan'],
       default: 'blog',
       index: true,
     },

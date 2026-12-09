@@ -123,13 +123,14 @@ export default function ArticleDetailPage() {
   const isInitiationRestricted = classification === 'initiation_restricted';
   const isReligionNews = article.newsLane === 'religious_news';
   const isAstrologyNews = article.newsLane === 'astrology_news';
-  const articleListPath = isReligionNews ? '/religion-news' : isAstrologyNews ? '/astrology-news' : '/articles';
+  const isJivanDarshan = article.moduleType === 'jivan_darshan';
+  const articleListPath = isReligionNews ? '/dharmik-news' : isAstrologyNews ? '/astrology-news' : isJivanDarshan ? '/jivan-darshan' : '/articles';
   const articleListLabel = isReligionNews
     ? t('articlesPage.backToReligionNews')
-    : isAstrologyNews ? t('articlesPage.backToAstrologyNews') : t('articlesPage.backToArticles');
+    : isAstrologyNews ? t('articlesPage.backToAstrologyNews') : isJivanDarshan ? t('articlesPage.backToJivanDarshan') : t('articlesPage.backToArticles');
   const categoryLabel = isReligionNews
     ? t('search.religionNews')
-    : isAstrologyNews ? t('search.astrologyNews') : article.categoryLabel || article.moduleType;
+    : isAstrologyNews ? t('search.astrologyNews') : isJivanDarshan ? t('search.jivanDarshan') : article.categoryLabel || article.moduleType;
   const tiers = (article.accessPolicy?.anyOf || ['public']).map((tier) => tierName(tier, t));
   const course = details.course;
   const hasCourse = ['course', 'guided_session', 'lesson'].includes(course?.format);

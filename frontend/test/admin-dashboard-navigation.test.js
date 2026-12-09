@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { ADMIN_DASHBOARD_NAVIGATION, canReadAstrologyNewsWorkspace, canReadAstrologyWorkspace, getAdminDashboardNavigation, hasAdminArticleAction, hasAdminContentPermission, hasAdminPermission, hasAdminSacredContentAction } from '../src/pages/dashboards/adminDashboardNavigation.js';
-import { buildMobileNavigationLinks, DEFAULT_NAVIGATION_STRUCTURE, NAVIGATION_ORDER_IDS, isValidNavigationStructure, normalizeNavigationStructure, orderNavigationItems } from '../src/utils/navigationStructure.js';
+import { buildMobileNavigationLinks, DEFAULT_NAVIGATION_STRUCTURE, FOOTER_NAVIGATION_IDS, NAVIGATION_ORDER_IDS, isValidFooterSections, isValidNavigationStructure, normalizeNavigationStructure, orderNavigationItems } from '../src/utils/navigationStructure.js';
 import { getAssignedAdminWorkspaceIds, getDashboardPathForRole, hasAssignedAdminWorkspace } from '../src/utils/dashboardAccess.js';
 import { NAVIGATION_ORDER_IDS as BACKEND_NAVIGATION_ORDER_IDS } from '../../backend/src/config/navigation-structure.js';
 
@@ -21,7 +21,7 @@ const authSlicePath = new URL('../src/features/auth/authSlice.js', import.meta.u
 
   const [source, contentPanelSource, calendarEventsSource] = await Promise.all([readFile(adminDashboardPath, 'utf8'), readFile(astrologyContentPanelPath, 'utf8'), readFile(calendarEventsPanelPath, 'utf8')]);
   for (const id of ids) {
-    const targetSource = ['admin-astrology-management', 'admin-astrology-news', 'admin-religious-news'].includes(id) ? contentPanelSource : id === 'admin-calendar-events' ? calendarEventsSource : source;
+    const targetSource = ['admin-astrology-management', 'admin-astrology-news', 'admin-religious-news', 'admin-jivan-darshan'].includes(id) ? contentPanelSource : id === 'admin-calendar-events' ? calendarEventsSource : source;
     assert.ok(targetSource.includes(`id="${id}"`), `missing target for ${id}`);
   }
   assert.match(source, /href=\{`#\$\{item\.id\}`\}/, 'links should use the matching stable target ID');
@@ -144,6 +144,13 @@ test('sacred-content action grants are individually enforced in navigation and t
   assert.match(astrologyPanel, /id="admin-astrology-news"/, 'the direct Astrology News entry has a dedicated section target');
   assert.match(astrologyPanel, /window\.location\.hash === '#admin-astrology-news'/, 'opening the section filters the existing CMS to the Astrology News lane');
   assert.match(astrologyPanel, /canCreateAstrologyNews &&/, 'Astrology News draft creation remains permission-gated');
+  assert.match(astrologyPanel, /id="admin-jivan-darshan"/, 'Jivan Darshan has a direct CMS section');
+  assert.match(astrologyPanel, /window\.location\.hash === '#admin-jivan-darshan'/, 'the direct Jivan Darshan entry filters the existing CMS');
+  assert.match(astrologyPanel, /canCreateJivanDarshan &&/, 'Jivan Darshan draft creation remains permission-gated');
+  assert.match(astrologyPanel, /const showLaneFilter = \(value\) => \{\s*setLaneFilter\(value\);\s*setModuleTypeFilter\('all'\);/, 'switching to an Astrology or News lane clears any stale module filter');
+  assert.match(astrologyPanel, /onClick=\{\(\) => showLaneFilter\('astrology_news'\)\}/);
+  assert.match(astrologyPanel, /onClick=\{\(\) => showLaneFilter\('religious_news'\)\}/);
+  assert.match(astrologyPanel, /onClick=\{showJivanDarshanFilter\}/, 'Jivan Darshan has a dedicated module filter');
   const panel = await readFile(sacredContentPanelPath, 'utf8');
   assert.match(panel, /\(canCreate \|\| \(editingId && canEdit\)\)/, 'only create/edit users receive the editor form');
   assert.match(panel, /workspaceId: 'bhajans'/, 'each sacred-content type has an independent workspace scope');
@@ -160,9 +167,12 @@ test('article actions require the exact record workspace, not a generic Articles
     permissions: ['content.articles.read', 'content.articles.edit', 'content.astrology-news.read'],
   };
   assert.equal(hasAdminArticleAction('admin', generalOnly, { moduleType: 'blog' }, 'edit'), true);
+  assert.equal(hasAdminArticleAction('admin', generalOnly, { moduleType: 'jivan_darshan' }, 'edit'), true, 'Jivan Darshan reuses general Article permissions for its own records');
   assert.equal(hasAdminArticleAction('admin', generalOnly, { newsLane: 'astrology_news', moduleType: 'blog' }, 'edit'), false);
   assert.equal(hasAdminArticleAction('admin', generalOnly, { newsLane: 'religious_news', moduleType: 'blog' }, 'edit'), false);
   assert.equal(hasAdminArticleAction('admin', generalOnly, { moduleType: 'astrology_knowledge' }, 'edit'), false);
+  const newsOnly = { workspaces: ['astrology-news'], permissions: ['content.astrology-news.read', 'content.astrology-news.edit'] };
+  assert.equal(hasAdminArticleAction('astrologer', newsOnly, { moduleType: 'jivan_darshan' }, 'edit'), false, 'Astrology News permission does not grant Jivan Darshan record access');
   const astrologyEditor = {
     ...generalOnly,
     permissions: [...generalOnly.permissions, 'content.astrology-news.edit'],
@@ -200,6 +210,29 @@ test('scoped content Manage enables editor actions only within its assigned work
   assert.match(panel, /hasContentPermission = \(scope, action\) => hasAdminContentPermission/);
   assert.match(panel, /const canCreate = \['articles', 'astrology-knowledge', 'astrology-news', 'religious-news'\]\.some\(\(scope\) => \{\s*return hasContentPermission\(scope, 'create'\);/);
   assert.match(panel, /const canEdit = \['articles', 'astrology-knowledge', 'astrology-news', 'religious-news'\]\.some\(\(scope\) => hasContentPermission\(scope, 'edit'\)\)/);
+});
+
+test('footer sections use unique allowlisted pages and legacy navigation migration preserves order', () => {
+  assert.ok(FOOTER_NAVIGATION_IDS.includes('religion-news'));
+  assert.ok(FOOTER_NAVIGATION_IDS.includes('jivan-darshan'));
+  const customFooter = [{ id: 'saint-stories', title: { en: 'Saint stories', ne: 'सन्तका कथा', hi: 'संत कथाएँ', sa: 'सन्तकथाः' }, itemIds: ['religion-news', 'jivan-darshan'] }];
+  assert.equal(isValidFooterSections(customFooter), true);
+  assert.equal(isValidFooterSections([{ ...customFooter[0], itemIds: ['jivan-darshan', 'jivan-darshan'] }]), false, 'one public page cannot be duplicated');
+  assert.equal(isValidFooterSections([{ ...customFooter[0], itemIds: ['https://outside.example'] }]), false, 'arbitrary external destinations are rejected');
+
+  const legacyKnowledgeOrder = NAVIGATION_ORDER_IDS.knowledgeOrder.filter((id) => !['jivan-darshan', 'astrology-news'].includes(id)).reverse();
+  const legacy = {
+    headerOrder: [...NAVIGATION_ORDER_IDS.headerOrder],
+    knowledgeOrder: legacyKnowledgeOrder,
+    servicesOrder: [...NAVIGATION_ORDER_IDS.servicesOrder],
+    sidebarOrder: [...NAVIGATION_ORDER_IDS.sidebarOrder],
+  };
+  const expected = [...legacyKnowledgeOrder];
+  expected.splice(expected.indexOf('religion-news') + 1, 0, 'jivan-darshan');
+  expected.splice(expected.indexOf('jivan-darshan') + 1, 0, 'astrology-news');
+  const migrated = normalizeNavigationStructure(legacy);
+  assert.deepEqual(migrated.knowledgeOrder, expected, 'new public pages are added without reordering the existing links');
+  assert.deepEqual(migrated.footerSections, DEFAULT_NAVIGATION_STRUCTURE.footerSections, 'legacy settings receive safe default footer sections');
 });
 
 test('public navigation config accepts only complete permutations and preserves all fixed items on fallback', () => {

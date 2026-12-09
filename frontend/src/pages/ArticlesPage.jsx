@@ -18,7 +18,7 @@ const ARTICLE_FILTERS = [
 const newsPageKey = (newsLane) => newsLane === 'religious_news' ? 'religionNews' : 'astrologyNews';
 const newsLabelKey = (newsLane) => newsLane === 'religious_news' ? 'religionNews' : 'astrologyNews';
 
-export default function ArticlesPage({ newsLane = null }) {
+export default function ArticlesPage({ newsLane = null, moduleType = null }) {
   const { l, t, language } = useTranslation();
   const [articles, setArticles] = useState([]);
   const [filter, setFilter] = useState('all');
@@ -26,10 +26,11 @@ export default function ArticlesPage({ newsLane = null }) {
   const [error, setError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
   const lanePageKey = newsPageKey(newsLane);
+  const dedicatedPageKey = moduleType === 'jivan_darshan' ? 'jivanDarshan' : lanePageKey;
 
   useEffect(() => {
     let active = true;
-    const params = newsLane ? { newsLane } : filter === 'all' ? {} : { moduleType: filter };
+    const params = newsLane ? { newsLane } : moduleType ? { moduleType } : filter === 'all' ? {} : { moduleType: filter };
     setLoading(true);
     setError('');
     contentService
@@ -38,10 +39,10 @@ export default function ArticlesPage({ newsLane = null }) {
       .catch((err) => { if (active) setError(err.message || t('articlesPage.loadError')); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [filter, reloadKey, newsLane, language]);
+  }, [filter, reloadKey, newsLane, moduleType, language]);
 
-  const copyPath = newsLane
-    ? `articlesPage.${lanePageKey}`
+  const copyPath = newsLane || moduleType
+    ? `articlesPage.${dedicatedPageKey}`
     : 'articlesPage.general';
 
   return (
@@ -52,7 +53,7 @@ export default function ArticlesPage({ newsLane = null }) {
         subtitle={t(`${copyPath}.subtitle`)}
       />
 
-      {!newsLane && <div className="mb-8 flex flex-wrap justify-center gap-2">
+      {!newsLane && !moduleType && <div className="mb-8 flex flex-wrap justify-center gap-2">
         {ARTICLE_FILTERS.map(([id, copyKey]) => (
           <button
             key={id}
@@ -77,7 +78,7 @@ export default function ArticlesPage({ newsLane = null }) {
         {articles.map((art) => {
           const laneLabel = art.newsLane
             ? t(`search.${newsLabelKey(art.newsLane)}`)
-            : art.categoryLabel;
+            : art.moduleType === 'jivan_darshan' ? t('search.jivanDarshan') : art.categoryLabel;
           return <article
             key={art._id || art.slug}
             className="sacred-manuscript-card flex flex-col justify-between rounded-2xl p-7"
@@ -111,7 +112,7 @@ export default function ArticlesPage({ newsLane = null }) {
             </div>
           </article>;
         })}
-        {articles.length === 0 && <p className="rounded-xl border border-gold-500/30 bg-ivory-100 p-5 text-sm text-earth-700 md:col-span-2">{t(newsLane ? `${copyPath}.empty` : 'articlesPage.general.empty')}</p>}
+        {articles.length === 0 && <p className="rounded-xl border border-gold-500/30 bg-ivory-100 p-5 text-sm text-earth-700 md:col-span-2">{t(newsLane || moduleType ? `${copyPath}.empty` : 'articlesPage.general.empty')}</p>}
       </div>}
     </div>
   );

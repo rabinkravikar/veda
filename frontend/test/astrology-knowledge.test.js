@@ -16,7 +16,9 @@ const catalogueKeys = [
   'lesson', 'lessons', 'courseAvailabilityNote', 'openReviewedEntry',
 ];
 const cloneDefaultNavigationStructure = () => Object.fromEntries(
-  Object.entries(DEFAULT_NAVIGATION_STRUCTURE).map(([key, ids]) => [key, [...ids]])
+  Object.entries(DEFAULT_NAVIGATION_STRUCTURE)
+    .filter(([key]) => key !== 'footerSections')
+    .map(([key, ids]) => [key, [...ids]])
 );
 
 test('Jyotisha Knowledge public and search labels are localized in all supported UI languages', () => {

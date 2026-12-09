@@ -49,7 +49,8 @@ export default function Navbar() {
     { id: 'tantra', to: '/tantra-agama', label: t('nav.tantra') },
     { id: 'yoga', to: '/yoga-meditation', label: t('nav.yoga') },
     { id: 'articles', to: '/articles', label: t('nav.articles') },
-    { id: 'religion-news', to: '/religion-news', label: t('nav.religionNews') },
+    { id: 'religion-news', to: '/dharmik-news', label: t('nav.religionNews') },
+    { id: 'jivan-darshan', to: '/jivan-darshan', label: t('nav.jivanDarshan') },
     { id: 'astrology-news', to: '/astrology-news', label: t('nav.astrologyNews') },
   ];
 

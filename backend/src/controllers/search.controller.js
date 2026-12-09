@@ -47,13 +47,13 @@ export const searchAllContent = asyncHandler(async (req, res) => {
   const allowedTypes = new Set([
     'all', 'scripture', 'scriptures', 'verse', 'shloka', 'mantra', 'mantras', 'bhajan', 'bhajans', 'puja', 'pujas',
     'article', 'articles', 'practitioner', 'practitioners', 'vedic_knowledge', 'astrology_knowledge', 'tantra_agama',
-    'yoga_meditation', 'blog', 'religious_news', 'astrology_news',
+    'yoga_meditation', 'blog', 'jivan_darshan', 'religious_news', 'astrology_news',
   ]);
   if (q.length < 2 || q.length > 120) throw new ApiError(400, 'Search query must contain 2 to 120 characters.');
   if (!allowedTypes.has(requestedType)) throw new ApiError(400, 'Unsupported search type.');
   const terms = normalize(q).split(/\s+/).filter(Boolean);
   const include = (singular, plural) => requestedType === 'all' || requestedType === singular || requestedType === plural;
-  const articleCategory = ['vedic_knowledge', 'astrology_knowledge', 'tantra_agama', 'yoga_meditation', 'blog'].includes(requestedType) ? requestedType : null;
+  const articleCategory = ['vedic_knowledge', 'astrology_knowledge', 'tantra_agama', 'yoga_meditation', 'blog', 'jivan_darshan'].includes(requestedType) ? requestedType : null;
   const articleLane = ['religious_news', 'astrology_news'].includes(requestedType) ? requestedType : null;
   const results = [];
 
@@ -159,14 +159,14 @@ export const searchAllContent = asyncHandler(async (req, res) => {
         ? excerpt(item.knowledgeDetails?.historicalBackground || item.knowledgeDetails?.philosophicalFoundations || item.knowledgeDetails?.scripturalSources)
         : excerpt(item.summary || item.body);
       const category = item.newsLane || item.moduleType;
-      const categoryLabel = item.newsLane === 'religious_news' ? 'Religious News' : item.newsLane === 'astrology_news' ? 'Astrology News' : item.moduleType;
+      const categoryLabel = item.newsLane === 'religious_news' ? 'Dharmik News' : item.newsLane === 'astrology_news' ? 'Astrology News' : item.moduleType === 'jivan_darshan' ? 'Jivan Darshan' : item.moduleType;
       results.push({
         id: String(item._id || item.slug),
         type: 'article',
         slug: item.slug,
         title: item.title,
         ...(initiationRestricted ? {} : { description: item.description }),
-        subtitle: item.newsLane ? categoryLabel : item.categoryLabel || category || '',
+        subtitle: item.newsLane || item.moduleType === 'jivan_darshan' ? categoryLabel : item.categoryLabel || category || '',
         excerpt: articleExcerpt,
         category,
       });

@@ -13,18 +13,24 @@ const articleDetail = readFileSync(new URL('../src/pages/ArticleDetailPage.jsx',
 const globalSearch = readFileSync(new URL('../src/pages/GlobalSearchPage.jsx', import.meta.url), 'utf8');
 const navbar = readFileSync(new URL('../src/components/common/Navbar.jsx', import.meta.url), 'utf8');
 const footer = readFileSync(new URL('../src/components/common/Footer.jsx', import.meta.url), 'utf8');
+const adminFooter = readFileSync(new URL('../src/pages/dashboards/AdminNavigationConfigPanel.jsx', import.meta.url), 'utf8');
 
 const getPath = (dictionary, path) => path.split('.').reduce((value, key) => value?.[key], dictionary);
 
 test('Religion News and Astrology News have distinct public routes and lane-specific article requests', () => {
-  assert.match(router, /path="\/religion-news" element={<ArticlesPage newsLane="religious_news" \/>}/);
+  assert.match(router, /path="\/dharmik-news" element={<ArticlesPage newsLane="religious_news" \/>}/);
+  assert.match(router, /path="\/religion-news" element={<ArticlesPage newsLane="religious_news" \/>}/, 'the previous Religious News route remains available');
+  assert.match(router, /path="\/jivan-darshan" element={<ArticlesPage moduleType="jivan_darshan" \/>}/);
   assert.match(router, /path="\/astrology-news" element={<ArticlesPage newsLane="astrology_news" \/>}/);
   assert.match(router, /path="\/jyotisha-knowledge" element={<JyotishaKnowledgePage \/>}/);
-  assert.match(articlesPage, /newsLane \? \{ newsLane \} : filter === 'all' \? \{\} : \{ moduleType: filter \}/);
-  assert.match(articlesPage, /!newsLane && <div/);
-  assert.match(articlesPage, /articlesPage\.\$\{lanePageKey\}/);
+  assert.match(articlesPage, /newsLane \? \{ newsLane \} : moduleType \? \{ moduleType \} : filter === 'all' \? \{\} : \{ moduleType: filter \}/);
+  assert.match(articlesPage, /art\.moduleType === 'jivan_darshan'/);
+  assert.match(articlesPage, /!newsLane && !moduleType && <div/);
+  assert.match(articlesPage, /articlesPage\.\$\{dedicatedPageKey\}/);
   assert.match(articleDetail, /article\.newsLane === 'religious_news'/);
   assert.match(articleDetail, /article\.newsLane === 'astrology_news'/);
+  assert.match(articleDetail, /article\.moduleType === 'jivan_darshan'/);
+  assert.match(articleDetail, /isJivanDarshan \? '\/jivan-darshan'/);
   assert.match(articlesPage, /art\.publicationDate/);
   assert.match(articleDetail, /article\.publicationDate/);
   assert.match(articlesPage, /art\.description/);
@@ -35,32 +41,37 @@ test('Religion News and Astrology News have distinct public routes and lane-spec
 
 test('both News lanes are reachable from navigation and independently filterable in global search', () => {
   for (const [path, label] of [
-    ['/religion-news', 'religionNews'],
+    ['/dharmik-news', 'religionNews'],
     ['/astrology-news', 'astrologyNews'],
+    ['/jivan-darshan', 'jivanDarshan'],
   ]) {
     assert.ok(navbar.includes(`to: '${path}'`));
-    assert.ok(footer.includes(`to="${path}"`));
+    assert.ok(footer.includes(`to: '${path}'`));
     assert.ok(navbar.includes(`t('nav.${label}')`));
-    assert.ok(footer.includes(`t('nav.${label}')`));
+    assert.ok(footer.includes(`key: 'nav.${label}'`));
   }
   assert.match(globalSearch, /\['religious_news', 'religionNews'\]/);
   assert.match(globalSearch, /\['astrology_news', 'astrologyNews'\]/);
+  assert.match(globalSearch, /\['jivan_darshan', 'jivanDarshan'\]/);
+  assert.match(globalSearch, /result\.category === 'jivan_darshan'/);
   assert.match(globalSearch, /result\.category === 'religious_news'/);
   assert.match(globalSearch, /result\.category === 'astrology_news'/);
 });
 
-test('News page, navigation, and search copy are localized in all four supported languages', () => {
+test('News and Jivan Darshan page, navigation, and search copy are localized in all four supported languages', () => {
   const requiredPaths = [
-    'nav.religionNews', 'nav.astrologyNews',
-    'search.religionNews', 'search.astrologyNews',
+    'nav.religionNews', 'nav.astrologyNews', 'nav.jivanDarshan',
+    'search.religionNews', 'search.astrologyNews', 'search.jivanDarshan', 'search.subtitle',
     'articlesPage.general.title', 'articlesPage.general.subtitle', 'articlesPage.general.empty',
     'articlesPage.religionNews.eyebrow', 'articlesPage.religionNews.title',
     'articlesPage.religionNews.subtitle', 'articlesPage.religionNews.empty',
     'articlesPage.astrologyNews.eyebrow', 'articlesPage.astrologyNews.title',
     'articlesPage.astrologyNews.subtitle', 'articlesPage.astrologyNews.empty',
+    'articlesPage.jivanDarshan.eyebrow', 'articlesPage.jivanDarshan.title',
+    'articlesPage.jivanDarshan.subtitle', 'articlesPage.jivanDarshan.empty',
     'articlesPage.loading', 'articlesPage.loadError', 'articlesPage.retry',
     'articlesPage.minutesRead', 'articlesPage.adminReviewed', 'articlesPage.readArticle',
-    'articlesPage.backToArticles', 'articlesPage.backToReligionNews', 'articlesPage.backToAstrologyNews',
+    'articlesPage.backToArticles', 'articlesPage.backToReligionNews', 'articlesPage.backToAstrologyNews', 'articlesPage.backToJivanDarshan',
   ];
   for (const [language, dictionary] of Object.entries(locales)) {
     for (const path of requiredPaths) {
@@ -74,5 +85,18 @@ test('News page, navigation, and search copy are localized in all four supported
     assert.notEqual(locales[language].nav.astrologyNews, en.nav.astrologyNews);
     assert.notEqual(locales[language].articlesPage.religionNews.title, en.articlesPage.religionNews.title);
     assert.notEqual(locales[language].articlesPage.astrologyNews.title, en.articlesPage.astrologyNews.title);
+    assert.notEqual(locales[language].nav.jivanDarshan, en.nav.jivanDarshan);
+    assert.notEqual(locales[language].articlesPage.jivanDarshan.title, en.articlesPage.jivanDarshan.title);
   }
+});
+
+
+test('Admin Console footer section edits use allowlisted links and are rendered from the public configuration', () => {
+  assert.match(adminFooter, /updateFooterSections/);
+  assert.match(adminFooter, /const availableLinks = FOOTER_NAVIGATION_IDS\.filter/);
+  assert.match(adminFooter, /apiClient\.patch\('\/admin\/navigation\/config', \{ structure \}\)/);
+  assert.match(footer, /\(navigation\.footerSections \|\| \[\]\)\.map/);
+  assert.match(footer, /section\.title\?\.\[language\]/);
+  assert.match(footer, /const item = FOOTER_LINKS\[id\]/);
+  assert.match(footer, /'jivan-darshan': \{ to: '\/jivan-darshan', key: 'nav\.jivanDarshan' \}/);
 });

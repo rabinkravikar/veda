@@ -9,7 +9,7 @@ const FILTERS = [
   ['all', 'all'], ['scripture', 'scriptures'], ['verse', 'verses'],
   ['mantra', 'mantras'], ['bhajan', 'bhajans'], ['puja', 'puja'], ['article', 'articles'],
   ['religious_news', 'religionNews'], ['astrology_news', 'astrologyNews'],
-  ['vedic_knowledge', 'vedicKnowledge'], ['astrology_knowledge', 'astrologyKnowledge'], ['tantra_agama', 'tantraAgama'], ['yoga_meditation', 'yogaDhyana'],
+  ['vedic_knowledge', 'vedicKnowledge'], ['astrology_knowledge', 'astrologyKnowledge'], ['tantra_agama', 'tantraAgama'], ['yoga_meditation', 'yogaDhyana'], ['jivan_darshan', 'jivanDarshan'],
   ['practitioner', 'practitioners'],
 ];
 const linkFor = (result) => {
@@ -29,6 +29,7 @@ const resultTypeKey = {
 const resultLabelKey = (result) => {
   if (result.category === 'religious_news') return 'religionNews';
   if (result.category === 'astrology_news') return 'astrologyNews';
+  if (result.category === 'jivan_darshan') return 'jivanDarshan';
   if (result.category === 'astrology_knowledge') return 'astrologyKnowledge';
   return resultTypeKey[result.type] || 'all';
 };

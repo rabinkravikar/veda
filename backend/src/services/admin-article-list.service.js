@@ -6,6 +6,7 @@ const ARTICLE_STATUSES = new Set(['draft', 'approved', 'published', 'archived'])
 const ARTICLE_SORTS = new Set(['updated_desc', 'updated_asc', 'title_asc', 'title_desc', 'publication_desc', 'publication_asc']);
 const NEWS_LANES = new Set(['religious_news', 'astrology_news']);
 const ARTICLE_SCOPES = new Set(['all', 'astrology']);
+const ARTICLE_MODULE_TYPES = new Set(['vedic_knowledge', 'blog', 'tantra_agama', 'yoga_meditation', 'astrology_knowledge', 'jivan_darshan']);
 const DEFAULT_SORT = 'updated_desc';
 const KNOWN_LANES = [...NEWS_LANES];
 const LANGUAGE_CODES = ['en', 'ne', 'hi', 'sa'];
@@ -27,6 +28,9 @@ export const parseAdminArticleListQuery = (query = {}) => {
   const scope = query.scope === undefined || query.scope === '' ? 'all' : String(query.scope).trim();
   if (!ARTICLE_SCOPES.has(scope)) throw invalidFilter('scope', 'Choose all or astrology.');
   if (scope === 'astrology' && requestedLane === 'religious_news') throw invalidFilter('scope', 'Astrology scope cannot include Religious News.');
+  const moduleType = query.moduleType === undefined || query.moduleType === '' ? '' : String(query.moduleType).trim();
+  if (moduleType && !ARTICLE_MODULE_TYPES.has(moduleType)) throw invalidFilter('moduleType', 'Choose a supported Article type.');
+  if (scope === 'astrology' && moduleType && moduleType !== 'astrology_knowledge') throw invalidFilter('moduleType', 'Astrology scope cannot include this Article type.');
 
   const requestedStatus = query.status === undefined || query.status === '' ? 'all' : String(query.status).trim();
   if (requestedStatus !== 'all' && !ARTICLE_STATUSES.has(requestedStatus)) throw invalidFilter('status', 'Choose a supported article status.');
@@ -43,6 +47,7 @@ export const parseAdminArticleListQuery = (query = {}) => {
 
   return {
     lane: requestedLane === 'all' ? '' : requestedLane,
+    moduleType,
     scope,
     status: requestedStatus,
     search,
@@ -76,6 +81,7 @@ export const buildAdminArticleMongoFilter = ({ user, query, matchingAuthorIds = 
     : { _id: { $exists: false } }];
 
   if (query.lane) conditions.push({ newsLane: query.lane });
+  if (query.moduleType) conditions.push({ moduleType: query.moduleType, newsLane: { $nin: KNOWN_LANES } });
   if (query.status === 'draft') conditions.push({ $or: [{ status: 'draft' }, { status: '' }, { status: { $exists: false } }] });
   else if (query.status !== 'all') conditions.push({ status: query.status });
   if (query.search) {
@@ -180,6 +186,7 @@ export const readLocalAdminArticlePage = ({ records, users = [], user, query }) 
     if (!hasAdminArticlePermission(user, article, 'read')) return false;
     if (query.scope === 'astrology' && !['astrology-knowledge', 'astrology-news'].includes(getArticleAccessScope(article).workspaceId)) return false;
     if (query.lane && article.newsLane !== query.lane) return false;
+    if (query.moduleType && article.moduleType !== query.moduleType) return false;
     if (query.status !== 'all' && String(article.status || 'draft') !== query.status) return false;
     return !query.search || textOf(article, users).includes(query.search.toLocaleLowerCase());
   });

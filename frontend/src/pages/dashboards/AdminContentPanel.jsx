@@ -66,6 +66,7 @@ export default function AdminContentPanel({ adminAccess, isMasterAdmin = false }
   const canReadAstrologyKnowledge = role === 'super_admin' || hasContentPermission('astrology-knowledge', 'read');
   const canCreateAstrologyNews = hasContentPermission('astrology-news', 'create');
   const canCreateReligiousNews = hasContentPermission('religious-news', 'create');
+  const canCreateJivanDarshan = hasContentPermission('articles', 'create');
   const canCreate = ['articles', 'astrology-knowledge', 'astrology-news', 'religious-news'].some((scope) => {
     return hasContentPermission(scope, 'create');
   });
@@ -73,6 +74,7 @@ export default function AdminContentPanel({ adminAccess, isMasterAdmin = false }
   const [articles, setArticles] = useState([]);
   const [taxonomyNodes, setTaxonomyNodes] = useState([]);
   const [laneFilter, setLaneFilter] = useState('all');
+  const [moduleTypeFilter, setModuleTypeFilter] = useState('all');
   const [articleSearch, setArticleSearch] = useState('');
   const [articleStatus, setArticleStatus] = useState('all');
   const [articleSort, setArticleSort] = useState('updated_desc');
@@ -91,16 +93,27 @@ export default function AdminContentPanel({ adminAccess, isMasterAdmin = false }
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState('');
   const canEditCurrentDraft = Boolean(editingId) && hasArticleAction('edit', { moduleType: draft.moduleType, newsLane: draft.newsLane });
+  const showLaneFilter = (value) => {
+    setLaneFilter(value);
+    setModuleTypeFilter('all');
+    setArticlePageNumber(1);
+  };
+  const showJivanDarshanFilter = () => {
+    setLaneFilter('all');
+    setModuleTypeFilter('jivan_darshan');
+    setArticlePageNumber(1);
+  };
 
   useEffect(() => {
     const focusNewsLane = () => {
       if (window.location.hash === '#admin-astrology-news') {
-        setLaneFilter('astrology_news');
-        setArticlePageNumber(1);
+        showLaneFilter('astrology_news');
       }
       if (window.location.hash === '#admin-religious-news') {
-        setLaneFilter('religious_news');
-        setArticlePageNumber(1);
+        showLaneFilter('religious_news');
+      }
+      if (window.location.hash === '#admin-jivan-darshan') {
+        showJivanDarshanFilter();
       }
     };
     focusNewsLane();
@@ -123,7 +136,8 @@ export default function AdminContentPanel({ adminAccess, isMasterAdmin = false }
       pageSize: String(articlePageSize),
     });
     if (laneFilter === 'astrology') params.set('scope', 'astrology');
-    else params.set('newsLane', laneFilter);
+    else if (laneFilter !== 'all') params.set('newsLane', laneFilter);
+    if (moduleTypeFilter !== 'all') params.set('moduleType', moduleTypeFilter);
     apiClient.get(`/admin/articles?${params.toString()}`)
       .then((response) => {
         if (!active) return;
@@ -140,7 +154,7 @@ export default function AdminContentPanel({ adminAccess, isMasterAdmin = false }
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [user?.role, effectiveAccess, laneFilter, articleSearchQuery, articleStatus, articleSort, articlePageNumber, articlePageSize, articleRefreshKey, dispatch]);
+  }, [user?.role, effectiveAccess, laneFilter, moduleTypeFilter, articleSearchQuery, articleStatus, articleSort, articlePageNumber, articlePageSize, articleRefreshKey, dispatch]);
   useEffect(() => {
     if (user?.role === 'super_admin') {
       apiClient.get('/admin/taxonomy').then((response) => setTaxonomyNodes(response.data || [])).catch(() => setTaxonomyNodes([]));
@@ -171,7 +185,7 @@ export default function AdminContentPanel({ adminAccess, isMasterAdmin = false }
     return ['create', 'edit'].some((action) => hasContentPermission(scope, action));
   });
   const moduleOptions = canManageGeneralArticles
-    ? ['blog', 'vedic_knowledge', 'astrology_knowledge', 'tantra_agama', 'yoga_meditation']
+    ? ['blog', 'vedic_knowledge', 'astrology_knowledge', 'tantra_agama', 'yoga_meditation', 'jivan_darshan']
     : [...(manageableNewsLanes.length ? ['blog'] : []), ...(canManageAstrologyKnowledge ? ['astrology_knowledge'] : [])];
   const setModuleType = (value) => setDraft((current) => ({
     ...current,
@@ -329,8 +343,8 @@ export default function AdminContentPanel({ adminAccess, isMasterAdmin = false }
         <h2 className="font-sacred text-xl font-bold text-maroon-900">Astrology Knowledge management</h2>
         <p className="mt-1 text-xs leading-relaxed text-earth-700">Manage Astrology Knowledge here through the existing Article records, category taxonomy, and review workflow. Access is still checked for each record and action; drafts remain private until separately approved and published.</p>
         <div className="mt-3 flex flex-wrap gap-2">
-          <button type="button" onClick={() => { setLaneFilter('astrology'); setArticlePageNumber(1); }} className="rounded-lg bg-maroon-800 px-3 py-2 text-xs font-semibold text-white">Show Astrology content</button>
-          {canCreateAstrologyKnowledge && <button type="button" disabled={Boolean(editingId)} onClick={() => { setModuleType('astrology_knowledge'); document.getElementById('admin-article-editor')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} className="rounded-lg border border-gold-500/50 bg-white px-3 py-2 text-xs font-semibold text-maroon-900 disabled:opacity-50">New Astrology Knowledge draft</button>}
+          <button type="button" onClick={() => showLaneFilter('astrology')} className="rounded-lg bg-maroon-800 px-3 py-2 text-xs font-semibold text-white">Show Astrology content</button>
+          {canCreateAstrologyKnowledge && <button type="button" disabled={Boolean(editingId)} onClick={() => { showLaneFilter('astrology'); setModuleType('astrology_knowledge'); document.getElementById('admin-article-editor')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} className="rounded-lg border border-gold-500/50 bg-white px-3 py-2 text-xs font-semibold text-maroon-900 disabled:opacity-50">New Astrology Knowledge draft</button>}
           {user?.role === 'super_admin' && <a href="#admin-taxonomy" className="rounded-lg border border-gold-500/50 bg-white px-3 py-2 text-xs font-semibold text-maroon-900">Manage categories & subcategories</a>}
         </div>
       </section>}
@@ -338,16 +352,24 @@ export default function AdminContentPanel({ adminAccess, isMasterAdmin = false }
         <h2 className="font-sacred text-xl font-bold text-maroon-900">Astrology News management</h2>
         <p className="mt-1 text-xs leading-relaxed text-earth-700">Manage Astrology News in the existing Article CMS lane. Record-level permissions still govern each action; drafts remain private until separately approved and published.</p>
         <div className="mt-3 flex flex-wrap gap-2">
-          <button type="button" onClick={() => { setLaneFilter('astrology_news'); setArticlePageNumber(1); }} className="rounded-lg bg-maroon-800 px-3 py-2 text-xs font-semibold text-white">Show Astrology News</button>
-          {canCreateAstrologyNews && <button type="button" disabled={Boolean(editingId)} onClick={() => { setNewsLane('astrology_news'); document.getElementById('admin-article-editor')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} className="rounded-lg border border-gold-500/50 bg-white px-3 py-2 text-xs font-semibold text-maroon-900 disabled:opacity-50">New Astrology News draft</button>}
+          <button type="button" onClick={() => showLaneFilter('astrology_news')} className="rounded-lg bg-maroon-800 px-3 py-2 text-xs font-semibold text-white">Show Astrology News</button>
+          {canCreateAstrologyNews && <button type="button" disabled={Boolean(editingId)} onClick={() => { showLaneFilter('astrology_news'); setNewsLane('astrology_news'); document.getElementById('admin-article-editor')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} className="rounded-lg border border-gold-500/50 bg-white px-3 py-2 text-xs font-semibold text-maroon-900 disabled:opacity-50">New Astrology News draft</button>}
         </div>
       </section>}
       {visibleNewsLanes.some(([value]) => value === 'religious_news') && <section id="admin-religious-news" className="scroll-mt-6 rounded-xl border border-saffron-500/35 bg-amber-50/60 p-4">
         <h2 className="font-sacred text-xl font-bold text-maroon-900">Religious News management</h2>
         <p className="mt-1 text-xs leading-relaxed text-earth-700">Manage religious news, festival updates, temple news, events, announcements, and community updates in its own permission-scoped lane. Drafts remain private until separately approved and published.</p>
         <div className="mt-3 flex flex-wrap gap-2">
-          <button type="button" onClick={() => { setLaneFilter('religious_news'); setArticlePageNumber(1); }} className="rounded-lg bg-maroon-800 px-3 py-2 text-xs font-semibold text-white">Show Religious News</button>
-          {canCreateReligiousNews && <button type="button" disabled={Boolean(editingId)} onClick={() => { setNewsLane('religious_news'); document.getElementById('admin-article-editor')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} className="rounded-lg border border-gold-500/50 bg-white px-3 py-2 text-xs font-semibold text-maroon-900 disabled:opacity-50">New Religious News draft</button>}
+          <button type="button" onClick={() => showLaneFilter('religious_news')} className="rounded-lg bg-maroon-800 px-3 py-2 text-xs font-semibold text-white">Show Religious News</button>
+          {canCreateReligiousNews && <button type="button" disabled={Boolean(editingId)} onClick={() => { showLaneFilter('religious_news'); setNewsLane('religious_news'); document.getElementById('admin-article-editor')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} className="rounded-lg border border-gold-500/50 bg-white px-3 py-2 text-xs font-semibold text-maroon-900 disabled:opacity-50">New Religious News draft</button>}
+        </div>
+      </section>}
+      {hasGeneralArticleScope && <section id="admin-jivan-darshan" className="scroll-mt-6 rounded-xl border border-saffron-500/35 bg-amber-50/60 p-4">
+        <h2 className="font-sacred text-xl font-bold text-maroon-900">Jivan Darshan management</h2>
+        <p className="mt-1 text-xs leading-relaxed text-earth-700">Create and manage saint biographies, teachings, and life stories as Jivan Darshan Article records. Existing author attribution, access, review, approval, and separate publication checks still apply.</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button type="button" onClick={showJivanDarshanFilter} className="rounded-lg bg-maroon-800 px-3 py-2 text-xs font-semibold text-white">Show Jivan Darshan</button>
+          {canCreateJivanDarshan && <button type="button" disabled={Boolean(editingId)} onClick={() => { showJivanDarshanFilter(); setModuleType('jivan_darshan'); document.getElementById('admin-article-editor')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} className="rounded-lg border border-gold-500/50 bg-white px-3 py-2 text-xs font-semibold text-maroon-900 disabled:opacity-50">New Jivan Darshan draft</button>}
         </div>
       </section>}
       {(canCreate || (canEdit && Boolean(editingId))) && <form id="admin-article-editor" onSubmit={saveArticle} className="grid gap-3 md:grid-cols-2">
@@ -374,7 +396,7 @@ export default function AdminContentPanel({ adminAccess, isMasterAdmin = false }
         <details className="rounded-xl border border-gold-500/30 p-3 md:col-span-2"><summary className="cursor-pointer text-sm font-semibold text-maroon-900">Structured library entry · references, practice classification, media & courses</summary><p className="mt-2 text-xs leading-relaxed text-earth-700">Enter reviewed facts only. This structured data supports historical and philosophical background; source references; deity systems, mantra/yantra/ritual topics; upasana, sampradaya and guru–shishya context; Yoga explanations, instructions, benefits, limits, precautions and Sanskrit terms; image/video/audio references; and course or guided-session lessons. Tantra entries should describe restricted practices as such, not disclose initiation-only instructions. Use a saved draft to upload supported media into private local storage. Media is delivered only after the saved field reference, rights, publication, and viewer access pass current checks.</p><label className="mt-3 block text-xs font-semibold text-earth-800">Structured knowledgeDetails JSON<textarea aria-label="Structured knowledge details JSON" rows="16" value={draft.knowledgeDetailsText} onChange={(event) => setField('knowledgeDetailsText', event.target.value)} placeholder={'{\n  "historicalBackground": {"en": ""},\n  "philosophicalFoundations": {"en": ""},\n  "scripturalSources": [],\n  "introduction": {"en": ""},\n  "detailedExplanation": {"en": ""},\n  "instructions": {"en": ""},\n  "sanskritTerms": [{"term": "", "transliterationIAST": "", "meaning": {"en": ""}}],\n  "benefits": {"en": ""},\n  "limitations": {"en": ""},\n  "precautions": {"en": ""},\n  "references": [],\n  "media": {"imageUrl": "", "videoUrl": "", "audioUrl": "", "pdfUrl": "", "pdfRights": {"basis": "unknown"}},\n  "practiceClassification": "scholarly",\n  "initiationNotice": {"en": ""},\n  "course": {"title": "", "format": "none", "lessons": []}\n}'} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 font-mono text-xs" /></label></details>
         <fieldset className="rounded-xl border border-gold-500/30 p-3 md:col-span-2"><legend className="px-1 text-xs font-bold text-maroon-900">Publication sources and rights</legend><label className="block text-xs font-semibold text-earth-800">Source references (one per line)<textarea rows="3" value={draft.sourceReferencesText} onChange={(event) => setField('sourceReferencesText', event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm" /></label><div className="mt-3 grid gap-3 sm:grid-cols-2"><label className="text-xs font-semibold text-earth-800">Rights basis<select value={draft.contentRights.basis} onChange={(event) => setDraft((current) => ({ ...current, contentRights: { ...current.contentRights, basis: event.target.value } }))} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm"><option value="unknown">Not established — publication blocked</option><option value="original">Original/editorial work</option><option value="public_domain">Public domain — document basis</option><option value="licensed">Licensed / permission granted</option></select></label>{[['translator', 'Author/editor attribution'], ['rightsHolder', 'Rights holder'], ['sourceReference', 'Rights source / edition'], ['publicDomainBasis', 'Public-domain determination'], ['licenseName', 'License name'], ['licenseUrl', 'License URL (HTTPS)'], ['permissionReference', 'Permission record reference']].map(([key, label]) => <label key={key} className="text-xs font-semibold text-earth-800">{label}<input value={draft.contentRights[key]} onChange={(event) => setDraft((current) => ({ ...current, contentRights: { ...current.contentRights, [key]: event.target.value } }))} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm" /></label>)}</div><p className="mt-2 text-[11px] leading-relaxed text-earth-600">Publication is blocked until sources and a rights basis are recorded. These fields document an editor assertion; they do not independently verify copyright, licensing, or public-domain status.</p></fieldset>
         <label className="text-xs font-semibold text-earth-800">Module
-          <select value={draft.moduleType} disabled={Boolean(editingId && draft.newsLane)} onChange={(event) => setModuleType(event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm">{moduleOptions.map((type) => <option key={type}>{type}</option>)}</select>
+          <select value={draft.moduleType} disabled={Boolean(editingId && draft.newsLane)} onChange={(event) => setModuleType(event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm">{moduleOptions.map((type) => <option key={type} value={type}>{type}</option>)}</select>
         </label>
         {draft.moduleType === 'astrology_knowledge' && <fieldset className="rounded-xl border border-gold-500/30 bg-ivory-50 p-3 md:col-span-2"><legend className="px-1 text-xs font-bold text-maroon-900">Jyotisha catalogue record</legend><p className="mb-3 text-xs text-earth-600">Choose a typed educational record. These fields classify the existing Article and do not perform personal chart calculations or predictions.</p><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <label className="text-xs font-semibold text-earth-800">Record type<select required value={draft.jyotishaType} onChange={(event) => setDraft((current) => ({ ...current, jyotishaType: event.target.value, jyotishaDetails: blankJyotishaDetails() }))} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm">{JYOTISHA_TYPE_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
@@ -426,7 +448,7 @@ export default function AdminContentPanel({ adminAccess, isMasterAdmin = false }
       </form>}
       <div>
         <label className="mb-3 block max-w-sm text-xs font-semibold text-earth-800">Review queue
-          <select value={laneFilter} onChange={(event) => { setLaneFilter(event.target.value); setArticlePageNumber(1); }} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm"><option value="all">All articles and news</option>{canReadAstrology && <option value="astrology">Astrology Knowledge & News</option>}{(hasGeneralArticleScope ? NEWS_LANES : visibleNewsLanes).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
+          <select value={moduleTypeFilter !== 'all' ? moduleTypeFilter : laneFilter} onChange={(event) => { const value = event.target.value; if (value === 'jivan_darshan') showJivanDarshanFilter(); else showLaneFilter(value); }} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm"><option value="all">All articles and news</option>{canReadAstrology && <option value="astrology">Astrology Knowledge & News</option>}{(hasGeneralArticleScope ? NEWS_LANES : visibleNewsLanes).map(([value, label]) => <option key={value} value={value}>{label}</option>)}{hasGeneralArticleScope && <option value="jivan_darshan">Jivan Darshan</option>}</select>
         </label>
         <h3 className="mb-3 font-sacred text-xl font-bold text-maroon-900">Articles and review status</h3>
         <AdminContentListControls label="Articles" search={articleSearch} onSearchChange={(value) => { setArticleSearch(value); setArticlePageNumber(1); }} status={articleStatus} onStatusChange={(value) => { setArticleStatus(value); setArticlePageNumber(1); }} sortBy={articleSort} onSortChange={(value) => { setArticleSort(value); setArticlePageNumber(1); }} pageSize={articlePageSize} onPageSizeChange={(value) => { setArticlePageSize(value); setArticlePageNumber(1); }} pageResult={articlePage} onPageChange={setArticlePageNumber} />
