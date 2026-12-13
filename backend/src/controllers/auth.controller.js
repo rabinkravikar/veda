@@ -125,20 +125,56 @@ const convertMongoGuestToAccount = async ({ credential, accountFields, startedAt
   }
 };
 
+const recoverCompletedGuestRegistration = async ({ credential, account, password }) => {
+  if (!credential || !account) return null;
+  const credentialHash = hashGuestCredential(credential);
+  let guestSession;
+  if (isMongoConnected()) {
+    guestSession = await GuestSession.findOne({
+      credentialHash,
+      status: 'converted',
+      convertedTo: account._id,
+    }).select('publicId');
+    if (!guestSession || !(await account.comparePassword(password))) return null;
+    return guestSession;
+  }
+
+  guestSession = memoryStore.guestSessions.find((session) => session.credentialHash === credentialHash
+    && session.status === 'converted'
+    && String(session.convertedTo) === String(account._id));
+  if (!guestSession || !account.passwordHash || !(await bcrypt.compare(password, account.passwordHash))) return null;
+  return guestSession;
+};
+
 export const register = asyncHandler(async (req, res) => {
   const { fullName, email, username: requestedUsername, password, phone, preferredLanguage, guestSessionCredential } = req.body;
   const normalizedEmail = email.toLowerCase().trim();
-  const username = await resolveUsername(requestedUsername, normalizedEmail);
-  const passwordHash = await bcrypt.hash(password, 12);
   const safeRole = ROLES.USER;
   const startedAt = new Date();
 
   if (isMongoConnected()) {
-    const existing = await User.findOne({ email: normalizedEmail });
+    const existingQuery = User.findOne({ email: normalizedEmail });
+    if (guestSessionCredential) existingQuery.select('+passwordHash');
+    const existing = await existingQuery;
     if (existing) {
+      const convertedGuest = await recoverCompletedGuestRegistration({ credential: guestSessionCredential, account: existing, password });
+      if (convertedGuest) {
+        if (!existing.isActive) throw new ApiError(403, 'This account has been deactivated.', [], 'ACCOUNT_DISABLED');
+        existing.lastLoginAt = new Date();
+        await existing.save();
+        req.auditActor = { id: String(existing._id), role: existing.role, fullName: existing.fullName };
+        const token = signAccessToken(existing);
+        return res.status(200).json(new ApiResponse(200, {
+          user: sanitizeUser(existing),
+          accessToken: token,
+          guestConversion: { converted: true, guestId: convertedGuest.publicId, transferredRecords: 0, replayed: true },
+        }, 'Previous guest conversion recovered'));
+      }
       throw new ApiError(409, 'An account with this email already exists.', [], 'EMAIL_EXISTS');
     }
 
+    const username = await resolveUsername(requestedUsername, normalizedEmail);
+    const passwordHash = await bcrypt.hash(password, 12);
     const accountFields = {
       fullName,
       email: normalizedEmail,
@@ -185,9 +221,24 @@ export const register = asyncHandler(async (req, res) => {
 
   const exists = memoryStore.users.find((user) => user.email === normalizedEmail);
   if (exists) {
+    const convertedGuest = await recoverCompletedGuestRegistration({ credential: guestSessionCredential, account: exists, password });
+    if (convertedGuest) {
+      if (!exists.isActive) throw new ApiError(403, 'This account has been deactivated.', [], 'ACCOUNT_DISABLED');
+      exists.lastLoginAt = new Date().toISOString();
+      persistLocalStore();
+      req.auditActor = { id: String(exists._id), role: exists.role, fullName: exists.fullName };
+      const token = signAccessToken(exists);
+      return res.status(200).json(new ApiResponse(200, {
+        user: sanitizeUser(exists),
+        accessToken: token,
+        guestConversion: { converted: true, guestId: convertedGuest.publicId, transferredRecords: 0, replayed: true },
+      }, 'Previous guest conversion recovered'));
+    }
     throw new ApiError(409, 'An account with this email already exists.', [], 'EMAIL_EXISTS');
   }
 
+  const username = await resolveUsername(requestedUsername, normalizedEmail);
+  const passwordHash = await bcrypt.hash(password, 12);
   let guestSession = null;
   if (guestSessionCredential) {
     guestSession = await findGuestSessionByCredential(guestSessionCredential);

@@ -139,6 +139,7 @@ test('guest Kundalis are private, persist by guest credential, expire closed, an
       body: {
         fullName: 'Guest Converted User',
         email: 'guest-converted@example.test',
+        username: 'guest-converted',
         password: 'GuestPass123',
         preferredLanguage: 'en',
         guestSessionCredential: issuedA.credential,
@@ -150,7 +151,38 @@ test('guest Kundalis are private, persist by guest credential, expire closed, an
     assert.equal(registered.guestConversion.guestId, issuedA.guestId);
     assert.equal(registered.guestConversion.transferredRecords, 2);
     const accountId = String(registered.user._id);
-    const accountReportsResponse = await send('/users/jyotisha-reports', { token: registered.accessToken });
+    const recoveredRegistration = await send('/auth/register', {
+      method: 'POST',
+      body: {
+        fullName: 'Guest Converted User',
+        email: 'guest-converted@example.test',
+        username: 'guest-converted',
+        password: 'GuestPass123',
+        preferredLanguage: 'en',
+        guestSessionCredential: issuedA.credential,
+      },
+    });
+    assert.equal(recoveredRegistration.status, 200, 'a lost successful response can be recovered with the same guest proof and account password');
+    const recovered = (await recoveredRegistration.json()).data;
+    assert.equal(String(recovered.user._id), accountId);
+    assert.equal(recovered.guestConversion.replayed, true);
+    assert.equal(recovered.guestConversion.transferredRecords, 0, 'a retry does not transfer reports a second time');
+    const wrongPasswordRetry = await send('/auth/register', {
+      method: 'POST',
+      body: {
+        fullName: 'Guest Converted User',
+        email: 'guest-converted@example.test',
+        username: 'guest-converted',
+        password: 'WrongPass123',
+        preferredLanguage: 'en',
+        guestSessionCredential: issuedA.credential,
+      },
+    });
+    assert.equal(wrongPasswordRetry.status, 409, 'a guest proof cannot recover a converted account without its account password');
+    assert.equal(memoryStore.users.filter((user) => user.email === 'guest-converted@example.test').length, 1);
+    assert.equal(memoryStore.jyotishaReports.filter((report) => report.originGuestId === issuedA.guestId).length, 2);
+
+    const accountReportsResponse = await send('/users/jyotisha-reports', { token: recovered.accessToken });
     assert.equal(accountReportsResponse.status, 200);
     const accountReports = (await accountReportsResponse.json()).data;
     assert.equal(accountReports.length, 2);
