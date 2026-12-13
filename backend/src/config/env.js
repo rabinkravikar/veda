@@ -24,6 +24,7 @@ export const env = {
   port: Number(process.env.PORT) || 5050,
   nodeEnv,
   clientUrl: process.env.CLIENT_URL || 'http://localhost:5173',
+  publicSiteUrl: process.env.PUBLIC_SITE_URL || '',
   mongodbUri: process.env.MONGODB_URI || '',
   jwtSecret: configuredJwtSecret || 'veda_dharma_test_only_secret_not_for_runtime',
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',

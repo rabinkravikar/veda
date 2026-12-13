@@ -133,9 +133,11 @@ const articleSchema = new mongoose.Schema(
     viewsCount: { type: Number, default: 0 },
     accessPolicy: { type: createAccessPolicySchema(), default: () => ({ anyOf: ['public'] }) },
     seo: {
-      title: { type: String, default: '' },
-      description: { type: String, default: '' },
+      title: { type: String, trim: true, maxlength: 160, default: '' },
+      description: { type: String, trim: true, maxlength: 320, default: '' },
       keywords: [{ type: String, trim: true }],
+      canonicalPath: { type: String, trim: true, maxlength: 512, default: '' },
+      indexable: { type: Boolean, default: true },
     },
   },
   { timestamps: true }

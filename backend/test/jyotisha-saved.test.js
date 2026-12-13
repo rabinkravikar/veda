@@ -4,6 +4,7 @@ import app from '../src/app.js';
 import { signAccessToken } from './helpers/auth.js';
 import { memoryStore } from '../src/utils/seedData.js';
 import { JyotishaReport } from '../src/models/index.js';
+import { JYOTISHA_CALCULATION_MANIFEST } from '../src/services/jyotisha.service.js';
 
 let server;
 let apiRoot;
@@ -57,6 +58,7 @@ const send = (path, { token, method = 'GET', body } = {}) => fetch(`${apiRoot}${
     assert.equal(created.user, owner._id);
     assert.equal(created.title, 'Private Chart Owner · 1996-04-14');
     assert.equal(created.chartLayout, 'north_indian');
+    assert.deepEqual(created.calculationManifest, JYOTISHA_CALCULATION_MANIFEST);
     assert.equal(created.input.gender, 'prefer_not_to_say', 'the optional gender label is stored with the private input only');
     assert.ok(created.featureData.birthSummary);
     assert.ok(created.featureData.d1Chart);
@@ -90,6 +92,7 @@ const send = (path, { token, method = 'GET', body } = {}) => fetch(`${apiRoot}${
     assert.equal(openedResponse.status, 200);
     const opened = (await openedResponse.json()).data;
     assert.equal(opened._id, created._id);
+    assert.deepEqual(opened.calculationManifest, JYOTISHA_CALCULATION_MANIFEST);
     assert.equal(opened.input.dateOfBirth, '1996-04-14');
     assert.equal(opened.input.gender, 'prefer_not_to_say', 'the owner can restore the saved private gender selection');
     assert.deepEqual(opened.featureData.d1Chart, created.featureData.d1Chart);

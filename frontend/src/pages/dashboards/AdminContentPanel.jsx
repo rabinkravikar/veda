@@ -32,7 +32,7 @@ const emptyDraft = () => ({
   bodyFormat: 'markdown',
   slug: '', moduleType: 'blog', jyotishaType: 'general', jyotishaDetails: blankJyotishaDetails(), newsLane: '', categoryLabel: '', taxonomyTopicId: '', contentPath: blankPath(), tags: '',
   readingTimeMinutes: '6', publicationDate: '', coverImage: '', coverImageRights: blankRights(), knowledgeDetailsText: JSON.stringify(blankKnowledgeDetails(), null, 2), sourceReferencesText: '', contentRights: blankRights(), anyOf: ['public'], allowedUserIds: '', price: '', currency: 'USD',
-  seoTitle: '', seoDescription: '', seoKeywords: '',
+  seoTitle: '', seoDescription: '', seoKeywords: '', seoCanonicalPath: '', seoIndexable: true,
 });
 const ACCESS_OPTIONS = [
   ['public', 'Free / public'], ['sangha', 'Sangha membership'], ['premium', 'Paid membership'],
@@ -222,6 +222,7 @@ export default function AdminContentPanel({ adminAccess, isMasterAdmin = false }
       anyOf: policy.anyOf?.length ? [...policy.anyOf] : ['public'], allowedUserIds: (policy.allowedUserIds || []).join(', '),
       price: policy.price ?? '', currency: policy.currency || 'USD', seoTitle: article.seo?.title || '',
       seoDescription: article.seo?.description || '', seoKeywords: (article.seo?.keywords || []).join(', '),
+      seoCanonicalPath: article.seo?.canonicalPath || '', seoIndexable: article.seo?.indexable !== false,
     });
     setError('');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -236,9 +237,11 @@ export default function AdminContentPanel({ adminAccess, isMasterAdmin = false }
       ...(draft.price !== '' ? { price: Number(draft.price), currency: draft.currency } : {}),
     };
     const seo = {
-      ...(draft.seoTitle.trim() ? { title: draft.seoTitle.trim() } : {}),
-      ...(draft.seoDescription.trim() ? { description: draft.seoDescription.trim() } : {}),
-      ...(draft.seoKeywords.trim() ? { keywords: draft.seoKeywords.split(',').map((value) => value.trim()).filter(Boolean) } : {}),
+      title: draft.seoTitle.trim(),
+      description: draft.seoDescription.trim(),
+      keywords: draft.seoKeywords.split(',').map((value) => value.trim()).filter(Boolean),
+      canonicalPath: draft.seoCanonicalPath.trim(),
+      indexable: Boolean(draft.seoIndexable),
     };
     const jyotishaDetails = Object.fromEntries([
       ...['systemName', 'methodologyName', 'subjectName'].map((key) => [key, draft.jyotishaDetails[key].trim()]).filter(([, value]) => value),
@@ -256,7 +259,7 @@ export default function AdminContentPanel({ adminAccess, isMasterAdmin = false }
       contentRights: draft.contentRights,
       tags: draft.tags.split(',').map((value) => value.trim()).filter(Boolean),
       readingTimeMinutes: Number(draft.readingTimeMinutes), coverImage: draft.coverImage.trim(), coverImageRights: draft.coverImageRights, accessPolicy,
-      ...(Object.keys(seo).length ? { seo } : {}),
+      seo,
     };
   };
   const saveArticle = async (event) => {
@@ -436,7 +439,22 @@ export default function AdminContentPanel({ adminAccess, isMasterAdmin = false }
           {draft.anyOf.includes('individual_purchase') && <p className="mt-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs leading-relaxed text-amber-950">No checkout is enabled. A Master Admin can record a one-user, one-item entitlement only with a human-supplied external reference and verification note. The app does not process or independently verify payment, settlement, or refunds; the record is an admin attestation, not a platform-verified transaction.</p>}
           <div className="mt-3 grid grid-cols-2 gap-3"><label className="text-xs font-semibold text-earth-800">Price (optional)<input type="number" min="0" step="0.01" value={draft.price} onChange={(event) => setField('price', event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm" /></label><label className="text-xs font-semibold text-earth-800">Currency<select value={draft.currency} onChange={(event) => setField('currency', event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm">{['AED', 'USD', 'INR', 'NPR'].map((currency) => <option key={currency}>{currency}</option>)}</select></label></div>
         </fieldset>
-        <details className="rounded-xl border border-gold-500/30 p-3 md:col-span-2"><summary className="cursor-pointer text-sm font-semibold text-maroon-900">Search metadata (SEO)</summary><div className="mt-3 grid gap-3 md:grid-cols-2"><label className="text-xs font-semibold text-earth-800">SEO title<input maxLength="160" value={draft.seoTitle} onChange={(event) => setField('seoTitle', event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm" /></label><label className="text-xs font-semibold text-earth-800">SEO keywords (comma-separated)<input value={draft.seoKeywords} onChange={(event) => setField('seoKeywords', event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm" /></label><label className="text-xs font-semibold text-earth-800 md:col-span-2">SEO description<textarea maxLength="320" rows="2" value={draft.seoDescription} onChange={(event) => setField('seoDescription', event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm" /></label></div></details>
+        <details className="rounded-xl border border-gold-500/30 p-3 md:col-span-2">
+          <summary className="cursor-pointer text-sm font-semibold text-maroon-900">Search metadata (SEO)</summary>
+          <div className="mt-3 grid gap-3 md:grid-cols-2">
+            <label className="text-xs font-semibold text-earth-800">SEO title<input maxLength="160" value={draft.seoTitle} onChange={(event) => setField('seoTitle', event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm" /></label>
+            <label className="text-xs font-semibold text-earth-800">SEO keywords (comma-separated)<input value={draft.seoKeywords} onChange={(event) => setField('seoKeywords', event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm" /></label>
+            <label className="text-xs font-semibold text-earth-800 md:col-span-2">SEO description<textarea maxLength="320" rows="2" value={draft.seoDescription} onChange={(event) => setField('seoDescription', event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm" /></label>
+            <label className="text-xs font-semibold text-earth-800 md:col-span-2">Canonical path on this site (optional; defaults to the article URL)
+              <input maxLength="512" value={draft.seoCanonicalPath} onChange={(event) => setField('seoCanonicalPath', event.target.value)} placeholder="/articles/example-slug" className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm" />
+            </label>
+            <label className="flex items-center gap-2 text-xs font-semibold text-earth-800 md:col-span-2">
+              <input type="checkbox" checked={draft.seoIndexable} onChange={(event) => setField('seoIndexable', event.target.checked)} />
+              Allow indexing when this item is publicly accessible
+            </label>
+            <p className="text-[11px] leading-relaxed text-earth-600 md:col-span-2">Member-only or initiation-restricted items remain noindex and are excluded from the sitemap even if this box is checked. Canonical paths are limited to this site; SEO settings do not change access permissions.</p>
+          </div>
+        </details>
         {canEditCurrentDraft && <details className="rounded-xl border border-gold-500/30 bg-ivory-50 p-3 md:col-span-2"><summary className="cursor-pointer text-sm font-semibold text-maroon-900">Private local library media</summary><p className="mt-2 text-xs leading-relaxed text-earth-700">Uploads are linked to this saved article draft. For structured media, the reference is added to the corresponding JSON field; save the draft after uploading. Existing HTTPS links remain supported.</p><div className="mt-3 grid gap-3 md:grid-cols-3">
           <LocalMediaUpload recordType="article" recordId={editingId} field="knowledgeDetails.media.imageUrl" label="Knowledge image" accept="image/jpeg,image/png" onUploaded={(url) => setKnowledgeMediaReference('imageUrl', url)} />
           <LocalMediaUpload recordType="article" recordId={editingId} field="knowledgeDetails.media.audioUrl" label="Knowledge audio" accept="audio/mpeg,audio/wav,audio/ogg" onUploaded={(url) => setKnowledgeMediaReference('audioUrl', url)} />

@@ -7,6 +7,7 @@ import { useTranslation } from '../i18n/index.js';
 import { formatPublicationDate } from '../utils/publicationDate.js';
 import ProtectedMedia from '../components/common/ProtectedMedia.jsx';
 import SafeMarkdownBody from '../components/common/SafeMarkdownBody.jsx';
+import { applySeoMetadata, buildSeoMetadata, getStaticPageSeo } from '../utils/seo.js';
 
 const tierName = (tier, t) => ({ public: t('articlesPage.detail.free'), free: t('articlesPage.detail.free'), premium: t('articlesPage.detail.paid'), sangha: t('articlesPage.detail.sangha'), restricted: t('articlesPage.detail.restricted'), individual_purchase: t('articlesPage.detail.individualPurchase') }[tier] || tier);
 const localProgressKey = (slug) => `veda-dharma-course-progress:${slug}`;
@@ -113,6 +114,26 @@ export default function ArticleDetailPage() {
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [slug]);
+
+  useEffect(() => {
+    if (loading || unavailable || !article) {
+      return applySeoMetadata(getStaticPageSeo(`/articles/${slug || ''}`, language));
+    }
+    const accessTags = Array.isArray(article.accessPolicy?.anyOf) ? article.accessPolicy.anyOf : [];
+    const isPublic = accessTags.some((tag) => ['public', 'free'].includes(String(tag).toLowerCase()));
+    const isRestricted = article.knowledgeDetails?.practiceClassification === 'initiation_restricted';
+    return applySeoMetadata(buildSeoMetadata({
+      title: article.seo?.title?.trim() || l(article.title),
+      description: article.seo?.description?.trim() || l(article.description) || l(article.summary),
+      keywords: article.seo?.keywords || [],
+      pathname: `/articles/${encodeURIComponent(article.slug || slug || '')}`,
+      canonicalPath: article.seo?.canonicalPath || undefined,
+      indexable: article.seo?.indexable !== false && isPublic && !isRestricted,
+      language,
+      article,
+      ogType: 'article',
+    }));
+  }, [article, language, l, loading, slug, unavailable]);
 
   if (loading) return <main className="mx-auto max-w-4xl px-4 py-16 text-center text-sm text-earth-600">{t('articlesPage.detail.loading')}</main>;
   if (unavailable || !article) return <main className="mx-auto max-w-4xl px-4 py-16 text-center"><h1 className="font-sacred text-3xl font-bold text-maroon-900">{t('articlesPage.detail.unavailableTitle')}</h1><p className="mt-3 text-sm text-earth-700">{t('articlesPage.detail.unavailableText')}</p><Link to="/articles" className="mt-6 inline-flex items-center gap-2 rounded-lg border border-gold-500/50 px-4 py-2 text-sm font-semibold text-maroon-900"><ArrowLeft className="h-4 w-4" /> {t('articlesPage.backToArticles')}</Link></main>;

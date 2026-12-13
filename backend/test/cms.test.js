@@ -178,7 +178,8 @@ test('administrator CMS drafts, review, publication, access rules, hierarchy edi
   const assertRightsMetadataHidden = (article) => {
     assert.equal('contentRights' in article, false);
     assert.equal('coverImageRights' in article, false);
-    assert.equal('seo' in article, false);
+    assert.deepEqual(Object.keys(article.seo).sort(), ['canonicalPath', 'description', 'indexable', 'keywords', 'title']);
+    assert.equal(article.seo.indexable, true);
     assert.equal('createdBy' in article, false);
     assert.equal('editedBy' in article, false);
     assert.equal(typeof article.reviewedBy, 'boolean');

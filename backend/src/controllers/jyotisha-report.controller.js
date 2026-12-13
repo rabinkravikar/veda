@@ -130,6 +130,7 @@ const reportView = (record, available) => {
     input: plain.input,
     chartLayout: plain.chartLayout,
     engine: plain.engine,
+    calculationManifest: plain.calculationManifest || null,
     featureData,
     createdAt: plain.createdAt,
     updatedAt: plain.updatedAt,
@@ -173,6 +174,7 @@ export const createMyJyotishaReport = asyncHandler(async (req, res) => {
     input: { ...req.body },
     chartLayout: req.body.chartLayout || 'north_indian',
     engine: calculated.engine,
+    calculationManifest: calculated.calculationManifest,
     featureData: savedFeatureData,
   };
 

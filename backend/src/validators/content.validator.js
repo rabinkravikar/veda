@@ -41,6 +41,10 @@ const seoSchema = z.object({
   title: z.string().max(160).optional(),
   description: z.string().max(320).optional(),
   keywords: z.array(z.string().max(80)).max(30).optional(),
+  canonicalPath: z.string().trim().max(512).refine((value) => !value || (
+    /^\/(?:[A-Za-z0-9._~-]+\/?)*$/.test(value) && !value.split('/').some((segment) => segment === '.' || segment === '..')
+  ), 'Canonical path must be a safe path on this site.').optional(),
+  indexable: z.boolean().optional(),
 });
 const knowledgeLocalizedSchema = z.object({
   en: z.string().max(20000).optional().default(''),

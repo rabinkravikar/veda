@@ -1,5 +1,5 @@
 import { DateTime } from 'luxon';
-import { resolveKundaliBirthDate } from './calendar.service.js';
+import { BS_DATE_CONVERTER, resolveKundaliBirthDate } from './calendar.service.js';
 import {
   ASTRONOMY_ENGINE_VERSION,
   getLahiriAyanamshaDegrees,
@@ -47,6 +47,42 @@ export const calculateAscendantTropical = (localSiderealDegrees, latitude, obliq
 };
 
 export const SHODASHAVARGA_DIVISIONS = Object.freeze([1, 2, 3, 4, 7, 9, 10, 12, 16, 20, 24, 27, 30, 40, 45, 60]);
+export const JYOTISHA_CALCULATION_MANIFEST = Object.freeze({
+  schemaVersion: 1,
+  algorithmVersion: 'veda-dharma-local-jyotisha-1',
+  status: 'local-approximation-not-ephemeris-certified',
+  astronomyProvider: {
+    package: 'astronomy-engine',
+    version: ASTRONOMY_ENGINE_VERSION,
+    use: 'Local planetary and solar position calculations; the app applies its documented approximations and conventions.',
+  },
+  dateConverter: {
+    source: BS_DATE_CONVERTER.source,
+    supportedRanges: BS_DATE_CONVERTER.ranges,
+  },
+  conventions: {
+    calculationMethod: 'drik_local_approximation',
+    ayanamsha: 'Lahiri / Chitrapaksha linear approximation anchored at J2000',
+    planetaryMotion: 'Centered 24-hour difference of locally calculated sidereal longitudes',
+    lunarNodes: 'Mean lunar node for Rahu; Ketu exactly opposite',
+    houses: 'Whole-sign Bhava from calculated sidereal Lagna',
+    divisionalCharts: {
+      method: 'Parashari-style Shodashavarga sign mappings',
+      divisions: SHODASHAVARGA_DIVISIONS,
+      specialCases: 'D27 uses element-based starts; D30 uses unequal odd/even segments; D60 maps within-sign half-degree segments from Aries.',
+    },
+    vimshottari: {
+      cycleYears: 120,
+      yearLengthDays: 365.2425,
+      basis: 'Moon nakshatra fraction and elapsed time from the exact local birth instant.',
+    },
+  },
+  validation: {
+    independentlyComparedToProfessionalEphemeris: false,
+    professionalEphemerisCertified: false,
+    personalizedPredictionsGenerated: false,
+  },
+});
 const EXTENDED_VARGA_DIVISIONS = SHODASHAVARGA_DIVISIONS.filter((division) => ![1, 9, 10].includes(division));
 const D30_ODD_SEGMENTS = [
   { start: 0, end: 5, signIndex: 0 },
@@ -429,6 +465,7 @@ export const calculateVedicKundali = (input, now = new Date()) => {
       nodes: 'Mean lunar node for Rahu; Ketu exactly opposite.',
       validation: 'Local output is computed from the stated conventions, but has not been independently certified against a professional Vedic ephemeris.',
     },
+    calculationManifest: JYOTISHA_CALCULATION_MANIFEST,
     featureData,
     notConfigured: [
       { feature: 'shadbala', status: 'not_configured', reason: 'No verified Shadbala implementation is included.' },

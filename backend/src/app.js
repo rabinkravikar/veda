@@ -6,6 +6,7 @@ import rateLimit from 'express-rate-limit';
 import { env } from './config/env.js';
 import apiRoutes from './routes/index.js';
 import { activityAuditMiddleware } from './middleware/activity-audit.middleware.js';
+import { buildPublicSitemapXml, buildRobotsTxt } from './services/seo-discovery.service.js';
 import {
   notFoundMiddleware,
   errorHandlerMiddleware,
@@ -37,6 +38,23 @@ const apiLimiter = rateLimit({
 });
 
 app.use('/api/v1', apiLimiter, apiRoutes);
+
+app.get('/robots.txt', (_req, res) => {
+  res.set('Cache-Control', 'public, max-age=300');
+  return res.type('text/plain').send(buildRobotsTxt(env.publicSiteUrl));
+});
+
+app.get('/sitemap.xml', async (_req, res, next) => {
+  try {
+    const sitemap = await buildPublicSitemapXml(env.publicSiteUrl);
+    if (!sitemap) {
+      return res.status(503).type('text/plain').send('Set PUBLIC_SITE_URL to an HTTPS site origin to enable the sitemap.');
+    }
+    return res.set('Cache-Control', 'public, max-age=300').set('Content-Type', 'application/xml; charset=utf-8').send(sitemap);
+  } catch (error) {
+    return next(error);
+  }
+});
 
 app.get('/', (_req, res) => {
   res.json({

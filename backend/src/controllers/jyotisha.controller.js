@@ -85,6 +85,7 @@ export const postCalculateJyotisha = asyncHandler(async (req, res) => {
     success: true,
     chartLayout: req.body.chartLayout,
     engine: calculated.engine,
+    calculationManifest: calculated.calculationManifest,
     featureAccess,
     featureData,
     notConfigured: calculated.notConfigured,

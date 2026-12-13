@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import app from '../src/app.js';
 import { BS_DATE_CONVERTER, computePanchangaForDate, computePanchangaRange, isValidGregorianDate, resolveKundaliBirthDate } from '../src/services/calendar.service.js';
-import { calculateParashariVargaPosition, calculateVedicKundali, SHODASHAVARGA_DIVISIONS } from '../src/services/jyotisha.service.js';
+import { calculateParashariVargaPosition, calculateVedicKundali, JYOTISHA_CALCULATION_MANIFEST, SHODASHAVARGA_DIVISIONS } from '../src/services/jyotisha.service.js';
 import { getSiderealDailyMotion, getSiderealLongitudes, localDateTimeToUtc, normalizeLocation } from '../src/services/astronomy.service.js';
 import { getAgeIndexedDashaTimeline } from '../../frontend/src/utils/jyotisha-explorer-data.js';
 import { memoryStore } from '../src/utils/seedData.js';
@@ -317,6 +317,9 @@ test('Jyotisha API keeps basic fields public and never lets admin assignments ma
     const basicResponse = await send('/jyotisha/calculate', { method: 'POST', body: chartInput });
     assert.equal(basicResponse.status, 200);
     const basic = (await basicResponse.json()).data;
+    assert.deepEqual(basic.calculationManifest, JYOTISHA_CALCULATION_MANIFEST);
+    assert.equal(basic.calculationManifest.status, 'local-approximation-not-ephemeris-certified');
+    assert.equal(basic.calculationManifest.validation.professionalEphemerisCertified, false);
     assert.ok(basic.featureData.birthSummary);
     const chartFacts = basic.featureData.introductoryInterpretation;
     assert.equal(chartFacts.type, 'deterministic_chart_facts');

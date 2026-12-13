@@ -36,6 +36,16 @@ const safeLocalizedOrLegacyText = (value) => typeof value === 'string'
   ? { en: value, ne: '', hi: '', sa: '' }
   : safeLocalizedText(value);
 const safeStringList = (value) => Array.isArray(value) ? value.filter((entry) => typeof entry === 'string') : [];
+const safeCanonicalPath = (value) => {
+  const path = typeof value === 'string' ? value.trim() : '';
+  if (!/^\/(?:[A-Za-z0-9._~-]+\/?)*$/.test(path) || path.split('/').some((segment) => segment === '.' || segment === '..')) return '';
+  try {
+    const parsed = new URL(path, 'https://veda-dharma.invalid');
+    return parsed.origin === 'https://veda-dharma.invalid' ? parsed.pathname : '';
+  } catch {
+    return '';
+  }
+};
 const parseJyotishaNumberFilter = (value, field, minimum, maximum) => {
   if (value === undefined) return undefined;
   if (typeof value !== 'string' || !/^\d+$/.test(value.trim())) throw new ApiError(400, `Invalid ${field} filter.`);
@@ -109,6 +119,10 @@ const sanitizeJyotishaDetails = (details) => {
 const sanitizePublicArticle = (output) => {
   const authorName = typeof output.authorName === 'string' && output.authorName ? output.authorName : (typeof output.author?.fullName === 'string' ? output.author.fullName : '');
   const accessTags = safeStringList(output.accessPolicy?.anyOf).filter((tag) => PUBLIC_ACCESS_TAGS.has(tag));
+  const rawAccessTags = Array.isArray(output.accessPolicy?.anyOf)
+    ? output.accessPolicy.anyOf
+    : Array.isArray(output.accessPolicy?.requirements) ? output.accessPolicy.requirements : ['public'];
+  const isPubliclyAccessible = !output.accessPolicy || rawAccessTags.some((tag) => ['public', 'free'].includes(String(tag).toLowerCase()));
   const article = {
     _id: output._id,
     slug: typeof output.slug === 'string' ? output.slug : '',
@@ -133,6 +147,13 @@ const sanitizePublicArticle = (output) => {
     readingTimeMinutes: Number.isFinite(Number(output.readingTimeMinutes)) ? Number(output.readingTimeMinutes) : 6,
     publicationDate: publicPublicationDate(output),
     coverImage: typeof output.coverImage === 'string' ? output.coverImage : '',
+    seo: {
+      title: typeof output.seo?.title === 'string' ? output.seo.title.slice(0, 160) : '',
+      description: typeof output.seo?.description === 'string' ? output.seo.description.slice(0, 320) : '',
+      keywords: safeStringList(output.seo?.keywords).map((keyword) => keyword.slice(0, 80)).slice(0, 30),
+      canonicalPath: safeCanonicalPath(output.seo?.canonicalPath),
+      indexable: output.seo?.indexable !== false && isPubliclyAccessible,
+    },
     authorName,
     reviewedBy: Boolean(output.reviewedBy),
     accessPolicy: { anyOf: accessTags.length ? accessTags : ['public'] },

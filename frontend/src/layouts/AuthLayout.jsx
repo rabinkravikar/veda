@@ -2,9 +2,11 @@ import React from 'react';
 import { Outlet, Link } from 'react-router-dom';
 import LanguageSwitcher from '../components/common/LanguageSwitcher.jsx';
 import { useTranslation } from '../i18n/index.js';
+import useRouteSeo from '../hooks/useRouteSeo.js';
 
 export default function AuthLayout() {
   const { t, language } = useTranslation();
+  useRouteSeo();
 
   return (
     <div className="mandala-bg-subtle flex min-h-screen flex-col justify-between bg-ivory-50 px-4 py-8">

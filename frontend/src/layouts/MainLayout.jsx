@@ -7,10 +7,12 @@ import Footer from '../components/common/Footer.jsx';
 import ToastRegion from '../components/common/ToastRegion.jsx';
 import { fetchHomeEssentials } from '../features/knowledge/knowledgeSlice.js';
 import { useTranslation } from '../i18n/index.js';
+import useRouteSeo from '../hooks/useRouteSeo.js';
 
 export default function MainLayout() {
   const dispatch = useDispatch();
   const { l, t, language } = useTranslation();
+  useRouteSeo();
   const { todayPanchanga } = useSelector((state) => state.knowledge);
 
   useEffect(() => {
