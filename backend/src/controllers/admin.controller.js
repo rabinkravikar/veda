@@ -422,6 +422,12 @@ const saveModeratedArticle = async (article, actor, action) => {
   await recordArticleRevision({ article, actor, action });
 };
 
+const clearScheduledPublication = (article) => {
+  article.scheduledPublishAt = undefined;
+  article.scheduledBy = undefined;
+  article.scheduleBlockedReason = '';
+};
+
 export const approveArticle = asyncHandler(async (req, res) => {
   const article = await findArticleForModeration(req.params.id);
   assertAdminArticlePermission(req.user, article, 'approve');
@@ -432,6 +438,7 @@ export const approveArticle = asyncHandler(async (req, res) => {
   article.approvedAt = new Date();
   article.publishedBy = undefined;
   article.publishedAt = undefined;
+  clearScheduledPublication(article);
   article.isScholarVerified = false;
   article.verifiedBy = undefined;
   await saveModeratedArticle(article, req.user, 'approved');
@@ -452,8 +459,47 @@ export const publishArticle = asyncHandler(async (req, res) => {
   article.status = 'published';
   article.publishedBy = req.user.id;
   article.publishedAt = new Date();
+  clearScheduledPublication(article);
   await saveModeratedArticle(article, req.user, 'published');
   return res.json(new ApiResponse(200, article, 'Approved article published.'));
+});
+
+export const scheduleArticle = asyncHandler(async (req, res) => {
+  const article = await findArticleForModeration(req.params.id);
+  assertAdminArticlePermission(req.user, article, 'publish');
+  const scheduledPublishAt = new Date(req.body.scheduledPublishAt);
+  if (!Number.isFinite(scheduledPublishAt.getTime()) || scheduledPublishAt.getTime() <= Date.now()) {
+    throw new ApiError(400, 'Choose a publication time in the future.');
+  }
+  if (article.status !== 'approved' || !article.approvedBy || !article.reviewedBy) {
+    throw new ApiError(409, 'Only an approved article with a recorded review can be scheduled.');
+  }
+  if (!article.author) throw new ApiError(409, 'A linked author account is required before scheduling publication.');
+  const authorAccount = isMongoConnected()
+    ? await User.exists({ _id: article.author })
+    : memoryStore.users.some((user) => String(user._id) === String(article.author?._id || article.author));
+  if (!authorAccount) throw new ApiError(409, 'The linked author account no longer exists.');
+  const gaps = articlePublicationGaps(article);
+  if (gaps.length) throw new ApiError(409, `Article publication is blocked until you record ${gaps.join(' and ')}.`);
+
+  article.status = 'scheduled';
+  article.scheduledPublishAt = scheduledPublishAt;
+  article.scheduledBy = req.user.id;
+  article.scheduleBlockedReason = '';
+  article.publishedBy = undefined;
+  article.publishedAt = undefined;
+  await saveModeratedArticle(article, req.user, 'scheduled');
+  return res.json(new ApiResponse(200, article, 'Article scheduled. It remains private until the due-time publication checks pass.'));
+});
+
+export const unscheduleArticle = asyncHandler(async (req, res) => {
+  const article = await findArticleForModeration(req.params.id);
+  assertAdminArticlePermission(req.user, article, 'publish');
+  if (article.status !== 'scheduled') throw new ApiError(409, 'Only a scheduled article can be returned to the approved queue.');
+  article.status = 'approved';
+  clearScheduledPublication(article);
+  await saveModeratedArticle(article, req.user, 'unscheduled');
+  return res.json(new ApiResponse(200, article, 'Schedule cancelled; article remains approved and private.'));
 });
 
 export const unpublishArticle = asyncHandler(async (req, res) => {
@@ -463,6 +509,7 @@ export const unpublishArticle = asyncHandler(async (req, res) => {
   article.status = 'approved';
   article.publishedBy = undefined;
   article.publishedAt = undefined;
+  clearScheduledPublication(article);
   await saveModeratedArticle(article, req.user, 'unpublished');
   return res.json(new ApiResponse(200, article, 'Article unpublished and returned to the approved private queue.'));
 });
@@ -477,6 +524,7 @@ export const reviewArticle = asyncHandler(async (req, res) => {
   article.status = status;
   article.isScholarVerified = false;
   article.verifiedBy = undefined;
+  clearScheduledPublication(article);
   if (status === 'draft') {
     article.reviewedBy = undefined;
     article.approvedBy = undefined;
@@ -552,13 +600,14 @@ export const updateAdminArticle = asyncHandler(async (req, res) => {
     await ensureArticleRevisionBaseline(article, req.user);
     Object.assign(article, updates);
     article.editedBy = req.user.id;
-    if (['approved', 'published'].includes(article.status)) {
+    if (['approved', 'scheduled', 'published'].includes(article.status)) {
       article.status = 'draft';
       article.reviewedBy = undefined;
       article.approvedBy = undefined;
       article.approvedAt = undefined;
       article.publishedBy = undefined;
       article.publishedAt = undefined;
+      clearScheduledPublication(article);
       article.isScholarVerified = false;
       article.verifiedBy = undefined;
     }
@@ -578,13 +627,16 @@ export const updateAdminArticle = asyncHandler(async (req, res) => {
   await ensureArticleRevisionBaseline(article, req.user);
   Object.assign(article, updates);
   article.editedBy = req.user.id;
-  if (['approved', 'published'].includes(article.status)) {
+  if (['approved', 'scheduled', 'published'].includes(article.status)) {
     article.status = 'draft';
     article.reviewedBy = '';
     article.approvedBy = '';
     article.approvedAt = null;
     article.publishedBy = '';
     article.publishedAt = null;
+    article.scheduledPublishAt = null;
+    article.scheduledBy = '';
+    article.scheduleBlockedReason = '';
     article.isScholarVerified = false;
     article.verifiedBy = '';
   }

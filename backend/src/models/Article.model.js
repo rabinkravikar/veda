@@ -117,6 +117,9 @@ const articleSchema = new mongoose.Schema(
     approvedAt: { type: Date },
     publishedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     publishedAt: { type: Date },
+    scheduledPublishAt: { type: Date, index: true },
+    scheduledBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    scheduleBlockedReason: { type: String, trim: true, maxlength: 1000, default: '' },
     publicationDate: { type: String, trim: true, default: '', match: /^\d{4}-\d{2}-\d{2}$/ },
     verifiedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     isScholarVerified: { type: Boolean, default: false },
@@ -126,7 +129,7 @@ const articleSchema = new mongoose.Schema(
     readingTimeMinutes: { type: Number, default: 6 },
     status: {
       type: String,
-      enum: ['draft', 'approved', 'published', 'archived'],
+      enum: ['draft', 'approved', 'scheduled', 'published', 'archived'],
       default: 'draft',
       index: true,
     },
@@ -145,6 +148,7 @@ const articleSchema = new mongoose.Schema(
 
 articleSchema.index({ moduleType: 1, status: 1, createdAt: -1 });
 articleSchema.index({ newsLane: 1, status: 1, createdAt: -1 });
+articleSchema.index({ status: 1, scheduledPublishAt: 1 });
 
 export const Article =
   mongoose.models.Article || mongoose.model('Article', articleSchema);

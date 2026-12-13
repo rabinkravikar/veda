@@ -10,7 +10,7 @@ const SORT_OPTIONS = [
   ['publication_desc', 'Publication date · newest'],
   ['publication_asc', 'Publication date · oldest'],
 ];
-const STATUS_OPTIONS = [['all', 'All statuses'], ['draft', 'Draft'], ['approved', 'Approved'], ['published', 'Published'], ['archived', 'Archived']];
+const STATUS_OPTIONS = [['all', 'All statuses'], ['draft', 'Draft'], ['approved', 'Approved'], ['scheduled', 'Scheduled'], ['published', 'Published'], ['archived', 'Archived']];
 
 export default function AdminContentListControls({
   label = 'Content', search, onSearchChange, status, onStatusChange, sortBy, onSortChange,

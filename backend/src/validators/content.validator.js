@@ -219,6 +219,10 @@ export const updateArticleSchema = z.object({
   if (article.jyotishaType) addJyotishaTypeIssues(article.jyotishaType, article.jyotishaDetails, context);
 });
 
+export const scheduleArticleSchema = z.object({
+  scheduledPublishAt: z.string().datetime({ offset: true }),
+}).strict();
+
 export const courseProgressUpdateSchema = z.object({
   completedLessons: z.array(z.string().trim().min(1).max(120)).max(200),
 }).strict();

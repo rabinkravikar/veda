@@ -6,11 +6,11 @@ import { persistLocalStore } from '../utils/localStore.js';
 const SNAPSHOT_FIELDS = [
   'slug', 'title', 'subtitle', 'description', 'summary', 'body', 'bodyFormat', 'notes', 'moduleType', 'newsLane', 'category', 'categoryLabel',
   'jyotishaType', 'jyotishaDetails', 'taxonomyTopicId', 'contentPath', 'knowledgeDetails', 'author', 'authorName', 'createdBy', 'editedBy', 'sourceReferences',
-  'contentRights', 'reviewedBy', 'approvedBy', 'approvedAt', 'publishedBy', 'publishedAt', 'publicationDate', 'verifiedBy', 'isScholarVerified', 'coverImage', 'coverImageRights',
+  'contentRights', 'reviewedBy', 'approvedBy', 'approvedAt', 'publishedBy', 'publishedAt', 'scheduledPublishAt', 'scheduledBy', 'scheduleBlockedReason', 'publicationDate', 'verifiedBy', 'isScholarVerified', 'coverImage', 'coverImageRights',
   'tags', 'readingTimeMinutes', 'status', 'viewsCount', 'accessPolicy', 'seo', 'createdAt', 'updatedAt',
 ];
-const REFERENCE_FIELDS = new Set(['category', 'author', 'createdBy', 'editedBy', 'reviewedBy', 'approvedBy', 'publishedBy', 'verifiedBy']);
-const REVISION_ACTIONS = new Set(['created', 'baseline', 'edited', 'drafted', 'approved', 'published', 'unpublished', 'archived', 'deleted']);
+const REFERENCE_FIELDS = new Set(['category', 'author', 'createdBy', 'editedBy', 'reviewedBy', 'approvedBy', 'publishedBy', 'scheduledBy', 'verifiedBy']);
+const REVISION_ACTIONS = new Set(['created', 'baseline', 'edited', 'drafted', 'approved', 'scheduled', 'unscheduled', 'published', 'scheduled_published', 'unpublished', 'archived', 'deleted']);
 
 const cloneJson = (value) => JSON.parse(JSON.stringify(value));
 const referenceId = (value) => {

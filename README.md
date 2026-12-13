@@ -97,6 +97,10 @@ Provider research and the exact account, pricing, licensing, and operational con
 
 Do not deploy this project until the security review, seed-data review, provider onboarding, licensing choices, and end-to-end tests are complete.
 
+## Scheduled article publication
+
+An editor with publish permission can schedule only an approved article with a linked author account and complete recorded source/rights declarations. A schedule can be cancelled back to the approved private queue; editing a scheduled article returns it to draft for a fresh review. The backend checks due articles about every 30 seconds, rechecks approval, author, and rights gates, and records schedule and system-publication revision events. If a due-time check fails, the article stays private and the admin queue shows the reason. If the backend is offline, publication waits until it starts again and runs the overdue check. This uses the existing backend process and database only; no external or paid scheduler is activated. In local SQLite mode, run one backend process against the local store.
+
 ## Verification
 
 - Backend syntax checks: `find src test -name '*.js' -print0 | xargs -0 -n1 node --check` (run from `backend`).

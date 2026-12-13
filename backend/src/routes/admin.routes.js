@@ -8,6 +8,8 @@ import {
   getAdminOverview,
   reviewArticle,
   publishArticle,
+  scheduleArticle,
+  unscheduleArticle,
   unpublishArticle,
   updateAdminArticle,
   updateAdminQueueRecord,
@@ -45,7 +47,7 @@ import { authenticate, authorizeRoles } from '../middleware/auth.middleware.js';
 import { uploadAdminLocalMedia } from '../controllers/local-media.controller.js';
 import rateLimit from 'express-rate-limit';
 import { validateRequest } from '../middleware/validate.middleware.js';
-import { createArticleSchema, updateArticleSchema } from '../validators/content.validator.js';
+import { createArticleSchema, scheduleArticleSchema, updateArticleSchema } from '../validators/content.validator.js';
 import { approveCalendarEventSchema, createCalendarEventSchema, publishCalendarEventSchema, updateCalendarEventSchema } from '../validators/calendar-event-admin.validator.js';
 import { numerologyConfigUpdateSchema } from '../validators/numerology.validator.js';
 import { jyotishaConfigUpdateSchema } from '../validators/panchanga-jyotisha.validator.js';
@@ -154,6 +156,8 @@ router.patch('/articles/:id', validateRequest(updateArticleSchema), updateAdminA
 router.delete('/articles/:id', deleteAdminArticle);
 router.patch('/articles/:id/approve', approveArticle);
 router.patch('/articles/:id/publish', publishArticle);
+router.patch('/articles/:id/schedule', validateRequest(scheduleArticleSchema), scheduleArticle);
+router.patch('/articles/:id/unschedule', unscheduleArticle);
 router.patch('/articles/:id/unpublish', unpublishArticle);
 router.patch('/articles/:id/review', reviewArticle);
 router.get('/memberships', authorizeRoles(...MASTER_ADMIN_ROLES), getAdminMembershipData);

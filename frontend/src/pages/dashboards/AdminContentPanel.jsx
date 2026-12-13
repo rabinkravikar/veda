@@ -22,6 +22,8 @@ const blankLocalized = () => Object.fromEntries(LANGUAGES.map(([code]) => [code,
 const blankPath = () => Object.fromEntries(PATH_LEVELS.map(([key]) => [key, '']));
 const blankJyotishaDetails = () => ({ systemName: '', methodologyName: '', subjectName: '', houseNumber: '', padaNumber: '', vargaNumber: '' });
 const blankRights = () => ({ basis: 'unknown', translator: '', rightsHolder: '', sourceReference: '', publicDomainBasis: '', licenseName: '', licenseUrl: '', permissionReference: '' });
+const localDateTimeInput = (date) => new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+const suggestedScheduleTime = () => localDateTimeInput(new Date(Date.now() + 5 * 60_000));
 const blankKnowledgeDetails = () => ({
   media: { imageUrl: '', imageRights: blankRights(), videoUrl: '', videoRights: blankRights(), audioUrl: '', audioRights: blankRights(), pdfUrl: '', pdfRights: blankRights() },
   course: { title: '', format: 'none', lessons: [] },
@@ -92,6 +94,8 @@ export default function AdminContentPanel({ adminAccess, isMasterAdmin = false }
   const [revisionHistory, setRevisionHistory] = useState([]);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState('');
+  const [scheduleFor, setScheduleFor] = useState('');
+  const [scheduleDateTime, setScheduleDateTime] = useState('');
   const canEditCurrentDraft = Boolean(editingId) && hasArticleAction('edit', { moduleType: draft.moduleType, newsLane: draft.newsLane });
   const showLaneFilter = (value) => {
     setLaneFilter(value);
@@ -308,6 +312,29 @@ export default function AdminContentPanel({ adminAccess, isMasterAdmin = false }
       refreshArticles();
     } catch (requestError) { dispatch(showToast({ type: 'error', message: requestError.message || 'Editorial workflow action failed.' })); }
   };
+  const schedulePublication = async (event, article) => {
+    event.preventDefault();
+    const scheduledPublishAt = new Date(scheduleDateTime);
+    if (!Number.isFinite(scheduledPublishAt.getTime()) || scheduledPublishAt.getTime() <= Date.now()) {
+      dispatch(showToast({ type: 'error', message: 'Choose a future publication time.' }));
+      return;
+    }
+    try {
+      await apiClient.patch(`/admin/articles/${encodeURIComponent(article._id)}/schedule`, { scheduledPublishAt: scheduledPublishAt.toISOString() });
+      setScheduleFor('');
+      setScheduleDateTime('');
+      dispatch(showToast({ type: 'success', message: 'Article scheduled. It remains private until the due-time checks pass.' }));
+      refreshArticles();
+    } catch (requestError) { dispatch(showToast({ type: 'error', message: requestError.message || 'Article could not be scheduled.' })); }
+  };
+  const cancelArticleSchedule = async (article) => {
+    if (!window.confirm(`Cancel the publication schedule for “${article.title?.en || article.slug}”? It will remain approved and private.`)) return;
+    try {
+      await apiClient.patch(`/admin/articles/${encodeURIComponent(article._id)}/unschedule`, {});
+      dispatch(showToast({ type: 'success', message: 'Schedule cancelled; article remains approved and private.' }));
+      refreshArticles();
+    } catch (requestError) { dispatch(showToast({ type: 'error', message: requestError.message || 'Schedule could not be cancelled.' })); }
+  };
   const remove = async (article) => {
     if (article.status === 'published') { dispatch(showToast({ type: 'info', message: 'Archive the published article before deletion.' })); return; }
     if (!window.confirm(`Delete the ${article.status || 'draft'} article “${article.title?.en || article.slug}”? This cannot be undone.`)) return;
@@ -479,6 +506,8 @@ export default function AdminContentPanel({ adminAccess, isMasterAdmin = false }
             <div className="flex flex-wrap items-start justify-between gap-3"><div><h4 className="font-semibold text-maroon-900">{article.title?.en || article.slug}</h4><p className="mt-1 text-xs text-earth-600">{article.author?.fullName || article.authorName || 'No linked author'} · {article.newsLane ? NEWS_LANE_LABELS[article.newsLane] || article.newsLane : article.moduleType || 'article'} · {article.status || 'draft'}{article.reviewedBy ? ` · approved${article.approvedBy?.fullName ? ` by ${article.approvedBy.fullName}` : ''}` : ' · not reviewed'}{article.publishedBy ? ` · published${article.publishedBy?.fullName ? ` by ${article.publishedBy.fullName}` : ''}` : ''}</p>{article.publicationDate && <p className="mt-1 text-[11px] text-earth-600">Publication date · {formatPublicationDate(article.publicationDate, user?.preferredLanguage || 'en')}</p>}<p className="mt-1 text-[11px] text-earth-600">Access: {(article.accessPolicy?.anyOf || ['public']).join(' OR ')}</p></div>
               <div className="flex flex-wrap gap-2">{hasArticleAction('edit', article) && <button type="button" onClick={() => editArticle(article)} className="rounded-lg border border-gold-500/50 px-3 py-1.5 text-xs font-semibold text-maroon-900">Edit</button>}{user?.role === 'super_admin' && <button type="button" onClick={() => toggleRevisionHistory(article)} className="rounded-lg border border-saffron-600/50 px-3 py-1.5 text-xs font-semibold text-saffron-800">{historyFor === String(article._id) ? 'Hide history' : 'Revision history'}</button>}{hasArticleAction('approve', article) && article.status === 'draft' && <button type="button" onClick={() => runWorkflowAction(article, 'approve')} className="rounded-lg border border-blue-700 px-3 py-1.5 text-xs font-semibold text-blue-900">Approve</button>}{hasArticleAction('publish', article) && article.status === 'approved' && <button type="button" disabled={!hasRealAuthor} title={!hasRealAuthor ? 'A real author account must be linked before publishing.' : 'Publish this approved article'} onClick={() => runWorkflowAction(article, 'publish')} className="rounded-lg bg-emerald-800 px-3 py-1.5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">Publish</button>}{hasArticleAction('publish', article) && article.status === 'published' && <button type="button" onClick={() => runWorkflowAction(article, 'unpublish')} className="rounded-lg border border-amber-700 px-3 py-1.5 text-xs font-semibold text-amber-900">Unpublish</button>}{hasArticleAction('approve', article) && article.status === 'archived' && <button type="button" onClick={() => review(article, 'draft')} className="rounded-lg border border-gold-500/50 px-3 py-1.5 text-xs font-semibold text-maroon-900">Return to draft</button>}{hasArticleAction('approve', article) && article.status !== 'archived' && (article.status !== 'published' || hasArticleAction('publish', article)) && <button type="button" onClick={() => review(article, 'archived')} className="rounded-lg border border-red-300 px-3 py-1.5 text-xs font-semibold text-red-800">Archive</button>}{hasArticleAction('delete', article) && article.status !== 'published' && <button type="button" onClick={() => remove(article)} className="rounded-lg border border-red-300 px-3 py-1.5 text-xs font-semibold text-red-800">Delete</button>}</div>
             </div>
+            {article.status === 'scheduled' && <div className="mt-3 rounded-lg border border-blue-200 bg-blue-50 p-3 text-xs text-blue-950"><p>Scheduled for {article.scheduledPublishAt ? new Date(article.scheduledPublishAt).toLocaleString() : 'an unavailable time'}.</p>{article.scheduleBlockedReason && <p role="status" className="mt-1 font-semibold text-amber-900">{article.scheduleBlockedReason}</p>}{hasArticleAction('publish', article) && <button type="button" onClick={() => cancelArticleSchedule(article)} className="mt-2 rounded-lg border border-blue-700 px-3 py-1.5 font-semibold text-blue-900">Cancel schedule</button>}</div>}
+            {hasArticleAction('publish', article) && article.status === 'approved' && <div className="mt-3">{scheduleFor === String(article._id) ? <form onSubmit={(event) => schedulePublication(event, article)} className="grid gap-2 rounded-lg border border-blue-200 bg-blue-50 p-3 sm:grid-cols-[1fr_auto_auto]"><label className="text-xs font-semibold text-blue-950">Publish at your local time<input type="datetime-local" required min={localDateTimeInput(new Date(Date.now() + 60_000))} value={scheduleDateTime} onChange={(event) => setScheduleDateTime(event.target.value)} className="mt-1 w-full rounded-lg border border-blue-300 bg-white px-3 py-2 text-sm" /></label><button type="submit" disabled={!hasRealAuthor} className="self-end rounded-lg bg-blue-800 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Schedule publication</button><button type="button" onClick={() => { setScheduleFor(''); setScheduleDateTime(''); }} className="self-end rounded-lg border border-blue-700 px-3 py-2 text-xs font-semibold text-blue-900">Close</button><p className="text-[11px] leading-relaxed text-blue-900 sm:col-span-3">The backend checks due articles about every 30 seconds while running and catches up after a restart. Due content stays private if approval, author, or rights checks fail.</p></form> : <button type="button" disabled={!hasRealAuthor} title={!hasRealAuthor ? 'A linked author account is required before scheduling.' : 'Choose a future publication time'} onClick={() => { setScheduleFor(String(article._id)); setScheduleDateTime(suggestedScheduleTime()); }} className="rounded-lg border border-blue-700 px-3 py-1.5 text-xs font-semibold text-blue-900 disabled:opacity-50">Schedule publication</button>}</div>}
             {user?.role === 'super_admin' && historyFor === String(article._id) && <div className="mt-4 rounded-xl border border-saffron-600/30 bg-white p-3"><h5 className="font-semibold text-maroon-900">Read-only revision history</h5><p className="mt-1 text-xs leading-relaxed text-earth-600">Snapshots preserve the article state and authenticated editor role at each recorded change. This panel does not restore or publish versions.</p>{historyLoading ? <p className="mt-3 text-sm text-earth-600">Loading revisions…</p> : historyError ? <p role="alert" className="mt-3 text-sm text-red-800">{historyError}</p> : revisionHistory.length === 0 ? <p className="mt-3 text-sm text-earth-600">No saved revisions are available for this article yet.</p> : <div className="mt-3 space-y-2">{[...revisionHistory].reverse().map((revision) => <details key={`${revision.articleId}-${revision.revisionNumber}`} className="rounded-lg border border-gold-500/25 bg-ivory-50 p-3"><summary className="cursor-pointer text-sm font-semibold text-maroon-900">Revision {revision.revisionNumber} · {revision.action} · {new Date(revision.createdAt).toLocaleString()}</summary><p className="mt-2 text-[11px] text-earth-600">Recorded by role: {revision.actorRole} · account ID: {revision.actorId}</p><pre className="mt-2 max-h-96 overflow-auto rounded-lg bg-white p-3 text-[11px] leading-relaxed text-earth-800">{JSON.stringify(revision.snapshot, null, 2)}</pre></details>)}</div>}</div>}
           </article>;
         })}</div>}

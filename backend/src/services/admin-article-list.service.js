@@ -2,7 +2,7 @@ import { ApiError } from '../utils/ApiError.js';
 import { getArticleAccessScope, getReadableAdminArticleScopeIds, hasAdminArticlePermission } from './article-workspace-access.service.js';
 
 export const ADMIN_ARTICLE_PAGE_SIZE_MAX = 100;
-const ARTICLE_STATUSES = new Set(['draft', 'approved', 'published', 'archived']);
+const ARTICLE_STATUSES = new Set(['draft', 'approved', 'scheduled', 'published', 'archived']);
 const ARTICLE_SORTS = new Set(['updated_desc', 'updated_asc', 'title_asc', 'title_desc', 'publication_desc', 'publication_asc']);
 const NEWS_LANES = new Set(['religious_news', 'astrology_news']);
 const ARTICLE_SCOPES = new Set(['all', 'astrology']);

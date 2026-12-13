@@ -3,9 +3,11 @@ import app from './app.js';
 import { env } from './config/env.js';
 import { connectDB } from './config/db.js';
 import { initSocketServer } from './config/socket.js';
+import { startScheduledArticlePublisher } from './services/scheduled-article-publisher.service.js';
 
 const startServer = async () => {
   await connectDB();
+  startScheduledArticlePublisher();
 
   const httpServer = http.createServer(app);
   initSocketServer(httpServer);
