@@ -7,6 +7,7 @@ import {
   JYOTISHA_REPORT_UNAVAILABLE_SECTIONS,
   localizeReportText,
 } from '../src/utils/jyotisha-report-preview.js';
+import { createJyotishaReportCapabilitySnapshot, JYOTISHA_REPORT_CAPABILITY_VERSION } from '../../shared/jyotisha-report-capabilities.js';
 
 const chartSignOrder = ['Mesha', 'Vrishabha', 'Mithuna', 'Karka', 'Simha', 'Kanya', 'Tula', 'Vrischika', 'Dhanu', 'Makara', 'Kumbha', 'Meena'];
 const chartPlanetOrder = ['Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn', 'Rahu', 'Ketu'];
@@ -293,11 +294,38 @@ test('unrecognized motion claims and non-finite daily speeds are omitted', () =>
 test('Sections without a returned divisional chart remain explicit not-configured states in both languages', () => {
   const report = buildJyotishaReportPreview(sample, {}, '2026-12-08T12:00:00.000Z');
   assert.deepEqual(report.unavailableSections.map((section) => section.number), [3, 4, 5, 6, 7, 8, 9, 10, 11]);
-  assert.ok(report.unavailableSections.filter((section) => section.number !== 7).every((section) => section.status === 'not_configured'));
-  assert.equal(report.unavailableSections.find((section) => section.number === 7).status, 'not_returned');
+  assert.deepEqual(report.sectionAvailability.map((section) => section.status), [
+    'partial', 'partial', 'not_configured', 'not_returned', 'not_configured', 'not_configured',
+    'not_returned', 'not_configured', 'not_configured', 'not_returned', 'not_configured',
+  ]);
+  assert.ok(report.unavailableSections.filter((section) => [3, 5, 6, 8, 9, 11].includes(section.number)).every((section) => section.status === 'not_configured'));
+  assert.ok(report.unavailableSections.filter((section) => [4, 7, 10].includes(section.number)).every((section) => section.status === 'not_returned'));
   assert.ok(report.unavailableSections.every((section) => section.title.en && section.title.ne && section.reason.en && section.reason.ne));
   assert.match(report.unavailableFields.en, /not available/i);
   assert.match(report.unavailableFields.ne, /उपलब्ध छैन/);
+});
+
+test('the versioned 11-section capability snapshot is canonical, bilingual, and cannot be overridden by report data', () => {
+  const snapshot = createJyotishaReportCapabilitySnapshot();
+  const expected = snapshot.sections.map(({ number, key, capability }) => ({ number, key, capability }));
+  assert.equal(snapshot.version, JYOTISHA_REPORT_CAPABILITY_VERSION);
+  assert.equal(snapshot.sections.length, 11);
+  const tampered = structuredClone(snapshot);
+  tampered.sections[0].capability = 'complete';
+  tampered.sections[0].title.en = 'Unverified replacement';
+  const report = buildJyotishaReportPreview(sample, {}, '2026-12-08T12:00:00.000Z', tampered);
+  assert.deepEqual(report.reportCapabilitySnapshot.sections.map(({ number, key, capability }) => ({ number, key, capability })), expected);
+  assert.notEqual(report.reportCapabilitySnapshot.sections[0].title.en, 'Unverified replacement');
+  for (const language of ['en', 'ne']) {
+    const localized = report.sectionAvailability.map((section) => ({
+      title: localizeReportText(section.title, language),
+      reason: localizeReportText(section.reason, language),
+    }));
+    assert.equal(localized.length, 11);
+    assert.ok(localized.every((section) => section.title.length > 0 && section.reason.length > 0));
+  }
+  assert.equal('predictions' in report, false);
+  assert.equal('remedies' in report, false);
 });
 
 test('missing server fields remain absent instead of being fabricated', () => {
@@ -307,8 +335,8 @@ test('missing server fields remain absent instead of being fabricated', () => {
   assert.deepEqual(report.divisionalChartAvailability, { count: 0, total: 16, complete: false });
   assert.deepEqual(report.unavailableSections.map((section) => section.number), [2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
   assert.equal(report.unavailableSections[0].status, 'not_returned');
-  assert.ok(report.unavailableSections.filter((section) => section.number !== 2 && section.number !== 7).every((section) => section.status === 'not_configured'));
-  assert.equal(report.unavailableSections.find((section) => section.number === 7).status, 'not_returned');
+  assert.ok(report.unavailableSections.filter((section) => [3, 5, 6, 8, 9, 11].includes(section.number)).every((section) => section.status === 'not_configured'));
+  assert.ok(report.unavailableSections.filter((section) => [2, 4, 7, 10].includes(section.number)).every((section) => section.status === 'not_returned'));
   assert.deepEqual(report.planetaryPositions, []);
   assert.equal(report.birth.name, null);
   assert.equal(report.birth.gregorianDate, null);

@@ -1,3 +1,9 @@
+import {
+  createJyotishaReportCapabilitySnapshot,
+  JYOTISHA_REPORT_SECTION_CAPABILITIES,
+  normalizeJyotishaReportCapabilitySnapshot,
+} from '../../../shared/jyotisha-report-capabilities.js';
+
 export const JYOTISHA_REPORT_LANGUAGES = Object.freeze([
   { value: 'en_ne', label: 'English + नेपाली' },
   { value: 'en', label: 'English only' },
@@ -79,18 +85,11 @@ const copy = Object.freeze({
   disclaimer: { en: 'This preview contains only values already returned by the server. The local planetary positions are approximate, not ephemeris-certified; numeric BAV/SAV is not a personalized prediction or advice. No PDF is generated.', ne: 'यो पूर्वावलोकनमा सर्भरबाट प्राप्त मानहरू मात्र छन्। स्थानीय ग्रहस्थिति अनुमानित छन्, प्रमाणित खगोलीय गणना होइनन्; संख्यात्मक BAV/SAV व्यक्तिगत भविष्यवाणी वा सल्लाह होइन। PDF बनाइएको छैन।' },
 });
 
-export const JYOTISHA_REPORT_UNAVAILABLE_SECTIONS = Object.freeze([
-  { number: 2, title: { en: 'Sixteen divisional charts', ne: 'सोह्र वर्ग कुण्डली' }, reason: { en: 'No valid divisional chart layout was returned in this saved report. The local calculator maps the requested vargas, but chart availability still follows current server-side feature access and the local astronomical approximation; interpretations are not generated.', ne: 'यस सुरक्षित प्रतिवेदनमा कुनै मान्य वर्ग कुण्डली विन्यास प्राप्त भएन। स्थानीय गणकले अनुरोधित वर्गहरू म्याप गर्छ, तर उपलब्धता हालको सर्भर सुविधा-पहुँच र स्थानीय खगोलीय अनुमानमा निर्भर हुन्छ; व्याख्या उत्पन्न गरिँदैन।' } },
-  { number: 3, title: { en: 'Core life summary', ne: 'जीवनको मूल सारांश' }, reason: { en: 'No verified Atmakaraka or personalized life-summary interpretation is available.', ne: 'प्रमाणित आत्मकारक वा व्यक्तिगत जीवन-सारांश व्याख्या उपलब्ध छैन।' } },
-  { number: 4, title: { en: 'Dasha timeline', ne: 'दशा समयरेखा' }, reason: { en: 'A validated local Vimshottari timeline is shown only when the server returns consistent nested periods. The values remain approximate and not ephemeris-certified; other Dasha systems and predictions are unavailable.', ne: 'सर्भरबाट सुसंगत नेस्टेड अवधि प्राप्त हुँदा मात्र स्थानीय विम्शोत्तरी समयरेखा देखाइन्छ। मानहरू अनुमानित र प्रमाणित खगोलीय गणना नभएका हुन्; अन्य दशा प्रणाली र भविष्यवाणी उपलब्ध छैनन्।' } },
-  { number: 5, title: { en: 'Life story by age', ne: 'उमेरअनुसार जीवन-वृत्तान्त' }, reason: { en: 'Age-based life events, opportunities, or challenges are not generated.', ne: 'उमेरअनुसार जीवनका घटना, अवसर वा चुनौतीहरू उत्पन्न गरिँदैनन्।' } },
-  { number: 6, title: { en: 'Future predictions', ne: 'भविष्यवाणी' }, reason: { en: 'Personalized career, health, relationship, finance, or annual forecasts are not generated.', ne: 'व्यक्तिगत करियर, स्वास्थ्य, सम्बन्ध, आर्थिक वा वार्षिक भविष्यवाणी उत्पन्न गरिँदैन।' } },
-  { number: 7, title: { en: 'Planetary transits', ne: 'ग्रह गोचर' }, reason: { en: 'A current sidereal-position snapshot is shown only when the server returns a canonical timestamp and all nine validated planetary positions. The local approximation is not ephemeris-certified; transit windows and personal outcome predictions are unavailable.', ne: 'सर्भरबाट प्रमाणित समयचिह्न र नौवटै मान्य ग्रहस्थिति प्राप्त हुँदा मात्र हालको सायन स्थिति स्न्यापसट देखाइन्छ। स्थानीय अनुमान प्रमाणित इफेमेरिस होइन; गोचर अवधि र व्यक्तिगत परिणाम भविष्यवाणी उपलब्ध छैन।' } },
-  { number: 8, title: { en: 'Alternative Dasha systems', ne: 'वैकल्पिक दशा प्रणाली' }, reason: { en: 'Yogini, Ashtottari, Kalachakra, Jaimini Chara, and Tribhagi Dasha are not implemented.', ne: 'योगिनी, अष्टोत्तरी, कालचक्र, जैमिनी चर र त्रिभागी दशा कार्यान्वयन भएका छैनन्।' } },
-  { number: 9, title: { en: 'Doshas, Yogas, and Ishta Devata', ne: 'दोष, योग र इष्टदेवता' }, reason: { en: 'Classical rules, exceptions, references, and remedy guidance have not been independently validated.', ne: 'शास्त्रीय नियम, अपवाद, सन्दर्भ र उपायसम्बन्धी मार्गदर्शन स्वतन्त्र रूपमा प्रमाणित गरिएको छैन।' } },
-  { number: 10, title: { en: 'Jaimini Chara Karakas', ne: 'जैमिनी चर कारक' }, reason: { en: 'A numeric seven-graha ranking is shown only when all seven classical planetary longitudes are returned consistently. Dignity, divisional-chart assessment, and interpretations remain unavailable.', ne: 'सातवटै शास्त्रीय ग्रहका देशान्तर सुसंगत रूपमा प्राप्त हुँदा मात्र संख्यात्मक सात-ग्रह क्रम देखाइन्छ। गरिमा, वर्ग कुण्डली मूल्याङ्कन र व्याख्या उपलब्ध छैनन्।' } },
-  { number: 11, title: { en: 'Action plan and remedies', ne: 'कार्ययोजना र उपाय' }, reason: { en: 'No source-reviewed, personalized remedy plan, mantra count, or gemstone guidance is generated.', ne: 'स्रोत-समीक्षित व्यक्तिगत उपाय योजना, मन्त्र जप संख्या वा रत्नसम्बन्धी मार्गदर्शन उत्पन्न गरिँदैन।' } },
-]);
+export const JYOTISHA_REPORT_UNAVAILABLE_SECTIONS = Object.freeze(
+  JYOTISHA_REPORT_SECTION_CAPABILITIES
+    .filter((section) => section.number > 1)
+    .map(({ number, title, reason }) => ({ number, title, reason })),
+);
 
 export const JYOTISHA_REPORT_UNAVAILABLE_FIELDS = Object.freeze({
   en: 'Planetary dignity, combustion, functional benefic/malefic status, validated strength, yogas, doshas, and independently certified interpretation are not available. A Vargottama marker appears only when both validated D1 and D9 charts are returned; it only compares signs and is not a strength reading. Motion direction and daily speed are local 24-hour mean estimates, not ephemeris-certified statuses.',
@@ -305,7 +304,7 @@ export const getJyotishaReportCopy = (language = 'en_ne') => Object.fromEntries(
   Object.entries(copy).map(([key, value]) => [key, localizeReportText(value, language)]),
 );
 
-export const buildJyotishaReportPreview = (featureData, engine, generatedAt = new Date().toISOString()) => {
+export const buildJyotishaReportPreview = (featureData, engine, generatedAt = new Date().toISOString(), capabilitySnapshot) => {
   const summary = featureData?.birthSummary || {};
   const divisionalCharts = buildDivisionalChartPreviews(featureData);
   const d1 = divisionalCharts.find((chart) => chart.division === 'D1');
@@ -321,6 +320,9 @@ export const buildJyotishaReportPreview = (featureData, engine, generatedAt = ne
   const coordinates = summary.coordinates && Number.isFinite(summary.coordinates.latitude) && Number.isFinite(summary.coordinates.longitude)
     ? { latitude: summary.coordinates.latitude, longitude: summary.coordinates.longitude }
     : null;
+  const reportCapabilitySnapshot = normalizeJyotishaReportCapabilitySnapshot(
+    capabilitySnapshot || createJyotishaReportCapabilitySnapshot(),
+  );
   const planetaryPositions = Array.isArray(featureData?.planetaryPositions)
     ? featureData.planetaryPositions.map((planet) => ({
       name: planet.name ?? null,
@@ -372,8 +374,26 @@ export const buildJyotishaReportPreview = (featureData, engine, generatedAt = ne
     currentTransitSnapshot,
     ashtakavarga: buildAshtakavargaPreview(featureData?.ashtakavarga),
     unavailableFields: JYOTISHA_REPORT_UNAVAILABLE_FIELDS,
-    unavailableSections: JYOTISHA_REPORT_UNAVAILABLE_SECTIONS
-      .filter((section) => (section.number !== 2 || divisionalCharts.length === 0) && (section.number !== 4 || !vimshottariDasha) && (section.number !== 7 || !currentTransitSnapshot) && (section.number !== 10 || !charaKarakas))
-      .map((section) => ({ ...section, status: section.number === 2 ? 'not_returned' : section.number === 7 ? (featureData?.currentTransits == null ? 'not_returned' : 'invalid_data') : 'not_configured' })),
+    reportCapabilitySnapshot,
+    sectionAvailability: reportCapabilitySnapshot.sections.map((section) => {
+      let status = section.capability === 'not_configured' ? 'not_configured' : 'not_returned';
+      if (section.number === 1 && (summary.name || summary.birthDate || d1)) status = 'partial';
+      if (section.number === 2 && divisionalCharts.length > 0) status = 'partial';
+      if (section.number === 4 && vimshottariDasha) status = 'partial';
+      if (section.number === 7) status = currentTransitSnapshot ? 'partial' : (featureData?.currentTransits == null ? 'not_returned' : 'invalid_data');
+      if (section.number === 10 && charaKarakas) status = 'partial';
+      return { ...section, status };
+    }),
+    unavailableSections: reportCapabilitySnapshot.sections
+      .filter((section) => section.number > 1)
+      .map((section) => {
+        let status = section.capability === 'not_configured' ? 'not_configured' : 'not_returned';
+        if (section.number === 2 && divisionalCharts.length > 0) status = 'partial';
+        if (section.number === 4 && vimshottariDasha) status = 'partial';
+        if (section.number === 7) status = currentTransitSnapshot ? 'partial' : (featureData?.currentTransits == null ? 'not_returned' : 'invalid_data');
+        if (section.number === 10 && charaKarakas) status = 'partial';
+        return { number: section.number, title: section.title, reason: section.reason, status };
+      })
+      .filter((section) => section.status !== 'partial'),
   };
 };

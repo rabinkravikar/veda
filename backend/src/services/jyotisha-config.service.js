@@ -2,6 +2,7 @@ import { isMongoConnected } from '../config/db.js';
 import { JyotishaConfig } from '../models/index.js';
 import { memoryStore } from '../utils/seedData.js';
 import { persistLocalStore } from '../utils/localStore.js';
+import { createJyotishaReportCapabilitySnapshot } from '../../../shared/jyotisha-report-capabilities.js';
 
 export const JYOTISHA_FEATURES = Object.freeze({
   basicKundali: 'free',
@@ -135,6 +136,7 @@ export const getPublicJyotishaSettings = async () => {
     pdfContent: config.pdfContent,
     publicVisibility: config.publicVisibility,
     featureLabels: JYOTISHA_FEATURE_LABELS,
+    reportCapabilitySnapshot: createJyotishaReportCapabilitySnapshot(),
     checkoutEnabled: false,
     note: 'A setting can assign a feature as free or paid but does not create membership or grant access. Paid fields require existing payment-verified entitlement. This local calculator has separate accuracy and scope limitations.',
   };

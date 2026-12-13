@@ -12,6 +12,7 @@ import { ApiResponse } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { memoryStore } from '../utils/seedData.js';
 import { persistLocalStore } from '../utils/localStore.js';
+import { createJyotishaReportCapabilitySnapshot } from '../../../shared/jyotisha-report-capabilities.js';
 
 const premiumPolicy = { accessPolicy: { anyOf: ['premium'] } };
 const reportDocument = (record) => record?.toObject ? record.toObject() : record;
@@ -140,6 +141,7 @@ const reportView = (record, available) => {
     chartLayout: plain.chartLayout,
     engine: plain.engine,
     calculationManifest: plain.calculationManifest || null,
+    reportCapabilitySnapshot: plain.reportCapabilitySnapshot || createJyotishaReportCapabilitySnapshot(),
     featureData,
     createdAt: plain.createdAt,
     updatedAt: plain.updatedAt,
@@ -184,6 +186,7 @@ const buildSavedJyotishaReport = async (body, user) => {
       chartLayout: body.chartLayout || 'north_indian',
       engine: calculated.engine,
       calculationManifest: calculated.calculationManifest,
+      reportCapabilitySnapshot: createJyotishaReportCapabilitySnapshot(),
       featureData: savedFeatureData,
     },
   };

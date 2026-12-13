@@ -5,6 +5,7 @@ import { signAccessToken } from './helpers/auth.js';
 import { memoryStore } from '../src/utils/seedData.js';
 import { JyotishaReport } from '../src/models/index.js';
 import { JYOTISHA_CALCULATION_MANIFEST } from '../src/services/jyotisha.service.js';
+import { JYOTISHA_REPORT_CAPABILITY_VERSION } from '../../shared/jyotisha-report-capabilities.js';
 
 let server;
 let apiRoot;
@@ -59,6 +60,8 @@ const send = (path, { token, method = 'GET', body } = {}) => fetch(`${apiRoot}${
     assert.equal(created.title, 'Private Chart Owner · 1996-04-14');
     assert.equal(created.chartLayout, 'north_indian');
     assert.deepEqual(created.calculationManifest, JYOTISHA_CALCULATION_MANIFEST);
+    assert.equal(created.reportCapabilitySnapshot.version, JYOTISHA_REPORT_CAPABILITY_VERSION);
+    assert.equal(created.reportCapabilitySnapshot.sections.length, 11);
     assert.equal(created.input.gender, 'prefer_not_to_say', 'the optional gender label is stored with the private input only');
     assert.ok(created.featureData.birthSummary);
     assert.ok(created.featureData.d1Chart);
@@ -93,9 +96,15 @@ const send = (path, { token, method = 'GET', body } = {}) => fetch(`${apiRoot}${
     const opened = (await openedResponse.json()).data;
     assert.equal(opened._id, created._id);
     assert.deepEqual(opened.calculationManifest, JYOTISHA_CALCULATION_MANIFEST);
+    assert.deepEqual(opened.reportCapabilitySnapshot, created.reportCapabilitySnapshot);
     assert.equal(opened.input.dateOfBirth, '1996-04-14');
     assert.equal(opened.input.gender, 'prefer_not_to_say', 'the owner can restore the saved private gender selection');
     assert.deepEqual(opened.featureData.d1Chart, created.featureData.d1Chart);
+    const legacyRecord = memoryStore.jyotishaReports.find((item) => String(item._id) === String(created._id));
+    delete legacyRecord.reportCapabilitySnapshot;
+    const legacyOpened = await send(`/users/jyotisha-reports/${created._id}`, { token: tokenFor(owner) });
+    assert.equal(legacyOpened.status, 200);
+    assert.equal((await legacyOpened.json()).data.reportCapabilitySnapshot.version, JYOTISHA_REPORT_CAPABILITY_VERSION, 'legacy saved reports receive the current read-only capability definition');
     const otherList = await send('/users/jyotisha-reports', { token: tokenFor(other) });
     assert.deepEqual((await otherList.json()).data, []);
     assert.equal((await send(`/users/jyotisha-reports/${created._id}`, { token: tokenFor(other) })).status, 404);
@@ -112,6 +121,7 @@ const send = (path, { token, method = 'GET', body } = {}) => fetch(`${apiRoot}${
 });
 
 test('saved Kundali quota uses a unique Mongo slot index and remains capped during concurrent local saves', async () => {
+  assert.equal(JyotishaReport.schema.path('reportCapabilitySnapshot').instance, 'Mixed');
   const slotIndex = JyotishaReport.schema.indexes().find(([keys]) => keys.user === 1 && keys.quotaSlot === 1);
   assert.ok(slotIndex, 'Mongo schema declares the per-user quota slot index');
   assert.equal(slotIndex[1].unique, true);

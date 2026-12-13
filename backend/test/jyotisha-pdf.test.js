@@ -72,6 +72,7 @@ test('server PDF enforces ownership and current access, honors selected fields, 
     const createdResponse = await send('/users/jyotisha-reports', { token: tokenFor(owner), method: 'POST', body: input });
     assert.equal(createdResponse.status, 201);
     const created = (await createdResponse.json()).data;
+    assert.equal(created.reportCapabilitySnapshot.sections.length, 11);
     assert.equal(created.featureData.vimshottariDasha, undefined, 'paid Dasha is not returned to a user without verified premium entitlement');
     assert.ok(created.featureData.planetaryPositions.every((planet) => !Object.hasOwn(planet, 'house')), 'paid house data is absent from the saved-report view');
 
@@ -96,6 +97,8 @@ test('server PDF enforces ownership and current access, honors selected fields, 
       assert.equal(extracted.status, 0, extracted.stderr || 'pdftotext could not read the generated PDF');
       assert.match(extracted.stdout, /नाम परीक्षण/, 'Nepali birth name is present and extractable');
       assert.match(extracted.stdout, /जन्म/, 'Nepali PDF labels are present and extractable');
+      assert.match(extracted.stdout, /खण्डका क्षमताहरू/, 'the PDF discloses its section-capability inventory in Nepali');
+      assert.match(extracted.stdout, /उपाय योजना/, 'an unconfigured remedy section is explicitly disclosed');
       assert.doesNotMatch(extracted.stdout, /Saved report ID|Vimshottari|Whole-sign house/, 'disabled fields and currently inaccessible paid sections are omitted');
       assert.match(extracted.stdout, /D1/, 'the enabled and accessible D1 chart is included');
       assert.match(extracted.stdout, /H1\s/, 'the North Indian diagram labels returned house 1');

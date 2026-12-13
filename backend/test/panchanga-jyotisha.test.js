@@ -7,6 +7,7 @@ import { getSiderealDailyMotion, getSiderealLongitudes, localDateTimeToUtc, norm
 import { getAgeIndexedDashaTimeline } from '../../frontend/src/utils/jyotisha-explorer-data.js';
 import { memoryStore } from '../src/utils/seedData.js';
 import { signAccessToken } from './helpers/auth.js';
+import { JYOTISHA_REPORT_CAPABILITY_VERSION } from '../../shared/jyotisha-report-capabilities.js';
 
 let server;
 let apiRoot;
@@ -307,17 +308,24 @@ test('Jyotisha API keeps basic fields public and never lets admin assignments ma
     assert.equal(publicSettings.pdfContent.chartD1, true);
     assert.equal(publicSettings.pdfContent.planetaryLongitude, true);
     assert.match(publicSettings.featureLabels.vimshottariDasha, /age 120/i);
+    assert.equal(publicSettings.reportCapabilitySnapshot.version, JYOTISHA_REPORT_CAPABILITY_VERSION);
+    assert.equal(publicSettings.reportCapabilitySnapshot.sections.length, 11);
+    assert.deepEqual(publicSettings.reportCapabilitySnapshot.sections.filter((section) => section.capability === 'partial').map((section) => section.number), [1, 2, 4, 7, 10]);
 
     const adminSettingsResponse = await send('/admin/jyotisha-settings', { token: master });
     assert.equal(adminSettingsResponse.status, 200);
     const adminSettings = (await adminSettingsResponse.json()).data;
     assert.match(adminSettings.featureLabels.vimshottariDasha, /age 120/i);
     assert.match(adminSettings.pdfContentLabels.vimshottariDasha, /timeline \(0–120\)/i);
+    assert.equal(adminSettings.reportCapabilitySnapshot.version, JYOTISHA_REPORT_CAPABILITY_VERSION);
+    assert.equal(adminSettings.reportCapabilitySnapshot.sections.length, 11);
 
     const basicResponse = await send('/jyotisha/calculate', { method: 'POST', body: chartInput });
     assert.equal(basicResponse.status, 200);
     const basic = (await basicResponse.json()).data;
     assert.deepEqual(basic.calculationManifest, JYOTISHA_CALCULATION_MANIFEST);
+    assert.equal(basic.reportCapabilitySnapshot.version, JYOTISHA_REPORT_CAPABILITY_VERSION);
+    assert.equal(basic.reportCapabilitySnapshot.sections.length, 11);
     assert.equal(basic.calculationManifest.status, 'local-approximation-not-ephemeris-certified');
     assert.equal(basic.calculationManifest.validation.professionalEphemerisCertified, false);
     assert.ok(basic.featureData.birthSummary);

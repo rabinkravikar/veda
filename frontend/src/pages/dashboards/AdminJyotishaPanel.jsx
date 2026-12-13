@@ -148,6 +148,19 @@ export default function AdminJyotishaPanel() {
           </div>
         </section>
 
+        <section aria-label="11-section report capability inventory" className="space-y-3 rounded-xl border border-gold-500/25 bg-ivory-50 p-4">
+          <div><h3 className="font-semibold text-maroon-900">11-section report capability inventory · read-only</h3><p className="mt-1 text-xs leading-relaxed text-earth-700">Definition {config.reportCapabilitySnapshot?.version || 'unavailable'}. This is a status inventory, not a template or recipient assignment. “Partial” means limited returned facts only; unavailable interpretations, predictions, remedies, and uncertified astronomy are not generated.</p></div>
+          <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
+            {(config.reportCapabilitySnapshot?.sections || []).map((section) => (
+              <article key={section.key} className="rounded-lg border border-gold-500/20 bg-white p-3">
+                <div className="flex items-start justify-between gap-2"><h4 className="text-xs font-semibold text-earth-900">{section.number}. {section.title?.en || section.key}<span className="mt-1 block font-normal text-earth-600">{section.title?.ne || ''}</span></h4><span className={`shrink-0 rounded-full px-2 py-1 text-[10px] font-semibold ${section.capability === 'partial' ? 'bg-amber-100 text-amber-950' : 'bg-slate-100 text-slate-700'}`}>{section.capability === 'partial' ? 'Partial' : 'Not configured'}</span></div>
+                <p className="mt-2 text-[11px] leading-relaxed text-earth-700">{section.reason?.en || ''}</p>
+              </article>
+            ))}
+            {!config.reportCapabilitySnapshot?.sections?.length && <p className="rounded-lg bg-white p-3 text-xs text-earth-700">Capability inventory is unavailable.</p>}
+          </div>
+        </section>
+
         <section className="space-y-4 rounded-xl border border-gold-500/25 bg-white/70 p-4">
           <div><h3 className="font-semibold text-maroon-900">PDF content selection</h3><p className="mt-1 text-xs text-earth-600">{enabledPdfCount} of {Object.keys(pdfOptions).length} fields enabled. Each item is independent; the PDF includes it only when the result contains it and the signed-in user currently has access.</p></div>
           {PDF_FIELD_GROUPS.map((group) => (

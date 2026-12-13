@@ -1,5 +1,9 @@
 import PDFDocument from 'pdfkit';
 import { fileURLToPath } from 'node:url';
+import {
+  createJyotishaReportCapabilitySnapshot,
+  normalizeJyotishaReportCapabilitySnapshot,
+} from '../../../shared/jyotisha-report-capabilities.js';
 
 const FONT_PATH = fileURLToPath(new URL('../../assets/fonts/NotoSansDevanagari-Regular.ttf', import.meta.url));
 const LATIN_FONT_PATH = fileURLToPath(new URL('../../assets/fonts/NotoSans-Regular.ttf', import.meta.url));
@@ -43,6 +47,10 @@ const SECTION_LABELS = Object.freeze({
   transits: ['Returned transit snapshot', 'प्राप्त गोचर विवरण'],
   chartFacts: ['Calculated chart facts · non-AI', 'गणना गरिएका कुण्डली तथ्य · AI-विहीन'],
   noData: ['No selected, access-enabled report fields are available.', 'हालको पहुँचअनुसार प्रतिवेदनका चयनित विवरण उपलब्ध छैनन्।'],
+  reportCapabilities: ['Requested report section capabilities', 'अनुरोधित प्रतिवेदन खण्डका क्षमताहरू'],
+  sectionPrefix: ['Section', 'खण्ड'],
+  partialCapability: ['Partial, facts-only scope', 'आंशिक, तथ्य मात्रको दायरा'],
+  unconfiguredCapability: ['Not configured', 'सेटअप गरिएको छैन'],
   limitation: [
     'This server-generated file contains only values returned by the local chart engine and currently allowed by Master Admin settings. It does not add predictions, remedies, life events, or astronomical values. The complete 11-section predictive report is not configured.',
     'यो सर्भरबाट बनेको फाइलमा स्थानीय कुण्डली इञ्जिनले दिएका र हाल Master Admin सेटिङले अनुमति दिएका विवरण मात्र छन्। यसले भविष्यवाणी, उपाय, जीवन घटना वा खगोलीय मान थप्दैन। पूर्ण ११-खण्डीय भविष्यवाणी प्रतिवेदन हाल कन्फिगर गरिएको छैन।',
@@ -405,6 +413,23 @@ const addTransitSection = (doc, { featureData, pdfContent, language, includedFie
   }
 };
 
+const addReportCapabilitySection = (doc, snapshot, language) => {
+  const capabilities = normalizeJyotishaReportCapabilitySnapshot(
+    snapshot || createJyotishaReportCapabilitySnapshot(),
+  );
+  addSection(doc, localized(SECTION_LABELS.reportCapabilities, language));
+  for (const section of capabilities.sections) {
+    const title = localized([section.title.en, section.title.ne], language);
+    const reason = localized([section.reason.en, section.reason.ne], language);
+    const capability = localized(
+      section.capability === 'partial' ? SECTION_LABELS.partialCapability : SECTION_LABELS.unconfiguredCapability,
+      language,
+    );
+    const prefix = localized(SECTION_LABELS.sectionPrefix, language);
+    addLine(doc, `${prefix} ${section.number} · ${title} · ${capability}: ${reason}`, { size: 8 });
+  }
+};
+
 export const renderJyotishaReportPdf = async ({ report, reportView, pdfContent, language = 'en_ne' }) => {
   if (!['en', 'ne', 'en_ne'].includes(language)) throw new TypeError('A supported report language is required.');
   const visibleReport = reportView || report || {};
@@ -434,6 +459,7 @@ export const renderJyotishaReportPdf = async ({ report, reportView, pdfContent, 
   addDashaSection(doc, { featureData, pdfContent: options, language, includedFields });
   addAshtakavargaSection(doc, { featureData, pdfContent: options, language, includedFields });
   addTransitSection(doc, { featureData, pdfContent: options, language, includedFields });
+  addReportCapabilitySection(doc, visibleReport.reportCapabilitySnapshot, language);
 
   const facts = featureData?.introductoryInterpretation?.text;
   if (isEnabled(options, 'introductoryInterpretation') && hasText(facts)) {

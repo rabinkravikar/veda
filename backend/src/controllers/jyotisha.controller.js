@@ -11,6 +11,7 @@ import {
 import { ApiError } from '../utils/ApiError.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
+import { createJyotishaReportCapabilitySnapshot } from '../../../shared/jyotisha-report-capabilities.js';
 
 const premiumPolicy = { accessPolicy: { anyOf: ['premium'] } };
 
@@ -37,6 +38,7 @@ export const getJyotishaAccess = asyncHandler(async (req, res) => {
   return res.json(new ApiResponse(200, {
     isVisible: config.isVisible,
     features: getFeatureAccess(config, premiumEntitled),
+    reportCapabilitySnapshot: createJyotishaReportCapabilitySnapshot(),
     checkoutEnabled: false,
     note: 'A configured paid assignment never creates access by itself; only an active, payment-verified membership with the required tag can unlock it.',
   }));
@@ -86,6 +88,7 @@ export const postCalculateJyotisha = asyncHandler(async (req, res) => {
     chartLayout: req.body.chartLayout,
     engine: calculated.engine,
     calculationManifest: calculated.calculationManifest,
+    reportCapabilitySnapshot: createJyotishaReportCapabilitySnapshot(),
     featureAccess,
     featureData,
     notConfigured: calculated.notConfigured,
@@ -99,6 +102,7 @@ export const getAdminJyotishaSettings = asyncHandler(async (_req, res) => {
     featureLabels: JYOTISHA_FEATURE_LABELS,
     pdfContentLabels: JYOTISHA_PDF_CONTENT_LABELS,
     publicVisibilityLabels: JYOTISHA_PUBLIC_VISIBILITY_LABELS,
+    reportCapabilitySnapshot: createJyotishaReportCapabilitySnapshot(),
     checkoutEnabled: false,
   }));
 });
@@ -108,6 +112,7 @@ export const patchAdminJyotishaSettings = asyncHandler(async (req, res) => {
   return res.json(new ApiResponse(200, {
     ...saved,
     featureLabels: JYOTISHA_FEATURE_LABELS,
+    reportCapabilitySnapshot: createJyotishaReportCapabilitySnapshot(),
     checkoutEnabled: false,
   }, 'Jyotisha feature assignments saved. These settings do not grant membership or enable checkout.'));
 });

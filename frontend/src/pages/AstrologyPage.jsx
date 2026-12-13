@@ -392,6 +392,7 @@ export default function AstrologyPage() {
       setResult({
         featureData: saved.featureData || {},
         engine: saved.engine || {},
+        reportCapabilitySnapshot: saved.reportCapabilitySnapshot || settings?.reportCapabilitySnapshot,
         reportGeneratedAt: saved.createdAt || new Date().toISOString(),
       });
       setSavedReport(saved);
@@ -409,7 +410,8 @@ export default function AstrologyPage() {
   const reportData = savedReport ? (savedReport.featureData || {}) : data;
   const calculationManifest = savedReport?.calculationManifest || result?.calculationManifest || null;
   const featureLabels = settings?.featureLabels || {};
-  const reportPreview = useMemo(() => result ? buildJyotishaReportPreview(reportData, savedReport?.engine || result.engine, savedReport?.createdAt || result.reportGeneratedAt) : null, [reportData, result, savedReport]);
+  const reportCapabilitySnapshot = savedReport?.reportCapabilitySnapshot || result?.reportCapabilitySnapshot || settings?.reportCapabilitySnapshot;
+  const reportPreview = useMemo(() => result ? buildJyotishaReportPreview(reportData, savedReport?.engine || result.engine, savedReport?.createdAt || result.reportGeneratedAt, reportCapabilitySnapshot) : null, [reportData, result, savedReport, reportCapabilitySnapshot]);
   const downloadServerPdf = async () => {
     if (!user) {
       setPdfMessage('Guest saved charts can be converted during registration. Guest PDF download permissions are not enabled yet; register and open the transferred chart to download it.');

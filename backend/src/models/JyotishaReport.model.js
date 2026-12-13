@@ -12,6 +12,7 @@ const jyotishaReportSchema = new mongoose.Schema(
     chartLayout: { type: String, enum: ['north_indian', 'south_indian'], default: 'north_indian' },
     engine: { type: mongoose.Schema.Types.Mixed, required: true },
     calculationManifest: { type: mongoose.Schema.Types.Mixed },
+    reportCapabilitySnapshot: { type: mongoose.Schema.Types.Mixed },
     featureData: { type: mongoose.Schema.Types.Mixed, required: true },
   },
   { timestamps: true }
