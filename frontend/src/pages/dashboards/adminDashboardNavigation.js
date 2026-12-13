@@ -6,6 +6,7 @@ export const ADMIN_DASHBOARD_NAVIGATION = Object.freeze([
   { id: 'admin-consultation-settings', label: 'Consultation settings', roles: ['super_admin'] },
   { id: 'admin-user-directory', label: 'User directory', roles: ['admin', 'super_admin'] },
   { id: 'admin-governance', label: 'People, roles & governance', roles: ['admin', 'super_admin'] },
+  { id: 'admin-associated-persons', label: 'Associated birth profiles', roles: ['super_admin'] },
   { id: 'admin-access-control', label: 'Admin workspaces & permissions', roles: ['super_admin'] },
   { id: 'admin-memberships', label: 'Membership settings', roles: ['super_admin'] },
   { id: 'admin-numerology', label: 'Numerology settings', roles: ['super_admin'] },

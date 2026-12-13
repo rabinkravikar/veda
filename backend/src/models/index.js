@@ -29,6 +29,8 @@ export { NumerologyReport } from './NumerologyReport.model.js';
 export { JyotishaReport } from './JyotishaReport.model.js';
 export { GuestSession } from './GuestSession.model.js';
 export { JyotishaReportDownload } from './JyotishaReportDownload.model.js';
+export { AssociatedPerson } from './AssociatedPerson.model.js';
+export { AssociatedPersonRevision } from './AssociatedPersonRevision.model.js';
 export { NumerologyConfig } from './NumerologyConfig.model.js';
 export { JyotishaConfig } from './JyotishaConfig.model.js';
 export { ConsultationConfig, CONSULTATION_CATEGORIES } from './ConsultationConfig.model.js';

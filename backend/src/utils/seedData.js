@@ -781,6 +781,8 @@ export const SEED_ARTICLES = [
 // notifications, or paid transactions are preloaded.
 export const memoryStore = {
   users: process.env.NODE_ENV === 'production' ? [] : [...SEED_USERS],
+  associatedPersons: [],
+  associatedPersonRevisions: [],
   adminRoleTemplates: [],
   scriptures: [],
   shlokas: [],

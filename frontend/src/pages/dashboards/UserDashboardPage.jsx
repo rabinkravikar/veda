@@ -6,6 +6,7 @@ import {
   CreditCard, FileText, History, KeyRound, MessageCircle, Save, UserRound,
 } from 'lucide-react';
 import NotificationList from '../../components/common/NotificationList.jsx';
+import AssociatedPersonManager from '../../components/user/AssociatedPersonManager.jsx';
 import { fetchMyBookings } from '../../features/booking/bookingSlice.js';
 import { logout, setUserState } from '../../features/auth/authSlice.js';
 import { setLanguage } from '../../features/ui/uiSlice.js';
@@ -319,6 +320,8 @@ export default function UserDashboardPage() {
           </div>
         </section>
       </div>
+
+      <AssociatedPersonManager />
 
       <section className="sacred-manuscript-card rounded-2xl p-6">
         <div className="flex items-center justify-between gap-4">

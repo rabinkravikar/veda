@@ -21,6 +21,8 @@ test('SQLite legacy migration preserves every saved record regardless of legacy-
       { _id: 'u_superadmin_1', email: 'superadmin@vedadharma.org', fullName: 'Legacy Demo' },
       { _id: 'owner-user-real', email: 'owner@example.test', fullName: 'Real Owner' },
     ],
+    associatedPersons: [{ _id: 'ap-existing', owner: 'owner-user-real', name: 'Preserved profile', version: 2, isDeleted: false }],
+    associatedPersonRevisions: [{ _id: 'apr-existing', person: 'ap-existing', owner: 'owner-user-real', version: 2, action: 'updated', snapshot: { name: 'Preserved profile' } }],
     pandits: [{ _id: 'pan_1', user: 'u_superadmin_1' }, { _id: 'owner-pandit', user: 'owner-user-real' }],
     memberships: [{ _id: 'owner-membership', user: 'owner-user-real' }],
     bookings: [{ _id: 'bkg_demo_1' }, { _id: 'owner-booking', seeker: 'owner-user-real' }],
@@ -75,8 +77,8 @@ test('SQLite legacy migration preserves every saved record regardless of legacy-
     const migrated = JSON.parse(result.payload);
     migratedDb.close();
 
-    assert.equal(migrated._localStateVersion, 21);
-    for (const key of ['users', 'pandits', 'memberships', 'bookings', 'consultations', 'notifications', 'calendarEvents', 'paymentRecords', 'activityLogs', 'numerologyReports', 'jyotishaReports', 'numerologyConfigs', 'articles']) {
+    assert.equal(migrated._localStateVersion, 22);
+    for (const key of ['users', 'associatedPersons', 'associatedPersonRevisions', 'pandits', 'memberships', 'bookings', 'consultations', 'notifications', 'calendarEvents', 'paymentRecords', 'activityLogs', 'numerologyReports', 'jyotishaReports', 'numerologyConfigs', 'articles']) {
       assert.deepEqual(migrated[key], snapshot[key], `${key} records must remain unchanged`);
     }
     assert.deepEqual(migrated.users.map((user) => user._id), ['u_superadmin_1', 'owner-user-real']);
@@ -153,6 +155,9 @@ test('SQLite startup prunes activity events outside the retention window before 
     const migrated = JSON.parse(migratedDb.prepare('SELECT payload FROM application_state WHERE id = 1').get().payload);
     migratedDb.close();
     assert.deepEqual(migrated.activityLogs, [currentEvent]);
+    assert.deepEqual(migrated.associatedPersons, []);
+    assert.deepEqual(migrated.associatedPersonRevisions, []);
+    assert.equal(migrated._localStateVersion, 22);
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }

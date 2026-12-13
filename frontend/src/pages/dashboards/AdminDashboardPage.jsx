@@ -25,6 +25,7 @@ import AdminActivityHistoryPanel from './AdminActivityHistoryPanel.jsx';
 import AdminContactInquiriesPanel from './AdminContactInquiriesPanel.jsx';
 import AdminHomepageModuleOrderPanel from './AdminHomepageModuleOrderPanel.jsx';
 import AdminNavigationConfigPanel from './AdminNavigationConfigPanel.jsx';
+import AdminAssociatedPersonsPanel from './AdminAssociatedPersonsPanel.jsx';
 import { canManageAstrologyTaxonomy as canManageAstrologyTaxonomyWorkspace, canReadAnyArticleWorkspace, getAdminDashboardNavigation, hasAdminPermission, hasAdminSacredContentAction } from './adminDashboardNavigation.js';
 import { hasAssignedAdminWorkspace } from '../../utils/dashboardAccess.js';
 
@@ -180,6 +181,7 @@ export default function AdminDashboardPage() {
 
       {canViewOverview && <div id="admin-user-directory" className="sacred-manuscript-card scroll-mt-6 rounded-2xl p-6"><h2 className="font-sacred text-2xl font-bold text-maroon-900">8-Role Sangha Directory</h2><div className="mt-4 overflow-x-auto"><table className="w-full text-left text-xs"><thead><tr className="border-b border-gold-500/30 text-maroon-900 uppercase"><th className="py-2">Name</th><th className="py-2">Email</th><th className="py-2">Role</th><th className="py-2">Language</th></tr></thead><tbody className="divide-y divide-gold-500/15">{overview?.users?.map((u) => <tr key={u._id}><td className="py-2.5 font-medium text-earth-900">{u.fullName}</td><td className="py-2.5 text-earth-600">{u.email}</td><td className="py-2.5"><span className="rounded-full bg-maroon-800/10 px-2.5 py-0.5 font-semibold text-maroon-800">{u.role}</span></td><td className="py-2.5 uppercase text-earth-600">{u.preferredLanguage}</td></tr>)}</tbody></table></div></div>}
       {canViewOverview && <div id="admin-governance" className="scroll-mt-6"><AdminGovernancePanel users={overview?.users || []} onRefresh={loadOverview} isMasterAdmin={user?.role === 'super_admin'} currentUserId={user?._id || user?.id} /></div>}
+      {user?.role === 'super_admin' && <div id="admin-associated-persons" className="scroll-mt-6"><AdminAssociatedPersonsPanel /></div>}
       {user?.role === 'super_admin' && <div id="admin-access-control" className="scroll-mt-6"><AdminAccessControlPanel currentMasterAdminId={user?._id || user?.id || ''} /></div>}
       {user?.role === 'super_admin' && <div id="admin-memberships" className="scroll-mt-6"><AdminMembershipPanel /></div>}
       {user?.role === 'super_admin' && <div id="admin-numerology" className="scroll-mt-6"><AdminNumerologyPanel /></div>}

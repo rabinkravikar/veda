@@ -11,6 +11,14 @@ import {
   updateMyCourseProgress,
 } from '../controllers/user.controller.js';
 import {
+  createMyAssociatedPerson,
+  deleteMyAssociatedPerson,
+  getMyAssociatedPerson,
+  getMyAssociatedPersonHistory,
+  listMyAssociatedPersons,
+  updateMyAssociatedPerson,
+} from '../controllers/associated-person.controller.js';
+import {
   createMyNumerologyReport,
   getMyNumerologyReports,
   getMyNumerologyReport,
@@ -29,11 +37,18 @@ import {
   getMyJyotishaReport,
   getMyJyotishaReports,
 } from '../controllers/jyotisha-report.controller.js';
+import { associatedPersonCreateSchema, associatedPersonUpdateSchema } from '../validators/associated-person.validator.js';
 
 const router = Router();
 
 router.use(authenticate);
 router.patch('/profile', validateRequest(updateProfileSchema), updateProfile);
+router.get('/associated-persons', listMyAssociatedPersons);
+router.post('/associated-persons', validateRequest(associatedPersonCreateSchema), createMyAssociatedPerson);
+router.get('/associated-persons/:id/history', getMyAssociatedPersonHistory);
+router.get('/associated-persons/:id', getMyAssociatedPerson);
+router.patch('/associated-persons/:id', validateRequest(associatedPersonUpdateSchema), updateMyAssociatedPerson);
+router.delete('/associated-persons/:id', deleteMyAssociatedPerson);
 router.post('/bookmarks/toggle', toggleBookmark);
 router.get('/bookmarks', getMyBookmarks);
 router.get('/reading-history', getMyReadingHistory);

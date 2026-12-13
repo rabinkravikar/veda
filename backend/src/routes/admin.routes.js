@@ -39,6 +39,7 @@ import { getAdminGuestPdfAccess, updateAdminGuestPdfAccess } from '../controller
 import { getConsultationSettings, updateConsultationSettings } from '../controllers/consultation-config.controller.js';
 import { downloadAdminAnalyticsCsv, getAdminAnalytics } from '../controllers/admin-analytics.controller.js';
 import { getAdminActivityHistory } from '../controllers/admin-activity.controller.js';
+import { archiveAdminAssociatedPerson, getAdminAssociatedPersonHistory, listAllAssociatedPersons, updateAdminAssociatedPerson } from '../controllers/associated-person.controller.js';
 import { getAdminAIInterpretationStatus, generateAdminAIInterpretation } from '../controllers/admin-ai-interpretation.controller.js';
 import {
   getAdminMembershipData,
@@ -52,6 +53,7 @@ import { validateRequest } from '../middleware/validate.middleware.js';
 import { createArticleSchema, scheduleArticleSchema, updateArticleSchema } from '../validators/content.validator.js';
 import { approveCalendarEventSchema, createCalendarEventSchema, publishCalendarEventSchema, updateCalendarEventSchema } from '../validators/calendar-event-admin.validator.js';
 import { numerologyConfigUpdateSchema } from '../validators/numerology.validator.js';
+import { associatedPersonArchiveSchema, associatedPersonUpdateSchema } from '../validators/associated-person.validator.js';
 import { guestPdfAccessUpdateSchema, jyotishaConfigUpdateSchema } from '../validators/panchanga-jyotisha.validator.js';
 import sacredContentAdminRoutes from './sacred-content.routes.js';
 import { MASTER_ADMIN_ROLES } from '../config/roles.js';
@@ -105,6 +107,10 @@ router.use(authenticate, authorizeRoles(...ADMIN_ACCESS_ROLES), enforceAssignedA
 router.post('/assets/:recordType/:recordId', mediaUploadLimiter, uploadAdminLocalMedia);
 router.get('/access-control/catalog', authorizeRoles(...MASTER_ADMIN_ROLES), getAdminAccessControlCatalog);
 router.get('/access-control/accounts', authorizeRoles(...MASTER_ADMIN_ROLES), getAdminAccessControlAccounts);
+router.get('/associated-persons', authorizeRoles(...MASTER_ADMIN_ROLES), listAllAssociatedPersons);
+router.get('/associated-persons/:id/history', authorizeRoles(...MASTER_ADMIN_ROLES), getAdminAssociatedPersonHistory);
+router.patch('/associated-persons/:id', authorizeRoles(...MASTER_ADMIN_ROLES), validateRequest(associatedPersonUpdateSchema), updateAdminAssociatedPerson);
+router.delete('/associated-persons/:id', authorizeRoles(...MASTER_ADMIN_ROLES), validateRequest(associatedPersonArchiveSchema), archiveAdminAssociatedPerson);
 router.get('/access-control/templates', authorizeRoles(...MASTER_ADMIN_ROLES), getAdminRoleTemplates);
 router.post('/access-control/templates', authorizeRoles(...MASTER_ADMIN_ROLES), validateRequest(adminRoleTemplateSchema), createAdminRoleTemplate);
 router.put('/access-control/templates/:id', authorizeRoles(...MASTER_ADMIN_ROLES), validateRequest(adminRoleTemplateSchema), updateAdminRoleTemplate);
