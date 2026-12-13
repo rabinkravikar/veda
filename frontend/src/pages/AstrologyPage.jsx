@@ -12,20 +12,12 @@ import { hasVerifiedJyotishaSettings } from '../services/configurationGuards.js'
 import { getNorthIndianChartCells, getSouthIndianChartCells } from '../utils/kundali-chart-layout.js';
 import { buildJyotishaReportPreview, getJyotishaReportCopy, JYOTISHA_REPORT_LANGUAGES, localizeReportText } from '../utils/jyotisha-report-preview.js';
 
-const CITY_PRESETS = {
-  Kathmandu: { birthCity: 'Kathmandu', birthCountry: 'Nepal', latitude: 27.7172, longitude: 85.324, elevationMeters: 1400, timeZone: 'Asia/Kathmandu' },
-  Delhi: { birthCity: 'Delhi', birthCountry: 'India', latitude: 28.6139, longitude: 77.209, elevationMeters: 216, timeZone: 'Asia/Kolkata' },
-  Mumbai: { birthCity: 'Mumbai', birthCountry: 'India', latitude: 19.076, longitude: 72.8777, elevationMeters: 14, timeZone: 'Asia/Kolkata' },
-  Dubai: { birthCity: 'Dubai', birthCountry: 'United Arab Emirates', latitude: 25.2048, longitude: 55.2708, elevationMeters: 5, timeZone: 'Asia/Dubai' },
-  Singapore: { birthCity: 'Singapore', birthCountry: 'Singapore', latitude: 1.3521, longitude: 103.8198, elevationMeters: 15, timeZone: 'Asia/Singapore' },
-  London: { birthCity: 'London', birthCountry: 'United Kingdom', latitude: 51.5072, longitude: -0.1276, elevationMeters: 11, timeZone: 'Europe/London' },
-  'New York': { birthCity: 'New York', birthCountry: 'United States', latitude: 40.7128, longitude: -74.006, elevationMeters: 10, timeZone: 'America/New_York' },
-};
 const TIME_ZONES = typeof Intl !== 'undefined' && Intl.supportedValuesOf
   ? Intl.supportedValuesOf('timeZone')
   : ['Asia/Kathmandu', 'Asia/Kolkata', 'Asia/Dubai', 'Europe/London', 'America/New_York', 'UTC'];
 const EMPTY_BIRTH = {
-  name: '', gender: '', dateOfBirth: '', birthDateCalendar: 'ad', exactBirthTime: '', birthCountry: 'Nepal', birthCity: 'Kathmandu',
+  name: '', gender: '', dateOfBirth: '', birthDateCalendar: 'ad', exactBirthTime: '', birthCountry: 'Nepal', birthCountryCode: 'NP', birthCity: 'Kathmandu',
+  birthRegion: '', birthSubregion: '', birthLocationMode: 'manual', birthLocationToken: '',
   latitude: 27.7172, longitude: 85.324, elevationMeters: 1400, timeZone: 'Asia/Kathmandu',
 };
 const planetaryOrder = ['Sun', 'Moon', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Rahu', 'Ketu'];
@@ -186,7 +178,16 @@ export default function AstrologyPage() {
   const user = useSelector((state) => state.auth.user);
   const userId = user?._id || user?.id || '';
   const [birth, setBirth] = useState(EMPTY_BIRTH);
-  const [cityPreset, setCityPreset] = useState('Kathmandu');
+  const [countries, setCountries] = useState([]);
+  const [countryListVersion, setCountryListVersion] = useState('');
+  const [countrySearch, setCountrySearch] = useState('');
+  const [countryLoadError, setCountryLoadError] = useState('');
+  const [locationProviderStatus, setLocationProviderStatus] = useState(null);
+  const [placeQuery, setPlaceQuery] = useState('');
+  const [placeSuggestions, setPlaceSuggestions] = useState([]);
+  const [placeSearchStatus, setPlaceSearchStatus] = useState('idle');
+  const [placeError, setPlaceError] = useState('');
+  const [resolvingPlaceId, setResolvingPlaceId] = useState('');
   const [layout, setLayout] = useState('north_indian');
   const [access, setAccess] = useState(null);
   const [settings, setSettings] = useState(null);
@@ -222,6 +223,52 @@ export default function AstrologyPage() {
       setGuestActivity([]);
     }
   };
+
+  useEffect(() => {
+    let active = true;
+    contentService.getJyotishaCountries()
+      .then((response) => {
+        if (!active) return;
+        setCountries(response.data?.items || []);
+        setCountryListVersion(response.data?.countryListVersion || '');
+        setLocationProviderStatus(response.data?.placeLookup || null);
+        setCountryLoadError('');
+      })
+      .catch((requestError) => {
+        if (!active) return;
+        setCountryLoadError(requestError.message || 'The ISO country list could not be loaded.');
+      });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    const query = placeQuery.trim();
+    if (locationProviderStatus?.status !== 'configured' || birth.birthLocationMode === 'verified' || !birth.birthCountryCode || query.length < 2) {
+      setPlaceSuggestions([]);
+      setPlaceSearchStatus('idle');
+      return () => { active = false; };
+    }
+    const timeout = window.setTimeout(() => {
+      setPlaceSearchStatus('searching');
+      setPlaceError('');
+      contentService.searchJyotishaPlaces({ countryCode: birth.birthCountryCode, query })
+        .then((response) => {
+          if (!active) return;
+          const resultData = response.data || {};
+          setPlaceSuggestions(resultData.items || []);
+          setPlaceSearchStatus(resultData.status === 'ok' ? 'complete' : resultData.status || 'unavailable');
+          if (resultData.status === 'not_configured') setPlaceError('GeoNames lookup needs a configured username. Enter the location manually; it will remain unverified.');
+        })
+        .catch((requestError) => {
+          if (!active) return;
+          setPlaceSuggestions([]);
+          setPlaceSearchStatus('unavailable');
+          setPlaceError(requestError.message || 'Place suggestions are unavailable. Enter the location manually.');
+        });
+    }, 500);
+    return () => { active = false; window.clearTimeout(timeout); };
+  }, [birth.birthCountryCode, birth.birthLocationMode, locationProviderStatus, placeQuery]);
 
   useEffect(() => {
     let active = true;
@@ -298,11 +345,72 @@ export default function AstrologyPage() {
   }, [userId]);
 
   const accessItems = useMemo(() => result?.featureAccess || access?.features || {}, [result, access]);
+  const filteredCountries = useMemo(() => {
+    const query = countrySearch.trim().toLocaleLowerCase('en');
+    const matches = countries.filter((country) => !query || `${country.name} ${country.code}`.toLocaleLowerCase('en').includes(query));
+    const selected = countries.find((country) => country.code === birth.birthCountryCode);
+    return selected && !matches.some((country) => country.code === selected.code) ? [selected, ...matches] : matches;
+  }, [countries, countrySearch, birth.birthCountryCode]);
   const updateBirth = (key, value) => setBirth((current) => ({ ...current, [key]: value }));
-  const chooseCity = (value) => {
-    setCityPreset(value);
-    if (value !== 'Custom location') setBirth((current) => ({ ...current, ...CITY_PRESETS[value] }));
-    else setBirth((current) => ({ ...current, birthCity: '', birthCountry: '', latitude: '', longitude: '', elevationMeters: 0, timeZone: '' }));
+  const updateManualLocation = (key, value) => setBirth((current) => ({ ...current, [key]: value, birthLocationMode: 'manual', birthLocationToken: '' }));
+  const chooseCountry = (code) => {
+    const country = countries.find((item) => item.code === code);
+    if (!country) return;
+    setBirth((current) => ({
+      ...current,
+      birthCountryCode: country.code,
+      birthCountry: country.name,
+      birthCity: '',
+      birthRegion: '',
+      birthSubregion: '',
+      latitude: '',
+      longitude: '',
+      elevationMeters: 0,
+      timeZone: '',
+      birthLocationMode: 'manual',
+      birthLocationToken: '',
+    }));
+    setCountrySearch('');
+    setPlaceQuery('');
+    setPlaceSuggestions([]);
+    setPlaceError('');
+  };
+  const editLocationManually = () => setBirth((current) => ({ ...current, birthLocationMode: 'manual', birthLocationToken: '' }));
+  const updatePlaceQuery = (value) => {
+    setPlaceQuery(value);
+    setPlaceError('');
+    if (birth.birthLocationMode === 'verified') editLocationManually();
+  };
+  const choosePlace = async (suggestion) => {
+    setResolvingPlaceId(suggestion.id);
+    setPlaceError('');
+    try {
+      const response = await contentService.resolveJyotishaPlace({ selectionToken: suggestion.selectionToken });
+      const selected = response.data?.item;
+      if (response.data?.status !== 'ok' || !selected?.selectionToken) throw new Error('The place could not be resolved. Choose another suggestion or enter it manually.');
+      setBirth((current) => ({
+        ...current,
+        birthCountryCode: selected.countryCode,
+        birthCountry: selected.countryName,
+        birthCity: selected.name,
+        birthRegion: selected.administrativeRegion || '',
+        birthSubregion: selected.administrativeSubregion || '',
+        latitude: selected.latitude,
+        longitude: selected.longitude,
+        elevationMeters: selected.elevationMeters ?? 0,
+        timeZone: selected.timeZone,
+        birthLocationMode: 'verified',
+        birthLocationToken: selected.selectionToken,
+      }));
+      setPlaceQuery(selected.name);
+      setPlaceSuggestions([]);
+      setPlaceSearchStatus('selected');
+    } catch (requestError) {
+      setPlaceError(requestError.message || 'The place could not be resolved. Enter it manually.');
+      setPlaceSearchStatus('unavailable');
+    } finally {
+      setResolvingPlaceId('');
+    }
   };
 
   const calculate = async (event) => {
@@ -372,6 +480,9 @@ export default function AstrologyPage() {
         : await authService.getMyGuestJyotishaReport(guestSession?.credential || getStoredGuestSession()?.credential, id);
       const saved = response.data;
       const savedInput = saved?.input || {};
+      const restoredCountryCode = savedInput.birthCountryCode || savedInput.birthLocation?.countryCode
+        || countries.find((country) => country.name.toLocaleLowerCase('en') === String(savedInput.birthCountry || '').toLocaleLowerCase('en'))?.code
+        || '';
       const restoredBirth = {
         name: savedInput.name || '',
         gender: savedInput.gender || '',
@@ -379,19 +490,27 @@ export default function AstrologyPage() {
         birthDateCalendar: savedInput.birthDateCalendar || 'ad',
         exactBirthTime: savedInput.exactBirthTime || '',
         birthCountry: savedInput.birthCountry || '',
+        birthCountryCode: restoredCountryCode,
         birthCity: savedInput.birthCity || '',
+        birthRegion: savedInput.birthRegion || savedInput.birthLocation?.administrativeRegion || '',
+        birthSubregion: savedInput.birthSubregion || savedInput.birthLocation?.administrativeSubregion || '',
+        birthLocationMode: savedInput.birthLocationMode || (savedInput.birthLocation?.verified && savedInput.birthLocationToken ? 'verified' : 'manual'),
+        birthLocationToken: savedInput.birthLocationToken || '',
         latitude: savedInput.latitude ?? '',
         longitude: savedInput.longitude ?? '',
         elevationMeters: savedInput.elevationMeters ?? 0,
         timeZone: savedInput.timeZone || '',
       };
       setBirth(restoredBirth);
-      setCityPreset(Object.hasOwn(CITY_PRESETS, restoredBirth.birthCity) ? restoredBirth.birthCity : 'Custom location');
+      setCountrySearch('');
+      setPlaceQuery(restoredBirth.birthCity);
+      setPlaceSuggestions([]);
       setLayout(saved.chartLayout || savedInput.chartLayout || 'north_indian');
       setCalculationInput(savedInput);
       setResult({
         featureData: saved.featureData || {},
         engine: saved.engine || {},
+        birthLocationProvenance: savedInput.birthLocation || null,
         reportCapabilitySnapshot: saved.reportCapabilitySnapshot || settings?.reportCapabilitySnapshot,
         reportGeneratedAt: saved.createdAt || new Date().toISOString(),
       });
@@ -476,29 +595,57 @@ export default function AstrologyPage() {
         <section className="lg:col-span-5">
           <form onSubmit={calculate} className="sacred-manuscript-card space-y-4 rounded-2xl p-5 sm:p-6">
             <h2 className="flex items-center gap-2 font-sacred text-2xl font-bold text-maroon-900"><Compass className="h-5 w-5" /> Birth information</h2>
-            <p className="text-xs leading-relaxed text-earth-700">Birth details are sent to the Veda Dharma server for calculation; this app does not send them to a third-party astrology API. Results are calculated server-side using the disclosed Drik-style approximation. Coordinates and timezone must match the birthplace at the time of birth.</p>
-            <label className="block text-xs font-semibold text-earth-800">Name (optional)<input maxLength="80" value={birth.name} onChange={(event) => updateBirth('name', event.target.value)} className={fieldClass} /></label>
-            <label className="block text-xs font-semibold text-earth-800">Gender (optional; not used in chart calculation or interpretation)<select value={birth.gender} onChange={(event) => updateBirth('gender', event.target.value)} className={fieldClass}>{KUNDALI_GENDER_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-            <label className="block text-xs font-semibold text-earth-800">Birth country<input required maxLength="80" value={birth.birthCountry} onChange={(event) => updateBirth('birthCountry', event.target.value)} className={fieldClass} /></label>
-            <label className="block text-xs font-semibold text-earth-800">Select a known city or enter custom coordinates
-              <select value={cityPreset} onChange={(event) => chooseCity(event.target.value)} className={fieldClass}><option value="Kathmandu">Kathmandu</option>{Object.keys(CITY_PRESETS).filter((city) => city !== 'Kathmandu').map((city) => <option key={city}>{city}</option>)}<option>Custom location</option></select>
+            <p className="text-xs leading-relaxed text-earth-700">Enter Country, Place, Date, then Time. Birth details go to the Veda Dharma server for calculation. If GeoNames is configured, it receives only the typed public place query and ISO country code—not the name, birth date, or birth time. Manual coordinates and timezones are format-checked but not geocoded. Calculation uses the disclosed Drik-style approximation.</p>
+            <label className="block text-xs font-semibold text-earth-800">Search countries<input type="search" value={countrySearch} onChange={(event) => setCountrySearch(event.target.value)} placeholder="Type a country name or ISO code" autoComplete="off" className={fieldClass} /></label>
+            <label className="block text-xs font-semibold text-earth-800">1. Country (ISO 3166-1 alpha-2)
+              <select required value={birth.birthCountryCode || ''} onChange={(event) => chooseCountry(event.target.value)} className={fieldClass}>
+                <option value="">Choose a country</option>
+                {filteredCountries.map((country) => <option key={country.code} value={country.code}>{country.name} ({country.code})</option>)}
+              </select>
             </label>
-            <p className="-mt-2 text-[11px] leading-relaxed text-amber-900">A worldwide verified place dataset, country-to-place lookup, and geocoder are not configured. City presets are starting values only; confirm the place, coordinates, elevation, and IANA timezone before calculating.</p>
-            <div className="grid grid-cols-2 gap-3">
-              <label className="text-xs font-semibold text-earth-800">Birth place / city<input required maxLength="100" value={birth.birthCity} onChange={(event) => updateBirth('birthCity', event.target.value)} className={fieldClass} /></label>
-              <label className="text-xs font-semibold text-earth-800">Latitude<input required type="number" step="any" min="-90" max="90" value={birth.latitude} onChange={(event) => updateBirth('latitude', event.target.value)} className={fieldClass} /></label>
-              <label className="text-xs font-semibold text-earth-800">Longitude<input required type="number" step="any" min="-180" max="180" value={birth.longitude} onChange={(event) => updateBirth('longitude', event.target.value)} className={fieldClass} /></label>
-              <label className="text-xs font-semibold text-earth-800">Elevation (metres)<input type="number" step="1" min="-500" max="9000" value={birth.elevationMeters} onChange={(event) => updateBirth('elevationMeters', event.target.value)} className={fieldClass} /></label>
-              <label className="text-xs font-semibold text-earth-800">IANA timezone<input required list="jyotisha-timezones" value={birth.timeZone} onChange={(event) => updateBirth('timeZone', event.target.value)} placeholder="Asia/Kathmandu" className={fieldClass} /><datalist id="jyotisha-timezones">{TIME_ZONES.map((zone) => <option key={zone} value={zone} />)}</datalist></label>
-            </div>
+            {countryListVersion && <p className="-mt-2 text-[10px] text-earth-600">Country list: {countryListVersion}</p>}
+            {countryLoadError && <p role="alert" className="rounded-lg bg-amber-50 p-2 text-xs text-amber-950">{countryLoadError}</p>}
+            {!countryLoadError && countries.length === 0 && <p role="status" className="text-xs text-earth-600">Loading the ISO country list…</p>}
+
+            <label className="block text-xs font-semibold text-earth-800">2. Place search · city, town, village, district, state/province, or region
+              <input type="search" value={placeQuery} onChange={(event) => updatePlaceQuery(event.target.value)} disabled={!birth.birthCountryCode || locationProviderStatus?.status !== 'configured'} placeholder={locationProviderStatus?.status === 'configured' ? 'Type at least 2 characters' : 'Place lookup setup is required'} autoComplete="off" className={fieldClass} />
+            </label>
+            {locationProviderStatus?.status === 'not_configured' && <p role="status" className="-mt-2 rounded-lg bg-amber-50 p-2 text-xs leading-relaxed text-amber-950">GeoNames suggestions need an optional GeoNames username in server configuration. Manual entry remains available and is marked unverified.</p>}
+            {locationProviderStatus?.status === 'configured' && <p className="-mt-2 text-[10px] text-earth-600">Place results use GeoNames data under CC BY 4.0. <a href="https://www.geonames.org/" target="_blank" rel="noreferrer" className="font-semibold underline">GeoNames attribution</a>. Suggestions are filtered to the selected country.</p>}
+            {placeSearchStatus === 'searching' && <p role="status" className="text-xs text-earth-600">Searching places in {birth.birthCountry}…</p>}
+            {placeError && <p role="alert" className="rounded-lg bg-amber-50 p-2 text-xs text-amber-950">{placeError}</p>}
+            {placeSuggestions.length > 0 && <ul role="listbox" aria-label="Place suggestions" className="max-h-56 space-y-1 overflow-y-auto rounded-lg border border-gold-500/30 bg-white p-2">{placeSuggestions.map((item) => <li key={item.id}><button type="button" disabled={Boolean(resolvingPlaceId)} onClick={() => choosePlace(item)} className="flex min-h-[44px] w-full items-start justify-between gap-3 rounded-md px-3 py-2 text-left text-sm text-earth-900 hover:bg-ivory-100 disabled:opacity-60"><span className="min-w-0 break-words font-semibold">{item.displayName}</span><span className="shrink-0 text-[10px] text-earth-600">{resolvingPlaceId === item.id ? 'Resolving timezone…' : item.featureLabel}</span></button></li>)}</ul>}
+            {placeSearchStatus === 'complete' && placeSuggestions.length === 0 && placeQuery.trim().length >= 2 && <p role="status" className="text-xs text-earth-600">No matching place found in this country. Enter it manually if needed.</p>}
+
+            {birth.birthLocationMode === 'verified' ? <div className="rounded-xl border border-emerald-300 bg-emerald-50 p-3 text-xs text-emerald-950">
+              <p role="status" className="font-semibold">GeoNames place selected and server-verified.</p>
+              <p className="mt-1">{birth.birthCity}{birth.birthRegion ? ` · ${birth.birthRegion}` : ''}{birth.birthSubregion ? ` · ${birth.birthSubregion}` : ''} · {birth.birthCountry} ({birth.birthCountryCode})</p>
+              <p className="mt-1 break-words">{birth.latitude}, {birth.longitude} · {birth.timeZone} · Elevation {birth.elevationMeters} m{birth.elevationMeters === 0 ? ' (0 is used when the place record has no elevation)' : ''}</p>
+              <button type="button" onClick={editLocationManually} className="mt-2 min-h-[44px] font-semibold underline">Edit manually (will be unverified)</button>
+            </div> : <div className="rounded-xl border border-amber-300 bg-amber-50 p-3">
+              <p role="status" className="text-xs font-semibold text-amber-950">Manual location · unverified</p>
+              <p className="mt-1 text-[11px] leading-relaxed text-amber-950">These values are user-entered or legacy defaults. The server checks their formats and ranges, but does not confirm that the place, coordinates, or timezone correspond.</p>
+              <div className="mt-3 grid grid-cols-2 gap-3">
+                <label className="col-span-2 text-xs font-semibold text-earth-800">Birth place / locality<input required maxLength="100" value={birth.birthCity} onChange={(event) => updateManualLocation('birthCity', event.target.value)} className={fieldClass} /></label>
+                <label className="text-xs font-semibold text-earth-800">State / province / region<input maxLength="120" value={birth.birthRegion} onChange={(event) => updateManualLocation('birthRegion', event.target.value)} className={fieldClass} /></label>
+                <label className="text-xs font-semibold text-earth-800">District / subregion<input maxLength="120" value={birth.birthSubregion} onChange={(event) => updateManualLocation('birthSubregion', event.target.value)} className={fieldClass} /></label>
+                <label className="text-xs font-semibold text-earth-800">Latitude<input required type="number" step="any" min="-90" max="90" value={birth.latitude} onChange={(event) => updateManualLocation('latitude', event.target.value)} className={fieldClass} /></label>
+                <label className="text-xs font-semibold text-earth-800">Longitude<input required type="number" step="any" min="-180" max="180" value={birth.longitude} onChange={(event) => updateManualLocation('longitude', event.target.value)} className={fieldClass} /></label>
+                <label className="text-xs font-semibold text-earth-800">Elevation (metres)<input type="number" step="1" min="-500" max="9000" value={birth.elevationMeters} onChange={(event) => updateManualLocation('elevationMeters', event.target.value)} className={fieldClass} /></label>
+                <label className="text-xs font-semibold text-earth-800">IANA timezone<input required list="jyotisha-timezones" value={birth.timeZone} onChange={(event) => updateManualLocation('timeZone', event.target.value)} placeholder="Asia/Kathmandu" className={fieldClass} /><datalist id="jyotisha-timezones">{TIME_ZONES.map((zone) => <option key={zone} value={zone} />)}</datalist></label>
+              </div>
+            </div>}
+
             <div className="grid grid-cols-2 gap-3">
               <label className="text-xs font-semibold text-earth-800">Birth-date calendar<select value={birth.birthDateCalendar} onChange={(event) => setBirth((current) => ({ ...current, birthDateCalendar: event.target.value, dateOfBirth: '' }))} className={fieldClass}><option value="ad">Gregorian / AD</option><option value="bs">Bikram Sambat / BS</option></select></label>
               <label className="text-xs font-semibold text-earth-800">Date of birth ({birth.birthDateCalendar.toUpperCase()})<input required type={birth.birthDateCalendar === 'bs' ? 'text' : 'date'} inputMode={birth.birthDateCalendar === 'bs' ? 'numeric' : undefined} pattern={birth.birthDateCalendar === 'bs' ? '\\d{4}-\\d{2}-\\d{2}' : undefined} placeholder={birth.birthDateCalendar === 'bs' ? 'YYYY-MM-DD' : undefined} max={birth.birthDateCalendar === 'ad' ? new Date().toISOString().slice(0, 10) : undefined} maxLength={birth.birthDateCalendar === 'bs' ? 10 : undefined} value={birth.dateOfBirth} onChange={(event) => updateBirth('dateOfBirth', event.target.value)} className={fieldClass} /></label>
               <label className="col-span-2 text-xs font-semibold text-earth-800">Exact local birth time<input required type="time" step="60" value={birth.exactBirthTime} onChange={(event) => updateBirth('exactBirthTime', event.target.value)} className={fieldClass} /></label>
             </div>
+            <label className="block text-xs font-semibold text-earth-800">Name (optional)<input maxLength="80" value={birth.name} onChange={(event) => updateBirth('name', event.target.value)} className={fieldClass} /></label>
+            <label className="block text-xs font-semibold text-earth-800">Gender (optional; not used in chart calculation or interpretation)<select value={birth.gender} onChange={(event) => updateBirth('gender', event.target.value)} className={fieldClass}>{KUNDALI_GENDER_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
             <p className="text-[11px] leading-relaxed text-earth-600">AD↔BS conversion uses @sbmdkl/nepali-date-converter 2.0.5 (MIT): AD conversion table 1921-04-13–2040-12-31; BS input 1978-01-01–2099-12-31. AD dates outside the BS table can still be calculated, but no BS equivalent is shown.</p>
             <p className="text-[11px] leading-relaxed text-earth-600">Calculation method: Drik-style local astronomical approximation only. Surya Siddhanta is not implemented or selectable; this engine is not independently ephemeris-certified.</p>
-            <button type="submit" disabled={loading || loadingAccess || !settingsLoaded || settings?.isVisible === false} className="w-full rounded-xl bg-maroon-800 px-5 py-3 text-sm font-semibold text-white hover:bg-maroon-900 disabled:opacity-60">{loading ? 'Calculating on server…' : 'Calculate Kundali'}</button>
+            <button type="submit" disabled={loading || loadingAccess || !settingsLoaded || !birth.birthCountryCode || Boolean(countryLoadError) || settings?.isVisible === false} className="w-full rounded-xl bg-maroon-800 px-5 py-3 text-sm font-semibold text-white hover:bg-maroon-900 disabled:opacity-60">{loading ? 'Calculating on server…' : 'Calculate Kundali'}</button>
             {error && <p role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-900">{error}</p>}
             {settingsError && <div role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-900"><p>{settingsError} Calculation remains disabled until the visibility setting can be verified.</p><button type="button" onClick={() => setConfigurationAttempt((attempt) => attempt + 1)} className="mt-2 font-semibold underline">Retry connection</button></div>}
             {settingsLoaded && settings?.isVisible === false && <p role="status" className="text-xs text-amber-900">The Jyotisha module is currently hidden by its administrator.</p>}

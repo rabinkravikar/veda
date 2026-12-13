@@ -86,6 +86,7 @@ export const postCalculateJyotisha = asyncHandler(async (req, res) => {
   return res.json(new ApiResponse(200, {
     success: true,
     chartLayout: req.body.chartLayout,
+    birthLocationProvenance: req.body.birthLocation,
     engine: calculated.engine,
     calculationManifest: calculated.calculationManifest,
     reportCapabilitySnapshot: createJyotishaReportCapabilitySnapshot(),

@@ -30,6 +30,7 @@ export const env = {
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
   trustProxyHops,
   localDatabasePath: process.env.VEDA_LOCAL_DB_PATH || '',
+  geoNamesUsername: (process.env.GEONAMES_USERNAME || '').trim(),
   paymentProvider: process.env.PAYMENT_PROVIDER || 'disabled',
   cloudinary: {
     cloudName: process.env.CLOUDINARY_CLOUD_NAME || '',
