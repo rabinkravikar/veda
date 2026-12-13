@@ -5,7 +5,7 @@ import { canAccessContent } from '../services/access.service.js';
 import { calculateVedicKundali } from '../services/jyotisha.service.js';
 import { getJyotishaConfig } from '../services/jyotisha-config.service.js';
 import { renderJyotishaReportPdf } from '../services/jyotisha-pdf.service.js';
-import { JyotishaReport, JyotishaReportDownload } from '../models/index.js';
+import { GuestSession, JyotishaReport, JyotishaReportDownload } from '../models/index.js';
 import { recordGuestActivity, withGuestWriteLock } from '../services/guest-session.service.js';
 import { ApiError } from '../utils/ApiError.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
@@ -418,6 +418,87 @@ export const downloadMyJyotishaReportPdf = asyncHandler(async (req, res) => {
   return res.status(200).send(buffer);
 });
 
+export const downloadGuestJyotishaReportPdf = asyncHandler(async (req, res) => withGuestWriteLock(req.guestSession, async () => {
+  const { config, available } = await getAvailableFeatures(null);
+  if (!config.isVisible) throw new ApiError(404, 'The Jyotisha calculator is currently not available.', [], 'MODULE_DISABLED');
+  if (!config.publicVisibility?.pdfDownload) throw new ApiError(403, 'PDF downloads are disabled by the Master Admin.', [], 'PDF_DOWNLOAD_DISABLED');
+
+  let session;
+  if (isMongoConnected()) {
+    requireMongoOwnerId(req.guestSession._id, 'guest session');
+    session = await GuestSession.findById(req.guestSession._id).select('_id publicId status expiresAt pdfAccess').lean();
+  } else {
+    session = memoryStore.guestSessions.find((item) => String(item._id) === String(req.guestSession._id));
+  }
+  const grant = session?.pdfAccess || {};
+  if (grant.enabled !== true) throw new ApiError(403, 'A Master Admin has not assigned PDF access to this guest session.', [], 'GUEST_PDF_NOT_ASSIGNED');
+  if (grant.expiresAt) {
+    const grantExpiresAt = new Date(grant.expiresAt).getTime();
+    if (!Number.isFinite(grantExpiresAt) || grantExpiresAt <= Date.now()) {
+      throw new ApiError(403, 'The assigned guest PDF access has expired.', [], 'GUEST_PDF_ACCESS_EXPIRED');
+    }
+  }
+
+  const language = req.query.language === undefined ? 'en_ne' : req.query.language;
+  if (typeof language !== 'string' || !['en', 'ne', 'en_ne'].includes(language)) {
+    throw new ApiError(400, 'Choose English, Nepali, or bilingual PDF language.', [], 'INVALID_PDF_LANGUAGE');
+  }
+
+  let record;
+  if (isMongoConnected()) {
+    if (!validObjectId(req.params.id)) throw new ApiError(404, 'Saved Kundali not found.');
+    record = await JyotishaReport.findOne({ _id: req.params.id, guestSession: req.guestSession._id });
+  } else {
+    record = memoryStore.jyotishaReports.find((item) =>
+      String(item._id) === String(req.params.id) && String(item.guestSession) === String(req.guestSession._id)
+    );
+  }
+  if (!record) throw new ApiError(404, 'Saved Kundali not found for this guest session.');
+
+  const downloadLimit = Number.isInteger(grant.downloadLimit) && grant.downloadLimit > 0 ? grant.downloadLimit : null;
+  if (downloadLimit) {
+    const downloadsUsed = isMongoConnected()
+      ? await JyotishaReportDownload.countDocuments({ ownerType: 'guest', guestSession: req.guestSession._id, status: 'success' })
+      : memoryStore.jyotishaReportDownloads.filter((item) => item.ownerType === 'guest' && String(item.guestSession) === String(req.guestSession._id) && item.status === 'success').length;
+    if (downloadsUsed >= downloadLimit) throw new ApiError(403, 'This guest session has reached its assigned PDF download limit.', [], 'GUEST_PDF_DOWNLOAD_LIMIT_REACHED');
+  }
+
+  const allowedFields = new Set(Array.isArray(grant.allowedFields) ? grant.allowedFields : []);
+  const pdfContent = Object.fromEntries(Object.entries(config.pdfContent || {}).map(([key, enabled]) => [key, enabled === true && allowedFields.has(key)]));
+  const visibleReport = reportView(record, available);
+  const { buffer, includedFields, templateVersion } = await renderJyotishaReportPdf({ reportView: visibleReport, pdfContent, language });
+  if (!includedFields.length) throw new ApiError(409, 'No fields are both assigned to this guest and currently enabled for this Kundali.', [], 'PDF_HAS_NO_ENABLED_FIELDS');
+
+  const downloadedAt = new Date();
+  if (isMongoConnected()) {
+    await JyotishaReportDownload.create({
+      ownerType: 'guest', guestSession: req.guestSession._id, guestPublicId: session.publicId,
+      report: record._id, templateVersion, language, includedFields, status: 'success', downloadedAt,
+    });
+  } else {
+    memoryStore.jyotishaReportDownloads.unshift({
+      _id: `jydl_${randomUUID()}`, ownerType: 'guest', guestSession: String(req.guestSession._id),
+      guestPublicId: session.publicId, report: String(record._id), templateVersion, language, includedFields,
+      status: 'success', downloadedAt: downloadedAt.toISOString(),
+    });
+    if (memoryStore.jyotishaReportDownloads.length > 1000) memoryStore.jyotishaReportDownloads.length = 1000;
+    persistLocalStore();
+  }
+  await recordGuestActivity(session, {
+    method: 'GET', action: 'report_pdf_downloaded', resourceType: 'jyotisha_report', resourceId: String(record._id), statusCode: 200,
+  });
+
+  const safeReportId = String(record._id).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 60) || 'saved';
+  res.set({
+    'Content-Type': 'application/pdf',
+    'Content-Disposition': `attachment; filename="veda-dharma-kundali-${safeReportId}.pdf"`,
+    'Content-Length': String(buffer.length),
+    'Cache-Control': 'private, no-store, max-age=0',
+    'X-Content-Type-Options': 'nosniff',
+  });
+  return res.status(200).send(buffer);
+}));
+
 export const getAdminJyotishaReportDownloads = asyncHandler(async (_req, res) => {
   let records;
   if (isMongoConnected()) {
@@ -435,11 +516,14 @@ export const getAdminJyotishaReportDownloads = asyncHandler(async (_req, res) =>
 
   const items = records.map((record) => {
     const user = record.user && typeof record.user === 'object' ? record.user : null;
+    const ownerType = record.ownerType || (record.guestPublicId || record.guestSession ? 'guest' : 'user');
     return {
       id: String(record._id),
+      ownerType,
       userId: String(user?._id || record.user || ''),
-      userName: user?.fullName || 'Unknown account',
+      userName: user?.fullName || (ownerType === 'guest' ? 'Guest session' : 'Unknown account'),
       userEmail: user?.email || '',
+      guestId: String(record.guestPublicId || ''),
       reportId: String(record.report || ''),
       templateVersion: record.templateVersion,
       language: record.language,

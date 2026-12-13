@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
+import mongoose from 'mongoose';
 import { spawnSync } from 'node:child_process';
 import { after, before, test } from 'node:test';
 import app from '../src/app.js';
 import { signAccessToken } from './helpers/auth.js';
-import { JyotishaReportDownload } from '../src/models/index.js';
+import { GuestSession, JyotishaReportDownload } from '../src/models/index.js';
 import { memoryStore } from '../src/utils/seedData.js';
 import { JYOTISHA_PDF_CONTENT_DEFAULTS } from '../src/services/jyotisha-config.service.js';
 
@@ -36,14 +37,25 @@ const input = {
   timeZone: 'Asia/Kathmandu',
   chartLayout: 'north_indian',
 };
-const send = (path, { token, method = 'GET', body } = {}) => fetch(`${apiRoot}${path}`, {
+const send = (path, { token, credential, method = 'GET', body } = {}) => fetch(`${apiRoot}${path}`, {
   method,
-  headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}) },
+  headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}), ...(credential ? { 'x-guest-session': credential } : {}) },
   ...(body ? { body: JSON.stringify(body) } : {}),
 });
 const isolatedPdfContent = (enabledKeys = []) => Object.fromEntries(
   Object.keys(JYOTISHA_PDF_CONTENT_DEFAULTS).map((key) => [key, enabledKeys.includes(key)])
 );
+
+test('PDF download audit schema supports exactly one account or guest owner and new guest access defaults off', async () => {
+  const report = new mongoose.Types.ObjectId();
+  const user = new mongoose.Types.ObjectId();
+  const guestSession = new mongoose.Types.ObjectId();
+  const common = { report, templateVersion: 'test-v1', language: 'en', includedFields: ['birthName'] };
+  await assert.doesNotReject(() => new JyotishaReportDownload({ ...common, ownerType: 'user', user }).validate());
+  await assert.doesNotReject(() => new JyotishaReportDownload({ ...common, ownerType: 'guest', guestSession, guestPublicId: 'gst_01234567-89ab-cdef-0123-456789abcdef' }).validate());
+  await assert.rejects(() => new JyotishaReportDownload({ ...common, ownerType: 'guest', user }).validate());
+  assert.equal(GuestSession.schema.path('pdfAccess').schema.path('enabled').defaultValue, false);
+});
 
 
 test('server PDF enforces ownership and current access, honors selected fields, records audit, and embeds Nepali text', async () => {
@@ -160,5 +172,93 @@ test('server PDF returns a conflict and writes no audit event when all configure
     memoryStore.jyotishaReports.splice(0, memoryStore.jyotishaReports.length, ...previousReports);
     memoryStore.jyotishaConfigs.splice(0, memoryStore.jyotishaConfigs.length, ...previousConfigs);
     memoryStore.jyotishaReportDownloads.splice(0, memoryStore.jyotishaReportDownloads.length, ...previousDownloads);
+  }
+});
+
+test('guest PDF downloads require a Super Admin field grant and enforce guest ownership, expiry, and quota', async () => {
+  const previousUsers = [...memoryStore.users];
+  const previousReports = [...memoryStore.jyotishaReports];
+  const previousConfigs = [...memoryStore.jyotishaConfigs];
+  const previousDownloads = [...memoryStore.jyotishaReportDownloads];
+  const previousGuestSessions = [...memoryStore.guestSessions];
+  const admin = { _id: 'jy-guest-pdf-admin', email: 'guest-pdf-admin@example.test', role: 'super_admin', fullName: 'PDF Admin', isActive: true };
+  const ordinary = { _id: 'jy-guest-pdf-user', email: 'guest-pdf-user@example.test', role: 'user', fullName: 'Ordinary User', isActive: true };
+  memoryStore.users.push(admin, ordinary);
+  memoryStore.jyotishaReports.splice(0, memoryStore.jyotishaReports.length);
+  memoryStore.jyotishaReportDownloads.splice(0, memoryStore.jyotishaReportDownloads.length);
+  memoryStore.guestSessions.splice(0, memoryStore.guestSessions.length);
+  memoryStore.jyotishaConfigs.splice(0, memoryStore.jyotishaConfigs.length, {
+    configKey: 'default', isVisible: true,
+    featureAccess: { basicKundali: 'free', basicPlanetaryPositions: 'free', d1Chart: 'free' },
+    pdfContent: isolatedPdfContent(['birthName', 'chartD1']),
+    publicVisibility: { pdfDownload: true },
+  });
+
+  try {
+    const issued = await send('/guest/sessions', { method: 'POST', body: {} });
+    assert.equal(issued.status, 201);
+    const guest = (await issued.json()).data;
+    const guestSession = memoryStore.guestSessions.find((item) => item.publicId === guest.guestId);
+    assert.equal(guestSession.pdfAccess.enabled, false, 'new sessions cannot download PDFs until an Admin explicitly grants access');
+    const createdResponse = await send('/guest/sessions/reports', { method: 'POST', credential: guest.credential, body: input });
+    assert.equal(createdResponse.status, 201);
+    const created = (await createdResponse.json()).data;
+
+    assert.equal((await send(`/guest/sessions/reports/${created._id}/pdf`, { credential: guest.credential })).status, 403);
+    assert.equal((await send(`/admin/guest-sessions/${guest.guestId}/pdf-access`, { token: tokenFor(ordinary) })).status, 403, 'ordinary users cannot inspect Admin guest assignments');
+    assert.equal((await send(`/admin/guest-sessions/${guest.guestId}/pdf-access`, { token: tokenFor(ordinary), method: 'PATCH', body: { enabled: true, allowedFields: ['birthName'] } })).status, 403, 'ordinary users cannot grant guest PDF access');
+
+    const invalidGrant = await send(`/admin/guest-sessions/${guest.guestId}/pdf-access`, {
+      token: tokenFor(admin), method: 'PATCH', body: { enabled: true, allowedFields: ['birthName', 'otherUsersChart'] },
+    });
+    assert.equal(invalidGrant.status, 400, 'unsupported PDF fields are rejected');
+    const assignmentResponse = await send(`/admin/guest-sessions/${guest.guestId}/pdf-access`, {
+      token: tokenFor(admin), method: 'PATCH',
+      body: { enabled: true, allowedFields: ['birthName', 'chartD1'], expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(), downloadLimit: 1 },
+    });
+    assert.equal(assignmentResponse.status, 200, (await assignmentResponse.clone().text()).slice(0, 500));
+    const assignment = (await assignmentResponse.json()).data;
+    assert.equal(assignment.pdfAccess.enabled, true);
+    assert.deepEqual(assignment.pdfAccess.allowedFields.sort(), ['birthName', 'chartD1']);
+    assert.equal(Object.hasOwn(assignment, 'credential'), false, 'Admin lookup never returns the secret guest credential');
+
+    const otherGuest = (await (await send('/guest/sessions', { method: 'POST', body: {} })).json()).data;
+    await send(`/admin/guest-sessions/${otherGuest.guestId}/pdf-access`, {
+      token: tokenFor(admin), method: 'PATCH', body: { enabled: true, allowedFields: ['birthName'] },
+    });
+    assert.equal((await send(`/guest/sessions/reports/${created._id}/pdf`, { credential: otherGuest.credential })).status, 404, 'one guest cannot download another guest session\'s report');
+
+    const pdfResponse = await send(`/guest/sessions/reports/${created._id}/pdf?language=ne`, { credential: guest.credential });
+    assert.equal(pdfResponse.status, 200, (await pdfResponse.clone().text()).slice(0, 500));
+    assert.match(pdfResponse.headers.get('content-type'), /application\/pdf/);
+    assert.equal(memoryStore.jyotishaReportDownloads.length, 1);
+    const auditRecord = memoryStore.jyotishaReportDownloads[0];
+    assert.equal(auditRecord.ownerType, 'guest');
+    assert.equal(auditRecord.guestPublicId, guest.guestId);
+    assert.deepEqual(auditRecord.includedFields, ['birthName', 'chartD1']);
+    assert.equal(auditRecord.language, 'ne');
+
+    const quotaDenied = await send(`/guest/sessions/reports/${created._id}/pdf`, { credential: guest.credential });
+    assert.equal(quotaDenied.status, 403, 'a configured one-download limit is enforced server-side');
+    assert.equal(memoryStore.jyotishaReportDownloads.length, 1, 'denied downloads are not written as successful audit records');
+
+    guestSession.pdfAccess.expiresAt = new Date(Date.now() - 1000).toISOString();
+    const expiredGrant = await send(`/guest/sessions/reports/${created._id}/pdf`, { credential: guest.credential });
+    assert.equal(expiredGrant.status, 403, 'an expired Admin assignment is revoked even if the guest session remains active');
+
+    const auditResponse = await send('/admin/jyotisha-report-downloads', { token: tokenFor(admin) });
+    assert.equal(auditResponse.status, 200);
+    const adminAudit = (await auditResponse.json()).data.items[0];
+    assert.equal(adminAudit.ownerType, 'guest');
+    assert.equal(adminAudit.guestId, guest.guestId);
+    assert.equal(adminAudit.reportId, created._id);
+    assert.deepEqual(adminAudit.includedFields, ['birthName', 'chartD1']);
+    assert.equal(Object.hasOwn(adminAudit, 'birthDate'), false, 'guest download audit contains no birth details');
+  } finally {
+    memoryStore.users.splice(0, memoryStore.users.length, ...previousUsers);
+    memoryStore.jyotishaReports.splice(0, memoryStore.jyotishaReports.length, ...previousReports);
+    memoryStore.jyotishaConfigs.splice(0, memoryStore.jyotishaConfigs.length, ...previousConfigs);
+    memoryStore.jyotishaReportDownloads.splice(0, memoryStore.jyotishaReportDownloads.length, ...previousDownloads);
+    memoryStore.guestSessions.splice(0, memoryStore.guestSessions.length, ...previousGuestSessions);
   }
 });

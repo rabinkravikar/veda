@@ -193,3 +193,19 @@ export const jyotishaConfigUpdateSchema = z.object({
   validateKeys(value.pdfContent, new Set(Object.keys(JYOTISHA_PDF_CONTENT_DEFAULTS)), 'pdfContent', 'PDF content');
   validateKeys(value.publicVisibility, new Set(Object.keys(JYOTISHA_PUBLIC_VISIBILITY_DEFAULTS)), 'publicVisibility', 'public-visibility');
 });
+
+export const guestPdfAccessUpdateSchema = z.object({
+  enabled: z.boolean(),
+  allowedFields: z.array(z.string().min(1).max(80)).max(80),
+  expiresAt: z.string().datetime().nullable().optional(),
+  downloadLimit: z.number().int().min(1).max(1000).nullable().optional(),
+}).strict().superRefine((value, context) => {
+  if (new Set(value.allowedFields).size !== value.allowedFields.length) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ['allowedFields'], message: 'PDF fields must be unique.' });
+  }
+  if (value.enabled && value.allowedFields.length === 0) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ['allowedFields'], message: 'Select at least one PDF field when access is enabled.' });
+  }
+  const unsupported = value.allowedFields.find((key) => !Object.hasOwn(JYOTISHA_PDF_CONTENT_DEFAULTS, key));
+  if (unsupported) context.addIssue({ code: z.ZodIssueCode.custom, path: ['allowedFields'], message: `Unsupported PDF field: ${unsupported}` });
+});

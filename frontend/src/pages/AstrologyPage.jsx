@@ -36,6 +36,7 @@ const GUEST_ACTIVITY_LABELS = {
   kundali_list_viewed: 'Saved Kundalis viewed / सुरक्षित कुण्डली हेरियो',
   kundali_opened: 'Kundali opened / कुण्डली खोलियो',
   kundali_deleted: 'Kundali deleted / कुण्डली मेटाइयो',
+  report_pdf_downloaded: 'Assigned report PDF downloaded / तोकिएको प्रतिवेदन PDF डाउनलोड भयो',
   guest_records_transferred: 'Guest records transferred to your account / अतिथि विवरण खातामा सारियो',
 };
 
@@ -532,18 +533,21 @@ export default function AstrologyPage() {
   const reportCapabilitySnapshot = savedReport?.reportCapabilitySnapshot || result?.reportCapabilitySnapshot || settings?.reportCapabilitySnapshot;
   const reportPreview = useMemo(() => result ? buildJyotishaReportPreview(reportData, savedReport?.engine || result.engine, savedReport?.createdAt || result.reportGeneratedAt, reportCapabilitySnapshot) : null, [reportData, result, savedReport, reportCapabilitySnapshot]);
   const downloadServerPdf = async () => {
-    if (!user) {
-      setPdfMessage('Guest saved charts can be converted during registration. Guest PDF download permissions are not enabled yet; register and open the transferred chart to download it.');
+    const guestCredential = guestSession?.credential || getStoredGuestSession()?.credential;
+    if (!user && !guestCredential) {
+      setPdfMessage('An active guest credential or signed-in account is required to download this private report.');
       return;
     }
     if (!savedChartId) {
-      setPdfMessage('Save this chart to your account first; the server generates PDFs only from owner-verified saved reports.');
+      setPdfMessage('Save this chart first; the server generates PDFs only from owner-verified saved reports.');
       return;
     }
     setDownloadingPdf(true);
     setPdfMessage('');
     try {
-      const blob = await authService.downloadMyJyotishaReportPdf(savedChartId, reportLanguage);
+      const blob = user
+        ? await authService.downloadMyJyotishaReportPdf(savedChartId, reportLanguage)
+        : await authService.downloadMyGuestJyotishaReportPdf(guestCredential, savedChartId, reportLanguage);
       const objectUrl = URL.createObjectURL(blob);
       const anchor = document.createElement('a');
       const safeId = savedChartId.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 60) || 'saved';
@@ -553,14 +557,18 @@ export default function AstrologyPage() {
       anchor.click();
       anchor.remove();
       window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
-      setPdfMessage('Server-generated PDF downloaded using current Master Admin field settings and your current access.');
+      setPdfMessage(user
+        ? 'Server-generated PDF downloaded using current Master Admin field settings and your current access.'
+        : 'Server-generated PDF downloaded using the fields assigned to this guest session.');
     } catch (requestError) {
       const message = requestError.statusCode === 401
-        ? 'Sign in again to download this private report.'
+        ? (user ? 'Sign in again to download this private report.' : 'This guest credential is invalid or has been converted.')
+        : requestError.statusCode === 410
+          ? 'This guest session has expired; register with this browser credential to transfer saved Kundalis.'
         : requestError.statusCode === 403
-          ? 'PDF downloads are disabled by the Master Admin.'
+          ? (user ? 'PDF downloads are disabled by the Master Admin.' : 'PDF access has not been assigned to this guest, has expired, or has reached its download limit.')
           : requestError.statusCode === 404
-            ? 'This saved report is not available to this account.'
+            ? 'This saved report is not available to this account or guest session.'
             : requestError.statusCode === 409
               ? 'No PDF fields are currently both enabled and available for this report.'
               : requestError.message || 'The server could not generate this PDF.';
@@ -585,6 +593,7 @@ export default function AstrologyPage() {
         <div className="flex items-center gap-2"><FolderOpen className="h-5 w-5 text-maroon-800" /><h2 id="saved-kundalis-heading" className="font-sacred text-xl font-bold text-maroon-900">{user ? 'My saved Kundalis' : 'Guest saved Kundalis'}</h2></div>
         <p className="mt-1 text-xs text-earth-600">{user ? 'Saved birth details and chart snapshots are private to your account.' : 'Saved birth details and chart snapshots are private to this guest credential in this browser. Register here to transfer them into your account.'}</p>
         {loadingSavedKundalis ? <p className="mt-3 text-sm text-earth-600">Loading your saved Kundalis…</p> : savedKundalis.length ? <div className="mt-3 grid gap-2 sm:grid-cols-2">{savedKundalis.map((item) => <article key={item._id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gold-500/25 bg-ivory-50 p-3"><div className="min-w-0"><p className="break-words text-sm font-semibold text-maroon-900">{item.title}</p><p className="mt-1 text-xs text-earth-600">{item.input?.birthCity}{item.input?.birthCountry ? `, ${item.input.birthCountry}` : ''} · {item.createdAt ? new Date(item.createdAt).toLocaleDateString() : 'Saved'}</p></div><button type="button" disabled={Boolean(openingSavedKundaliId)} onClick={() => openSavedKundali(item._id)} className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-maroon-700 px-3 py-1.5 text-xs font-semibold text-maroon-800 disabled:opacity-50"><FolderOpen className="h-3.5 w-3.5" />{openingSavedKundaliId === String(item._id) ? 'Opening…' : 'Open / Load'}</button></article>)}</div> : <p className="mt-3 text-sm text-earth-600">No saved Kundalis yet. Calculate a chart and choose “Save” to keep it here.</p>}
+        {!user && guestSession?.guestId && <p className="mt-2 text-[11px] text-earth-600">Guest ID for Admin access assignments: <code className="select-all break-all font-mono">{guestSession.guestId}</code> · this ID is not the guest credential.</p>}
         {!user && guestSession?.expiresAt && <p className="mt-2 text-[11px] text-earth-600">Guest access expires {new Date(guestSession.expiresAt).toLocaleDateString()}.</p>}
         {!user && <Link to="/register" className="mt-3 inline-block text-xs font-semibold text-maroon-800 hover:underline">Create a free account and transfer these Kundalis</Link>}
         {!user && <div className="mt-4 border-t border-gold-500/25 pt-4" aria-labelledby="guest-activity-heading"><h3 id="guest-activity-heading" className="text-sm font-semibold text-maroon-900">Guest activity history / अतिथि गतिविधि इतिहास</h3>{loadingGuestActivity ? <p className="mt-2 text-xs text-earth-600">Loading guest activity… / अतिथि गतिविधि लोड हुँदैछ…</p> : guestActivity.length ? <ol className="mt-2 space-y-1.5">{guestActivity.map((item) => <li key={item.id} className="flex flex-wrap justify-between gap-2 text-xs text-earth-700"><span>{GUEST_ACTIVITY_LABELS[item.action] || String(item.action || 'Activity').replaceAll('_', ' ')}</span><time dateTime={item.createdAt}>{new Date(item.createdAt).toLocaleString()}</time></li>)}</ol> : <p className="mt-2 text-xs text-earth-600">No guest activity has been recorded yet. / अहिलेसम्म अतिथि गतिविधि अभिलेख गरिएको छैन।</p>}<p className="mt-2 text-[10px] text-earth-500">Guest activity is retained for up to 90 days. Birth details and the guest credential are not included in this history. / अतिथि गतिविधि बढीमा ९० दिन राखिन्छ। जन्म विवरण र अतिथि प्रमाण-पत्र यस इतिहासमा समावेश हुँदैनन्।</p></div>}
@@ -674,7 +683,7 @@ export default function AstrologyPage() {
             {planetaryPositions.length > 0 && <section className="sacred-manuscript-card overflow-hidden rounded-2xl p-5 sm:p-6"><h2 className="font-sacred text-2xl font-bold text-maroon-900">Planetary positions</h2><div className="mt-3 overflow-x-auto"><table className="w-full min-w-[34rem] text-left text-xs"><thead><tr className="border-b border-gold-500/30 text-maroon-900"><th className="py-2">Graha</th><th>Sidereal longitude</th><th>Rashi</th><th>Degree</th><th>Nakshatra / Pada</th><th>House</th></tr></thead><tbody className="divide-y divide-gold-500/15">{[...planetaryPositions].sort((a, b) => planetaryOrder.indexOf(a.name) - planetaryOrder.indexOf(b.name)).map((planet) => <tr key={planet.name}><td className="py-2 font-semibold">{planet.name}</td><td>{planet.longitude}°</td><td>{planet.sign}</td><td>{planet.degreeInSign}°</td><td>{planet.nakshatra} · {planet.pada}</td><td>{planet.house}</td></tr>)}</tbody></table></div></section>}
 
             {settings?.publicVisibility?.reportPreview !== false && reportPreview && (reportData.birthSummary || savedReport) && <JyotishaReportPreview report={reportPreview} language={reportLanguage} onLanguageChange={setReportLanguage} layout={savedReport?.chartLayout || layout} />}
-            {result && settings?.publicVisibility?.pdfDownload !== false && <section className="sacred-manuscript-card rounded-2xl p-4"><h2 className="font-semibold text-maroon-900">Server-generated PDF</h2><p className="mt-1 text-xs text-earth-700">The server uses current Admin-selected fields and rechecks your feature access before generating the file.</p>{!savedChartId && (user ? <p className="mt-2 text-xs text-earth-700">Save this chart to your account before downloading.</p> : <p className="mt-2 text-xs text-amber-900">Guest PDF access has not been configured. Register to transfer this saved Kundali, then download it from your account.</p>)}<button type="button" disabled={downloadingPdf || !user || !savedChartId} onClick={downloadServerPdf} className="mt-3 rounded-xl bg-maroon-800 px-4 py-2.5 text-sm font-semibold text-white hover:bg-maroon-900 disabled:cursor-not-allowed disabled:opacity-50">{downloadingPdf ? 'Generating PDF…' : 'Download server PDF'}</button>{pdfMessage && <p role="status" className="mt-2 text-xs text-earth-700">{pdfMessage}</p>}</section>}
+            {result && settings?.publicVisibility?.pdfDownload !== false && <section className="sacred-manuscript-card rounded-2xl p-4"><h2 className="font-semibold text-maroon-900">Server-generated PDF</h2><p className="mt-1 text-xs text-earth-700">The server applies current Admin-selected fields and rechecks ownership and access. Guest sessions also need an individual field grant.</p>{!savedChartId && <p className="mt-2 text-xs text-earth-700">Save this chart before downloading.</p>}{!user && !guestSession?.credential && <p className="mt-2 text-xs text-amber-900">An active guest session is required; guest downloads need a separate Admin assignment.</p>}<button type="button" disabled={downloadingPdf || !savedChartId || (!user && !guestSession?.credential)} onClick={downloadServerPdf} className="mt-3 rounded-xl bg-maroon-800 px-4 py-2.5 text-sm font-semibold text-white hover:bg-maroon-900 disabled:cursor-not-allowed disabled:opacity-50">{downloadingPdf ? 'Generating PDF…' : 'Download server PDF'}</button>{pdfMessage && <p role="status" className="mt-2 text-xs text-earth-700">{pdfMessage}</p>}</section>}
 
             {dasha && <section className="sacred-manuscript-card rounded-2xl p-5"><h2 className="font-sacred text-2xl font-bold text-maroon-900">Vimshottari Dasha</h2><p className="mt-1 text-xs text-earth-700">Birth Mahadasha: {dasha.birthMahadashaLord} · balance {dasha.birthMahadashaBalanceYears} years</p>{dasha.current ? <div className="mt-3 grid gap-2 sm:grid-cols-3">{[['Maha', dasha.current.mahadasha], ['Antar', dasha.current.antardasha], ['Pratyantar', dasha.current.pratyantardasha]].map(([label, period]) => <div key={label} className="rounded-xl bg-ivory-200/50 p-3"><span className="text-xs text-earth-600">Current {label} Dasha</span><p className="font-semibold text-maroon-900">{period.lord}</p><p className="text-[10px] text-earth-600">{period.start.slice(0, 10)} – {period.end.slice(0, 10)}</p></div>)}</div> : <p className="mt-2 text-sm text-earth-700">No current period fell in the calculator’s generated date range.</p>}<p className="mt-3 text-[11px] text-earth-600">{dasha.calculationConvention}</p></section>}
 

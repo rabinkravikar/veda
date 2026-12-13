@@ -35,6 +35,7 @@ import { getMasterAdminNavigationConfig, patchMasterAdminNavigationConfig } from
 import { getAdminNumerologySettings, patchAdminNumerologySettings } from '../controllers/numerology.controller.js';
 import { getAdminJyotishaSettings, patchAdminJyotishaSettings } from '../controllers/jyotisha.controller.js';
 import { getAdminJyotishaReportDownloads } from '../controllers/jyotisha-report.controller.js';
+import { getAdminGuestPdfAccess, updateAdminGuestPdfAccess } from '../controllers/guest-session.controller.js';
 import { getConsultationSettings, updateConsultationSettings } from '../controllers/consultation-config.controller.js';
 import { downloadAdminAnalyticsCsv, getAdminAnalytics } from '../controllers/admin-analytics.controller.js';
 import { getAdminActivityHistory } from '../controllers/admin-activity.controller.js';
@@ -51,7 +52,7 @@ import { validateRequest } from '../middleware/validate.middleware.js';
 import { createArticleSchema, scheduleArticleSchema, updateArticleSchema } from '../validators/content.validator.js';
 import { approveCalendarEventSchema, createCalendarEventSchema, publishCalendarEventSchema, updateCalendarEventSchema } from '../validators/calendar-event-admin.validator.js';
 import { numerologyConfigUpdateSchema } from '../validators/numerology.validator.js';
-import { jyotishaConfigUpdateSchema } from '../validators/panchanga-jyotisha.validator.js';
+import { guestPdfAccessUpdateSchema, jyotishaConfigUpdateSchema } from '../validators/panchanga-jyotisha.validator.js';
 import sacredContentAdminRoutes from './sacred-content.routes.js';
 import { MASTER_ADMIN_ROLES } from '../config/roles.js';
 import { ADMIN_ACCESS_ROLES } from '../config/admin-access.js';
@@ -169,6 +170,8 @@ router.patch('/numerology-settings', authorizeRoles(...MASTER_ADMIN_ROLES), vali
 router.get('/jyotisha-settings', authorizeRoles(...MASTER_ADMIN_ROLES), getAdminJyotishaSettings);
 router.patch('/jyotisha-settings', authorizeRoles(...MASTER_ADMIN_ROLES), validateRequest(jyotishaConfigUpdateSchema), patchAdminJyotishaSettings);
 router.get('/jyotisha-report-downloads', authorizeRoles(...MASTER_ADMIN_ROLES), getAdminJyotishaReportDownloads);
+router.get('/guest-sessions/:guestId/pdf-access', authorizeRoles(...MASTER_ADMIN_ROLES), getAdminGuestPdfAccess);
+router.patch('/guest-sessions/:guestId/pdf-access', authorizeRoles(...MASTER_ADMIN_ROLES), validateRequest(guestPdfAccessUpdateSchema), updateAdminGuestPdfAccess);
 router.get('/consultation-settings', authorizeRoles(...MASTER_ADMIN_ROLES), getConsultationSettings);
 router.patch('/consultation-settings', authorizeRoles(...MASTER_ADMIN_ROLES), updateConsultationSettings);
 router.get('/analytics', authorizeRoles(...MASTER_ADMIN_ROLES), getAdminAnalytics);

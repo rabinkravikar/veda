@@ -204,6 +204,7 @@ export const getAdminAccessRequirement = (method, rawPath) => {
   if (path === '/memberships' && verb === 'GET' || pathMatches(path, /^\/(?:membership-plans\/[^/]+|memberships\/[^/]+)$/) && verb === 'PATCH') return { permissionId: 'admin.memberships.manage', workspaceId: 'memberships' };
   if (path === '/numerology-settings' && ['GET', 'PATCH'].includes(verb)) return { permissionId: 'admin.numerology.manage', workspaceId: 'numerology' };
   if (path === '/jyotisha-settings' && ['GET', 'PATCH'].includes(verb)) return { permissionId: 'admin.astrology.manage', workspaceId: 'astrology' };
+  if (pathMatches(path, /^\/guest-sessions\/[^/]+\/pdf-access$/) && ['GET', 'PATCH'].includes(verb)) return { permissionId: 'admin.astrology.manage', workspaceId: 'astrology' };
   if (path === '/consultation-settings' && ['GET', 'PATCH'].includes(verb)) return { permissionId: 'admin.consultations.manage', workspaceId: 'consultations' };
   if ((path === '/analytics' || path === '/analytics.csv') && verb === 'GET') return { permissionId: 'admin.analytics.read', workspaceId: 'analytics' };
   if (path === '/activity' && verb === 'GET') return { permissionId: 'admin.activity.read', workspaceId: 'activity' };

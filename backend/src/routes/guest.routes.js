@@ -2,6 +2,7 @@ import { Router } from 'express';
 import {
   createGuestJyotishaReport,
   deleteGuestJyotishaReport,
+  downloadGuestJyotishaReportPdf,
   getGuestJyotishaReport,
   getGuestJyotishaReports,
 } from '../controllers/jyotisha-report.controller.js';
@@ -17,6 +18,7 @@ router.use('/sessions', authenticateGuestSession);
 router.get('/sessions/activity', getGuestSessionActivity);
 router.post('/sessions/reports', validateRequest(jyotishaCalculateSchema), createGuestJyotishaReport);
 router.get('/sessions/reports', getGuestJyotishaReports);
+router.get('/sessions/reports/:id/pdf', downloadGuestJyotishaReportPdf);
 router.get('/sessions/reports/:id', getGuestJyotishaReport);
 router.delete('/sessions/reports/:id', deleteGuestJyotishaReport);
 

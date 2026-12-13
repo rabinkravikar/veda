@@ -34,7 +34,7 @@ export const findGuestSessionByCredential = async (credential) => {
   if (!isGuestCredentialShape(credential)) return null;
   const credentialHash = hashGuestCredential(credential);
   if (isMongoConnected()) {
-    return GuestSession.findOne({ credentialHash }).select('_id publicId status expiresAt lastActiveAt convertedTo convertedAt writeLockUntil').lean();
+    return GuestSession.findOne({ credentialHash }).select('_id publicId status expiresAt lastActiveAt convertedTo convertedAt writeLockUntil pdfAccess').lean();
   }
   return memoryStore.guestSessions.find((session) => session.credentialHash === credentialHash) || null;
 };
@@ -52,6 +52,7 @@ export const issueGuestSession = async () => {
     lastActiveAt: now,
     writeLockToken: null,
     writeLockUntil: null,
+    pdfAccess: { enabled: false, allowedFields: [], expiresAt: null, downloadLimit: null, updatedBy: null, updatedAt: null },
   };
 
   let session;

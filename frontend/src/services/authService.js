@@ -40,5 +40,6 @@ export const authService = {
   createGuestJyotishaReport: (credential, payload) => apiClient.post('/guest/sessions/reports', payload, { headers: { 'X-Guest-Session': credential } }),
   getMyGuestJyotishaReports: (credential) => apiClient.get('/guest/sessions/reports', { headers: { 'X-Guest-Session': credential } }),
   getMyGuestJyotishaReport: (credential, id) => apiClient.get(`/guest/sessions/reports/${encodeURIComponent(id)}`, { headers: { 'X-Guest-Session': credential } }),
+  downloadMyGuestJyotishaReportPdf: (credential, id, language = 'en_ne') => apiClient.get(`/guest/sessions/reports/${encodeURIComponent(id)}/pdf`, { params: { language }, headers: { 'X-Guest-Session': credential }, responseType: 'blob' }),
   deleteMyGuestJyotishaReport: (credential, id) => apiClient.delete(`/guest/sessions/reports/${encodeURIComponent(id)}`, { headers: { 'X-Guest-Session': credential } }),
 };

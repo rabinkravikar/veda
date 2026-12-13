@@ -112,6 +112,9 @@ export const initializeLocalStore = () => {
   for (const session of memoryStore.guestSessions) {
     session.writeLockToken = null;
     session.writeLockUntil = null;
+    if (!session.pdfAccess || typeof session.pdfAccess !== 'object') {
+      session.pdfAccess = { enabled: false, allowedFields: [], expiresAt: null, downloadLimit: null, updatedBy: null, updatedAt: null };
+    }
   }
 
   pruneLocalActivityLogs();
