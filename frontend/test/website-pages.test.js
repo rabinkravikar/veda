@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { safeMediaReference } from '../src/utils/safeMediaReference.js';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const appRouter = read('../src/routes/AppRouter.jsx');
@@ -35,4 +36,22 @@ test('published public Website Pages can be selected in the footer without accep
   assert.match(adminNavigation, /websitePages\.map\(\(page\) => page\.id\)/);
   assert.match(footer, /websitePagesById\.get\(id\)/);
   assert.match(footer, /`\/pages\/\$\{page\.slug\}`/);
+});
+
+test('Website Pages render existing rights-checked media without revealing restricted page content', () => {
+  assert.match(articleDetail, /function KnowledgeMedia\(\{ media, t \}\)/);
+  assert.match(articleDetail, /websitePage && !isInitiationRestricted && <KnowledgeMedia media=\{details\.media\} t=\{t\} \/>/);
+  for (const element of ['img', 'audio', 'video', 'a']) {
+    assert.match(articleDetail, new RegExp(`<ProtectedMedia as="${element}"`));
+  }
+  assert.match(articleDetail, /articlesPage\.detail\.embeddedMedia/);
+  assert.match(adminContent, /embedded image\/audio\/video\/PDF media/);
+});
+
+test('public media references allow HTTPS and same-site paths only', () => {
+  assert.equal(safeMediaReference('https://cdn.example.test/page-image.jpg'), 'https://cdn.example.test/page-image.jpg');
+  assert.equal(safeMediaReference('/api/v1/media/123e4567-e89b-42d3-a456-426614174000'), '/api/v1/media/123e4567-e89b-42d3-a456-426614174000');
+  for (const value of ['javascript:alert(1)', 'http://cdn.example.test/image.jpg', '//attacker.example/image.jpg', 'https://user:pass@cdn.example.test/image.jpg', '/\\\\attacker.example/image.jpg']) {
+    assert.equal(safeMediaReference(value), '', `${value} must not be delivered as media`);
+  }
 });

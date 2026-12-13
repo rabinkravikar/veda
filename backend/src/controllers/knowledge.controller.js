@@ -46,6 +46,17 @@ const safeCanonicalPath = (value) => {
     return '';
   }
 };
+const safePublicMediaReference = (value) => {
+  const reference = typeof value === 'string' ? value.trim() : '';
+  if (!reference || reference.length > 2000 || /[\u0000-\u001f\u007f\\]/.test(reference)) return '';
+  if (reference.startsWith('/')) return reference.startsWith('//') ? '' : reference;
+  try {
+    const url = new URL(reference);
+    return url.protocol === 'https:' && !url.username && !url.password ? reference : '';
+  } catch {
+    return '';
+  }
+};
 const parseJyotishaNumberFilter = (value, field, minimum, maximum) => {
   if (value === undefined) return undefined;
   if (typeof value !== 'string' || !/^\d+$/.test(value.trim())) throw new ApiError(400, `Invalid ${field} filter.`);
@@ -80,7 +91,7 @@ const sanitizePublicKnowledgeDetails = (details = {}) => {
   safeDetails.practiceClassification = ['scholarly', 'tradition_dependent', 'initiation_restricted'].includes(details.practiceClassification) ? details.practiceClassification : 'scholarly';
   safeDetails.initiationNotice = safeLocalizedText(details.initiationNotice);
   const media = details.media || {};
-  safeDetails.media = Object.fromEntries(['imageUrl', 'videoUrl', 'audioUrl', 'pdfUrl'].map((key) => [key, typeof media[key] === 'string' ? media[key] : '']));
+  safeDetails.media = Object.fromEntries(['imageUrl', 'videoUrl', 'audioUrl', 'pdfUrl'].map((key) => [key, safePublicMediaReference(media[key])]));
   const course = details.course || {};
   safeDetails.course = {
     title: safeLocalizedOrLegacyText(course.title),

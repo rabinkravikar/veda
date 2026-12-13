@@ -8,6 +8,7 @@ import { formatPublicationDate } from '../utils/publicationDate.js';
 import ProtectedMedia from '../components/common/ProtectedMedia.jsx';
 import SafeMarkdownBody from '../components/common/SafeMarkdownBody.jsx';
 import { applySeoMetadata, buildSeoMetadata, getStaticPageSeo } from '../utils/seo.js';
+import { safeMediaReference } from '../utils/safeMediaReference.js';
 
 const tierName = (tier, t) => ({ public: t('articlesPage.detail.free'), free: t('articlesPage.detail.free'), premium: t('articlesPage.detail.paid'), sangha: t('articlesPage.detail.sangha'), restricted: t('articlesPage.detail.restricted'), individual_purchase: t('articlesPage.detail.individualPurchase') }[tier] || tier);
 const localProgressKey = (slug) => `veda-dharma-course-progress:${slug}`;
@@ -57,6 +58,22 @@ function CourseProgress({ article, course, isAuthenticated, t, l }) {
   </section>;
 }
 
+const safeKnowledgeMedia = (media = {}) => Object.fromEntries(
+  ['imageUrl', 'videoUrl', 'audioUrl', 'pdfUrl'].map((key) => [key, safeMediaReference(media?.[key])])
+);
+
+function KnowledgeMedia({ media, t }) {
+  const safeMedia = safeKnowledgeMedia(media);
+  if (!Object.values(safeMedia).some(Boolean)) return null;
+  return <section className="mt-8 space-y-4" aria-label={t('articlesPage.detail.embeddedMedia')}>
+    <h2 className="font-sacred text-xl font-bold text-maroon-900">{t('articlesPage.detail.embeddedMedia')}</h2>
+    {safeMedia.imageUrl && <figure><ProtectedMedia as="img" src={safeMedia.imageUrl} alt={t('articlesPage.detail.imageAlt')} loading="lazy" className="max-h-[28rem] w-full rounded-xl object-contain" /></figure>}
+    {safeMedia.audioUrl && <ProtectedMedia as="audio" src={safeMedia.audioUrl} className="w-full" controls preload="none">Audio playback is not supported by this browser.</ProtectedMedia>}
+    {safeMedia.videoUrl && <ProtectedMedia as="video" src={safeMedia.videoUrl} className="w-full rounded-xl" controls preload="none">Video playback is not supported by this browser.</ProtectedMedia>}
+    {safeMedia.pdfUrl && <ProtectedMedia as="a" src={safeMedia.pdfUrl} loadingLabel={t('articlesPage.detail.loadingMedia')} unavailableLabel={t('articlesPage.detail.pdfUnavailable')} target="_blank" rel="noreferrer" className="inline-flex rounded-lg border border-gold-500/50 px-4 py-2 text-sm font-semibold text-maroon-800 underline">{t('articlesPage.detail.supportingPdf')}</ProtectedMedia>}
+  </section>;
+}
+
 function KnowledgeDetails({ details, classification, l, t }) {
   const restricted = classification === 'initiation_restricted';
   const fields = [
@@ -79,9 +96,8 @@ function KnowledgeDetails({ details, classification, l, t }) {
   const visibleFields = restricted ? fields.filter(([key]) => ['historicalBackground', 'philosophicalFoundations'].includes(key)) : fields;
   const visibleLists = restricted ? lists.filter(([key]) => key === 'scripturalSources') : lists;
   const references = [...(details.scripturalSources || []), ...(details.references || [])];
-  const media = details.media || {};
-  const image = media.imageUrl;
-  const hasMedia = Boolean(image || media.videoUrl || media.audioUrl || media.pdfUrl);
+  const media = safeKnowledgeMedia(details.media);
+  const hasMedia = Object.values(media).some(Boolean);
   const terms = restricted ? [] : details.sanskritTerms || [];
   if (!visibleFields.length && !visibleLists.length && !terms.length && !references.length && !hasMedia) return null;
   return <section className="mt-8 space-y-4" aria-label={t('articlesPage.detail.structuredDetails')}>
@@ -91,10 +107,7 @@ function KnowledgeDetails({ details, classification, l, t }) {
     {visibleLists.length > 0 && <div className="grid gap-4 sm:grid-cols-2">{visibleLists.map(([key, values]) => <section key={key} className="rounded-xl border border-gold-500/25 bg-white/70 p-4"><h2 className="font-semibold text-maroon-900">{t(`articlesPage.detail.${key}`)}</h2><ul className="mt-2 list-inside list-disc space-y-1 text-sm text-earth-800">{values.map((value, index) => <li key={`${key}-${index}`}>{value}</li>)}</ul></section>)}</div>}
     {terms.length > 0 && <section className="rounded-xl border border-gold-500/25 bg-white/70 p-4"><h2 className="font-semibold text-maroon-900">{t('articlesPage.detail.terminology')}</h2><dl className="mt-3 grid gap-3 sm:grid-cols-2">{terms.map((term, index) => <div key={`${term.term}-${index}`} className="rounded-lg bg-ivory-100 p-3"><dt className="font-semibold text-maroon-900">{term.term}{term.transliterationIAST && <span className="ml-2 font-normal italic">{term.transliterationIAST}</span>}</dt><dd className="mt-1 text-sm text-earth-700">{l(term.meaning)}</dd></div>)}</dl></section>}
     {references.length > 0 && <section className="rounded-xl border border-gold-500/25 bg-white/70 p-4"><h2 className="font-semibold text-maroon-900">{t('articlesPage.detail.references')}</h2><ul className="mt-2 list-inside list-disc space-y-1 text-sm text-earth-700">{references.map((reference, index) => <li key={`${reference}-${index}`}>{safeReferenceLink(reference)}</li>)}</ul></section>}
-    {image && <figure><ProtectedMedia as="img" src={image} alt={t('articlesPage.detail.imageAlt')} loading="lazy" className="max-h-[28rem] w-full rounded-xl object-contain" /></figure>}
-    {media.audioUrl && <ProtectedMedia as="audio" src={media.audioUrl} className="w-full" controls preload="none">Audio playback is not supported by this browser.</ProtectedMedia>}
-    {media.videoUrl && <ProtectedMedia as="video" src={media.videoUrl} className="mt-3 w-full rounded-xl" controls preload="none">Video playback is not supported by this browser.</ProtectedMedia>}
-    {media.pdfUrl && <ProtectedMedia as="a" src={media.pdfUrl} loadingLabel={t('articlesPage.detail.loadingMedia')} unavailableLabel={t('articlesPage.detail.pdfUnavailable')} target="_blank" rel="noreferrer" className="mt-3 inline-flex rounded-lg border border-gold-500/50 px-4 py-2 text-sm font-semibold text-maroon-800 underline">{t('articlesPage.detail.supportingPdf')}</ProtectedMedia>}
+    <KnowledgeMedia media={media} t={t} />
   </section>;
 }
 
@@ -155,7 +168,7 @@ export default function ArticleDetailPage({ websitePage = false }) {
   const tiers = (article.accessPolicy?.anyOf || ['public']).map((tier) => tierName(tier, t));
   const course = details.course;
   const hasCourse = ['course', 'guided_session', 'lesson'].includes(course?.format);
-  const image = details.media?.imageUrl || article.coverImage;
+  const image = safeMediaReference(websitePage ? article.coverImage : details.media?.imageUrl || article.coverImage);
   return <main className="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
     {!websitePage && <Link to={articleListPath} className="inline-flex items-center gap-2 text-sm font-semibold text-maroon-800 hover:text-saffron-700"><ArrowLeft className="h-4 w-4" /> {articleListLabel}</Link>}
     <article className="sacred-manuscript-card mt-6 overflow-hidden rounded-2xl">
@@ -172,6 +185,7 @@ export default function ArticleDetailPage({ websitePage = false }) {
           ? <SafeMarkdownBody value={l(article.body)} className="mt-8 space-y-4 text-base text-earth-900" />
           : <div className="mt-8 whitespace-pre-wrap text-base leading-8 text-earth-900">{l(article.body)}</div>)}
         {isInitiationRestricted && <p className="mt-6 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm leading-relaxed text-amber-950">{t('articlesPage.detail.restrictedBody')} {t('articlesPage.detail.qualifiedGuru')}</p>}
+        {websitePage && !isInitiationRestricted && <KnowledgeMedia media={details.media} t={t} />}
         {!websitePage && <KnowledgeDetails details={details} classification={classification} l={l} t={t} />}
         {!websitePage && hasCourse && <CourseProgress article={article} course={course} isAuthenticated={isAuthenticated} t={t} l={l} />}
         {!websitePage && article.tags?.length > 0 && <div className="mt-8 flex flex-wrap gap-2 border-t border-gold-500/25 pt-5">{article.tags.map((tag) => <span key={tag} className="rounded-full bg-ivory-200 px-3 py-1 text-xs text-earth-700">{tag}</span>)}</div>}

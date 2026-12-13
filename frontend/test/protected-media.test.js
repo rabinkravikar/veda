@@ -26,7 +26,7 @@ test('Article editor uploads PDFs to the private media field and public details 
   assert.ok(adminEditor.includes('field="knowledgeDetails.media.pdfUrl"'));
   assert.ok(adminEditor.includes('accept="application/pdf"'));
   assert.ok(adminEditor.includes("setKnowledgeMediaReference('pdfUrl', url)"));
-  assert.match(articleDetail, /media\.pdfUrl && <ProtectedMedia as="a"/);
+  assert.match(articleDetail, /safeMedia\.pdfUrl && <ProtectedMedia as="a"/);
   assert.match(articleDetail, /loadingLabel=\{t\('articlesPage\.detail\.loadingMedia'\)\}/);
   assert.match(protectedMedia, /apiClient\.get\(apiPath, \{ responseType: 'blob'/);
   assert.match(articleDetail, /target="_blank" rel="noreferrer"/); // PDF opens as a safe blob-backed link

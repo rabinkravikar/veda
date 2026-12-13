@@ -22,7 +22,7 @@ const requiredDetailKeys = [
   'completionMediaNotice', 'historicalBackground', 'philosophicalFoundations', 'introduction',
   'detailedExplanation', 'instructions', 'upasana', 'sampradaya', 'guruShishya', 'benefits',
   'limitations', 'precautions', 'scripturalSources', 'deitySystems', 'mantraTopics',
-  'yantraTopics', 'ritualTopics',
+  'yantraTopics', 'ritualTopics', 'embeddedMedia',
 ].map((key) => `articlesPage.detail.${key}`);
 
 test('article detail, knowledge metadata, and course-progress copy is translated in all supported languages', () => {

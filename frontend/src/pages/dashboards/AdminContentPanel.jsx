@@ -410,7 +410,7 @@ export default function AdminContentPanel({ adminAccess, isMasterAdmin = false }
       </section>}
       {canCreateWebsitePages && <section id="admin-website-pages" className="scroll-mt-6 rounded-xl border border-saffron-500/35 bg-amber-50/60 p-4">
         <h2 className="font-sacred text-xl font-bold text-maroon-900">Dynamic Website Pages</h2>
-        <p className="mt-1 text-xs leading-relaxed text-earth-700">Create localized pages in the existing revisioned Article CMS. Published pages use `/pages/&lt;slug&gt;`; drafts stay private until reviewed, approved, and published. Rich Markdown, access rules, SEO, and scheduled publication use the existing controls.</p>
+        <p className="mt-1 text-xs leading-relaxed text-earth-700">Create localized pages in the existing revisioned Article CMS. Published pages use `/pages/&lt;slug&gt;`; drafts stay private until reviewed, approved, and published. Rich Markdown, embedded image/audio/video/PDF media, access rules, SEO, and scheduled publication use the existing controls.</p>
         <div className="mt-3 flex flex-wrap gap-2">
           <button type="button" onClick={showWebsitePageFilter} className="rounded-lg bg-maroon-800 px-3 py-2 text-xs font-semibold text-white">Show website pages</button>
           <button type="button" disabled={Boolean(editingId)} onClick={() => { showWebsitePageFilter(); setDraft({ ...emptyDraft(), moduleType: 'website_page', newsLane: '' }); setError(''); document.getElementById('admin-article-editor')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} className="rounded-lg border border-gold-500/50 bg-white px-3 py-2 text-xs font-semibold text-maroon-900 disabled:opacity-50">New website page</button>

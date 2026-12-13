@@ -73,7 +73,16 @@ test('robots and sitemap fail closed without an HTTPS origin and expose only ver
     article('seo-draft-test', { status: 'draft' }),
     article('seo-unreviewed-test', { reviewedBy: null }),
     article('seo-scheduled-test', { publishedAt: new Date(Date.now() + 86_400_000).toISOString() }),
-    article('seo-site-page-test', { moduleType: 'website_page', seo: { title: 'Site page', description: 'Page metadata.', keywords: [], canonicalPath: '', indexable: true } }),
+    article('seo-site-page-test', {
+      moduleType: 'website_page',
+      seo: { title: 'Site page', description: 'Page metadata.', keywords: [], canonicalPath: '', indexable: true },
+      knowledgeDetails: { practiceClassification: 'scholarly', media: {
+        imageUrl: 'https://cdn.example.test/page-image.jpg',
+        videoUrl: '/api/v1/media/123e4567-e89b-42d3-a456-426614174000',
+        audioUrl: 'javascript:alert(1)',
+        pdfUrl: '//attacker.example/file.pdf',
+      } },
+    }),
     article('seo-premium-page-test', { moduleType: 'website_page', accessPolicy: { anyOf: ['premium'] }, seo: { title: 'Private page', description: '', keywords: [], canonicalPath: '', indexable: true } }),
   );
 
@@ -113,7 +122,15 @@ test('robots and sitemap fail closed without an HTTPS origin and expose only ver
   assert.equal(unsafeCanonicalArticle.seo.canonicalPath, '');
   assert.equal((await fetch(`${apiRoot}/api/v1/knowledge/articles/seo-premium-test`)).status, 404);
   assert.equal((await fetch(`${apiRoot}/api/v1/knowledge/articles/seo-site-page-test`)).status, 404, 'page records do not leak through article detail routes');
-  assert.equal((await fetch(`${apiRoot}/api/v1/knowledge/pages/seo-site-page-test`)).status, 200, 'published pages use their dedicated route');
+  const sitePageResponse = await fetch(`${apiRoot}/api/v1/knowledge/pages/seo-site-page-test`);
+  assert.equal(sitePageResponse.status, 200, 'published pages use their dedicated route');
+  const sitePage = (await sitePageResponse.json()).data;
+  assert.deepEqual(sitePage.knowledgeDetails.media, {
+    imageUrl: 'https://cdn.example.test/page-image.jpg',
+    videoUrl: '/api/v1/media/123e4567-e89b-42d3-a456-426614174000',
+    audioUrl: '',
+    pdfUrl: '',
+  }, 'the public page projection preserves validated media references and strips unsafe legacy values');
   assert.equal((await fetch(`${apiRoot}/api/v1/knowledge/pages/seo-premium-page-test`)).status, 404, 'page delivery retains backend access checks');
   const articleList = await (await fetch(`${apiRoot}/api/v1/knowledge/articles`)).json();
   assert.ok(!articleList.data.some((item) => item.slug === 'seo-site-page-test'), 'website pages are not mixed into Article listings');
