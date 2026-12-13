@@ -11,7 +11,6 @@ import { authService } from '../services/authService.js';
 import { hasVerifiedJyotishaSettings } from '../services/configurationGuards.js';
 import { getNorthIndianChartCells, getSouthIndianChartCells } from '../utils/kundali-chart-layout.js';
 import { buildJyotishaReportPreview, getJyotishaReportCopy, JYOTISHA_REPORT_LANGUAGES, localizeReportText } from '../utils/jyotisha-report-preview.js';
-import { openJyotishaPdfPrintView } from '../utils/jyotisha-pdf.js';
 
 const CITY_PRESETS = {
   Kathmandu: { birthCity: 'Kathmandu', birthCountry: 'Nepal', latitude: 27.7172, longitude: 85.324, elevationMeters: 1400, timeZone: 'Asia/Kathmandu' },
@@ -200,6 +199,7 @@ export default function AstrologyPage() {
   const [openingSavedKundaliId, setOpeningSavedKundaliId] = useState('');
   const [reportLanguage, setReportLanguage] = useState('en_ne');
   const [pdfMessage, setPdfMessage] = useState('');
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [savedReport, setSavedReport] = useState(null);
 
   useEffect(() => {
@@ -339,9 +339,43 @@ export default function AstrologyPage() {
   const calculationManifest = savedReport?.calculationManifest || result?.calculationManifest || null;
   const featureLabels = settings?.featureLabels || {};
   const reportPreview = useMemo(() => result ? buildJyotishaReportPreview(reportData, savedReport?.engine || result.engine, savedReport?.createdAt || result.reportGeneratedAt) : null, [reportData, result, savedReport]);
-  const openPdf = () => {
-    const opened = openJyotishaPdfPrintView({ featureData: reportData, engine: savedReport?.engine || result?.engine || {}, pdfContent: settings?.pdfContent || {}, generatedAt: savedReport?.createdAt || result?.reportGeneratedAt, reportId: savedReport?._id, savedSnapshot: Boolean(savedReport) });
-    setPdfMessage(opened ? 'Printable view opened. Choose “Save as PDF” in the browser print dialog.' : 'The browser blocked the PDF print window. Allow pop-ups for this site and try again.');
+  const downloadServerPdf = async () => {
+    if (!user) {
+      setPdfMessage('Guest PDF downloads are not available until guest identity and account conversion are implemented. Sign in and save this chart to download it.');
+      return;
+    }
+    if (!savedChartId) {
+      setPdfMessage('Save this chart to your account first; the server generates PDFs only from owner-verified saved reports.');
+      return;
+    }
+    setDownloadingPdf(true);
+    setPdfMessage('');
+    try {
+      const blob = await authService.downloadMyJyotishaReportPdf(savedChartId, reportLanguage);
+      const objectUrl = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      const safeId = savedChartId.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 60) || 'saved';
+      anchor.href = objectUrl;
+      anchor.download = `veda-dharma-kundali-${safeId}.pdf`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+      setPdfMessage('Server-generated PDF downloaded using current Master Admin field settings and your current access.');
+    } catch (requestError) {
+      const message = requestError.statusCode === 401
+        ? 'Sign in again to download this private report.'
+        : requestError.statusCode === 403
+          ? 'PDF downloads are disabled by the Master Admin.'
+          : requestError.statusCode === 404
+            ? 'This saved report is not available to this account.'
+            : requestError.statusCode === 409
+              ? 'No PDF fields are currently both enabled and available for this report.'
+              : requestError.message || 'The server could not generate this PDF.';
+      setPdfMessage(message);
+    } finally {
+      setDownloadingPdf(false);
+    }
   };
   const d1 = data.d1Chart;
   const planetaryPositions = data.planetaryPositions || [];
@@ -417,7 +451,7 @@ export default function AstrologyPage() {
             {planetaryPositions.length > 0 && <section className="sacred-manuscript-card overflow-hidden rounded-2xl p-5 sm:p-6"><h2 className="font-sacred text-2xl font-bold text-maroon-900">Planetary positions</h2><div className="mt-3 overflow-x-auto"><table className="w-full min-w-[34rem] text-left text-xs"><thead><tr className="border-b border-gold-500/30 text-maroon-900"><th className="py-2">Graha</th><th>Sidereal longitude</th><th>Rashi</th><th>Degree</th><th>Nakshatra / Pada</th><th>House</th></tr></thead><tbody className="divide-y divide-gold-500/15">{[...planetaryPositions].sort((a, b) => planetaryOrder.indexOf(a.name) - planetaryOrder.indexOf(b.name)).map((planet) => <tr key={planet.name}><td className="py-2 font-semibold">{planet.name}</td><td>{planet.longitude}°</td><td>{planet.sign}</td><td>{planet.degreeInSign}°</td><td>{planet.nakshatra} · {planet.pada}</td><td>{planet.house}</td></tr>)}</tbody></table></div></section>}
 
             {settings?.publicVisibility?.reportPreview !== false && reportPreview && (reportData.birthSummary || savedReport) && <JyotishaReportPreview report={reportPreview} language={reportLanguage} onLanguageChange={setReportLanguage} layout={savedReport?.chartLayout || layout} />}
-            {result && settings?.publicVisibility?.pdfDownload !== false && <section className="sacred-manuscript-card rounded-2xl p-4"><h2 className="font-semibold text-maroon-900">PDF download</h2><p className="mt-1 text-xs text-earth-700">Includes only Admin-selected fields present in this result and allowed by your current server access. The browser print dialog lets you save the document as PDF.</p><button type="button" onClick={openPdf} className="mt-3 rounded-xl bg-maroon-800 px-4 py-2.5 text-sm font-semibold text-white hover:bg-maroon-900">Download / Save PDF</button>{pdfMessage && <p role="status" className="mt-2 text-xs text-earth-700">{pdfMessage}</p>}</section>}
+            {result && settings?.publicVisibility?.pdfDownload !== false && <section className="sacred-manuscript-card rounded-2xl p-4"><h2 className="font-semibold text-maroon-900">Server-generated PDF</h2><p className="mt-1 text-xs text-earth-700">The server uses current Admin-selected fields and rechecks your feature access before generating the file.</p>{!savedChartId && (user ? <p className="mt-2 text-xs text-earth-700">Save this chart to your account before downloading.</p> : <p className="mt-2 text-xs text-amber-900">Guest PDF downloads are not yet supported; guest identity and account conversion are not configured. Sign in and save this chart first.</p>)}<button type="button" disabled={downloadingPdf || !user || !savedChartId} onClick={downloadServerPdf} className="mt-3 rounded-xl bg-maroon-800 px-4 py-2.5 text-sm font-semibold text-white hover:bg-maroon-900 disabled:cursor-not-allowed disabled:opacity-50">{downloadingPdf ? 'Generating PDF…' : 'Download server PDF'}</button>{pdfMessage && <p role="status" className="mt-2 text-xs text-earth-700">{pdfMessage}</p>}</section>}
 
             {dasha && <section className="sacred-manuscript-card rounded-2xl p-5"><h2 className="font-sacred text-2xl font-bold text-maroon-900">Vimshottari Dasha</h2><p className="mt-1 text-xs text-earth-700">Birth Mahadasha: {dasha.birthMahadashaLord} · balance {dasha.birthMahadashaBalanceYears} years</p>{dasha.current ? <div className="mt-3 grid gap-2 sm:grid-cols-3">{[['Maha', dasha.current.mahadasha], ['Antar', dasha.current.antardasha], ['Pratyantar', dasha.current.pratyantardasha]].map(([label, period]) => <div key={label} className="rounded-xl bg-ivory-200/50 p-3"><span className="text-xs text-earth-600">Current {label} Dasha</span><p className="font-semibold text-maroon-900">{period.lord}</p><p className="text-[10px] text-earth-600">{period.start.slice(0, 10)} – {period.end.slice(0, 10)}</p></div>)}</div> : <p className="mt-2 text-sm text-earth-700">No current period fell in the calculator’s generated date range.</p>}<p className="mt-3 text-[11px] text-earth-600">{dasha.calculationConvention}</p></section>}
 

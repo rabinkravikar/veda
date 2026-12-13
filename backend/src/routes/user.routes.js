@@ -25,6 +25,7 @@ import { jyotishaCalculateSchema } from '../validators/panchanga-jyotisha.valida
 import {
   createMyJyotishaReport,
   deleteMyJyotishaReport,
+  downloadMyJyotishaReportPdf,
   getMyJyotishaReport,
   getMyJyotishaReports,
 } from '../controllers/jyotisha-report.controller.js';
@@ -47,6 +48,7 @@ router.get('/numerology-reports/:id', getMyNumerologyReport);
 router.delete('/numerology-reports/:id', deleteMyNumerologyReport);
 router.post('/jyotisha-reports', validateRequest(jyotishaCalculateSchema), createMyJyotishaReport);
 router.get('/jyotisha-reports', getMyJyotishaReports);
+router.get('/jyotisha-reports/:id/pdf', downloadMyJyotishaReportPdf);
 router.get('/jyotisha-reports/:id', getMyJyotishaReport);
 router.delete('/jyotisha-reports/:id', deleteMyJyotishaReport);
 

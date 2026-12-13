@@ -1,0 +1,456 @@
+import PDFDocument from 'pdfkit';
+import { fileURLToPath } from 'node:url';
+
+const FONT_PATH = fileURLToPath(new URL('../../assets/fonts/NotoSansDevanagari-Regular.ttf', import.meta.url));
+const LATIN_FONT_PATH = fileURLToPath(new URL('../../assets/fonts/NotoSans-Regular.ttf', import.meta.url));
+export const JYOTISHA_PDF_TEMPLATE_VERSION = 'kundali-facts-v1';
+
+const FIELD_LABELS = Object.freeze({
+  birthName: ['Name', 'नाम'],
+  birthDateAd: ['Birth date · Gregorian / AD', 'जन्म मिति · ग्रेगोरियन / ई.सं.'],
+  birthDateBs: ['Birth date · Bikram Sambat / BS', 'जन्म मिति · विक्रम संवत्'],
+  birthTime: ['Local birth time', 'स्थानीय जन्म समय'],
+  birthCountry: ['Country', 'देश'],
+  birthPlace: ['Birthplace', 'जन्मस्थान'],
+  latitude: ['Latitude', 'अक्षांश'],
+  longitude: ['Longitude', 'देशान्तर'],
+  timezone: ['IANA timezone', 'IANA समय क्षेत्र'],
+  calculationMethod: ['Calculation method', 'गणना विधि'],
+  ayanamsha: ['Ayanamsha', 'अयनांश'],
+  reportDate: ['Report date', 'प्रतिवेदन मिति'],
+  reportId: ['Saved report ID', 'सुरक्षित प्रतिवेदन ID'],
+  lagna: ['Lagna', 'लग्न'],
+  moonSign: ['Moon sign', 'चन्द्र राशि'],
+  moonNakshatra: ['Moon Nakshatra / Pada', 'चन्द्र नक्षत्र / पाद'],
+  planetaryLongitude: ['Sidereal longitude', 'निरयन देशान्तर'],
+  planetarySign: ['Rashi / sign', 'राशि'],
+  planetaryDegree: ['Degree in sign', 'राशिभित्रको अंश'],
+  planetaryHouse: ['Whole-sign house', 'समराशि भाव'],
+  planetaryNakshatra: ['Nakshatra', 'नक्षत्र'],
+  planetaryPada: ['Pada', 'पाद'],
+  planetaryMotionDirection: ['Motion estimate', 'गतिको अनुमान'],
+  planetaryDailyMotion: ['Daily motion estimate (°/day)', 'दैनिक गति अनुमान (°/दिन)'],
+});
+
+const SECTION_LABELS = Object.freeze({
+  title: ['Vedic Jyotisha chart report', 'वैदिक ज्योतिष कुण्डली प्रतिवेदन'],
+  birth: ['Birth information and calculation', 'जन्म विवरण र गणना'],
+  charts: ['Returned divisional chart placements', 'प्राप्त वर्ग कुण्डलीका ग्रह स्थिति'],
+  planets: ['Returned natal planetary data', 'प्राप्त जन्मकालीन ग्रह विवरण'],
+  dasha: ['Returned Vimshottari periods', 'प्राप्त विम्शोत्तरी दशा अवधि'],
+  dashaTimeline: ['Age-indexed Vimshottari timeline', 'उमेरअनुसार विम्शोत्तरी समयरेखा'],
+  ashtakavarga: ['Numeric Ashtakavarga · no interpretation', 'अष्टकवर्गका संख्यात्मक मान · व्याख्या होइन'],
+  transits: ['Returned transit snapshot', 'प्राप्त गोचर विवरण'],
+  chartFacts: ['Calculated chart facts · non-AI', 'गणना गरिएका कुण्डली तथ्य · AI-विहीन'],
+  noData: ['No selected, access-enabled report fields are available.', 'हालको पहुँचअनुसार प्रतिवेदनका चयनित विवरण उपलब्ध छैनन्।'],
+  limitation: [
+    'This server-generated file contains only values returned by the local chart engine and currently allowed by Master Admin settings. It does not add predictions, remedies, life events, or astronomical values. The complete 11-section predictive report is not configured.',
+    'यो सर्भरबाट बनेको फाइलमा स्थानीय कुण्डली इञ्जिनले दिएका र हाल Master Admin सेटिङले अनुमति दिएका विवरण मात्र छन्। यसले भविष्यवाणी, उपाय, जीवन घटना वा खगोलीय मान थप्दैन। पूर्ण ११-खण्डीय भविष्यवाणी प्रतिवेदन हाल कन्फिगर गरिएको छैन।',
+  ],
+  localEngine: ['Local calculation method', 'स्थानीय गणना विधि'],
+  house: ['House', 'भाव'],
+  sign: ['Sign', 'राशि'],
+  planets: ['Returned planets / varga degree', 'प्राप्त ग्रह / वर्ग अंश'],
+  graha: ['Graha', 'ग्रह'],
+  period: ['Period', 'अवधि'],
+  ageRange: ['Age range', 'उमेरको अवधि'],
+  localDates: ['Returned dates', 'प्राप्त मिति'],
+  value: ['Value', 'मान'],
+});
+
+const localized = (pair, language) => {
+  if (language === 'ne') return pair[1];
+  if (language === 'en_ne') return `${pair[0]} / ${pair[1]}`;
+  return pair[0];
+};
+
+const DEVANAGARI_CHARACTERS = /[\u0900-\u097f\u1cd0-\u1cff\ua8e0-\ua8ff]/u;
+const DEVANAGARI_RUNS = /[\u0900-\u097f\u1cd0-\u1cff\ua8e0-\ua8ff]+|[^\u0900-\u097f\u1cd0-\u1cff\ua8e0-\ua8ff]+/gu;
+const writeMixedText = (doc, value, options = {}) => {
+  const runs = String(value ?? '').match(DEVANAGARI_RUNS) || [''];
+  runs.forEach((run, index) => {
+    doc.font(DEVANAGARI_CHARACTERS.test(run) ? 'VedaDevanagari' : 'VedaLatin')
+      .text(run, { ...options, continued: index < runs.length - 1 });
+  });
+};
+
+const writeMixedTextAt = (doc, value, { x, y, ...options }) => {
+  const runs = String(value ?? '').match(DEVANAGARI_RUNS) || [''];
+  runs.forEach((run, index) => {
+    const font = DEVANAGARI_CHARACTERS.test(run) ? 'VedaDevanagari' : 'VedaLatin';
+    const runOptions = { ...options, continued: index < runs.length - 1 };
+    if (index === 0) doc.font(font).text(run, x, y, runOptions);
+    else doc.font(font).text(run, runOptions);
+  });
+};
+
+const scalar = (value, maxLength = 2000) => {
+  if (value === null || value === undefined) return '';
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? '' : value.toISOString();
+  if (typeof value === 'object') {
+    if (typeof value.toHexString === 'function') return value.toHexString().slice(0, maxLength);
+    return '';
+  }
+  if (typeof value === 'number' && !Number.isFinite(value)) return '';
+  return String(value).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, ' ').trim().slice(0, maxLength);
+};
+
+const isEnabled = (options, key) => options?.[key] !== false;
+const hasText = (value) => scalar(value) !== '';
+const ordinalDivision = (division) => {
+  const match = /^D(1|2|3|4|7|9|10|12|16|20|24|27|30|40|45|60)$/.exec(String(division || ''));
+  return match ? Number(match[1]) : null;
+};
+const normalizePlanetList = (value) => Array.isArray(value)
+  ? value.map((planet) => scalar(planet, 80)).filter(Boolean).slice(0, 12)
+  : [];
+
+const renderPdf = (doc) => new Promise((resolve, reject) => {
+  const chunks = [];
+  doc.on('data', (chunk) => chunks.push(chunk));
+  doc.once('error', reject);
+  doc.once('end', () => resolve(Buffer.concat(chunks)));
+});
+
+const addSection = (doc, title) => {
+  doc.moveDown(0.55);
+  doc.fontSize(13).fillColor('#652d2b');
+  writeMixedText(doc, title, { width: 500 });
+  doc.moveDown(0.12);
+  const y = doc.y;
+  doc.moveTo(48, y).lineTo(547, y).lineWidth(0.65).strokeColor('#c9aa63').stroke();
+  doc.moveDown(0.25);
+};
+
+const addLine = (doc, text, { indent = 0, size = 9, color = '#2d2824' } = {}) => {
+  const clean = scalar(text, 6000);
+  if (!clean) return;
+  doc.fontSize(size).fillColor(color);
+  writeMixedText(doc, clean, { width: 499 - indent, indent, lineGap: 1 });
+  doc.moveDown(0.08);
+};
+
+const addField = (doc, key, value, language, includedFields, displayValue = value) => {
+  if (!isEnabled(doc._pdfContent, key) || !hasText(value)) return false;
+  const label = localized(FIELD_LABELS[key] || [key, key], language);
+  addLine(doc, `${label}: ${scalar(displayValue)}`);
+  includedFields.add(key);
+  return true;
+};
+
+const formatDate = (value, timezone, language) => {
+  const timestamp = Date.parse(String(value || ''));
+  if (!Number.isFinite(timestamp)) return '';
+  let selectedTimezone = timezone || 'UTC';
+  try {
+    return new Intl.DateTimeFormat(language === 'ne' ? 'ne-NP-u-nu-latn' : 'en-GB', {
+      timeZone: selectedTimezone, year: 'numeric', month: 'short', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true,
+    }).format(new Date(timestamp));
+  } catch {
+    selectedTimezone = 'UTC';
+    try {
+      return new Intl.DateTimeFormat(language === 'ne' ? 'ne-NP-u-nu-latn' : 'en-GB', {
+        timeZone: selectedTimezone, year: 'numeric', month: 'short', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true,
+      }).format(new Date(timestamp));
+    } catch {
+      return new Date(timestamp).toISOString();
+    }
+  }
+};
+
+const addBirthSection = (doc, { featureData, engine, pdfContent, generatedAt, reportId, language, includedFields }) => {
+  const birth = featureData?.birthSummary || {};
+  const ayanamsha = birth.ayanamsha && typeof birth.ayanamsha === 'object'
+    ? [scalar(birth.ayanamsha.name), hasText(birth.ayanamsha.degrees) ? `${scalar(birth.ayanamsha.degrees)}°` : ''].filter(Boolean).join(' · ')
+    : '';
+  const lagna = birth.lagna && typeof birth.lagna === 'object'
+    ? [scalar(birth.lagna.sign), hasText(birth.lagna.degreeInSign) ? `${scalar(birth.lagna.degreeInSign)}°` : '', scalar(birth.lagna.nakshatra), hasText(birth.lagna.pada) ? `Pada ${scalar(birth.lagna.pada)}` : ''].filter(Boolean).join(' · ')
+    : '';
+  const moonNakshatra = birth.moonNakshatra && typeof birth.moonNakshatra === 'object'
+    ? [scalar(birth.moonNakshatra.name), hasText(birth.moonNakshatra.pada) ? `Pada ${scalar(birth.moonNakshatra.pada)}` : ''].filter(Boolean).join(' · ')
+    : '';
+  const rows = [
+    ['birthName', birth.name],
+    ['birthDateAd', birth.birthDateGregorian || birth.birthDate],
+    ['birthDateBs', birth.birthDateBikramSambat],
+    ['birthTime', birth.localBirthTime],
+    ['birthCountry', birth.country],
+    ['birthPlace', birth.city],
+    ['latitude', birth.coordinates?.latitude],
+    ['longitude', birth.coordinates?.longitude],
+    ['timezone', birth.timeZone],
+    ['calculationMethod', engine?.calculationMethod || birth.calculationMethod],
+    ['ayanamsha', ayanamsha],
+    ['reportDate', generatedAt],
+    ['reportId', reportId],
+    ['lagna', lagna],
+    ['moonSign', birth.moonRashi],
+    ['moonNakshatra', moonNakshatra],
+  ].filter(([, value]) => hasText(value));
+  const eligible = rows.filter(([key]) => isEnabled(pdfContent, key));
+  if (!eligible.length) return;
+  addSection(doc, localized(SECTION_LABELS.birth, language));
+  for (const [key, value] of eligible) addField(doc, key, value, language, includedFields);
+};
+
+const getCharts = (featureData) => {
+  const charts = [featureData?.d1Chart, featureData?.d9Chart, featureData?.d10Chart,
+    ...(Array.isArray(featureData?.extendedDivisionalCharts) ? featureData.extendedDivisionalCharts : [])];
+  const seen = new Set();
+  return charts.filter((chart) => {
+    const divisionNumber = ordinalDivision(chart?.division);
+    if (!divisionNumber || seen.has(divisionNumber) || !Array.isArray(chart?.houses)) return false;
+    seen.add(divisionNumber);
+    return true;
+  }).sort((left, right) => ordinalDivision(left.division) - ordinalDivision(right.division));
+};
+
+const PDF_CHART_SIZE = 240;
+const NORTH_INDIAN_HOUSE_CELLS = [
+  { house: 1, points: [[200, 0], [300, 100], [200, 200], [100, 100]], center: [200, 78] },
+  { house: 2, points: [[0, 0], [200, 0], [100, 100]], center: [100, 34] },
+  { house: 3, points: [[0, 0], [100, 100], [0, 200]], center: [34, 100] },
+  { house: 4, points: [[0, 200], [100, 100], [200, 200], [100, 300]], center: [78, 200] },
+  { house: 5, points: [[0, 200], [100, 300], [0, 400]], center: [34, 300] },
+  { house: 6, points: [[0, 400], [100, 300], [200, 400]], center: [100, 366] },
+  { house: 7, points: [[200, 400], [100, 300], [200, 200], [300, 300]], center: [200, 322] },
+  { house: 8, points: [[200, 400], [300, 300], [400, 400]], center: [300, 366] },
+  { house: 9, points: [[400, 400], [300, 300], [400, 200]], center: [366, 300] },
+  { house: 10, points: [[400, 200], [300, 300], [200, 200], [300, 100]], center: [322, 200] },
+  { house: 11, points: [[400, 0], [400, 200], [300, 100]], center: [366, 100] },
+  { house: 12, points: [[200, 0], [400, 0], [300, 100]], center: [300, 34] },
+];
+
+const drawNorthIndianChart = (doc, houses) => {
+  const top = doc.y + 2;
+  const scale = PDF_CHART_SIZE / 400;
+  const x = (doc.page.width - PDF_CHART_SIZE) / 2;
+  const housesByNumber = new Map(houses.map((house) => [Number(house.house), house]));
+
+  doc.save();
+  doc.lineWidth(0.8).strokeColor('#6f2c27');
+  for (const cell of NORTH_INDIAN_HOUSE_CELLS) {
+    cell.points.forEach(([pointX, pointY], index) => {
+      const operation = index === 0 ? 'moveTo' : 'lineTo';
+      doc[operation](x + pointX * scale, top + pointY * scale);
+    });
+    doc.closePath().stroke();
+  }
+
+  for (const cell of NORTH_INDIAN_HOUSE_CELLS) {
+    const house = housesByNumber.get(cell.house);
+    if (!house) continue;
+    const [centerX, centerY] = cell.center;
+    const label = [
+      `H${cell.house}${house.isLagna === true ? ' · Lagna' : ''}`,
+      scalar(house.sign, 80),
+      normalizePlanetList(house.planets).slice(0, 5).join(', '),
+    ].filter(Boolean).join('\n');
+    if (!label) continue;
+    doc.fontSize(7).fillColor('#54221e');
+    writeMixedTextAt(doc, label, {
+      x: x + centerX * scale - 34,
+      y: top + centerY * scale - 12,
+      width: 68,
+      align: 'center',
+      lineGap: 0,
+    });
+  }
+  doc.restore();
+  doc.x = doc.page.margins.left;
+  doc.y = top + PDF_CHART_SIZE + 8;
+};
+
+const addChartSections = (doc, { featureData, pdfContent, language, includedFields }) => {
+  const charts = getCharts(featureData).filter((chart) => isEnabled(pdfContent, `chartD${ordinalDivision(chart.division)}`));
+  for (const chart of charts) {
+    const divisionNumber = ordinalDivision(chart.division);
+    const houses = chart.houses.filter((house) => Number.isInteger(Number(house?.house))
+      && Number(house.house) >= 1 && Number(house.house) <= 12 && hasText(house?.sign));
+    if (!houses.length) continue;
+    includedFields.add(`chartD${divisionNumber}`);
+    if (doc.y + PDF_CHART_SIZE + 55 > doc.page.height - doc.page.margins.bottom) doc.addPage();
+    addSection(doc, `${chart.division} · ${localized(SECTION_LABELS.charts, language)}`);
+    drawNorthIndianChart(doc, houses);
+    doc.moveDown(0.2);
+    const placements = new Map((Array.isArray(chart.placements) ? chart.placements : [])
+      .filter((item) => hasText(item?.planet))
+      .map((item) => [scalar(item.planet, 80), item]));
+    for (const house of houses) {
+      const planets = normalizePlanetList(house.planets).map((planet) => {
+        const placement = placements.get(planet);
+        return placement && hasText(placement.degreeInVarga)
+          ? `${planet} · ${scalar(placement.degreeInVarga)}°`
+          : planet;
+      }).join(', ');
+      const lagnaLabel = house.isLagna === true ? ' · Lagna' : '';
+      const rowLabel = localized(SECTION_LABELS.house, language);
+      const rowSign = localized(SECTION_LABELS.sign, language);
+      const rowPlanets = localized(SECTION_LABELS.planets, language);
+      addLine(doc, `${rowLabel} ${Number(house.house)}${lagnaLabel} · ${rowSign}: ${scalar(house.sign)} · ${rowPlanets}: ${planets || '—'}`, { indent: 6 });
+    }
+  }
+};
+
+const addPlanetSection = (doc, { featureData, pdfContent, language, includedFields }) => {
+  const positions = Array.isArray(featureData?.planetaryPositions) ? featureData.planetaryPositions : [];
+  const columns = [
+    ['planetaryLongitude', 'longitude'], ['planetarySign', 'sign'], ['planetaryDegree', 'degreeInSign'],
+    ['planetaryHouse', 'house'], ['planetaryNakshatra', 'nakshatra'], ['planetaryPada', 'pada'],
+    ['planetaryMotionDirection', 'motionDirection'], ['planetaryDailyMotion', 'dailyMotionDegPerDay'],
+  ].filter(([key]) => isEnabled(pdfContent, key));
+  if (!positions.length || !columns.length) return;
+  const availableColumns = columns.filter(([, property]) => positions.some((planet) => hasText(planet?.[property])));
+  if (!availableColumns.length) return;
+  addSection(doc, localized(SECTION_LABELS.planets, language));
+  for (const [key] of availableColumns) includedFields.add(key);
+  const grahaLabel = localized(SECTION_LABELS.graha, language);
+  for (const planet of positions) {
+    const name = scalar(planet?.name, 80);
+    if (!name) continue;
+    const values = availableColumns.map(([key, property]) => {
+      const raw = scalar(planet?.[property], 160);
+      if (!raw) return '';
+      if (key === 'planetaryDailyMotion') return `${localized(FIELD_LABELS[key], language)}: ${raw}°/day`;
+      const columnLabel = localized(FIELD_LABELS[key], language);
+      return `${columnLabel}: ${raw}`;
+    }).filter(Boolean);
+    if (values.length) addLine(doc, `${grahaLabel} ${name} · ${values.join(' · ')}`, { indent: 4 });
+  }
+};
+
+const addDashaSection = (doc, { featureData, pdfContent, language, includedFields }) => {
+  const dasha = featureData?.vimshottariDasha;
+  if (!isEnabled(pdfContent, 'vimshottariDasha') || !dasha || typeof dasha !== 'object') return;
+  const birthSummary = featureData?.birthSummary || {};
+  const timezone = scalar(birthSummary.timeZone, 100) || 'UTC';
+  const rows = [];
+  if (hasText(dasha.birthMahadashaLord)) rows.push(['Birth Mahadasha lord', scalar(dasha.birthMahadashaLord)]);
+  if (hasText(dasha.birthMahadashaBalanceYears)) rows.push(['Birth balance (years)', scalar(dasha.birthMahadashaBalanceYears)]);
+  for (const [title, stack] of [['Period at birth', dasha.atBirth], ['Period at calculation time', dasha.current]]) {
+    if (!stack || typeof stack !== 'object') continue;
+    for (const [level, period] of Object.entries(stack)) {
+      if (!period || typeof period !== 'object' || !hasText(period.lord)) continue;
+      rows.push([`${title} · ${level}`, `${scalar(period.lord)} · ${scalar(period.start)} – ${scalar(period.end)}`]);
+    }
+  }
+  const timeline = dasha.ageIndexedTimeline;
+  if (!rows.length && !Array.isArray(timeline?.periods)) return;
+  includedFields.add('vimshottariDasha');
+  addSection(doc, localized(SECTION_LABELS.dasha, language));
+  for (const [label, value] of rows) addLine(doc, `${label}: ${value}`, { indent: 4 });
+  if (!Array.isArray(timeline?.periods)) return;
+  addSection(doc, localized(SECTION_LABELS.dashaTimeline, language));
+  if (hasText(dasha.calculationConvention)) addLine(doc, scalar(dasha.calculationConvention), { size: 8, color: '#62564e' });
+  const appendPeriod = (level, period, parents = '') => {
+    if (!period || typeof period !== 'object' || !hasText(period.lord)) return;
+    const startAge = Number(period.ageStartYears);
+    const endAge = Number(period.ageEndYears);
+    const age = Number.isFinite(startAge) && Number.isFinite(endAge)
+      ? `${startAge.toFixed(2)}–${endAge.toFixed(2)} years${period.startsBeforeBirth === true ? ' · running at birth' : ''}${period.endsAfterHorizon === true ? ' · continues beyond age 120' : ''}`
+      : '';
+    const dates = [formatDate(period.start, timezone, language), formatDate(period.end, timezone, language)].filter(Boolean).join(' – ');
+    const detail = [parents, age, dates].filter(Boolean).join(' · ');
+    addLine(doc, `${level}: ${scalar(period.lord)}${detail ? ` · ${detail}` : ''}`, { indent: 4, size: 8 });
+  };
+  for (const maha of timeline.periods.slice(0, 20)) {
+    appendPeriod('Mahadasha', maha);
+    for (const antar of (Array.isArray(maha?.antardashas) ? maha.antardashas : []).slice(0, 9)) {
+      appendPeriod('Antardasha', antar, scalar(maha?.lord));
+      for (const pratyantar of (Array.isArray(antar?.pratyantardashas) ? antar.pratyantardashas : []).slice(0, 9)) {
+        appendPeriod('Pratyantardasha', pratyantar, `${scalar(maha?.lord)} / ${scalar(antar?.lord)}`);
+      }
+    }
+  }
+};
+
+const addAshtakavargaSection = (doc, { featureData, pdfContent, language, includedFields }) => {
+  const data = featureData?.ashtakavarga;
+  if (!isEnabled(pdfContent, 'ashtakavarga') || !data || typeof data !== 'object') return;
+  const order = Array.isArray(data.signOrder) ? data.signOrder.map((item) => scalar(item, 80)).filter(Boolean).slice(0, 12) : [];
+  const rows = [];
+  if (order.length && data.bhinnaAshtakavarga && typeof data.bhinnaAshtakavarga === 'object') {
+    for (const [planet, values] of Object.entries(data.bhinnaAshtakavarga)) {
+      if (!Array.isArray(values)) continue;
+      const cells = values.slice(0, order.length).map((value) => scalar(value, 20));
+      if (cells.some(Boolean)) rows.push([`${scalar(planet, 80)} BAV`, ...cells]);
+    }
+  }
+  if (order.length && Array.isArray(data.sarvashtakavarga)) {
+    const cells = data.sarvashtakavarga.slice(0, order.length).map((value) => scalar(value, 20));
+    if (cells.some(Boolean)) rows.push(['SAV', ...cells]);
+  }
+  if (!rows.length) return;
+  includedFields.add('ashtakavarga');
+  addSection(doc, localized(SECTION_LABELS.ashtakavarga, language));
+  for (const [name, ...values] of rows) addLine(doc, `${name} · ${order.map((sign, index) => `${sign}: ${values[index] || '—'}`).join(' · ')}`, { indent: 4, size: 8 });
+};
+
+const addTransitSection = (doc, { featureData, pdfContent, language, includedFields }) => {
+  const transit = featureData?.currentTransits;
+  const positions = Array.isArray(transit?.positions) ? transit.positions : [];
+  if (!isEnabled(pdfContent, 'currentTransits') || !positions.length) return;
+  includedFields.add('currentTransits');
+  addSection(doc, localized(SECTION_LABELS.transits, language));
+  if (hasText(transit.calculatedAt)) addLine(doc, `${localized(SECTION_LABELS.reportDate, language)}: ${scalar(transit.calculatedAt)}`, { size: 8 });
+  for (const planet of positions) {
+    const name = scalar(planet?.name, 80);
+    if (!name) continue;
+    const values = [
+      ['longitude', planet.longitude], ['sign', planet.sign], ['degree', planet.degreeInSign], ['motion', planet.motionDirection],
+    ].filter(([, value]) => hasText(value)).map(([key, value]) => `${key}: ${scalar(value, 120)}`);
+    addLine(doc, `${localized(SECTION_LABELS.graha, language)} ${name}${values.length ? ` · ${values.join(' · ')}` : ''}`, { indent: 4 });
+  }
+};
+
+export const renderJyotishaReportPdf = async ({ report, reportView, pdfContent, language = 'en_ne' }) => {
+  if (!['en', 'ne', 'en_ne'].includes(language)) throw new TypeError('A supported report language is required.');
+  const visibleReport = reportView || report || {};
+  const featureData = visibleReport.featureData || {};
+  const engine = visibleReport.engine || {};
+  const options = pdfContent || {};
+  const includedFields = new Set();
+  const doc = new PDFDocument({ size: 'A4', margin: 48, info: { Title: localized(SECTION_LABELS.title, language), Author: 'Veda Dharma' } });
+  doc.registerFont('VedaDevanagari', FONT_PATH);
+  doc.registerFont('VedaLatin', LATIN_FONT_PATH);
+  doc._pdfContent = options;
+  doc.fontSize(18).fillColor('#5b2421');
+  writeMixedText(doc, localized(SECTION_LABELS.title, language), { width: 499 });
+  doc.moveDown(0.2);
+
+  addBirthSection(doc, {
+    featureData,
+    engine,
+    pdfContent: options,
+    generatedAt: visibleReport.createdAt,
+    reportId: options.reportId === false ? '' : visibleReport._id,
+    language,
+    includedFields,
+  });
+  addChartSections(doc, { featureData, pdfContent: options, language, includedFields });
+  addPlanetSection(doc, { featureData, pdfContent: options, language, includedFields });
+  addDashaSection(doc, { featureData, pdfContent: options, language, includedFields });
+  addAshtakavargaSection(doc, { featureData, pdfContent: options, language, includedFields });
+  addTransitSection(doc, { featureData, pdfContent: options, language, includedFields });
+
+  const facts = featureData?.introductoryInterpretation?.text;
+  if (isEnabled(options, 'introductoryInterpretation') && hasText(facts)) {
+    includedFields.add('introductoryInterpretation');
+    addSection(doc, localized(SECTION_LABELS.chartFacts, language));
+    addLine(doc, facts, { size: 10 });
+  }
+
+  if (includedFields.size === 0) addLine(doc, localized(SECTION_LABELS.noData, language), { size: 10, color: '#725126' });
+  doc.moveDown(0.8);
+  doc.fontSize(8).fillColor('#62564e');
+  writeMixedText(doc, localized(SECTION_LABELS.limitation, language), { width: 499, lineGap: 1 });
+  if (hasText(engine.validation)) {
+    doc.moveDown(0.35);
+    addLine(doc, scalar(engine.validation, 3000), { size: 8, color: '#62564e' });
+  }
+  doc.end();
+  const buffer = await renderPdf(doc);
+  return { buffer, includedFields: [...includedFields].sort(), templateVersion: JYOTISHA_PDF_TEMPLATE_VERSION };
+};

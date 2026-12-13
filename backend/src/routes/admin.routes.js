@@ -34,6 +34,7 @@ import { getMasterAdminHomepageModuleOrder, patchMasterAdminHomepageModuleOrder 
 import { getMasterAdminNavigationConfig, patchMasterAdminNavigationConfig } from '../controllers/navigation-config.controller.js';
 import { getAdminNumerologySettings, patchAdminNumerologySettings } from '../controllers/numerology.controller.js';
 import { getAdminJyotishaSettings, patchAdminJyotishaSettings } from '../controllers/jyotisha.controller.js';
+import { getAdminJyotishaReportDownloads } from '../controllers/jyotisha-report.controller.js';
 import { getConsultationSettings, updateConsultationSettings } from '../controllers/consultation-config.controller.js';
 import { downloadAdminAnalyticsCsv, getAdminAnalytics } from '../controllers/admin-analytics.controller.js';
 import { getAdminActivityHistory } from '../controllers/admin-activity.controller.js';
@@ -167,6 +168,7 @@ router.get('/numerology-settings', authorizeRoles(...MASTER_ADMIN_ROLES), getAdm
 router.patch('/numerology-settings', authorizeRoles(...MASTER_ADMIN_ROLES), validateRequest(numerologyConfigUpdateSchema), patchAdminNumerologySettings);
 router.get('/jyotisha-settings', authorizeRoles(...MASTER_ADMIN_ROLES), getAdminJyotishaSettings);
 router.patch('/jyotisha-settings', authorizeRoles(...MASTER_ADMIN_ROLES), validateRequest(jyotishaConfigUpdateSchema), patchAdminJyotishaSettings);
+router.get('/jyotisha-report-downloads', authorizeRoles(...MASTER_ADMIN_ROLES), getAdminJyotishaReportDownloads);
 router.get('/consultation-settings', authorizeRoles(...MASTER_ADMIN_ROLES), getConsultationSettings);
 router.patch('/consultation-settings', authorizeRoles(...MASTER_ADMIN_ROLES), updateConsultationSettings);
 router.get('/analytics', authorizeRoles(...MASTER_ADMIN_ROLES), getAdminAnalytics);

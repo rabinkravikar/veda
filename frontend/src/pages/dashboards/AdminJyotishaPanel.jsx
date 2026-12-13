@@ -24,13 +24,28 @@ export default function AdminJyotishaPanel() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [statusFilter, setStatusFilter] = useState('all');
+  const [downloadAuditRows, setDownloadAuditRows] = useState([]);
+  const [downloadAuditLoading, setDownloadAuditLoading] = useState(true);
+  const [downloadAuditError, setDownloadAuditError] = useState('');
 
   const load = () => apiClient.get('/admin/jyotisha-settings')
     .then((response) => setConfig(response.data || null))
     .catch((error) => dispatch(showToast({ type: 'error', message: error.message || 'Could not load Jyotisha settings.' })))
     .finally(() => setLoading(false));
 
-  useEffect(() => { load(); }, []);
+  const loadDownloadAudit = () => {
+    setDownloadAuditLoading(true);
+    setDownloadAuditError('');
+    return apiClient.get('/admin/jyotisha-report-downloads')
+      .then((response) => setDownloadAuditRows(Array.isArray(response.data?.items) ? response.data.items : []))
+      .catch((error) => {
+        setDownloadAuditRows([]);
+        setDownloadAuditError(error.message || 'Could not load PDF download history.');
+      })
+      .finally(() => setDownloadAuditLoading(false));
+  };
+
+  useEffect(() => { load(); loadDownloadAudit(); }, []);
 
   const assignments = useMemo(() => Object.entries(config?.featureAccess || {}), [config]);
   const counts = useMemo(() => assignments.reduce((result, [, assignment]) => {
@@ -150,6 +165,16 @@ export default function AdminJyotishaPanel() {
         <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs leading-relaxed text-amber-950">Accuracy and provider limits remain: local Lahiri values are approximate and not ephemeris-certified; numeric Ashtakavarga is not an interpretation. Detailed predictions, strength analysis, remedies, and unimplemented Dasha systems are not offered as PDF fields.</p>
         <button type="submit" disabled={saving} className="rounded-xl bg-maroon-800 px-5 py-2.5 text-sm font-semibold text-white hover:bg-maroon-900 disabled:opacity-60">{saving ? 'Saving…' : 'Save Jyotisha dashboard settings'}</button>
       </form>
+      <section aria-label="Recent Jyotisha PDF downloads" className="space-y-3 rounded-xl border border-gold-500/25 bg-white/70 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div><h3 className="font-semibold text-maroon-900">Recent server PDF downloads</h3><p className="mt-1 text-xs text-earth-600">Latest 100 events; this audit stores account, report ID, time, language, and included field keys—not birth details or PDF contents.</p></div>
+          <button type="button" onClick={loadDownloadAudit} disabled={downloadAuditLoading} className="rounded-lg border border-maroon-700 px-3 py-2 text-xs font-semibold text-maroon-800 disabled:opacity-50">{downloadAuditLoading ? 'Refreshing…' : 'Refresh history'}</button>
+        </div>
+        {downloadAuditError && <p role="alert" className="rounded-lg border border-red-300 bg-red-50 p-3 text-xs text-red-900">{downloadAuditError}</p>}
+        {downloadAuditLoading && <p className="text-sm text-earth-600">Loading audit history…</p>}
+        {!downloadAuditLoading && !downloadAuditError && downloadAuditRows.length === 0 && <p className="rounded-lg bg-ivory-50 p-3 text-sm text-earth-600">No server PDF downloads recorded yet.</p>}
+        {!downloadAuditLoading && downloadAuditRows.length > 0 && <div className="overflow-x-auto"><table className="w-full min-w-[56rem] text-left text-xs"><thead><tr className="border-b border-gold-500/30 text-maroon-900"><th className="py-2 pr-3">Downloaded</th><th className="pr-3">Account</th><th className="pr-3">Report ID</th><th className="pr-3">Language</th><th className="pr-3">Included fields</th><th>Result</th></tr></thead><tbody className="divide-y divide-gold-500/15">{downloadAuditRows.map((item) => <tr key={item.id}><td className="py-2 pr-3 whitespace-nowrap">{item.downloadedAt ? new Date(item.downloadedAt).toLocaleString() : '—'}</td><td className="pr-3">{item.userName}{item.userEmail ? <span className="block text-[10px] text-earth-600">{item.userEmail}</span> : null}</td><td className="pr-3 font-mono text-[10px]">{item.reportId || '—'}</td><td className="pr-3">{item.language || '—'}</td><td className="max-w-md pr-3 break-words">{Array.isArray(item.includedFields) ? item.includedFields.join(', ') : '—'}</td><td>{item.status || '—'}</td></tr>)}</tbody></table></div>}
+      </section>
     </section>
   );
 }

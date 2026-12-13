@@ -4,7 +4,8 @@ import { isMongoConnected } from '../config/db.js';
 import { canAccessContent } from '../services/access.service.js';
 import { calculateVedicKundali } from '../services/jyotisha.service.js';
 import { getJyotishaConfig } from '../services/jyotisha-config.service.js';
-import { JyotishaReport } from '../models/index.js';
+import { renderJyotishaReportPdf } from '../services/jyotisha-pdf.service.js';
+import { JyotishaReport, JyotishaReportDownload } from '../models/index.js';
 import { ApiError } from '../utils/ApiError.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
@@ -245,4 +246,104 @@ export const deleteMyJyotishaReport = asyncHandler(async (req, res) => {
   const [removed] = memoryStore.jyotishaReports.splice(index, 1);
   persistLocalStore();
   return res.json(new ApiResponse(200, { id: removed._id }, 'Saved Kundali deleted.'));
+});
+
+export const downloadMyJyotishaReportPdf = asyncHandler(async (req, res) => {
+  const { config, available } = await getAvailableFeatures(req.user);
+  if (!config.isVisible) throw new ApiError(404, 'The Jyotisha calculator is currently not available.', [], 'MODULE_DISABLED');
+  if (!config.publicVisibility?.pdfDownload) throw new ApiError(403, 'PDF downloads are disabled by the Master Admin.', [], 'PDF_DOWNLOAD_DISABLED');
+
+  const language = req.query.language === undefined ? 'en_ne' : req.query.language;
+  if (typeof language !== 'string' || !['en', 'ne', 'en_ne'].includes(language)) {
+    throw new ApiError(400, 'Choose English, Nepali, or bilingual PDF language.', [], 'INVALID_PDF_LANGUAGE');
+  }
+
+  let record;
+  if (isMongoConnected()) {
+    if (!validObjectId(req.params.id)) throw new ApiError(404, 'Saved Kundali not found.');
+    requireMongoUserId(req.user.id);
+    record = await JyotishaReport.findOne({ _id: req.params.id, user: req.user.id });
+  } else {
+    record = memoryStore.jyotishaReports.find((item) =>
+      String(item._id) === String(req.params.id) && String(item.user) === String(req.user.id)
+    );
+  }
+  if (!record) throw new ApiError(404, 'Saved Kundali not found.');
+
+  const visibleReport = reportView(record, available);
+  const { buffer, includedFields, templateVersion } = await renderJyotishaReportPdf({
+    reportView: visibleReport,
+    pdfContent: config.pdfContent,
+    language,
+  });
+  if (!includedFields.length) throw new ApiError(409, 'No report fields are both enabled and available for this saved Kundali.', [], 'PDF_HAS_NO_ENABLED_FIELDS');
+
+  const downloadedAt = new Date();
+  if (isMongoConnected()) {
+    await JyotishaReportDownload.create({
+      user: req.user.id,
+      report: record._id,
+      templateVersion,
+      language,
+      includedFields,
+      status: 'success',
+      downloadedAt,
+    });
+  } else {
+    memoryStore.jyotishaReportDownloads.unshift({
+      _id: `jydl_${randomUUID()}`,
+      user: String(req.user.id),
+      report: String(record._id),
+      templateVersion,
+      language,
+      includedFields,
+      status: 'success',
+      downloadedAt: downloadedAt.toISOString(),
+    });
+    if (memoryStore.jyotishaReportDownloads.length > 1000) memoryStore.jyotishaReportDownloads.length = 1000;
+    persistLocalStore();
+  }
+
+  const safeReportId = String(record._id).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 60) || 'saved';
+  res.set({
+    'Content-Type': 'application/pdf',
+    'Content-Disposition': `attachment; filename="veda-dharma-kundali-${safeReportId}.pdf"`,
+    'Content-Length': String(buffer.length),
+    'Cache-Control': 'private, no-store, max-age=0',
+    'X-Content-Type-Options': 'nosniff',
+  });
+  return res.status(200).send(buffer);
+});
+
+export const getAdminJyotishaReportDownloads = asyncHandler(async (_req, res) => {
+  let records;
+  if (isMongoConnected()) {
+    records = await JyotishaReportDownload.find({})
+      .sort({ downloadedAt: -1, _id: -1 })
+      .limit(100)
+      .populate('user', 'fullName email')
+      .lean();
+  } else {
+    records = memoryStore.jyotishaReportDownloads.slice(0, 100).map((record) => {
+      const user = memoryStore.users.find((item) => String(item._id) === String(record.user));
+      return { ...record, user: user ? { _id: user._id, fullName: user.fullName, email: user.email } : record.user };
+    });
+  }
+
+  const items = records.map((record) => {
+    const user = record.user && typeof record.user === 'object' ? record.user : null;
+    return {
+      id: String(record._id),
+      userId: String(user?._id || record.user || ''),
+      userName: user?.fullName || 'Unknown account',
+      userEmail: user?.email || '',
+      reportId: String(record.report || ''),
+      templateVersion: record.templateVersion,
+      language: record.language,
+      includedFields: Array.isArray(record.includedFields) ? record.includedFields : [],
+      status: record.status,
+      downloadedAt: record.downloadedAt,
+    };
+  });
+  return res.json(new ApiResponse(200, { items, limit: 100 }));
 });

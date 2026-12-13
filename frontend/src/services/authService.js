@@ -16,6 +16,7 @@ export const authService = {
   getMyNumerologyReports: () => apiClient.get('/users/numerology-reports'),
   getMyJyotishaReports: () => apiClient.get('/users/jyotisha-reports'),
   getMyJyotishaReport: (id) => apiClient.get(`/users/jyotisha-reports/${encodeURIComponent(id)}`),
+  downloadMyJyotishaReportPdf: (id, language = 'en_ne') => apiClient.get(`/users/jyotisha-reports/${encodeURIComponent(id)}/pdf`, { params: { language }, responseType: 'blob' }),
   createMyJyotishaReport: (payload) => apiClient.post('/users/jyotisha-reports', payload),
   deleteMyJyotishaReport: (id) => apiClient.delete(`/users/jyotisha-reports/${encodeURIComponent(id)}`),
 };
