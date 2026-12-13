@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { registerUser } from '../features/auth/authSlice.js';
 import { getDashboardPathForRole } from '../utils/dashboardAccess.js';
+import { getStoredGuestSession } from '../services/authService.js';
 
 const schema = z.object({
   fullName: z.string().min(2, 'Full name must be at least 2 characters'),
@@ -20,6 +21,7 @@ export default function RegisterPage() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const { loading, error } = useSelector((state) => state.auth);
+  const hasGuestSession = Boolean(getStoredGuestSession()?.credential);
 
   const {
     register,
@@ -59,6 +61,8 @@ export default function RegisterPage() {
           {error}
         </div>
       )}
+
+      {hasGuestSession && <p role="status" className="mt-4 rounded-xl border border-gold-500/40 bg-ivory-100 p-3 text-xs leading-relaxed text-earth-800">Saved guest Kundalis in this browser will be securely transferred to your new account when registration succeeds.</p>}
 
       <form onSubmit={handleSubmit(onSubmit)} className="mt-5 space-y-4">
         <div>

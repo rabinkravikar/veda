@@ -7,7 +7,7 @@ import MandalaDivider from '../components/common/MandalaDivider.jsx';
 import JyotishaInteractiveExplorer from '../components/domain/JyotishaInteractiveExplorer.jsx';
 import JyotishaKundaliMatching from '../components/domain/JyotishaKundaliMatching.jsx';
 import { contentService } from '../services/contentService.js';
-import { authService } from '../services/authService.js';
+import { authService, GUEST_SESSION_STORAGE_KEY, getStoredGuestSession } from '../services/authService.js';
 import { hasVerifiedJyotishaSettings } from '../services/configurationGuards.js';
 import { getNorthIndianChartCells, getSouthIndianChartCells } from '../utils/kundali-chart-layout.js';
 import { buildJyotishaReportPreview, getJyotishaReportCopy, JYOTISHA_REPORT_LANGUAGES, localizeReportText } from '../utils/jyotisha-report-preview.js';
@@ -201,6 +201,7 @@ export default function AstrologyPage() {
   const [pdfMessage, setPdfMessage] = useState('');
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [savedReport, setSavedReport] = useState(null);
+  const [guestSession, setGuestSession] = useState(null);
 
   useEffect(() => {
     let active = true;
@@ -236,10 +237,27 @@ export default function AstrologyPage() {
   useEffect(() => {
     let active = true;
     if (!userId) {
-      setSavedKundalis([]);
-      setLoadingSavedKundalis(false);
+      const storedGuestSession = getStoredGuestSession();
+      setGuestSession(storedGuestSession);
+      if (!storedGuestSession?.credential) {
+        setSavedKundalis([]);
+        setLoadingSavedKundalis(false);
+        return () => { active = false; };
+      }
+      if (storedGuestSession.expiresAt && new Date(storedGuestSession.expiresAt).getTime() <= Date.now()) {
+        setSavedKundalis([]);
+        setSaveMessage('This guest session has expired. Saved Kundalis remain stored; create an account here to transfer them using this browser credential.');
+        setLoadingSavedKundalis(false);
+        return () => { active = false; };
+      }
+      setLoadingSavedKundalis(true);
+      authService.getMyGuestJyotishaReports(storedGuestSession.credential)
+        .then((response) => { if (active) setSavedKundalis(response.data || []); })
+        .catch((reason) => { if (active) setSaveMessage(reason.message || 'Guest Kundalis could not be loaded.'); })
+        .finally(() => { if (active) setLoadingSavedKundalis(false); });
       return () => { active = false; };
     }
+    setGuestSession(null);
     setLoadingSavedKundalis(true);
     authService.getMyJyotishaReports()
       .then((response) => { if (active) setSavedKundalis(response.data || []); })
@@ -278,16 +296,34 @@ export default function AstrologyPage() {
   };
 
   const saveKundali = async () => {
-    if (!calculationInput || !d1 || !user) return;
+    if (!calculationInput || !d1) return;
     setSavingChart(true);
     setSaveMessage('');
     try {
-      const response = await authService.createMyJyotishaReport({ ...calculationInput, gender: birth.gender, chartLayout: layout });
+      let response;
+      if (user) {
+        response = await authService.createMyJyotishaReport({ ...calculationInput, gender: birth.gender, chartLayout: layout });
+      } else {
+        let activeGuestSession = getStoredGuestSession();
+        if (!activeGuestSession?.credential) {
+          const sessionResponse = await authService.createGuestSession();
+          const issued = sessionResponse.data;
+          activeGuestSession = { guestId: issued.guestId, credential: issued.credential, expiresAt: issued.expiresAt };
+          localStorage.setItem(GUEST_SESSION_STORAGE_KEY, JSON.stringify(activeGuestSession));
+          setGuestSession(activeGuestSession);
+        }
+        if (activeGuestSession.expiresAt && new Date(activeGuestSession.expiresAt).getTime() <= Date.now()) {
+          throw new Error('This guest session has expired. Register with this browser credential to transfer saved Kundalis.');
+        }
+        response = await authService.createGuestJyotishaReport(activeGuestSession.credential, { ...calculationInput, gender: birth.gender, chartLayout: layout });
+      }
       const saved = response.data || null;
       setSavedChartId(String(saved?._id || ''));
       setSavedReport(saved);
       if (saved) setSavedKundalis((items) => [saved, ...items.filter((item) => String(item._id) !== String(saved._id))]);
-      setSaveMessage('Saved to your private account. Your date, exact time, birthplace, coordinates, optional gender label, and chart snapshot are stored for you.');
+      setSaveMessage(user
+        ? 'Saved to your private account. Your date, exact time, birthplace, coordinates, optional gender label, and chart snapshot are stored for you.'
+        : 'Saved to this browser’s private guest session. Register from this browser to transfer the saved Kundali into your account.');
     } catch (requestError) {
       setSaveMessage(requestError.message || 'Kundali could not be saved.');
     } finally {
@@ -299,7 +335,9 @@ export default function AstrologyPage() {
     setOpeningSavedKundaliId(String(id));
     setSaveMessage('');
     try {
-      const response = await authService.getMyJyotishaReport(id);
+      const response = user
+        ? await authService.getMyJyotishaReport(id)
+        : await authService.getMyGuestJyotishaReport(guestSession?.credential || getStoredGuestSession()?.credential, id);
       const saved = response.data;
       const savedInput = saved?.input || {};
       const restoredBirth = {
@@ -326,7 +364,7 @@ export default function AstrologyPage() {
       });
       setSavedReport(saved);
       setSavedChartId(String(saved._id || ''));
-      setSaveMessage(`Opened “${saved.title}” from your private account.`);
+      setSaveMessage(`Opened “${saved.title}” from your ${user ? 'private account' : 'guest session'}.`);
     } catch (requestError) {
       setSaveMessage(requestError.message || 'The saved Kundali could not be opened.');
     } finally {
@@ -341,7 +379,7 @@ export default function AstrologyPage() {
   const reportPreview = useMemo(() => result ? buildJyotishaReportPreview(reportData, savedReport?.engine || result.engine, savedReport?.createdAt || result.reportGeneratedAt) : null, [reportData, result, savedReport]);
   const downloadServerPdf = async () => {
     if (!user) {
-      setPdfMessage('Guest PDF downloads are not available until guest identity and account conversion are implemented. Sign in and save this chart to download it.');
+      setPdfMessage('Guest saved charts can be converted during registration. Guest PDF download permissions are not enabled yet; register and open the transferred chart to download it.');
       return;
     }
     if (!savedChartId) {
@@ -389,10 +427,12 @@ export default function AstrologyPage() {
         subtitle="Enter accurate local birth details to calculate a basic sidereal Kundali. The engine, ayanamsha convention, free/paid access, and unconfigured areas are disclosed with the result."
       />
 
-      {user && <section className="mb-7 sacred-manuscript-card rounded-2xl p-5" aria-labelledby="saved-kundalis-heading">
-        <div className="flex items-center gap-2"><FolderOpen className="h-5 w-5 text-maroon-800" /><h2 id="saved-kundalis-heading" className="font-sacred text-xl font-bold text-maroon-900">My saved Kundalis</h2></div>
-        <p className="mt-1 text-xs text-earth-600">Saved birth details and chart snapshots are private to your account and remain available after you leave this page.</p>
-        {loadingSavedKundalis ? <p className="mt-3 text-sm text-earth-600">Loading your saved Kundalis…</p> : savedKundalis.length ? <div className="mt-3 grid gap-2 sm:grid-cols-2">{savedKundalis.map((item) => <article key={item._id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gold-500/25 bg-ivory-50 p-3"><div className="min-w-0"><p className="break-words text-sm font-semibold text-maroon-900">{item.title}</p><p className="mt-1 text-xs text-earth-600">{item.input?.birthCity}{item.input?.birthCountry ? `, ${item.input.birthCountry}` : ''} · {item.createdAt ? new Date(item.createdAt).toLocaleDateString() : 'Saved'}</p></div><button type="button" disabled={Boolean(openingSavedKundaliId)} onClick={() => openSavedKundali(item._id)} className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-maroon-700 px-3 py-1.5 text-xs font-semibold text-maroon-800 disabled:opacity-50"><FolderOpen className="h-3.5 w-3.5" />{openingSavedKundaliId === String(item._id) ? 'Opening…' : 'Open / Load'}</button></article>)}</div> : <p className="mt-3 text-sm text-earth-600">No saved Kundalis yet. Calculate a chart and choose “Save to my account” to keep it here.</p>}
+      {(user || guestSession) && <section className="mb-7 sacred-manuscript-card rounded-2xl p-5" aria-labelledby="saved-kundalis-heading">
+        <div className="flex items-center gap-2"><FolderOpen className="h-5 w-5 text-maroon-800" /><h2 id="saved-kundalis-heading" className="font-sacred text-xl font-bold text-maroon-900">{user ? 'My saved Kundalis' : 'Guest saved Kundalis'}</h2></div>
+        <p className="mt-1 text-xs text-earth-600">{user ? 'Saved birth details and chart snapshots are private to your account.' : 'Saved birth details and chart snapshots are private to this guest credential in this browser. Register here to transfer them into your account.'}</p>
+        {loadingSavedKundalis ? <p className="mt-3 text-sm text-earth-600">Loading your saved Kundalis…</p> : savedKundalis.length ? <div className="mt-3 grid gap-2 sm:grid-cols-2">{savedKundalis.map((item) => <article key={item._id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gold-500/25 bg-ivory-50 p-3"><div className="min-w-0"><p className="break-words text-sm font-semibold text-maroon-900">{item.title}</p><p className="mt-1 text-xs text-earth-600">{item.input?.birthCity}{item.input?.birthCountry ? `, ${item.input.birthCountry}` : ''} · {item.createdAt ? new Date(item.createdAt).toLocaleDateString() : 'Saved'}</p></div><button type="button" disabled={Boolean(openingSavedKundaliId)} onClick={() => openSavedKundali(item._id)} className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-maroon-700 px-3 py-1.5 text-xs font-semibold text-maroon-800 disabled:opacity-50"><FolderOpen className="h-3.5 w-3.5" />{openingSavedKundaliId === String(item._id) ? 'Opening…' : 'Open / Load'}</button></article>)}</div> : <p className="mt-3 text-sm text-earth-600">No saved Kundalis yet. Calculate a chart and choose “Save” to keep it here.</p>}
+        {!user && guestSession?.expiresAt && <p className="mt-2 text-[11px] text-earth-600">Guest access expires {new Date(guestSession.expiresAt).toLocaleDateString()}.</p>}
+        {!user && <Link to="/register" className="mt-3 inline-block text-xs font-semibold text-maroon-800 hover:underline">Create a free account and transfer these Kundalis</Link>}
         {saveMessage && <p role="status" className="mt-3 text-xs text-earth-700">{saveMessage}</p>}
       </section>}
 
@@ -451,7 +491,7 @@ export default function AstrologyPage() {
             {planetaryPositions.length > 0 && <section className="sacred-manuscript-card overflow-hidden rounded-2xl p-5 sm:p-6"><h2 className="font-sacred text-2xl font-bold text-maroon-900">Planetary positions</h2><div className="mt-3 overflow-x-auto"><table className="w-full min-w-[34rem] text-left text-xs"><thead><tr className="border-b border-gold-500/30 text-maroon-900"><th className="py-2">Graha</th><th>Sidereal longitude</th><th>Rashi</th><th>Degree</th><th>Nakshatra / Pada</th><th>House</th></tr></thead><tbody className="divide-y divide-gold-500/15">{[...planetaryPositions].sort((a, b) => planetaryOrder.indexOf(a.name) - planetaryOrder.indexOf(b.name)).map((planet) => <tr key={planet.name}><td className="py-2 font-semibold">{planet.name}</td><td>{planet.longitude}°</td><td>{planet.sign}</td><td>{planet.degreeInSign}°</td><td>{planet.nakshatra} · {planet.pada}</td><td>{planet.house}</td></tr>)}</tbody></table></div></section>}
 
             {settings?.publicVisibility?.reportPreview !== false && reportPreview && (reportData.birthSummary || savedReport) && <JyotishaReportPreview report={reportPreview} language={reportLanguage} onLanguageChange={setReportLanguage} layout={savedReport?.chartLayout || layout} />}
-            {result && settings?.publicVisibility?.pdfDownload !== false && <section className="sacred-manuscript-card rounded-2xl p-4"><h2 className="font-semibold text-maroon-900">Server-generated PDF</h2><p className="mt-1 text-xs text-earth-700">The server uses current Admin-selected fields and rechecks your feature access before generating the file.</p>{!savedChartId && (user ? <p className="mt-2 text-xs text-earth-700">Save this chart to your account before downloading.</p> : <p className="mt-2 text-xs text-amber-900">Guest PDF downloads are not yet supported; guest identity and account conversion are not configured. Sign in and save this chart first.</p>)}<button type="button" disabled={downloadingPdf || !user || !savedChartId} onClick={downloadServerPdf} className="mt-3 rounded-xl bg-maroon-800 px-4 py-2.5 text-sm font-semibold text-white hover:bg-maroon-900 disabled:cursor-not-allowed disabled:opacity-50">{downloadingPdf ? 'Generating PDF…' : 'Download server PDF'}</button>{pdfMessage && <p role="status" className="mt-2 text-xs text-earth-700">{pdfMessage}</p>}</section>}
+            {result && settings?.publicVisibility?.pdfDownload !== false && <section className="sacred-manuscript-card rounded-2xl p-4"><h2 className="font-semibold text-maroon-900">Server-generated PDF</h2><p className="mt-1 text-xs text-earth-700">The server uses current Admin-selected fields and rechecks your feature access before generating the file.</p>{!savedChartId && (user ? <p className="mt-2 text-xs text-earth-700">Save this chart to your account before downloading.</p> : <p className="mt-2 text-xs text-amber-900">Guest PDF access has not been configured. Register to transfer this saved Kundali, then download it from your account.</p>)}<button type="button" disabled={downloadingPdf || !user || !savedChartId} onClick={downloadServerPdf} className="mt-3 rounded-xl bg-maroon-800 px-4 py-2.5 text-sm font-semibold text-white hover:bg-maroon-900 disabled:cursor-not-allowed disabled:opacity-50">{downloadingPdf ? 'Generating PDF…' : 'Download server PDF'}</button>{pdfMessage && <p role="status" className="mt-2 text-xs text-earth-700">{pdfMessage}</p>}</section>}
 
             {dasha && <section className="sacred-manuscript-card rounded-2xl p-5"><h2 className="font-sacred text-2xl font-bold text-maroon-900">Vimshottari Dasha</h2><p className="mt-1 text-xs text-earth-700">Birth Mahadasha: {dasha.birthMahadashaLord} · balance {dasha.birthMahadashaBalanceYears} years</p>{dasha.current ? <div className="mt-3 grid gap-2 sm:grid-cols-3">{[['Maha', dasha.current.mahadasha], ['Antar', dasha.current.antardasha], ['Pratyantar', dasha.current.pratyantardasha]].map(([label, period]) => <div key={label} className="rounded-xl bg-ivory-200/50 p-3"><span className="text-xs text-earth-600">Current {label} Dasha</span><p className="font-semibold text-maroon-900">{period.lord}</p><p className="text-[10px] text-earth-600">{period.start.slice(0, 10)} – {period.end.slice(0, 10)}</p></div>)}</div> : <p className="mt-2 text-sm text-earth-700">No current period fell in the calculator’s generated date range.</p>}<p className="mt-3 text-[11px] text-earth-600">{dasha.calculationConvention}</p></section>}
 
@@ -460,7 +500,7 @@ export default function AstrologyPage() {
 
             {data.introductoryInterpretation && <section className="sacred-manuscript-card rounded-2xl p-5"><h2 className="flex items-center gap-2 font-sacred text-xl font-bold text-maroon-900"><Info className="h-4 w-4" /> Calculated chart facts · non-AI</h2><p className="mt-2 text-sm leading-relaxed text-earth-800">{data.introductoryInterpretation.text}</p><p className="mt-2 text-xs text-earth-600">Server-returned chart labels only; no AI-generated interpretation, prediction, or advice.</p></section>}
 
-            {d1 && <section className="sacred-manuscript-card rounded-2xl p-5"><h2 className="font-semibold text-maroon-900">Save this Kundali</h2><p className="mt-1 text-xs leading-relaxed text-earth-600">Saving stores the birth date, exact time, birthplace, coordinates, optional gender label, and this chart snapshot in your private account. Only your account can retrieve it. The local chart remains approximate as noted below.</p>{user ? <button type="button" disabled={savingChart || Boolean(savedChartId)} onClick={saveKundali} className="mt-3 rounded-xl bg-maroon-800 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{savingChart ? 'Saving…' : savedChartId ? 'Saved to account' : 'Save to my account'}</button> : <p className="mt-3 text-xs text-earth-700"><Link to="/login" className="font-semibold text-saffron-700 hover:underline">Sign in</Link> to save this chart to your account.</p>}{saveMessage && <p role="status" className="mt-2 text-xs text-earth-700">{saveMessage}</p>}</section>}
+            {d1 && <section className="sacred-manuscript-card rounded-2xl p-5"><h2 className="font-semibold text-maroon-900">Save this Kundali</h2><p className="mt-1 text-xs leading-relaxed text-earth-600">Saving stores the birth date, exact time, birthplace, coordinates, optional gender label, and this chart snapshot. Signed-in charts stay in your private account; guest charts stay linked to this browser’s guest credential and can be transferred during registration. The local chart remains approximate as noted below.</p><button type="button" disabled={savingChart || Boolean(savedChartId)} onClick={saveKundali} className="mt-3 rounded-xl bg-maroon-800 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{savingChart ? 'Saving…' : savedChartId ? (user ? 'Saved to account' : 'Saved to guest session') : (user ? 'Save to my account' : 'Save in guest session')}</button>{!user && <p className="mt-2 text-xs text-earth-700"><Link to="/login" className="font-semibold text-saffron-700 hover:underline">Sign in</Link> or <Link to="/register" className="font-semibold text-saffron-700 hover:underline">create a free account</Link>; registration from this browser transfers saved guest Kundalis.</p>}{saveMessage && <p role="status" className="mt-2 text-xs text-earth-700">{saveMessage}</p>}</section>}
 
             <section className="sacred-manuscript-card rounded-2xl p-5"><h2 className="font-semibold text-maroon-900">Not configured in this local build</h2><div className="mt-2 space-y-2">{result.notConfigured?.map((item) => <p key={item.feature} className="text-xs text-earth-700"><strong>{item.feature}:</strong> {item.reason}</p>)}</div><p className="mt-3 border-t border-gold-500/20 pt-3 text-xs leading-relaxed text-earth-700">Method: {result.engine.calculationMethod} Engine: {result.engine.astronomy}. {result.engine.siderealConvention} {result.engine.validation}</p></section>
             {calculationManifest && <details className="sacred-manuscript-card rounded-2xl p-5"><summary className="cursor-pointer font-semibold text-maroon-900">Calculation provenance · manifest v{calculationManifest.schemaVersion}</summary><dl className="mt-3 grid gap-2 text-xs sm:grid-cols-2"><div className="rounded-lg bg-ivory-100 p-3"><dt className="font-semibold text-earth-700">Algorithm version</dt><dd className="mt-1">{calculationManifest.algorithmVersion || 'Not recorded'}</dd></div><div className="rounded-lg bg-ivory-100 p-3"><dt className="font-semibold text-earth-700">Astronomy library</dt><dd className="mt-1">{calculationManifest.astronomyProvider?.package || 'Not recorded'} {calculationManifest.astronomyProvider?.version || ''}</dd></div><div className="rounded-lg bg-ivory-100 p-3"><dt className="font-semibold text-earth-700">AD/BS converter</dt><dd className="mt-1">{calculationManifest.dateConverter?.source || 'Not recorded'}</dd><dd className="mt-1">BS {calculationManifest.dateConverter?.supportedRanges?.bs?.start || '—'} to {calculationManifest.dateConverter?.supportedRanges?.bs?.end || '—'} · AD {calculationManifest.dateConverter?.supportedRanges?.ad?.start || '—'} to {calculationManifest.dateConverter?.supportedRanges?.ad?.end || '—'}</dd></div><div className="rounded-lg bg-ivory-100 p-3"><dt className="font-semibold text-earth-700">Ayanamsha</dt><dd className="mt-1">{calculationManifest.conventions?.ayanamsha || 'Not recorded'}</dd></div></dl><p className="mt-3 text-xs leading-relaxed text-amber-950">{calculationManifest.status || 'Local calculation'}. This manifest records the implemented conventions; it does not certify the astronomical values. Independent professional-ephemeris certification: {calculationManifest.validation?.professionalEphemerisCertified ? 'yes' : 'no'}.</p></details>}

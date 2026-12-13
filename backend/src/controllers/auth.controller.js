@@ -1,9 +1,10 @@
 import bcrypt from 'bcryptjs';
 import { randomUUID } from 'node:crypto';
+import mongoose from 'mongoose';
 import { isMongoConnected } from '../config/db.js';
 import { disconnectUserSockets } from '../config/socket.js';
 import { ROLES } from '../config/roles.js';
-import { Membership, User } from '../models/index.js';
+import { GuestSession, JyotishaReport, Membership, User } from '../models/index.js';
 import { ApiError } from '../utils/ApiError.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
@@ -12,6 +13,7 @@ import { authVersionFilter, getAuthVersion, incrementAuthVersion } from '../util
 import { memoryStore } from '../utils/seedData.js';
 import { persistLocalStore } from '../utils/localStore.js';
 import { findAvailableUsername, isValidUsername, normalizeUsername, usernameFromEmail } from '../utils/username.js';
+import { findGuestSessionByCredential, hashGuestCredential, requireConvertibleGuestSession } from '../services/guest-session.service.js';
 
 const sanitizeUser = (user) => {
   if (!user) return null;
@@ -39,8 +41,92 @@ const resolveUsername = async (requestedUsername, email) => {
   return findAvailableUsername(usernameFromEmail(email), usernameExists);
 };
 
+const guestReportQuotaAssignments = (reports) => {
+  if (reports.length > 100) {
+    throw new ApiError(409, 'Guest Kundalis exceed the account transfer limit. No records were transferred.', [], 'GUEST_REPORT_LIMIT_EXCEEDED');
+  }
+  const usedSlots = new Set();
+  const assignments = new Map();
+  for (const report of reports) {
+    let slot = Number.isInteger(report.guestQuotaSlot) && report.guestQuotaSlot >= 0 && report.guestQuotaSlot < 100 && !usedSlots.has(report.guestQuotaSlot)
+      ? report.guestQuotaSlot
+      : null;
+    if (slot === null) {
+      slot = 0;
+      while (usedSlots.has(slot) && slot < 100) slot += 1;
+    }
+    if (slot >= 100) {
+      throw new ApiError(409, 'Guest Kundali quota slots could not be reconciled. No records were transferred.', [], 'GUEST_CONVERSION_CONFLICT');
+    }
+    usedSlots.add(slot);
+    assignments.set(String(report._id), slot);
+  }
+  return assignments;
+};
+
+const convertMongoGuestToAccount = async ({ credential, accountFields, startedAt }) => {
+  const userId = new mongoose.Types.ObjectId();
+  const dbSession = await mongoose.startSession();
+  let created;
+  let guestConversion;
+  try {
+    await dbSession.withTransaction(async () => {
+      const now = new Date();
+      const guest = await GuestSession.findOneAndUpdate({
+        credentialHash: hashGuestCredential(credential),
+        status: 'active',
+        $or: [{ writeLockUntil: null }, { writeLockUntil: { $lte: now } }],
+      }, {
+        $set: { status: 'converting', writeLockToken: null, writeLockUntil: null },
+      }, { new: true, session: dbSession }).select('publicId');
+
+      if (!guest) {
+        const current = await GuestSession.findOne({ credentialHash: hashGuestCredential(credential) })
+          .select('status expiresAt writeLockUntil').session(dbSession).lean();
+        requireConvertibleGuestSession(current);
+        throw new ApiError(409, 'A guest Kundali save is still being finalized. Retry account creation shortly.', [], 'GUEST_SESSION_BUSY');
+      }
+
+      [created] = await User.create([{ _id: userId, ...accountFields }], { session: dbSession });
+      await Membership.create([{
+        user: userId,
+        planSlug: 'free',
+        status: 'active',
+        paymentStatus: 'not_required',
+        amount: 0,
+        currency: 'USD',
+        startedAt,
+      }], { session: dbSession });
+
+      const reports = await JyotishaReport.find({ guestSession: guest._id })
+        .select('_id guestQuotaSlot').sort({ _id: 1 }).session(dbSession).lean();
+      const quotaAssignments = guestReportQuotaAssignments(reports);
+      for (const report of reports) {
+        const transferred = await JyotishaReport.updateOne({ _id: report._id, guestSession: guest._id }, {
+          $set: { user: userId, quotaSlot: quotaAssignments.get(String(report._id)), originGuestId: guest.publicId },
+          $unset: { guestSession: '', guestQuotaSlot: '' },
+        }, { session: dbSession });
+        if (transferred.modifiedCount !== 1) {
+          throw new ApiError(409, 'A saved guest Kundali changed during account conversion. Retry registration.', [], 'GUEST_CONVERSION_CONFLICT');
+        }
+      }
+
+      const finalized = await GuestSession.updateOne({ _id: guest._id, status: 'converting' }, {
+        $set: { status: 'converted', convertedTo: userId, convertedAt: now, lastActiveAt: now },
+      }, { session: dbSession });
+      if (finalized.modifiedCount !== 1) {
+        throw new ApiError(409, 'Guest-session conversion could not be finalized. Retry registration.', [], 'GUEST_CONVERSION_CONFLICT');
+      }
+      guestConversion = { converted: true, guestId: guest.publicId, transferredRecords: reports.length };
+    });
+    return { created, guestConversion };
+  } finally {
+    await dbSession.endSession();
+  }
+};
+
 export const register = asyncHandler(async (req, res) => {
-  const { fullName, email, username: requestedUsername, password, phone, preferredLanguage } = req.body;
+  const { fullName, email, username: requestedUsername, password, phone, preferredLanguage, guestSessionCredential } = req.body;
   const normalizedEmail = email.toLowerCase().trim();
   const username = await resolveUsername(requestedUsername, normalizedEmail);
   const passwordHash = await bcrypt.hash(password, 12);
@@ -53,7 +139,7 @@ export const register = asyncHandler(async (req, res) => {
       throw new ApiError(409, 'An account with this email already exists.', [], 'EMAIL_EXISTS');
     }
 
-    const created = await User.create({
+    const accountFields = {
       fullName,
       email: normalizedEmail,
       username,
@@ -64,26 +150,48 @@ export const register = asyncHandler(async (req, res) => {
       isVerified: false,
       membership: { planSlug: 'free', status: 'active', startedAt, expiresAt: null },
       lastLoginAt: startedAt,
-    });
-    await Membership.create({
-      user: created._id,
-      planSlug: 'free',
-      status: 'active',
-      paymentStatus: 'not_required',
-      amount: 0,
-      currency: 'USD',
-      startedAt,
-    });
+    };
+    let created;
+    let guestConversion;
+    if (guestSessionCredential) {
+      ({ created, guestConversion } = await convertMongoGuestToAccount({
+        credential: guestSessionCredential,
+        accountFields,
+        startedAt,
+      }));
+    } else {
+      created = await User.create(accountFields);
+      await Membership.create({
+        user: created._id,
+        planSlug: 'free',
+        status: 'active',
+        paymentStatus: 'not_required',
+        amount: 0,
+        currency: 'USD',
+        startedAt,
+      });
+    }
 
     const token = signAccessToken(created);
     return res.status(201).json(
-      new ApiResponse(201, { user: sanitizeUser(created), accessToken: token }, 'Registration successful')
+      new ApiResponse(201, { user: sanitizeUser(created), accessToken: token, ...(guestConversion ? { guestConversion } : {}) }, 'Registration successful')
     );
   }
 
   const exists = memoryStore.users.find((user) => user.email === normalizedEmail);
   if (exists) {
     throw new ApiError(409, 'An account with this email already exists.', [], 'EMAIL_EXISTS');
+  }
+
+  let guestSession = null;
+  if (guestSessionCredential) {
+    guestSession = await findGuestSessionByCredential(guestSessionCredential);
+    if (!guestSession) throw new ApiError(401, 'The guest-session credential is invalid.', [], 'GUEST_SESSION_INVALID');
+    requireConvertibleGuestSession(guestSession);
+    const guestLockUntil = guestSession.writeLockUntil ? new Date(guestSession.writeLockUntil).getTime() : 0;
+    if (guestSession.writeLockToken && guestLockUntil > Date.now()) {
+      throw new ApiError(409, 'A guest Kundali save is still being finalized. Retry account creation shortly.', [], 'GUEST_SESSION_BUSY');
+    }
   }
 
   const userId = `u_${randomUUID()}`;
@@ -112,8 +220,7 @@ export const register = asyncHandler(async (req, res) => {
     isActive: true,
     createdAt: startedAt.toISOString(),
   };
-  memoryStore.users.push(newUser);
-  memoryStore.memberships.push({
+  const newMembership = {
     _id: `mem_${randomUUID()}`,
     user: userId,
     planSlug: 'free',
@@ -123,12 +230,57 @@ export const register = asyncHandler(async (req, res) => {
     currency: 'USD',
     startedAt: startedAt.toISOString(),
     expiresAt: null,
-  });
-  persistLocalStore();
+  };
+  const guestReports = guestSession
+    ? memoryStore.jyotishaReports.filter((record) => String(record.guestSession) === String(guestSession._id))
+    : [];
+  const quotaAssignments = guestSession ? guestReportQuotaAssignments(guestReports) : new Map();
+  const reportSnapshots = guestReports.map((record) => ({ record, snapshot: { ...record } }));
+  const guestSnapshot = guestSession ? { ...guestSession } : null;
+  try {
+    if (guestSession) {
+      guestReports.forEach((record) => {
+        record.user = userId;
+        record.quotaSlot = quotaAssignments.get(String(record._id));
+        record.originGuestId = guestSession.publicId;
+        delete record.guestSession;
+        delete record.guestQuotaSlot;
+        record.updatedAt = startedAt.toISOString();
+      });
+      guestSession.status = 'converted';
+      guestSession.convertedTo = userId;
+      guestSession.convertedAt = startedAt.toISOString();
+      guestSession.lastActiveAt = startedAt.toISOString();
+      guestSession.writeLockToken = null;
+      guestSession.writeLockUntil = null;
+    }
+    memoryStore.users.push(newUser);
+    memoryStore.memberships.push(newMembership);
+    persistLocalStore();
+  } catch (error) {
+    const userIndex = memoryStore.users.indexOf(newUser);
+    if (userIndex >= 0) memoryStore.users.splice(userIndex, 1);
+    const membershipIndex = memoryStore.memberships.indexOf(newMembership);
+    if (membershipIndex >= 0) memoryStore.memberships.splice(membershipIndex, 1);
+    reportSnapshots.forEach(({ record, snapshot }) => {
+      for (const key of Object.keys(record)) delete record[key];
+      Object.assign(record, snapshot);
+    });
+    if (guestSession && guestSnapshot) {
+      for (const key of Object.keys(guestSession)) delete guestSession[key];
+      Object.assign(guestSession, guestSnapshot);
+    }
+    throw error;
+  }
 
   const token = signAccessToken(newUser);
+  const guestConversion = guestSession ? {
+    converted: true,
+    guestId: guestSession.publicId,
+    transferredRecords: guestReports.length,
+  } : null;
   return res.status(201).json(
-    new ApiResponse(201, { user: sanitizeUser(newUser), accessToken: token }, 'Registration successful')
+    new ApiResponse(201, { user: sanitizeUser(newUser), accessToken: token, ...(guestConversion ? { guestConversion } : {}) }, 'Registration successful')
   );
 });
 

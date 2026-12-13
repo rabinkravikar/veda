@@ -1,5 +1,5 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
-import { authService } from '../../services/authService.js';
+import { authService, GUEST_SESSION_STORAGE_KEY } from '../../services/authService.js';
 
 const savedToken = localStorage.getItem('vd_access_token') || null;
 const savedUserRaw = localStorage.getItem('vd_user');
@@ -132,6 +132,9 @@ const authSlice = createSlice({
         state.adminAccessStatus = action.payload.user?.role === 'super_admin' ? 'succeeded' : 'idle';
         localStorage.setItem('vd_access_token', action.payload.accessToken);
         localStorage.setItem('vd_user', JSON.stringify(action.payload.user));
+        if (action.payload.guestConversion?.converted === true) {
+          localStorage.removeItem(GUEST_SESSION_STORAGE_KEY);
+        }
       })
       .addCase(registerUser.rejected, (state, action) => {
         state.loading = false;

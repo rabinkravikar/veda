@@ -1,7 +1,23 @@
 import { apiClient } from './api.js';
 
+export const GUEST_SESSION_STORAGE_KEY = 'vd_guest_session';
+export const getStoredGuestSession = () => {
+  try {
+    const session = JSON.parse(localStorage.getItem(GUEST_SESSION_STORAGE_KEY) || 'null');
+    return session && typeof session.credential === 'string' ? session : null;
+  } catch {
+    return null;
+  }
+};
+
 export const authService = {
-  register: (payload) => apiClient.post('/auth/register', payload),
+  register: (payload) => {
+    const guestSession = getStoredGuestSession();
+    return apiClient.post('/auth/register', {
+      ...payload,
+      ...(guestSession ? { guestSessionCredential: guestSession.credential } : {}),
+    });
+  },
   login: (payload) => apiClient.post('/auth/login', payload),
   getMe: () => apiClient.get('/auth/me'),
   getCurrentAdminAccess: () => apiClient.get('/admin/access-control/me'),
@@ -19,4 +35,9 @@ export const authService = {
   downloadMyJyotishaReportPdf: (id, language = 'en_ne') => apiClient.get(`/users/jyotisha-reports/${encodeURIComponent(id)}/pdf`, { params: { language }, responseType: 'blob' }),
   createMyJyotishaReport: (payload) => apiClient.post('/users/jyotisha-reports', payload),
   deleteMyJyotishaReport: (id) => apiClient.delete(`/users/jyotisha-reports/${encodeURIComponent(id)}`),
+  createGuestSession: () => apiClient.post('/guest/sessions', {}),
+  createGuestJyotishaReport: (credential, payload) => apiClient.post('/guest/sessions/reports', payload, { headers: { 'X-Guest-Session': credential } }),
+  getMyGuestJyotishaReports: (credential) => apiClient.get('/guest/sessions/reports', { headers: { 'X-Guest-Session': credential } }),
+  getMyGuestJyotishaReport: (credential, id) => apiClient.get(`/guest/sessions/reports/${encodeURIComponent(id)}`, { headers: { 'X-Guest-Session': credential } }),
+  deleteMyGuestJyotishaReport: (credential, id) => apiClient.delete(`/guest/sessions/reports/${encodeURIComponent(id)}`, { headers: { 'X-Guest-Session': credential } }),
 };

@@ -6,6 +6,7 @@ import { calculateVedicKundali } from '../services/jyotisha.service.js';
 import { getJyotishaConfig } from '../services/jyotisha-config.service.js';
 import { renderJyotishaReportPdf } from '../services/jyotisha-pdf.service.js';
 import { JyotishaReport, JyotishaReportDownload } from '../models/index.js';
+import { withGuestWriteLock } from '../services/guest-session.service.js';
 import { ApiError } from '../utils/ApiError.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
@@ -15,9 +16,10 @@ import { persistLocalStore } from '../utils/localStore.js';
 const premiumPolicy = { accessPolicy: { anyOf: ['premium'] } };
 const reportDocument = (record) => record?.toObject ? record.toObject() : record;
 const validObjectId = (value) => mongoose.isValidObjectId(value);
-const requireMongoUserId = (id) => {
-  if (!validObjectId(id)) throw new ApiError(400, 'The authenticated account ID is not a valid MongoDB user ID.');
+const requireMongoOwnerId = (id, ownerLabel = 'owner') => {
+  if (!validObjectId(id)) throw new ApiError(400, `The ${ownerLabel} ID is not a valid MongoDB ID.`);
 };
+const requireMongoUserId = (id) => requireMongoOwnerId(id, 'account');
 
 const MAX_SAVED_KUNDALIS = 100;
 const savedKundaliLimitError = () => new ApiError(409, 'You have reached the limit of 100 saved Kundalis. Delete an older chart before saving another.');
@@ -27,18 +29,20 @@ const nextFreeQuotaSlot = (used) => {
   return null;
 };
 
-// A partial unique (user, quotaSlot) Mongo index arbitrates concurrent writers.
+// Partial unique owner/slot indexes arbitrate concurrent account and guest writers.
 // Existing records are assigned slots lazily; update predicates and duplicate-key retries
 // make concurrent migrations converge without requiring a transaction or data rewrite.
-const claimMongoQuotaSlot = async (userId) => {
+const claimMongoQuotaSlot = async (ownerId, ownerType = 'user') => {
+  const ownerField = ownerType === 'guest' ? 'guestSession' : 'user';
+  const slotField = ownerType === 'guest' ? 'guestQuotaSlot' : 'quotaSlot';
   for (let attempt = 0; attempt < 6; attempt += 1) {
-    const records = await JyotishaReport.find({ user: userId }).select('_id quotaSlot').sort({ _id: 1 }).lean();
+    const records = await JyotishaReport.find({ [ownerField]: ownerId }).select(`_id ${slotField}`).sort({ _id: 1 }).lean();
     if (records.length >= MAX_SAVED_KUNDALIS) throw savedKundaliLimitError();
 
     const used = new Set();
     const needsSlot = [];
     for (const record of records) {
-      if (isQuotaSlot(record.quotaSlot) && !used.has(record.quotaSlot)) used.add(record.quotaSlot);
+      if (isQuotaSlot(record[slotField]) && !used.has(record[slotField])) used.add(record[slotField]);
       else needsSlot.push(record);
     }
 
@@ -46,11 +50,11 @@ const claimMongoQuotaSlot = async (userId) => {
     for (const record of needsSlot) {
       const slot = nextFreeQuotaSlot(used);
       if (slot === null) { retry = true; break; }
-      const priorSlot = Object.hasOwn(record, 'quotaSlot')
-        ? { quotaSlot: record.quotaSlot }
-        : { quotaSlot: { $exists: false } };
+      const priorSlot = Object.hasOwn(record, slotField)
+        ? { [slotField]: record[slotField] }
+        : { [slotField]: { $exists: false } };
       try {
-        const updated = await JyotishaReport.updateOne({ _id: record._id, user: userId, ...priorSlot }, { $set: { quotaSlot: slot } });
+        const updated = await JyotishaReport.updateOne({ _id: record._id, [ownerField]: ownerId, ...priorSlot }, { $set: { [slotField]: slot } });
         if (updated.modifiedCount !== 1) { retry = true; break; }
         used.add(slot);
       } catch (error) {
@@ -65,14 +69,16 @@ const claimMongoQuotaSlot = async (userId) => {
   throw savedKundaliLimitError();
 };
 
-const createMongoReportWithinQuota = async (userId, saved) => {
-  requireMongoUserId(userId);
+const createMongoReportWithinQuota = async (ownerId, saved, ownerType = 'user') => {
+  requireMongoOwnerId(ownerId, ownerType === 'guest' ? 'guest session' : 'account');
+  const ownerField = ownerType === 'guest' ? 'guestSession' : 'user';
+  const slotField = ownerType === 'guest' ? 'guestQuotaSlot' : 'quotaSlot';
   for (let attempt = 0; attempt < 6; attempt += 1) {
-    const quotaSlot = await claimMongoQuotaSlot(userId);
+    const quotaSlot = await claimMongoQuotaSlot(ownerId, ownerType);
     try {
-      return await JyotishaReport.create({ user: userId, quotaSlot, ...saved });
+      return await JyotishaReport.create({ [ownerField]: ownerId, [slotField]: quotaSlot, ...saved });
     } catch (error) {
-      const duplicateQuotaSlot = error?.code === 11000 && (error?.keyPattern?.quotaSlot || String(error?.message || '').includes('unique_jyotisha_report_quota_slot'));
+      const duplicateQuotaSlot = error?.code === 11000 && (error?.keyPattern?.[slotField] || String(error?.message || '').includes(ownerType === 'guest' ? 'unique_guest_jyotisha_report_quota_slot' : 'unique_jyotisha_report_quota_slot'));
       if (duplicateQuotaSlot) continue;
       throw error;
     }
@@ -80,16 +86,18 @@ const createMongoReportWithinQuota = async (userId, saved) => {
   throw savedKundaliLimitError();
 };
 
-const claimLocalQuotaSlot = (userId) => {
-  const records = memoryStore.jyotishaReports.filter((record) => String(record.user) === String(userId));
+const claimLocalQuotaSlot = (ownerId, ownerType = 'user') => {
+  const ownerField = ownerType === 'guest' ? 'guestSession' : 'user';
+  const slotField = ownerType === 'guest' ? 'guestQuotaSlot' : 'quotaSlot';
+  const records = memoryStore.jyotishaReports.filter((record) => String(record[ownerField]) === String(ownerId));
   if (records.length >= MAX_SAVED_KUNDALIS) throw savedKundaliLimitError();
   const used = new Set();
   for (const record of records) {
-    if (isQuotaSlot(record.quotaSlot) && !used.has(record.quotaSlot)) used.add(record.quotaSlot);
+    if (isQuotaSlot(record[slotField]) && !used.has(record[slotField])) used.add(record[slotField]);
     else {
       const slot = nextFreeQuotaSlot(used);
       if (slot === null) throw savedKundaliLimitError();
-      record.quotaSlot = slot;
+      record[slotField] = slot;
       used.add(slot);
     }
   }
@@ -126,7 +134,7 @@ const reportView = (record, available) => {
   if (available('vimshottariDasha') && plain.featureData?.vimshottariDasha) featureData.vimshottariDasha = plain.featureData.vimshottariDasha;
   return {
     _id: plain._id,
-    user: String(plain.user),
+    ...(plain.user ? { user: String(plain.user) } : {}),
     title: plain.title,
     input: plain.input,
     chartLayout: plain.chartLayout,
@@ -138,22 +146,20 @@ const reportView = (record, available) => {
   };
 };
 
-export const createMyJyotishaReport = asyncHandler(async (req, res) => {
-  const { config, available } = await getAvailableFeatures(req.user);
+const buildSavedJyotishaReport = async (body, user) => {
+  const { config, available } = await getAvailableFeatures(user);
   if (!config.isVisible) throw new ApiError(404, 'The Jyotisha calculator is currently not available.', [], 'MODULE_DISABLED');
-  if (!available('basicKundali')) throw new ApiError(403, 'Basic Kundali calculation is not available for this account.', [], 'FEATURE_DISABLED');
-  if (!available('d1Chart')) throw new ApiError(403, 'Saving a D1 chart requires the feature to be enabled for this account.', [], 'ENTITLEMENT_REQUIRED');
+  if (!available('basicKundali')) throw new ApiError(403, 'Basic Kundali calculation is not available for this visitor.', [], 'FEATURE_DISABLED');
+  if (!available('d1Chart')) throw new ApiError(403, 'Saving a D1 chart requires the feature to be enabled for this visitor.', [], 'ENTITLEMENT_REQUIRED');
 
   let calculated;
   try {
-    calculated = calculateVedicKundali(req.body);
+    calculated = calculateVedicKundali(body);
   } catch (error) {
     throw new ApiError(400, error.message, [], 'INVALID_BIRTH_DETAILS');
   }
 
-  const chartDateLabel = req.body.birthDateCalendar === 'bs'
-    ? `${req.body.birthDateOriginal} BS`
-    : req.body.dateOfBirth;
+  const chartDateLabel = body.birthDateCalendar === 'bs' ? `${body.birthDateOriginal} BS` : body.dateOfBirth;
   const savedFeatureData = {
     birthSummary: calculated.featureData.birthSummary,
     d1Chart: calculated.featureData.d1Chart,
@@ -170,20 +176,25 @@ export const createMyJyotishaReport = asyncHandler(async (req, res) => {
   if (available('currentTransits')) savedFeatureData.currentTransits = calculated.featureData.currentTransits;
   if (available('vimshottariDasha')) savedFeatureData.vimshottariDasha = calculated.featureData.vimshottariDasha;
 
-  const saved = {
-    title: `${req.body.name?.trim() ? `${req.body.name.trim()} · ` : 'Kundali · '}${chartDateLabel}`.slice(0, 160),
-    input: { ...req.body },
-    chartLayout: req.body.chartLayout || 'north_indian',
-    engine: calculated.engine,
-    calculationManifest: calculated.calculationManifest,
-    featureData: savedFeatureData,
+  return {
+    available,
+    saved: {
+      title: `${body.name?.trim() ? `${body.name.trim()} · ` : 'Kundali · '}${chartDateLabel}`.slice(0, 160),
+      input: { ...body },
+      chartLayout: body.chartLayout || 'north_indian',
+      engine: calculated.engine,
+      calculationManifest: calculated.calculationManifest,
+      featureData: savedFeatureData,
+    },
   };
+};
 
+export const createMyJyotishaReport = asyncHandler(async (req, res) => {
+  const { available, saved } = await buildSavedJyotishaReport(req.body, req.user);
   if (isMongoConnected()) {
     const created = await createMongoReportWithinQuota(req.user.id, saved);
     return res.status(201).json(new ApiResponse(201, reportView(created, available), 'Kundali recalculated and saved to your account.'));
   }
-
   const quotaSlot = claimLocalQuotaSlot(req.user.id);
   const timestamp = new Date().toISOString();
   const created = {
@@ -198,6 +209,80 @@ export const createMyJyotishaReport = asyncHandler(async (req, res) => {
   persistLocalStore();
   return res.status(201).json(new ApiResponse(201, reportView(created, available), 'Kundali recalculated and saved to your account.'));
 });
+
+export const createGuestJyotishaReport = asyncHandler(async (req, res) => {
+  const { available, saved } = await buildSavedJyotishaReport(req.body, null);
+  return withGuestWriteLock(req.guestSession, async () => {
+    const ownerId = req.guestSession._id;
+    let created;
+    if (isMongoConnected()) {
+      created = await createMongoReportWithinQuota(ownerId, { ...saved, originGuestId: req.guestSession.publicId }, 'guest');
+    } else {
+      const guestQuotaSlot = claimLocalQuotaSlot(ownerId, 'guest');
+      const timestamp = new Date().toISOString();
+      created = {
+        _id: `jy_${randomUUID()}`,
+        guestSession: String(ownerId),
+        guestQuotaSlot,
+        originGuestId: req.guestSession.publicId,
+        ...saved,
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      };
+      memoryStore.jyotishaReports.unshift(created);
+      persistLocalStore();
+    }
+    return res.status(201).json(new ApiResponse(201, reportView(created, available), 'Kundali saved to this guest session.'));
+  });
+});
+
+export const getGuestJyotishaReports = asyncHandler(async (req, res) => {
+  const { available } = await getAvailableFeatures(null);
+  let records;
+  if (isMongoConnected()) {
+    requireMongoOwnerId(req.guestSession._id, 'guest session');
+    records = await JyotishaReport.find({ guestSession: req.guestSession._id }).sort({ createdAt: -1 }).limit(100);
+  } else {
+    records = memoryStore.jyotishaReports
+      .filter((record) => String(record.guestSession) === String(req.guestSession._id))
+      .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
+      .slice(0, 100);
+  }
+  return res.json(new ApiResponse(200, records.map((record) => reportView(record, available))));
+});
+
+export const getGuestJyotishaReport = asyncHandler(async (req, res) => {
+  const { available } = await getAvailableFeatures(null);
+  let record;
+  if (isMongoConnected()) {
+    if (!validObjectId(req.params.id)) throw new ApiError(404, 'Saved Kundali not found.');
+    requireMongoOwnerId(req.guestSession._id, 'guest session');
+    record = await JyotishaReport.findOne({ _id: req.params.id, guestSession: req.guestSession._id });
+  } else {
+    record = memoryStore.jyotishaReports.find((item) =>
+      String(item._id) === String(req.params.id) && String(item.guestSession) === String(req.guestSession._id)
+    );
+  }
+  if (!record) throw new ApiError(404, 'Saved Kundali not found.');
+  return res.json(new ApiResponse(200, reportView(record, available)));
+});
+
+export const deleteGuestJyotishaReport = asyncHandler(async (req, res) => withGuestWriteLock(req.guestSession, async () => {
+  if (isMongoConnected()) {
+    if (!validObjectId(req.params.id)) throw new ApiError(404, 'Saved Kundali not found.');
+    requireMongoOwnerId(req.guestSession._id, 'guest session');
+    const item = await JyotishaReport.findOneAndDelete({ _id: req.params.id, guestSession: req.guestSession._id });
+    if (!item) throw new ApiError(404, 'Saved Kundali not found.');
+    return res.json(new ApiResponse(200, { id: String(item._id) }, 'Guest saved Kundali deleted.'));
+  }
+  const index = memoryStore.jyotishaReports.findIndex((record) =>
+    String(record._id) === String(req.params.id) && String(record.guestSession) === String(req.guestSession._id)
+  );
+  if (index < 0) throw new ApiError(404, 'Saved Kundali not found.');
+  const [removed] = memoryStore.jyotishaReports.splice(index, 1);
+  persistLocalStore();
+  return res.json(new ApiResponse(200, { id: removed._id }, 'Guest saved Kundali deleted.'));
+}));
 
 export const getMyJyotishaReports = asyncHandler(async (req, res) => {
   const { available } = await getAvailableFeatures(req.user);

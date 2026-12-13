@@ -27,6 +27,7 @@ export { Membership } from './Membership.model.js';
 export { MembershipAdminAudit } from './MembershipAdminAudit.model.js';
 export { NumerologyReport } from './NumerologyReport.model.js';
 export { JyotishaReport } from './JyotishaReport.model.js';
+export { GuestSession } from './GuestSession.model.js';
 export { JyotishaReportDownload } from './JyotishaReportDownload.model.js';
 export { NumerologyConfig } from './NumerologyConfig.model.js';
 export { JyotishaConfig } from './JyotishaConfig.model.js';

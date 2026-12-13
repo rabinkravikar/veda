@@ -7,6 +7,7 @@ import { getPaymentAvailability } from '../services/payment.service.js';
 import { readLocalMedia } from '../controllers/local-media.controller.js';
 import { optionalAuthenticate } from '../middleware/auth.middleware.js';
 import authRoutes from './auth.routes.js';
+import guestRoutes from './guest.routes.js';
 import userRoutes from './user.routes.js';
 import scriptureRoutes from './scripture.routes.js';
 import knowledgeRoutes from './knowledge.routes.js';
@@ -48,6 +49,7 @@ router.get('/health', (_req, res) => {
 router.get('/media/:assetId', optionalAuthenticate, readLocalMedia);
 
 router.use('/auth', authRoutes);
+router.use('/guest', guestRoutes);
 router.use('/users', userRoutes);
 router.use('/scriptures', scriptureRoutes);
 router.use('/knowledge', knowledgeRoutes);

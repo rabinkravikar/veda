@@ -20,6 +20,7 @@ export const registerSchema = z.object({
   password: passwordSchema,
   phone: z.string().optional().default(''),
   preferredLanguage: z.enum(['en', 'ne', 'hi', 'sa']).optional().default('en'),
+  guestSessionCredential: z.string().regex(/^[A-Za-z0-9_-]{40,128}$/, 'Guest-session credential is invalid').optional(),
 });
 
 export const loginSchema = z.object({

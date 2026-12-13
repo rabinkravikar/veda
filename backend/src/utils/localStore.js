@@ -98,11 +98,20 @@ export const initializeLocalStore = () => {
       if (!Array.isArray(snapshot.jyotishaReportDownloads)) snapshot.jyotishaReportDownloads = [];
       snapshot._localStateVersion = 20;
     }
+    if ((snapshot._localStateVersion || 0) < 21) {
+      if (!Array.isArray(snapshot.guestSessions)) snapshot.guestSessions = [];
+      snapshot._localStateVersion = 21;
+    }
     for (const [collection, seedValue] of Object.entries(memoryStore)) {
       if (Array.isArray(seedValue) && Array.isArray(snapshot[collection])) {
         memoryStore[collection] = snapshot[collection];
       }
     }
+  }
+
+  for (const session of memoryStore.guestSessions) {
+    session.writeLockToken = null;
+    session.writeLockUntil = null;
   }
 
   pruneLocalActivityLogs();
@@ -118,7 +127,7 @@ export const initializeLocalStore = () => {
 
 export const persistLocalStore = () => {
   if (!enabled || !database) return false;
-  const payload = JSON.stringify({ ...memoryStore, _localStateVersion: 20 });
+  const payload = JSON.stringify({ ...memoryStore, _localStateVersion: 21 });
   database
     .prepare(
       `INSERT INTO application_state (id, payload, updated_at)
