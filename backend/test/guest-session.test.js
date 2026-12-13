@@ -89,6 +89,7 @@ test('guest Kundalis are private, persist by guest credential, expire closed, an
     assert.ok(new Date(issuedA.expiresAt).getTime() > Date.now());
 
     assert.equal((await send('/guest/sessions/reports')).status, 401, 'guest records require the credential');
+    assert.equal((await send('/guest/sessions/activity')).status, 401, 'guest activity requires the credential');
     const savedResponse = await send('/guest/sessions/reports', { method: 'POST', body: birthInput, credential: issuedA.credential });
     assert.equal(savedResponse.status, 201, (await savedResponse.clone().text()).slice(0, 500));
     const saved = (await savedResponse.json()).data;
@@ -113,6 +114,16 @@ test('guest Kundalis are private, persist by guest credential, expire closed, an
     assert.deepEqual((await guestBList.json()).data, [], 'another guest session cannot see saved charts');
     assert.equal((await send(`/guest/sessions/reports/${saved._id}`, { credential: issuedB.credential })).status, 404);
     assert.equal((await send(`/guest/sessions/reports/${saved._id}`, { credential: issuedA.credential })).status, 200);
+    const guestAActivityResponse = await send('/guest/sessions/activity', { credential: issuedA.credential });
+    assert.equal(guestAActivityResponse.status, 200);
+    const guestAActivity = (await guestAActivityResponse.json()).data.items;
+    assert.ok(guestAActivity.some((item) => item.action === 'session_created'));
+    assert.ok(guestAActivity.filter((item) => item.action === 'kundali_saved').length >= 2);
+    assert.ok(guestAActivity.some((item) => item.action === 'kundali_opened' && item.resourceId === saved._id));
+    assert.doesNotMatch(JSON.stringify(guestAActivity), /Guest Kundali|1996-04-14|07:30|credential|password/i);
+    const guestBActivity = (await (await send('/guest/sessions/activity', { credential: issuedB.credential })).json()).data.items;
+    assert.ok(guestBActivity.some((item) => item.action === 'kundali_list_viewed'));
+    assert.ok(!guestBActivity.some((item) => item.resourceId === saved._id), 'guest history cannot expose another session\'s report activity');
 
     const invalidCredential = randomBytes(32).toString('base64url');
     const usersBeforeInvalidConversion = memoryStore.users.length;
@@ -161,6 +172,7 @@ test('guest Kundalis are private, persist by guest credential, expire closed, an
     assert.equal(Object.hasOwn(transferredSecond, 'guestQuotaSlot'), false);
     assert.equal(guestA.status, 'converted');
     assert.equal(guestA.convertedTo, accountId);
+    assert.ok(memoryStore.activityLogs.some((event) => event.actorRole === 'guest' && event.actorId === issuedA.guestId && event.action === 'guest_records_transferred'));
     assert.equal((await send('/guest/sessions/reports', { credential: issuedA.credential })).status, 401, 'converted credentials no longer authorize guest access');
 
     const secondAccount = await send('/auth/register', {

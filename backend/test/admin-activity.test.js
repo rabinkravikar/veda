@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import app from '../src/app.js';
 import { memoryStore } from '../src/utils/seedData.js';
 import { recordLocalMutationActivity } from '../src/services/activity-log.service.js';
+import { ActivityEvent } from '../src/models/ActivityEvent.model.js';
 import { signAccessToken } from './helpers/auth.js';
 
 const withServer = async (callback) => {
@@ -101,6 +102,7 @@ test('activity history filters by date, role, outcome and search, sorts newest-f
     event('event-first', 'POST', 'users', 'user', 'success', '2026-12-07T23:00:00.000Z'),
     event('event-admin', 'PATCH', 'admin', 'super_admin', 'denied_or_failed', '2026-12-08T08:00:00.000Z'),
     event('event-latest', 'POST', 'jyotisha', 'user', 'success', '2026-12-08T14:00:00.000Z'),
+    event('event-guest-read', 'GET', 'guest', 'guest', 'success', '2026-12-08T15:00:00.000Z', { actorId: 'gst_public-1', action: 'kundali_list_viewed', resourceType: 'guest_session' }),
   ];
   try {
     await withServer(async (url) => {
@@ -119,12 +121,34 @@ test('activity history filters by date, role, outcome and search, sorts newest-f
       const search = (await searchResponse.json()).data;
       assert.deepEqual(search.items.map((item) => item.id), ['event-latest']);
 
+      const guestRoleResponse = await fetch(`${url}?actorRole=guest`, { headers });
+      assert.deepEqual((await guestRoleResponse.json()).data.items.map((item) => item.id), ['event-guest-read']);
+      const guestTypeResponse = await fetch(`${url}?type=get:guest`, { headers });
+      assert.deepEqual((await guestTypeResponse.json()).data.items.map((item) => item.id), ['event-guest-read']);
+
       const clampedResponse = await fetch(`${url}?pageSize=500`, { headers });
       assert.equal((await clampedResponse.json()).data.pagination.pageSize, 100);
 
       const invalidResponse = await fetch(`${url}?page=0`, { headers });
       assert.equal(invalidResponse.status, 400);
     });
+  } finally {
+    memoryStore.activityLogs = previous;
+  }
+});
+
+test('guest activity recorder permits GET only for guest events and the model accepts guest history records', () => {
+  const previous = memoryStore.activityLogs;
+  memoryStore.activityLogs = [];
+  try {
+    const guestEvent = recordLocalMutationActivity({
+      method: 'GET', routeGroup: 'guest', actorRole: 'guest', actorId: 'gst_public-1',
+      action: 'kundali_opened', resourceType: 'jyotisha_report', resourceId: 'jy_report-1', statusCode: 200,
+    });
+    assert.equal(guestEvent.method, 'GET');
+    assert.equal(guestEvent.type, 'get:guest');
+    assert.equal(recordLocalMutationActivity({ method: 'GET', routeGroup: 'users', actorRole: 'user', actorId: 'user-1', statusCode: 200 }), null);
+    assert.equal(new ActivityEvent(guestEvent).validateSync(), undefined);
   } finally {
     memoryStore.activityLogs = previous;
   }

@@ -3,8 +3,8 @@ import { ALL_ROLES } from '../config/roles.js';
 import { ActivityEvent } from '../models/ActivityEvent.model.js';
 import { memoryStore } from '../utils/seedData.js';
 
-const ALLOWED_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
-const ALLOWED_ROLES = new Set([...ALL_ROLES, 'scholar']);
+const MUTATION_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+const ALLOWED_ROLES = new Set([...ALL_ROLES, 'scholar', 'guest']);
 const MAX_ACTIVITY_EVENTS = 1000;
 export const ACTIVITY_RETENTION_DAYS = 90;
 const ACTIVITY_RETENTION_MS = ACTIVITY_RETENTION_DAYS * 24 * 60 * 60 * 1000;
@@ -16,9 +16,10 @@ const normalizeDate = (value) => {
 
 const buildMutationActivityEvent = ({ method, routeGroup, actorRole, actorId, actorName, action, resourceType, resourceId, changedFields, assetId, targetRecordType, targetRecordId, targetField, statusCode, at = new Date() } = {}) => {
   const normalizedMethod = String(method || '').toUpperCase();
-  if (!ALLOWED_METHODS.has(normalizedMethod)) return null;
   const safeRouteGroup = /^[a-z][a-z0-9_-]{0,40}$/i.test(String(routeGroup || '')) ? String(routeGroup).toLowerCase() : 'other';
   const safeRole = ALLOWED_ROLES.has(String(actorRole || '')) ? String(actorRole) : 'anonymous';
+  const guestRead = normalizedMethod === 'GET' && safeRouteGroup === 'guest' && safeRole === 'guest';
+  if (!MUTATION_METHODS.has(normalizedMethod) && !guestRead) return null;
   const safeActorId = typeof actorId === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(actorId.trim()) ? actorId.trim() : null;
   const event = {
     _id: `activity_${randomUUID()}`,

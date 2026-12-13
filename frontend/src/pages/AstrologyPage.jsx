@@ -38,6 +38,14 @@ const KUNDALI_GENDER_OPTIONS = [
   ['another_identity', 'Another identity / अन्य पहिचान'],
   ['prefer_not_to_say', 'Prefer not to say / भन्न चाहन्नँ'],
 ];
+const GUEST_ACTIVITY_LABELS = {
+  session_created: 'Guest session started / अतिथि सत्र सुरु भयो',
+  kundali_saved: 'Kundali saved / कुण्डली सुरक्षित भयो',
+  kundali_list_viewed: 'Saved Kundalis viewed / सुरक्षित कुण्डली हेरियो',
+  kundali_opened: 'Kundali opened / कुण्डली खोलियो',
+  kundali_deleted: 'Kundali deleted / कुण्डली मेटाइयो',
+  guest_records_transferred: 'Guest records transferred to your account / अतिथि विवरण खातामा सारियो',
+};
 
 const splitPlanetLines = (planets) => {
   const values = Array.isArray(planets) && planets.length ? planets : ['—'];
@@ -202,6 +210,18 @@ export default function AstrologyPage() {
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [savedReport, setSavedReport] = useState(null);
   const [guestSession, setGuestSession] = useState(null);
+  const [guestActivity, setGuestActivity] = useState([]);
+  const [loadingGuestActivity, setLoadingGuestActivity] = useState(false);
+
+  const refreshGuestActivity = async (credential) => {
+    if (!credential) { setGuestActivity([]); return; }
+    try {
+      const response = await authService.getMyGuestActivity(credential);
+      setGuestActivity(response.data?.items || []);
+    } catch {
+      setGuestActivity([]);
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -241,23 +261,34 @@ export default function AstrologyPage() {
       setGuestSession(storedGuestSession);
       if (!storedGuestSession?.credential) {
         setSavedKundalis([]);
+        setGuestActivity([]);
+        setLoadingGuestActivity(false);
         setLoadingSavedKundalis(false);
         return () => { active = false; };
       }
       if (storedGuestSession.expiresAt && new Date(storedGuestSession.expiresAt).getTime() <= Date.now()) {
         setSavedKundalis([]);
+        setGuestActivity([]);
+        setLoadingGuestActivity(false);
         setSaveMessage('This guest session has expired. Saved Kundalis remain stored; create an account here to transfer them using this browser credential.');
         setLoadingSavedKundalis(false);
         return () => { active = false; };
       }
       setLoadingSavedKundalis(true);
+      setLoadingGuestActivity(true);
       authService.getMyGuestJyotishaReports(storedGuestSession.credential)
         .then((response) => { if (active) setSavedKundalis(response.data || []); })
         .catch((reason) => { if (active) setSaveMessage(reason.message || 'Guest Kundalis could not be loaded.'); })
         .finally(() => { if (active) setLoadingSavedKundalis(false); });
+      authService.getMyGuestActivity(storedGuestSession.credential)
+        .then((response) => { if (active) setGuestActivity(response.data?.items || []); })
+        .catch(() => { if (active) setGuestActivity([]); })
+        .finally(() => { if (active) setLoadingGuestActivity(false); });
       return () => { active = false; };
     }
     setGuestSession(null);
+    setGuestActivity([]);
+    setLoadingGuestActivity(false);
     setLoadingSavedKundalis(true);
     authService.getMyJyotishaReports()
       .then((response) => { if (active) setSavedKundalis(response.data || []); })
@@ -324,6 +355,7 @@ export default function AstrologyPage() {
       setSaveMessage(user
         ? 'Saved to your private account. Your date, exact time, birthplace, coordinates, optional gender label, and chart snapshot are stored for you.'
         : 'Saved to this browser’s private guest session. Register from this browser to transfer the saved Kundali into your account.');
+      if (!user) await refreshGuestActivity(getStoredGuestSession()?.credential);
     } catch (requestError) {
       setSaveMessage(requestError.message || 'Kundali could not be saved.');
     } finally {
@@ -365,6 +397,7 @@ export default function AstrologyPage() {
       setSavedReport(saved);
       setSavedChartId(String(saved._id || ''));
       setSaveMessage(`Opened “${saved.title}” from your ${user ? 'private account' : 'guest session'}.`);
+      if (!user) await refreshGuestActivity(guestSession?.credential || getStoredGuestSession()?.credential);
     } catch (requestError) {
       setSaveMessage(requestError.message || 'The saved Kundali could not be opened.');
     } finally {
@@ -433,6 +466,7 @@ export default function AstrologyPage() {
         {loadingSavedKundalis ? <p className="mt-3 text-sm text-earth-600">Loading your saved Kundalis…</p> : savedKundalis.length ? <div className="mt-3 grid gap-2 sm:grid-cols-2">{savedKundalis.map((item) => <article key={item._id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gold-500/25 bg-ivory-50 p-3"><div className="min-w-0"><p className="break-words text-sm font-semibold text-maroon-900">{item.title}</p><p className="mt-1 text-xs text-earth-600">{item.input?.birthCity}{item.input?.birthCountry ? `, ${item.input.birthCountry}` : ''} · {item.createdAt ? new Date(item.createdAt).toLocaleDateString() : 'Saved'}</p></div><button type="button" disabled={Boolean(openingSavedKundaliId)} onClick={() => openSavedKundali(item._id)} className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-maroon-700 px-3 py-1.5 text-xs font-semibold text-maroon-800 disabled:opacity-50"><FolderOpen className="h-3.5 w-3.5" />{openingSavedKundaliId === String(item._id) ? 'Opening…' : 'Open / Load'}</button></article>)}</div> : <p className="mt-3 text-sm text-earth-600">No saved Kundalis yet. Calculate a chart and choose “Save” to keep it here.</p>}
         {!user && guestSession?.expiresAt && <p className="mt-2 text-[11px] text-earth-600">Guest access expires {new Date(guestSession.expiresAt).toLocaleDateString()}.</p>}
         {!user && <Link to="/register" className="mt-3 inline-block text-xs font-semibold text-maroon-800 hover:underline">Create a free account and transfer these Kundalis</Link>}
+        {!user && <div className="mt-4 border-t border-gold-500/25 pt-4" aria-labelledby="guest-activity-heading"><h3 id="guest-activity-heading" className="text-sm font-semibold text-maroon-900">Guest activity history / अतिथि गतिविधि इतिहास</h3>{loadingGuestActivity ? <p className="mt-2 text-xs text-earth-600">Loading guest activity… / अतिथि गतिविधि लोड हुँदैछ…</p> : guestActivity.length ? <ol className="mt-2 space-y-1.5">{guestActivity.map((item) => <li key={item.id} className="flex flex-wrap justify-between gap-2 text-xs text-earth-700"><span>{GUEST_ACTIVITY_LABELS[item.action] || String(item.action || 'Activity').replaceAll('_', ' ')}</span><time dateTime={item.createdAt}>{new Date(item.createdAt).toLocaleString()}</time></li>)}</ol> : <p className="mt-2 text-xs text-earth-600">No guest activity has been recorded yet. / अहिलेसम्म अतिथि गतिविधि अभिलेख गरिएको छैन।</p>}<p className="mt-2 text-[10px] text-earth-500">Guest activity is retained for up to 90 days. Birth details and the guest credential are not included in this history. / अतिथि गतिविधि बढीमा ९० दिन राखिन्छ। जन्म विवरण र अतिथि प्रमाण-पत्र यस इतिहासमा समावेश हुँदैनन्।</p></div>}
         {saveMessage && <p role="status" className="mt-3 text-xs text-earth-700">{saveMessage}</p>}
       </section>}
 

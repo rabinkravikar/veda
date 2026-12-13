@@ -6,7 +6,7 @@ import { calculateVedicKundali } from '../services/jyotisha.service.js';
 import { getJyotishaConfig } from '../services/jyotisha-config.service.js';
 import { renderJyotishaReportPdf } from '../services/jyotisha-pdf.service.js';
 import { JyotishaReport, JyotishaReportDownload } from '../models/index.js';
-import { withGuestWriteLock } from '../services/guest-session.service.js';
+import { recordGuestActivity, withGuestWriteLock } from '../services/guest-session.service.js';
 import { ApiError } from '../utils/ApiError.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
@@ -232,6 +232,9 @@ export const createGuestJyotishaReport = asyncHandler(async (req, res) => {
       memoryStore.jyotishaReports.unshift(created);
       persistLocalStore();
     }
+    await recordGuestActivity(req.guestSession, {
+      method: 'POST', action: 'kundali_saved', resourceType: 'jyotisha_report', resourceId: String(created._id), statusCode: 201,
+    });
     return res.status(201).json(new ApiResponse(201, reportView(created, available), 'Kundali saved to this guest session.'));
   });
 });
@@ -248,6 +251,9 @@ export const getGuestJyotishaReports = asyncHandler(async (req, res) => {
       .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
       .slice(0, 100);
   }
+  await recordGuestActivity(req.guestSession, {
+    method: 'GET', action: 'kundali_list_viewed', resourceType: 'jyotisha_reports', statusCode: 200,
+  });
   return res.json(new ApiResponse(200, records.map((record) => reportView(record, available))));
 });
 
@@ -264,6 +270,9 @@ export const getGuestJyotishaReport = asyncHandler(async (req, res) => {
     );
   }
   if (!record) throw new ApiError(404, 'Saved Kundali not found.');
+  await recordGuestActivity(req.guestSession, {
+    method: 'GET', action: 'kundali_opened', resourceType: 'jyotisha_report', resourceId: String(record._id), statusCode: 200,
+  });
   return res.json(new ApiResponse(200, reportView(record, available)));
 });
 
@@ -273,6 +282,9 @@ export const deleteGuestJyotishaReport = asyncHandler(async (req, res) => withGu
     requireMongoOwnerId(req.guestSession._id, 'guest session');
     const item = await JyotishaReport.findOneAndDelete({ _id: req.params.id, guestSession: req.guestSession._id });
     if (!item) throw new ApiError(404, 'Saved Kundali not found.');
+    await recordGuestActivity(req.guestSession, {
+      method: 'DELETE', action: 'kundali_deleted', resourceType: 'jyotisha_report', resourceId: String(item._id), statusCode: 200,
+    });
     return res.json(new ApiResponse(200, { id: String(item._id) }, 'Guest saved Kundali deleted.'));
   }
   const index = memoryStore.jyotishaReports.findIndex((record) =>
@@ -281,6 +293,9 @@ export const deleteGuestJyotishaReport = asyncHandler(async (req, res) => withGu
   if (index < 0) throw new ApiError(404, 'Saved Kundali not found.');
   const [removed] = memoryStore.jyotishaReports.splice(index, 1);
   persistLocalStore();
+  await recordGuestActivity(req.guestSession, {
+    method: 'DELETE', action: 'kundali_deleted', resourceType: 'jyotisha_report', resourceId: String(removed._id), statusCode: 200,
+  });
   return res.json(new ApiResponse(200, { id: removed._id }, 'Guest saved Kundali deleted.'));
 }));
 

@@ -13,7 +13,7 @@ import { authVersionFilter, getAuthVersion, incrementAuthVersion } from '../util
 import { memoryStore } from '../utils/seedData.js';
 import { persistLocalStore } from '../utils/localStore.js';
 import { findAvailableUsername, isValidUsername, normalizeUsername, usernameFromEmail } from '../utils/username.js';
-import { findGuestSessionByCredential, hashGuestCredential, requireConvertibleGuestSession } from '../services/guest-session.service.js';
+import { findGuestSessionByCredential, hashGuestCredential, recordGuestActivity, requireConvertibleGuestSession } from '../services/guest-session.service.js';
 
 const sanitizeUser = (user) => {
   if (!user) return null;
@@ -172,6 +172,11 @@ export const register = asyncHandler(async (req, res) => {
       });
     }
 
+    if (guestConversion?.converted) {
+      await recordGuestActivity({ publicId: guestConversion.guestId }, {
+        method: 'POST', action: 'guest_records_transferred', resourceType: 'guest_session', resourceId: guestConversion.guestId, statusCode: 201,
+      });
+    }
     const token = signAccessToken(created);
     return res.status(201).json(
       new ApiResponse(201, { user: sanitizeUser(created), accessToken: token, ...(guestConversion ? { guestConversion } : {}) }, 'Registration successful')
@@ -279,6 +284,11 @@ export const register = asyncHandler(async (req, res) => {
     guestId: guestSession.publicId,
     transferredRecords: guestReports.length,
   } : null;
+  if (guestConversion) {
+    await recordGuestActivity({ publicId: guestConversion.guestId }, {
+      method: 'POST', action: 'guest_records_transferred', resourceType: 'guest_session', resourceId: guestConversion.guestId, statusCode: 201,
+    });
+  }
   return res.status(201).json(
     new ApiResponse(201, { user: sanitizeUser(newUser), accessToken: token, ...(guestConversion ? { guestConversion } : {}) }, 'Registration successful')
   );

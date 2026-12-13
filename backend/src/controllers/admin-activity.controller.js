@@ -9,8 +9,8 @@ import { memoryStore } from '../utils/seedData.js';
 
 const MAX_PAGE_SIZE = 100;
 const ACTIVITY_RETENTION_MS = ACTIVITY_RETENTION_DAYS * 24 * 60 * 60 * 1000;
-const ALLOWED_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
-const ALLOWED_ACTIVITY_ROLES = new Set([...ALL_ROLES, 'scholar', 'anonymous']);
+const ALLOWED_METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
+const ALLOWED_ACTIVITY_ROLES = new Set([...ALL_ROLES, 'scholar', 'anonymous', 'guest']);
 const ALLOWED_OUTCOMES = new Set(['success', 'denied_or_failed']);
 const SAFE_ID = /^[A-Za-z0-9_-]{1,128}$/;
 const SAFE_ROUTE = /^[a-z][a-z0-9_-]{0,40}$/i;
@@ -104,7 +104,7 @@ const readActivityFilters = (query) => {
     : String(query.routeGroup).trim().toLowerCase();
   if (routeGroup && !SAFE_ROUTE.test(routeGroup)) throw badQuery('routeGroup', 'Use a valid module name.');
   const type = query.type === undefined || query.type === '' ? '' : String(query.type).trim().toLowerCase();
-  if (type && !/^(post|put|patch|delete):[a-z][a-z0-9_-]{0,40}$/.test(type)) throw badQuery('type', 'Use a valid event type.');
+  if (type && !/^(get|post|put|patch|delete):[a-z][a-z0-9_-]{0,40}$/.test(type)) throw badQuery('type', 'Use a valid event type.');
   const search = query.search === undefined ? '' : String(query.search).trim().toLowerCase();
   if (search.length > 80 || /[\u0000-\u001f\u007f]/.test(search)) throw badQuery('search', 'Use at most 80 printable characters.');
   return { from, to, actorRole, outcome, routeGroup, type, search };
@@ -194,6 +194,6 @@ export const getAdminActivityHistory = asyncHandler(async (req, res) => {
     pagination: { page, pageSize, totalItems, totalPages },
     source,
     retentionDays: ACTIVITY_RETENTION_DAYS,
-    coverage: 'Successful logins/logout and authenticated POST, PUT, PATCH and DELETE API mutations are recorded except public contact submissions, non-persistent Jyotisha/numerology calculations and AI-generation requests; read-only routes, reports/downloads and guest requests are excluded. Actor, action, record reference and changed field names are retained; request values, query strings, IP addresses and credentials are never stored. Mongo writes retry three times; persistent failures are logged and may leave an event missing.',
+    coverage: 'Successful logins/logout and authenticated POST, PUT, PATCH and DELETE API mutations are recorded except public contact submissions, non-persistent Jyotisha/numerology calculations and AI-generation requests. Guest session creation, credential-verified Kundali save/list/open/delete, and guest account conversion are also recorded. Read-only routes, downloads, and other guest requests are excluded. Actor, action, record reference and changed field names are retained; request values, query strings, IP addresses and credentials are never stored. Mongo writes retry three times; persistent failures are logged and may leave an event missing.',
   }));
 });

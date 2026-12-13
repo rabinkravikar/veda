@@ -4,10 +4,28 @@ import { GuestSession } from '../models/index.js';
 import { ApiError } from '../utils/ApiError.js';
 import { memoryStore } from '../utils/seedData.js';
 import { persistLocalStore } from '../utils/localStore.js';
+import { recordLocalMutationActivity, recordMongoMutationActivity } from './activity-log.service.js';
 
 export const GUEST_SESSION_DURATION_MS = 90 * 24 * 60 * 60 * 1000;
 const GUEST_WRITE_LOCK_MS = 5 * 60 * 1000;
 const credentialPattern = /^[A-Za-z0-9_-]{40,128}$/;
+
+export const recordGuestActivity = async (guestSession, {
+  method = 'POST', action, resourceType = 'guest_session', resourceId = '', statusCode = 200,
+} = {}) => {
+  const actorId = String(guestSession?.publicId || '');
+  if (!actorId) return null;
+  const activity = { method, routeGroup: 'guest', actorRole: 'guest', actorId, actorName: 'Guest', action, resourceType, resourceId, statusCode };
+  try {
+    if (isMongoConnected()) return await recordMongoMutationActivity(activity);
+    const event = recordLocalMutationActivity(activity);
+    persistLocalStore();
+    return event;
+  } catch {
+    console.error('[Audit] Guest activity write failed; this event may be missing.');
+    return null;
+  }
+};
 
 export const hashGuestCredential = (credential) => createHash('sha256').update(String(credential)).digest('hex');
 export const isGuestCredentialShape = (credential) => typeof credential === 'string' && credentialPattern.test(credential);

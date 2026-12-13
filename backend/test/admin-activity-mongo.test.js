@@ -38,6 +38,21 @@ test('Mongo mutation persistence stores only the allowlisted event metadata', as
   assert.doesNotMatch(JSON.stringify(stored), /password|private|token|192\.0\.2\.10/);
 });
 
+test('Mongo persistence accepts GET only for guest activity and stores no credential or birth inputs', async () => {
+  let stored;
+  const fakeModel = { create: async (event) => { stored = { ...event }; return stored; } };
+  const event = await recordMongoMutationActivity({
+    method: 'GET', routeGroup: 'guest', actorRole: 'guest', actorId: 'gst_public-1',
+    action: 'kundali_opened', resourceType: 'jyotisha_report', resourceId: 'report-1', statusCode: 200,
+    body: { credential: 'private', dateOfBirth: '1996-04-14', exactBirthTime: '07:30' },
+  }, fakeModel);
+  assert.equal(event.type, 'get:guest');
+  assert.equal(stored.actorId, 'gst_public-1');
+  assert.equal(stored.action, 'kundali_opened');
+  assert.equal(await recordMongoMutationActivity({ method: 'GET', routeGroup: 'users', actorRole: 'user', actorId: 'user-1', statusCode: 200 }, fakeModel), null);
+  assert.doesNotMatch(JSON.stringify(stored), /private|1996-04-14|07:30|credential|dateOfBirth|exactBirthTime/i);
+});
+
 test('Mongo activity query is retention-bounded, filterable, paginated, and projects no extra fields', async () => {
   const filters = {
     from: Date.parse('2026-12-08T00:00:00.000Z'),
@@ -58,6 +73,11 @@ test('Mongo activity query is retention-bounded, filterable, paginated, and proj
   assert.ok(mongoFilter.$or.every((condition) => Object.values(condition)[0] instanceof RegExp));
   assert.ok(mongoFilter.$or[4].actorId.test('actor.*-1'));
   assert.ok(!mongoFilter.$or[4].actorId.test('actorXYZ-1'), 'search text must not become a regex wildcard');
+
+  const guestFilter = buildMongoActivityFilter({ actorRole: 'guest', type: 'get:guest' }, NOW);
+  assert.equal(guestFilter.actorRole, 'guest');
+  assert.equal(guestFilter.method, 'GET');
+  assert.equal(guestFilter.routeGroup, 'guest');
 
   const calls = {};
   const queryChain = {
