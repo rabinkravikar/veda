@@ -166,6 +166,11 @@ const findReportById = async (id) => {
   return memoryStore.jyotishaReports.find((item) => String(item._id) === String(id)) || null;
 };
 
+export const getAdminJyotishaTemplatePreviewReport = async (reportId) => {
+  const record = await findReportById(reportId);
+  return record ? reportView(record, () => true) : null;
+};
+
 const reportOwnedByRecipient = (record, recipientType, recipientId) => {
   const plain = reportDocument(record);
   return recipientType === 'guest'

@@ -98,8 +98,8 @@ test('versioned templates enforce immutable publications and recipient-specific 
     assert.equal(JyotishaReportTemplate.schema.path('version').instance, 'Number');
     assert.ok(JyotishaReportTemplate.schema.indexes().some(([keys, options]) => keys.templateId === 1 && keys.version === 1 && options.unique));
     assert.ok(JyotishaReportAssignment.schema.indexes().some(([keys, options]) => keys.report === 1 && keys.recipientType === 1 && keys.recipientId === 1 && options.unique));
-    for (const path of ['/jyotisha-templates', '/jyotisha-templates/jyt_example/versions/1/publish', '/jyotisha-report-assignments', '/jyotisha-report-assignments/jya_example', '/jyotisha-report-downloads']) {
-      const method = path.endsWith('/publish') ? 'POST' : path.includes('assignments/jya_') ? 'DELETE' : path.includes('templates') && path !== '/jyotisha-templates' ? 'PATCH' : path.includes('assignments') ? 'POST' : 'GET';
+    for (const path of ['/jyotisha-templates', '/jyotisha-templates/jyt_example/versions/1/publish', '/jyotisha-templates/jyt_example/versions/1/preview', '/jyotisha-report-assignments', '/jyotisha-report-assignments/jya_example', '/jyotisha-report-downloads']) {
+      const method = path.endsWith('/publish') ? 'POST' : path.endsWith('/preview') ? 'GET' : path.includes('assignments/jya_') ? 'DELETE' : path.includes('templates') && path !== '/jyotisha-templates' ? 'PATCH' : path.includes('assignments') ? 'POST' : 'GET';
       assert.deepEqual(getAdminAccessRequirement(method, path), { permissionId: 'admin.astrology.manage', workspaceId: 'astrology' }, `${method} ${path} maps to Jyotisha workspace`);
     }
 
@@ -136,9 +136,52 @@ test('versioned templates enforce immutable publications and recipient-specific 
       token: adminToken, method: 'PATCH', body: { name: 'Scoped Kundali v1', ...templateBody },
     });
     assert.equal(updatedDraft.status, 200);
+    const previewPath = `/admin/jyotisha-templates/${templateId}/versions/1/preview`;
+    const previewQuery = `?reportId=${encodeURIComponent(report._id)}&language=en`;
+    assert.equal((await send(`${previewPath}${previewQuery}`)).status, 401, 'template preview requires authentication');
+    assert.equal((await send(`${previewPath}${previewQuery}`, { token: viewerToken })).status, 403, 'only Super Admins can preview templates');
+    const templateBeforePreview = JSON.stringify(memoryStore.jyotishaReportTemplates.find((item) => item.templateId === templateId && item.version === 1));
+    const reportBeforePreview = JSON.stringify(memoryStore.jyotishaReports.find((item) => String(item._id) === String(report._id)));
+    const downloadsBeforePreview = memoryStore.jyotishaReportDownloads.length;
+    const assignmentsBeforePreview = memoryStore.jyotishaReportAssignments.length;
+    const activityBeforePreview = memoryStore.activityLogs.length;
+    const previewResponse = await send(`${previewPath}${previewQuery}`, { token: adminToken });
+    assert.equal(previewResponse.status, 200);
+    assert.match(previewResponse.headers.get('content-type'), /application\/pdf/);
+    assert.match(previewResponse.headers.get('content-disposition'), /^inline;/);
+    assert.match(previewResponse.headers.get('cache-control'), /no-store/);
+    const previewPdf = Buffer.from(await previewResponse.arrayBuffer());
+    assert.ok(previewPdf.subarray(0, 8).toString('ascii').startsWith('%PDF-'));
+    const previewText = spawnSync('pdftotext', ['-', '-'], { input: previewPdf, encoding: 'utf8' });
+    if (!previewText.error) {
+      assert.equal(previewText.status, 0, previewText.stderr);
+      assert.match(previewText.stdout, /Template Test Person/);
+      assert.doesNotMatch(previewText.stdout, /Kathmandu|27\.7172|85\.324/, 'preview excludes report fields not selected in the saved template');
+    }
+    assert.equal(memoryStore.jyotishaReportDownloads.length, downloadsBeforePreview, 'admin previews do not create recipient download audit records or consume quotas');
+    assert.equal(memoryStore.jyotishaReportAssignments.length, assignmentsBeforePreview, 'admin previews do not create or mutate recipient assignments');
+    assert.equal(memoryStore.activityLogs.length, activityBeforePreview, 'read-only previews do not create mutation activity records');
+    assert.equal(JSON.stringify(memoryStore.jyotishaReportTemplates.find((item) => item.templateId === templateId && item.version === 1)), templateBeforePreview, 'preview leaves draft template content unchanged');
+    assert.equal(JSON.stringify(memoryStore.jyotishaReports.find((item) => String(item._id) === String(report._id))), reportBeforePreview, 'preview leaves the saved report unchanged');
+    assert.equal((await send(`${previewPath}?language=en`, { token: adminToken })).status, 400, 'preview requires a report ID');
+    assert.equal((await send(`${previewPath}?reportId=&language=en`, { token: adminToken })).status, 400, 'empty report IDs are rejected');
+    assert.equal((await send(`${previewPath}?reportId=${'x'.repeat(129)}&language=en`, { token: adminToken })).status, 400, 'overlong report IDs are rejected');
+    assert.equal((await send(`${previewPath}?reportId=missing-report&language=en`, { token: adminToken })).status, 404, 'unknown saved reports are rejected');
+    assert.equal((await send(`${previewPath}?reportId=${encodeURIComponent(report._id)}&language=fr`, { token: adminToken })).status, 400, 'unsupported languages are rejected');
+    assert.equal((await send(`${previewPath}?reportId=${encodeURIComponent(report._id)}&language=en_ne`, { token: adminToken })).status, 400, 'languages not enabled in the saved draft are rejected');
+    assert.equal((await send(`${previewPath}${previewQuery}&extra=1`, { token: adminToken })).status, 400, 'unexpected query parameters are rejected');
+    const emptyDraftResponse = await send('/admin/jyotisha-templates', {
+      token: adminToken, method: 'POST',
+      body: { ...templateBody, name: 'Empty PDF Preview Draft', pdfFields: [], permissions: { ...templateBody.permissions, canDownload: false } },
+    });
+    assert.equal(emptyDraftResponse.status, 201);
+    const emptyDraft = (await emptyDraftResponse.json()).data;
+    assert.equal((await send(`/admin/jyotisha-templates/${emptyDraft.templateId}/versions/${emptyDraft.version}/preview${previewQuery}`, { token: adminToken })).status, 409, 'templates without PDF fields cannot be previewed');
+    assert.equal((await send(`/admin/jyotisha-templates/${templateId}/versions/999/preview${previewQuery}`, { token: adminToken })).status, 404, 'unknown template versions cannot be previewed');
     const publishedResponse = await send(`/admin/jyotisha-templates/${templateId}/versions/1/publish`, { token: adminToken, method: 'POST' });
     assert.equal(publishedResponse.status, 200);
     assert.equal((await publishedResponse.json()).data.status, 'published');
+    assert.equal((await send(`${previewPath}${previewQuery}`, { token: adminToken })).status, 409, 'published versions are immutable and cannot use the draft preview endpoint');
     assert.equal((await send(`/admin/jyotisha-templates/${templateId}/versions/1`, {
       token: adminToken, method: 'PATCH', body: { name: 'Changed Published Template' },
     })).status, 409, 'published template content cannot be edited');
@@ -150,7 +193,7 @@ test('versioned templates enforce immutable publications and recipient-specific 
     assert.equal(nextVersion.status, 'draft');
     assert.equal((await send(`/admin/jyotisha-templates/${templateId}/versions/2/publish`, { token: adminToken, method: 'POST' })).status, 200);
     assert.deepEqual(memoryStore.jyotishaReportTemplates.map((item) => [item.templateId, item.version, item.status]), [
-      [templateId, 1, 'published'], [templateId, 2, 'published'],
+      [templateId, 1, 'published'], [emptyDraft.templateId, 1, 'draft'], [templateId, 2, 'published'],
     ]);
 
     const userGrantResponse = await send('/admin/jyotisha-report-assignments', {

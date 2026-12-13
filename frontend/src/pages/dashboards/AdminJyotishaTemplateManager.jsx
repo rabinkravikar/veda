@@ -50,6 +50,11 @@ export default function AdminJyotishaTemplateManager() {
   const [assignmentBusy, setAssignmentBusy] = useState(false);
   const [assignmentError, setAssignmentError] = useState('');
   const [assignmentMessage, setAssignmentMessage] = useState('');
+  const [previewReportId, setPreviewReportId] = useState('');
+  const [previewLanguage, setPreviewLanguage] = useState('en_ne');
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewError, setPreviewError] = useState('');
+  const [previewUrl, setPreviewUrl] = useState('');
 
   const selectedTemplate = useMemo(() => templates.find((item) => `${item.templateId}:${item.version}` === selectedKey) || null, [templates, selectedKey]);
   const versions = useMemo(() => [...templates].sort((a, b) => String(a.templateId).localeCompare(String(b.templateId)) || b.version - a.version), [templates]);
@@ -70,16 +75,34 @@ export default function AdminJyotishaTemplateManager() {
     finally { setTemplateLoading(false); }
   };
   useEffect(() => { loadTemplates(); }, []);
+  useEffect(() => {
+    const languages = selectedTemplate?.languages || [];
+    if (languages.length && !languages.includes(previewLanguage)) setPreviewLanguage(languages[0]);
+  }, [selectedTemplate, previewLanguage]);
+  useEffect(() => {
+    if (!previewUrl) return undefined;
+    return () => URL.revokeObjectURL(previewUrl);
+  }, [previewUrl]);
 
   const chooseTemplate = (key) => {
     const item = templates.find((entry) => `${entry.templateId}:${entry.version}` === key);
     setSelectedKey(key);
     if (item) setDraft({ ...blankDraft, ...item, permissions: { ...blankDraft.permissions, ...item.permissions } });
-    setTemplateMessage(''); setTemplateError('');
+    setTemplateMessage(''); setTemplateError(''); setPreviewUrl(''); setPreviewError('');
   };
-  const updateDraft = (key, value) => setDraft((current) => ({ ...current, [key]: value }));
-  const updatePermission = (key, value) => setDraft((current) => ({ ...current, permissions: { ...current.permissions, [key]: value } }));
+  const updateDraft = (key, value) => { setDraft((current) => ({ ...current, [key]: value })); setPreviewUrl(''); setPreviewError(''); };
+  const updatePermission = (key, value) => { setDraft((current) => ({ ...current, permissions: { ...current.permissions, [key]: value } })); setPreviewUrl(''); setPreviewError(''); };
   const templatePayload = () => ({ name: draft.name.trim(), description: draft.description.trim(), classification: draft.classification, detailLevel: draft.detailLevel, viewFields: draft.viewFields, pdfFields: draft.pdfFields, languages: draft.languages, permissions: draft.permissions });
+  const savedTemplatePayload = selectedTemplate ? {
+    name: selectedTemplate.name || '', description: selectedTemplate.description || '',
+    classification: selectedTemplate.classification, detailLevel: selectedTemplate.detailLevel,
+    viewFields: selectedTemplate.viewFields || [], pdfFields: selectedTemplate.pdfFields || [],
+    languages: selectedTemplate.languages || [], permissions: { ...blankDraft.permissions, ...selectedTemplate.permissions },
+  } : null;
+  const draftHasUnsavedChanges = selectedTemplate?.status === 'draft' && JSON.stringify(templatePayload()) !== JSON.stringify(savedTemplatePayload);
+  const previewReady = Boolean(selectedTemplate?.status === 'draft' && !draftHasUnsavedChanges && previewReportId.trim()
+    && selectedTemplate.permissions?.canDownload !== false && selectedTemplate.pdfFields?.length
+    && selectedTemplate.languages?.includes(previewLanguage));
 
   const createTemplate = async (event) => {
     event.preventDefault();
@@ -96,7 +119,7 @@ export default function AdminJyotishaTemplateManager() {
   };
   const saveDraft = async () => {
     if (!selectedTemplate || selectedTemplate.status !== 'draft' || !draft.name.trim() || !draft.languages.length) return;
-    setTemplateBusy(true); setTemplateError(''); setTemplateMessage('');
+    setTemplateBusy(true); setTemplateError(''); setTemplateMessage(''); setPreviewUrl(''); setPreviewError('');
     try {
       const response = await apiClient.patch(`/admin/jyotisha-templates/${encodeURIComponent(selectedTemplate.templateId)}/versions/${selectedTemplate.version}`, templatePayload());
       setTemplateMessage('Draft saved. It remains editable until published.');
@@ -106,7 +129,7 @@ export default function AdminJyotishaTemplateManager() {
   };
   const publish = async () => {
     if (!selectedTemplate || selectedTemplate.status !== 'draft') return;
-    setTemplateBusy(true); setTemplateError(''); setTemplateMessage('');
+    setTemplateBusy(true); setTemplateError(''); setTemplateMessage(''); setPreviewUrl(''); setPreviewError('');
     try {
       const response = await apiClient.post(`/admin/jyotisha-templates/${encodeURIComponent(selectedTemplate.templateId)}/versions/${selectedTemplate.version}/publish`);
       setTemplateMessage('Template version published and locked.');
@@ -116,13 +139,33 @@ export default function AdminJyotishaTemplateManager() {
   };
   const createNextVersion = async () => {
     if (!selectedTemplate || selectedTemplate.status !== 'published') return;
-    setTemplateBusy(true); setTemplateError(''); setTemplateMessage('');
+    setTemplateBusy(true); setTemplateError(''); setTemplateMessage(''); setPreviewUrl(''); setPreviewError('');
     try {
       const response = await apiClient.post(`/admin/jyotisha-templates/${encodeURIComponent(selectedTemplate.templateId)}/versions`);
       setTemplateMessage(`Draft version ${response.data.version} created from the published version.`);
       await loadTemplates(`${response.data.templateId}:${response.data.version}`);
     } catch (error) { setTemplateError(error.message || 'A new version could not be created.'); }
     finally { setTemplateBusy(false); }
+  };
+
+  const previewSavedDraft = async () => {
+    if (!previewReady || !selectedTemplate) return;
+    const previewTab = window.open('about:blank', '_blank');
+    if (previewTab) previewTab.opener = null;
+    setPreviewLoading(true); setPreviewError(''); setPreviewUrl('');
+    try {
+      const response = await apiClient.get(`/admin/jyotisha-templates/${encodeURIComponent(selectedTemplate.templateId)}/versions/${selectedTemplate.version}/preview`, {
+        params: { reportId: previewReportId.trim(), language: previewLanguage },
+        responseType: 'blob',
+      });
+      const pdfBlob = response instanceof Blob ? response : new Blob([response], { type: 'application/pdf' });
+      const objectUrl = URL.createObjectURL(pdfBlob);
+      setPreviewUrl(objectUrl);
+      if (previewTab && !previewTab.closed) previewTab.location.replace(objectUrl);
+    } catch (error) {
+      if (previewTab && !previewTab.closed) previewTab.close();
+      setPreviewError(error.message || 'The saved-draft PDF preview could not be generated.');
+    } finally { setPreviewLoading(false); }
   };
 
   const loadAssignments = async () => {
@@ -187,6 +230,20 @@ export default function AdminJyotishaTemplateManager() {
         {!templateValid && !draftLocked && <p className="text-[11px] text-amber-800">Select at least one language; enabled view/download permissions also require corresponding fields.</p>}
       </div>
     </div>
+
+    <section aria-label="Saved draft PDF preview" className="space-y-3 rounded-xl border border-gold-500/25 bg-ivory-50 p-4">
+      <div><h4 className="font-semibold text-maroon-900">Preview PDF before publishing</h4><p className="mt-1 text-xs text-earth-600">Use an existing saved report. Save draft changes first; preview renders the draft's selected PDF fields without changing the report, template, recipient quotas, or customer download history.</p></div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="text-xs font-semibold text-earth-800">Saved report ID<input value={previewReportId} onChange={(event) => { setPreviewReportId(event.target.value); setPreviewUrl(''); setPreviewError(''); }} placeholder="Paste an existing report ID" className={`${fieldClass} mt-1 w-full`} /></label>
+        <label className="text-xs font-semibold text-earth-800">Preview language<select value={selectedTemplate?.languages?.includes(previewLanguage) ? previewLanguage : selectedTemplate?.languages?.[0] || ''} disabled={!selectedTemplate || draftLocked || !selectedTemplate.languages?.length} onChange={(event) => { setPreviewLanguage(event.target.value); setPreviewUrl(''); setPreviewError(''); }} className={`${fieldClass} mt-1 w-full`}><option value="" disabled>Choose an enabled language</option>{(selectedTemplate?.languages || []).map((language) => <option key={language} value={language}>{LANGUAGE_OPTIONS.find((option) => option.value === language)?.label || language}</option>)}</select></label>
+      </div>
+      <button type="button" onClick={previewSavedDraft} disabled={templateBusy || previewLoading || !previewReady} className={primaryButtonClass}>{previewLoading ? 'Generating preview…' : 'Preview saved draft PDF'}</button>
+      {draftHasUnsavedChanges && <p className="text-[11px] text-amber-800">Save the current draft changes before previewing so the PDF reflects the fields you selected.</p>}
+      {selectedTemplate?.status === 'draft' && (!selectedTemplate.permissions?.canDownload || !selectedTemplate.pdfFields?.length) && <p className="text-[11px] text-amber-800">Enable PDF downloads and select at least one PDF field to preview this draft.</p>}
+      {selectedTemplate?.status !== 'draft' && <p className="text-[11px] text-earth-600">Select or create a draft version to preview it before publishing.</p>}
+      {previewError && <p role="alert" className="rounded-lg border border-red-300 bg-red-50 p-3 text-xs text-red-900">{previewError}</p>}
+      {previewUrl && <p role="status" className="text-xs text-emerald-800">PDF preview is ready. <a href={previewUrl} target="_blank" rel="noopener noreferrer" className="font-semibold underline">Open the PDF preview again</a>.</p>}
+    </section>
 
     <div className="border-t border-gold-500/25 pt-5"><div><h4 className="font-semibold text-maroon-900">Independent recipient grants</h4><p className="mt-1 text-xs text-earth-600">Use a user ID, astrologer ID, or the public Guest ID. A grant must use a published template version and does not alter global legacy settings.</p></div>
       {assignmentError && <p role="alert" className="mt-3 rounded-lg border border-red-300 bg-red-50 p-3 text-xs text-red-900">{assignmentError}</p>}

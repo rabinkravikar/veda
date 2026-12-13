@@ -250,6 +250,11 @@ export const jyotishaTemplateUpdateSchema = z.object({
   name: jyotishaTemplateShape.name.optional(),
 }).strict().superRefine(validateTemplateFields);
 
+export const jyotishaTemplatePreviewQuerySchema = z.object({
+  reportId: z.string().trim().min(1).max(128),
+  language: z.enum(['en', 'ne', 'en_ne']),
+}).strict();
+
 export const jyotishaReportAssignmentSchema = z.object({
   reportId: z.string().trim().min(1).max(128),
   recipientType: z.enum(['user', 'astrologer', 'guest']),

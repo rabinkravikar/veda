@@ -41,6 +41,7 @@ import {
   createAdminJyotishaTemplateVersion,
   getAdminJyotishaReportAssignments,
   getAdminJyotishaTemplateVersions,
+  previewAdminJyotishaTemplateVersion,
   publishAdminJyotishaTemplateVersion,
   revokeAdminJyotishaReportAssignment,
   updateAdminJyotishaTemplateDraft,
@@ -196,6 +197,7 @@ router.get('/jyotisha-templates', authorizeRoles(...MASTER_ADMIN_ROLES), getAdmi
 router.post('/jyotisha-templates', authorizeRoles(...MASTER_ADMIN_ROLES), validateRequest(jyotishaTemplateCreateSchema), createAdminJyotishaTemplate);
 router.post('/jyotisha-templates/:templateId/versions', authorizeRoles(...MASTER_ADMIN_ROLES), createAdminJyotishaTemplateVersion);
 router.patch('/jyotisha-templates/:templateId/versions/:version', authorizeRoles(...MASTER_ADMIN_ROLES), validateRequest(jyotishaTemplateUpdateSchema), updateAdminJyotishaTemplateDraft);
+router.get('/jyotisha-templates/:templateId/versions/:version/preview', authorizeRoles(...MASTER_ADMIN_ROLES), previewAdminJyotishaTemplateVersion);
 router.post('/jyotisha-templates/:templateId/versions/:version/publish', authorizeRoles(...MASTER_ADMIN_ROLES), publishAdminJyotishaTemplateVersion);
 router.get('/jyotisha-report-assignments', authorizeRoles(...MASTER_ADMIN_ROLES), getAdminJyotishaReportAssignments);
 router.post('/jyotisha-report-assignments', authorizeRoles(...MASTER_ADMIN_ROLES), validateRequest(jyotishaReportAssignmentSchema), createAdminJyotishaReportAssignment);

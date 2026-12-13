@@ -5,14 +5,21 @@ import {
   assignmentPayload,
   createJyotishaTemplateDraft,
   createNextJyotishaTemplateVersion,
+  findJyotishaTemplateVersion,
   findPublishedJyotishaTemplate,
   listJyotishaTemplateVersions,
   publishJyotishaTemplateVersion,
   revokeJyotishaReportAssignment,
   getAdminReportAssignments,
+  sanitizeTemplateFields,
+  templatePayload,
   updateJyotishaTemplateDraft,
   upsertJyotishaReportAssignment,
 } from '../services/jyotisha-template.service.js';
+import { JYOTISHA_PDF_CONTENT_DEFAULTS } from '../services/jyotisha-config.service.js';
+import { renderJyotishaReportPdf } from '../services/jyotisha-pdf.service.js';
+import { getAdminJyotishaTemplatePreviewReport } from './jyotisha-report.controller.js';
+import { jyotishaTemplatePreviewQuerySchema } from '../validators/panchanga-jyotisha.validator.js';
 import { ApiError } from '../utils/ApiError.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
@@ -86,6 +93,57 @@ export const publishAdminJyotishaTemplateVersion = asyncHandler(async (req, res)
   if (!Number.isInteger(version) || version < 1) throw new ApiError(400, 'Enter a valid template version.', [], 'INVALID_TEMPLATE_VERSION');
   const item = await publishJyotishaTemplateVersion(req.params.templateId, version, req.user.id);
   return res.json(new ApiResponse(200, item, 'Jyotisha template version published and locked.'));
+});
+
+export const previewAdminJyotishaTemplateVersion = asyncHandler(async (req, res) => {
+  const query = jyotishaTemplatePreviewQuerySchema.safeParse(req.query);
+  if (!query.success) {
+    throw new ApiError(400, 'Validation failed', query.error.issues.map((issue) => ({
+      field: issue.path.join('.'), message: issue.message,
+    })), 'VALIDATION_ERROR');
+  }
+  const version = Number(req.params.version);
+  if (!Number.isInteger(version) || version < 1 || version > 100000) {
+    throw new ApiError(400, 'Enter a valid template version.', [], 'INVALID_TEMPLATE_VERSION');
+  }
+  const record = await findJyotishaTemplateVersion(req.params.templateId, version);
+  if (!record) throw new ApiError(404, 'Jyotisha template version not found.', [], 'TEMPLATE_VERSION_NOT_FOUND');
+  const template = templatePayload(record);
+  if (template.status !== 'draft') {
+    throw new ApiError(409, 'Only a saved draft version can be previewed before publishing.', [], 'TEMPLATE_PREVIEW_DRAFT_REQUIRED');
+  }
+  if (!template.languages.includes(query.data.language)) {
+    throw new ApiError(400, 'Choose a language enabled in this draft template.', [], 'TEMPLATE_PREVIEW_LANGUAGE_NOT_ENABLED');
+  }
+  const pdfFields = sanitizeTemplateFields(template.pdfFields);
+  if (!pdfFields.length) {
+    throw new ApiError(409, 'Select at least one PDF field before previewing this template.', [], 'TEMPLATE_PREVIEW_FIELDS_REQUIRED');
+  }
+  if (isMongoConnected()) requireMongoId(query.data.reportId, 'report');
+  const reportView = await getAdminJyotishaTemplatePreviewReport(query.data.reportId);
+  if (!reportView) throw new ApiError(404, 'Saved Jyotisha report not found.', [], 'REPORT_NOT_FOUND');
+
+  const selectedFields = new Set(pdfFields);
+  const pdfContent = Object.fromEntries(
+    Object.keys(JYOTISHA_PDF_CONTENT_DEFAULTS).map((field) => [field, selectedFields.has(field)]),
+  );
+  const rendered = await renderJyotishaReportPdf({
+    reportView,
+    pdfContent,
+    language: query.data.language,
+    template,
+    strictFieldsOnly: true,
+  });
+  if (!rendered.includedFields.length) {
+    throw new ApiError(409, 'The selected saved report has no values for this template preview.', [], 'TEMPLATE_PREVIEW_NO_AVAILABLE_FIELDS');
+  }
+  return res.set({
+    'Content-Type': 'application/pdf',
+    'Content-Disposition': `inline; filename="veda-dharma-template-preview-v${version}.pdf"`,
+    'Content-Length': String(rendered.buffer.length),
+    'Cache-Control': 'private, no-store, max-age=0',
+    'X-Content-Type-Options': 'nosniff',
+  }).send(rendered.buffer);
 });
 
 export const getAdminJyotishaReportAssignments = asyncHandler(async (req, res) => {
