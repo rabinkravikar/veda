@@ -10,6 +10,7 @@ import {
   getMyCourseProgress,
   updateMyCourseProgress,
 } from '../controllers/user.controller.js';
+import { getMyActivityHistory } from '../controllers/user-activity.controller.js';
 import {
   createMyAssociatedPerson,
   deleteMyAssociatedPerson,
@@ -52,6 +53,7 @@ router.delete('/associated-persons/:id', deleteMyAssociatedPerson);
 router.post('/bookmarks/toggle', toggleBookmark);
 router.get('/bookmarks', getMyBookmarks);
 router.get('/reading-history', getMyReadingHistory);
+router.get('/activity-history', getMyActivityHistory);
 router.post('/reading-history', recordReadingHistory);
 router.get('/course-progress/:slug', getMyCourseProgress);
 router.put('/course-progress/:slug', validateRequest(courseProgressUpdateSchema), updateMyCourseProgress);

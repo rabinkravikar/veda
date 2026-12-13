@@ -9,6 +9,7 @@ import { bookingService } from '../../services/bookingService.js';
 import { chatService } from '../../services/chatService.js';
 import { showToast } from '../../features/ui/uiSlice.js';
 import { getPujaBookingActions } from '../../utils/bookingActions.js';
+import ActivityHistoryPanel from './ActivityHistoryPanel.jsx';
 import EditorialDraftsPanel from './EditorialDraftsPanel.jsx';
 
 const REPORT_LANGUAGE_OPTIONS = [
@@ -174,6 +175,8 @@ export default function PanditDashboardPage() {
         </a>
         <p className="mt-3 rounded-lg border border-amber-400 bg-amber-50 p-3 text-xs text-amber-950">Consultation chat and text reports require a verified payment. File intake and PDF delivery remain disabled until private encrypted storage, reliable payment verification, case-level access, and retention/backup controls are in place. Voice/video calls are not configured.</p>
       </div>
+
+      <ActivityHistoryPanel accountId={user?._id || user?.id} />
 
       {/* Ritual Bookings Queue */}
       <div className="sacred-manuscript-card rounded-2xl p-6">

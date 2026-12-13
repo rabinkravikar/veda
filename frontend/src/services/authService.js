@@ -33,6 +33,7 @@ export const authService = {
   getBookmarks: () => apiClient.get('/users/bookmarks'),
   getNotifications: () => apiClient.get('/users/notifications'),
   getReadingHistory: () => apiClient.get('/users/reading-history'),
+  getMyActivityHistory: () => apiClient.get('/users/activity-history'),
   markNotificationRead: (id) => apiClient.patch(`/users/notifications/${id}/read`, {}),
   getMyNumerologyReports: () => apiClient.get('/users/numerology-reports'),
   getMyJyotishaReports: () => apiClient.get('/users/jyotisha-reports'),

@@ -23,5 +23,6 @@ const activityEventSchema = new mongoose.Schema({
 }, { timestamps: false, versionKey: false, strict: 'throw' });
 
 activityEventSchema.index({ createdAt: 1 }, { expireAfterSeconds: ACTIVITY_RETENTION_SECONDS });
+activityEventSchema.index({ actorId: 1, createdAt: -1, _id: -1 });
 
 export const ActivityEvent = mongoose.models.ActivityEvent || mongoose.model('ActivityEvent', activityEventSchema);

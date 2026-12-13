@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import NotificationList from '../../components/common/NotificationList.jsx';
 import AssociatedPersonManager from '../../components/user/AssociatedPersonManager.jsx';
+import ActivityHistoryPanel from './ActivityHistoryPanel.jsx';
 import { fetchMyBookings } from '../../features/booking/bookingSlice.js';
 import { logout, setUserState } from '../../features/auth/authSlice.js';
 import { setLanguage } from '../../features/ui/uiSlice.js';
@@ -318,6 +319,8 @@ export default function UserDashboardPage() {
           ) : <p className="mt-4 text-sm text-earth-600">{t('dashboard.noReading')}</p>}
         </section>
       </div>
+
+      <ActivityHistoryPanel accountId={user?._id || user?.id} />
 
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="sacred-manuscript-card rounded-2xl p-6" aria-labelledby="purchases-heading">
