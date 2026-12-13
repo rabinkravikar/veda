@@ -168,7 +168,8 @@ export default function ArticleDetailPage({ websitePage = false }) {
   const tiers = (article.accessPolicy?.anyOf || ['public']).map((tier) => tierName(tier, t));
   const course = details.course;
   const hasCourse = ['course', 'guided_session', 'lesson'].includes(course?.format);
-  const image = safeMediaReference(websitePage ? article.coverImage : details.media?.imageUrl || article.coverImage);
+  const imageSource = websitePage ? (isInitiationRestricted ? '' : article.coverImage) : details.media?.imageUrl || article.coverImage;
+  const image = safeMediaReference(imageSource);
   return <main className="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
     {!websitePage && <Link to={articleListPath} className="inline-flex items-center gap-2 text-sm font-semibold text-maroon-800 hover:text-saffron-700"><ArrowLeft className="h-4 w-4" /> {articleListLabel}</Link>}
     <article className="sacred-manuscript-card mt-6 overflow-hidden rounded-2xl">

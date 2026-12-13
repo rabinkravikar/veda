@@ -41,6 +41,7 @@ test('published public Website Pages can be selected in the footer without accep
 test('Website Pages render existing rights-checked media without revealing restricted page content', () => {
   assert.match(articleDetail, /function KnowledgeMedia\(\{ media, t \}\)/);
   assert.match(articleDetail, /websitePage && !isInitiationRestricted && <KnowledgeMedia media=\{details\.media\} t=\{t\} \/>/);
+  assert.match(articleDetail, /const imageSource = websitePage \? \(isInitiationRestricted \? '' : article\.coverImage\)/);
   for (const element of ['img', 'audio', 'video', 'a']) {
     assert.match(articleDetail, new RegExp(`<ProtectedMedia as="${element}"`));
   }
