@@ -3,6 +3,7 @@ import { isValidGregorianDate, resolveKundaliBirthDate } from '../services/calen
 import { validateTimeZone } from '../services/astronomy.service.js';
 import { getIsoCountryName, isValidIsoCountryCode, verifyGeoNamesSelectionToken } from '../services/jyotisha-location.service.js';
 import { JYOTISHA_FEATURES, JYOTISHA_PDF_CONTENT_DEFAULTS, JYOTISHA_PUBLIC_VISIBILITY_DEFAULTS } from '../services/jyotisha-config.service.js';
+import { isJyotishaReportViewField } from '../services/jyotisha-report-projection.service.js';
 
 const validDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD format').refine(
   isValidGregorianDate,
@@ -208,4 +209,85 @@ export const guestPdfAccessUpdateSchema = z.object({
   }
   const unsupported = value.allowedFields.find((key) => !Object.hasOwn(JYOTISHA_PDF_CONTENT_DEFAULTS, key));
   if (unsupported) context.addIssue({ code: z.ZodIssueCode.custom, path: ['allowedFields'], message: `Unsupported PDF field: ${unsupported}` });
+});
+
+const templatePermissionsSchema = z.object({
+  canView: z.boolean().optional(),
+  canDownload: z.boolean().optional(),
+  canPrint: z.boolean().optional(),
+}).strict();
+const jyotishaTemplateShape = {
+  name: z.string().trim().min(1).max(120),
+  description: z.string().trim().max(500).optional(),
+  classification: z.enum(['free', 'paid']).optional(),
+  detailLevel: z.enum(['basic', 'standard', 'detailed']).optional(),
+  viewFields: z.array(z.string().min(1).max(80)).max(80).optional(),
+  pdfFields: z.array(z.string().min(1).max(80)).max(80).optional(),
+  languages: z.array(z.enum(['en', 'ne', 'en_ne'])).min(1).max(3).optional(),
+  permissions: templatePermissionsSchema.optional(),
+};
+const validateTemplateFields = (value, context) => {
+  for (const fieldName of ['viewFields', 'pdfFields']) {
+    const values = value[fieldName] || [];
+    if (new Set(values).size !== values.length) {
+      context.addIssue({ code: z.ZodIssueCode.custom, path: [fieldName], message: 'Template fields must be unique.' });
+    }
+    const unsupported = values.find((key) => fieldName === 'viewFields'
+      ? !isJyotishaReportViewField(key)
+      : !Object.hasOwn(JYOTISHA_PDF_CONTENT_DEFAULTS, key));
+    if (unsupported) {
+      const label = fieldName === 'viewFields' ? 'report view field' : 'PDF field';
+      context.addIssue({ code: z.ZodIssueCode.custom, path: [fieldName], message: `Unsupported ${label}: ${unsupported}` });
+    }
+  }
+  if (new Set(value.languages || []).size !== (value.languages || []).length) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ['languages'], message: 'Template languages must be unique.' });
+  }
+};
+export const jyotishaTemplateCreateSchema = z.object(jyotishaTemplateShape).strict().superRefine(validateTemplateFields);
+export const jyotishaTemplateUpdateSchema = z.object({
+  ...jyotishaTemplateShape,
+  name: jyotishaTemplateShape.name.optional(),
+}).strict().superRefine(validateTemplateFields);
+
+export const jyotishaReportAssignmentSchema = z.object({
+  reportId: z.string().trim().min(1).max(128),
+  recipientType: z.enum(['user', 'astrologer', 'guest']),
+  recipientId: z.string().trim().min(1).max(128),
+  templateId: z.string().trim().min(1).max(80),
+  templateVersion: z.number().int().min(1).max(100000),
+  canView: z.boolean(),
+  canDownload: z.boolean(),
+  canPrint: z.boolean().optional().default(false),
+  viewFields: z.array(z.string().min(1).max(80)).max(80).default([]),
+  downloadFields: z.array(z.string().min(1).max(80)).max(80).default([]),
+  languages: z.array(z.enum(['en', 'ne', 'en_ne'])).min(1).max(3),
+  expiresAt: z.string().datetime().nullable().optional(),
+  downloadLimit: z.number().int().min(1).max(1000).nullable().optional(),
+}).strict().superRefine((value, context) => {
+  for (const fieldName of ['viewFields', 'downloadFields']) {
+    const fields = value[fieldName] || [];
+    if (new Set(fields).size !== fields.length) {
+      context.addIssue({ code: z.ZodIssueCode.custom, path: [fieldName], message: 'Assigned fields must be unique.' });
+    }
+    const unsupported = fields.find((key) => fieldName === 'viewFields'
+      ? !isJyotishaReportViewField(key)
+      : !Object.hasOwn(JYOTISHA_PDF_CONTENT_DEFAULTS, key));
+    if (unsupported) {
+      const label = fieldName === 'viewFields' ? 'report view field' : 'PDF field';
+      context.addIssue({ code: z.ZodIssueCode.custom, path: [fieldName], message: `Unsupported ${label}: ${unsupported}` });
+    }
+  }
+  if (value.canView && value.viewFields.length === 0) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ['viewFields'], message: 'Select at least one field when viewing is enabled.' });
+  }
+  if (value.canDownload && value.downloadFields.length === 0) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ['downloadFields'], message: 'Select at least one field when downloading is enabled.' });
+  }
+  if (!value.canView && !value.canDownload) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ['canView'], message: 'Enable viewing or downloading for an active assignment.' });
+  }
+  if (new Set(value.languages).size !== value.languages.length) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ['languages'], message: 'Assigned languages must be unique.' });
+  }
 });

@@ -2,20 +2,10 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useDispatch } from 'react-redux';
 import { showToast } from '../../features/ui/uiSlice.js';
 import { apiClient } from '../../services/api.js';
+import AdminJyotishaTemplateManager from './AdminJyotishaTemplateManager.jsx';
+import { PDF_FIELD_GROUPS, toLocalDateTimeInput } from './jyotishaAdminConstants.js';
 
 const fieldClass = 'rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm';
-const toLocalDateTimeInput = (value) => {
-  if (!value) return '';
-  const date = new Date(value);
-  return Number.isFinite(date.getTime()) ? new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '';
-};
-const PDF_FIELD_GROUPS = [
-  { title: 'Birth details and report identity', keys: ['birthName', 'birthDateAd', 'birthDateBs', 'birthTime', 'birthCountry', 'birthPlace', 'latitude', 'longitude', 'timezone', 'calculationMethod', 'ayanamsha', 'reportDate', 'reportId'] },
-  { title: 'Lagna and Moon', keys: ['lagna', 'moonSign', 'moonNakshatra'] },
-  { title: 'Divisional charts', keys: ['chartD1', 'chartD2', 'chartD3', 'chartD4', 'chartD7', 'chartD9', 'chartD10', 'chartD12', 'chartD16', 'chartD20', 'chartD24', 'chartD27', 'chartD30', 'chartD40', 'chartD45', 'chartD60'] },
-  { title: 'Returned planetary fields', keys: ['planetaryLongitude', 'planetarySign', 'planetaryDegree', 'planetaryHouse', 'planetaryNakshatra', 'planetaryPada', 'planetaryMotionDirection', 'planetaryDailyMotion'] },
-  { title: 'Other implemented data', keys: ['vimshottariDasha', 'ashtakavarga', 'currentTransits', 'introductoryInterpretation'] },
-];
 const STATUS_FILTERS = [
   { key: 'all', label: 'All features' },
   { key: 'free', label: 'Free' },
@@ -239,6 +229,7 @@ export default function AdminJyotishaPanel() {
         <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs leading-relaxed text-amber-950">Accuracy and provider limits remain: local Lahiri values are approximate and not ephemeris-certified; numeric Ashtakavarga is not an interpretation. Detailed predictions, strength analysis, remedies, and unimplemented Dasha systems are not offered as PDF fields.</p>
         <button type="submit" disabled={saving} className="rounded-xl bg-maroon-800 px-5 py-2.5 text-sm font-semibold text-white hover:bg-maroon-900 disabled:opacity-60">{saving ? 'Saving…' : 'Save Jyotisha dashboard settings'}</button>
       </form>
+      <AdminJyotishaTemplateManager />
       <section aria-label="Guest PDF assignment" className="space-y-4 rounded-xl border border-gold-500/25 bg-white/70 p-4">
         <div><h3 className="font-semibold text-maroon-900">Guest PDF access assignments</h3><p className="mt-1 text-xs leading-relaxed text-earth-600">Look up a guest using the public Guest ID from their Kundali page. The ID is not a credential. Assign only selected fields; the guest-session expiry and current global PDF field settings remain enforced.</p></div>
         <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">

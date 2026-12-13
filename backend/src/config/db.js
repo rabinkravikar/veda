@@ -4,6 +4,9 @@ import { initializeLocalStore } from '../utils/localStore.js';
 import { ActivityEvent } from '../models/ActivityEvent.model.js';
 import { GuestSession } from '../models/GuestSession.model.js';
 import { JyotishaReport } from '../models/JyotishaReport.model.js';
+import { JyotishaReportAssignment } from '../models/JyotishaReportAssignment.model.js';
+import { JyotishaReportDownload } from '../models/JyotishaReportDownload.model.js';
+import { JyotishaReportTemplate } from '../models/JyotishaReportTemplate.model.js';
 
 let dbState = {
   connected: false,
@@ -30,7 +33,14 @@ export const connectDB = async ({ mongodbUri = env.mongodbUri, serverSelectionTi
 
   try {
     await mongoose.connect(mongodbUri, { serverSelectionTimeoutMS });
-    await Promise.all([GuestSession.createIndexes(), JyotishaReport.createIndexes(), ActivityEvent.createIndexes()]);
+    await Promise.all([
+      GuestSession.createIndexes(),
+      JyotishaReport.createIndexes(),
+      ActivityEvent.createIndexes(),
+      JyotishaReportTemplate.createIndexes(),
+      JyotishaReportAssignment.createIndexes(),
+      JyotishaReportDownload.createIndexes(),
+    ]);
     dbState = {
       connected: true,
       mode: 'mongodb-atlas',

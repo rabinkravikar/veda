@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { Compass, FolderOpen, Info, Sparkles } from 'lucide-react';
 import SectionHeader from '../components/common/SectionHeader.jsx';
@@ -11,6 +11,7 @@ import { authService, GUEST_SESSION_STORAGE_KEY, getStoredGuestSession } from '.
 import { hasVerifiedJyotishaSettings } from '../services/configurationGuards.js';
 import { getNorthIndianChartCells, getSouthIndianChartCells } from '../utils/kundali-chart-layout.js';
 import { buildJyotishaReportPreview, getJyotishaReportCopy, JYOTISHA_REPORT_LANGUAGES, localizeReportText } from '../utils/jyotisha-report-preview.js';
+import { buildAssignedBirthSummaryModel, canDownloadReport, canViewReport, isAssignedReport, selectAllowedReportLanguage, shouldShowJyotishaReportDownload, shouldShowJyotishaReportView } from '../utils/jyotisha-report-access.js';
 
 const TIME_ZONES = typeof Intl !== 'undefined' && Intl.supportedValuesOf
   ? Intl.supportedValuesOf('timeZone')
@@ -75,7 +76,19 @@ function AccessBadge({ item }) {
   return <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${item.available ? 'bg-emerald-100 text-emerald-900' : item.assignment === 'disabled' ? 'bg-slate-100 text-slate-700' : 'bg-amber-100 text-amber-950'}`}>{item.available ? 'Available' : item.assignment === 'disabled' ? 'Disabled' : 'Membership required'}</span>;
 }
 
-function JyotishaReportPreview({ report, language, onLanguageChange, layout }) {
+const reportLanguages = (report) => {
+  const allowed = report?.access?.languages;
+  if (!isAssignedReport(report)) return JYOTISHA_REPORT_LANGUAGES;
+  if (!Array.isArray(allowed)) return [];
+  return JYOTISHA_REPORT_LANGUAGES.filter((option) => allowed.includes(option.value));
+};
+const reportListLabel = (report) => {
+  const summary = report?.featureData?.birthSummary || {};
+  const location = [summary.city, summary.country].filter(Boolean).join(', ');
+  return location || (isAssignedReport(report) ? 'Assigned Jyotisha report' : [report?.input?.birthCity, report?.input?.birthCountry].filter(Boolean).join(', '));
+};
+
+function JyotishaReportPreview({ report, language, languageOptions = JYOTISHA_REPORT_LANGUAGES, onLanguageChange, layout }) {
   const [selectedVargaDivision, setSelectedVargaDivision] = useState('D1');
   const copy = getJyotishaReportCopy(language);
   const t = (value) => localizeReportText(value, language);
@@ -122,7 +135,7 @@ function JyotishaReportPreview({ report, language, onLanguageChange, layout }) {
     <section className="sacred-manuscript-card space-y-5 rounded-2xl p-5 sm:p-6" aria-label={copy.title}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div><h2 className="font-sacred text-2xl font-bold text-maroon-900">{copy.title}</h2><p className="mt-1 text-xs font-semibold text-amber-900">{copy.partial}</p></div>
-        <label className="text-xs font-semibold text-earth-800">{copy.reportLanguage}<select aria-label={copy.reportLanguage} value={language} onChange={(event) => onLanguageChange(event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm">{JYOTISHA_REPORT_LANGUAGES.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
+        {languageOptions.length > 0 ? <label className="text-xs font-semibold text-earth-800">{copy.reportLanguage}<select aria-label={copy.reportLanguage} value={language} onChange={(event) => onLanguageChange(event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm">{languageOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label> : <p className="text-xs text-earth-600">No report language is assigned.</p>}
       </div>
       <div>
         <h3 className="font-semibold text-maroon-900">{copy.section1}</h3>
@@ -175,9 +188,26 @@ function JyotishaReportPreview({ report, language, onLanguageChange, layout }) {
   );
 }
 
+function AssignedBirthSummaryCard({ summary }) {
+  const { details, lagnaDetails, moonDetails, ayanamshaDetails } = buildAssignedBirthSummaryModel(summary);
+
+  return <section className="sacred-manuscript-card rounded-2xl p-5 sm:p-6" aria-label="Janma Kundali summary">
+    <div className="flex flex-wrap items-start justify-between gap-2"><h2 className="font-sacred text-2xl font-bold text-maroon-900">Janma Kundali summary</h2><span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-900">Server-calculated</span></div>
+    {details.length > 0 && <dl className="mt-4 grid gap-3 sm:grid-cols-2">{details.map(([label, value]) => <div key={label} className="rounded-xl bg-ivory-200/50 p-3"><dt className="text-xs text-earth-600">{label}</dt><dd className="mt-1 break-words text-sm font-semibold text-maroon-900">{value}</dd></div>)}</dl>}
+    {(lagnaDetails.length > 0 || moonDetails.length > 0 || ayanamshaDetails.length > 0) && <div className="mt-4 grid gap-3 sm:grid-cols-2">
+      {lagnaDetails.length > 0 && <div className="rounded-xl bg-ivory-200/50 p-3"><h3 className="text-xs text-earth-600">Lagna</h3><p className="mt-1 font-semibold text-maroon-900">{lagnaDetails.join(' · ')}</p></div>}
+      {moonDetails.length > 0 && <div className="rounded-xl bg-ivory-200/50 p-3"><h3 className="text-xs text-earth-600">Moon Rashi & Janma Nakshatra</h3><p className="mt-1 font-semibold text-maroon-900">{moonDetails.join(' · ')}</p></div>}
+      {ayanamshaDetails.length > 0 && <div className="rounded-xl bg-ivory-200/50 p-3"><h3 className="text-xs text-earth-600">Ayanamsha</h3><p className="mt-1 font-semibold text-maroon-900">{ayanamshaDetails.join(' · ')}</p></div>}
+    </div>}
+  </section>;
+}
+
 export default function AstrologyPage() {
+  const location = useLocation();
   const user = useSelector((state) => state.auth.user);
   const userId = user?._id || user?.id || '';
+  const requestedReportId = new URLSearchParams(location.search).get('report') || '';
+  const requestedReportHandled = useRef('');
   const [birth, setBirth] = useState(EMPTY_BIRTH);
   const [countries, setCountries] = useState([]);
   const [countryListVersion, setCountryListVersion] = useState('');
@@ -205,11 +235,13 @@ export default function AstrologyPage() {
   const [savedChartId, setSavedChartId] = useState('');
   const [saveMessage, setSaveMessage] = useState('');
   const [savedKundalis, setSavedKundalis] = useState([]);
-  const [loadingSavedKundalis, setLoadingSavedKundalis] = useState(false);
+  const [loadingSavedKundalis, setLoadingSavedKundalis] = useState(true);
   const [openingSavedKundaliId, setOpeningSavedKundaliId] = useState('');
   const [reportLanguage, setReportLanguage] = useState('en_ne');
   const [pdfMessage, setPdfMessage] = useState('');
   const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const [reportDownloadState, setReportDownloadState] = useState({});
+  const [reportDownloadLanguage, setReportDownloadLanguage] = useState({});
   const [savedReport, setSavedReport] = useState(null);
   const [guestSession, setGuestSession] = useState(null);
   const [guestActivity, setGuestActivity] = useState([]);
@@ -473,6 +505,11 @@ export default function AstrologyPage() {
   };
 
   const openSavedKundali = async (id) => {
+    const listed = savedKundalis.find((item) => String(item._id) === String(id));
+    if (listed && !canViewReport(listed)) {
+      setSaveMessage('This report is download-only; viewing was not included in the assignment.');
+      return;
+    }
     setOpeningSavedKundaliId(String(id));
     setSaveMessage('');
     try {
@@ -515,6 +552,7 @@ export default function AstrologyPage() {
         reportCapabilitySnapshot: saved.reportCapabilitySnapshot || settings?.reportCapabilitySnapshot,
         reportGeneratedAt: saved.createdAt || new Date().toISOString(),
       });
+      setReportLanguage((current) => selectAllowedReportLanguage(current, reportLanguages(saved), isAssignedReport(saved) ? 'en' : 'en_ne'));
       setSavedReport(saved);
       setSavedChartId(String(saved._id || ''));
       setSaveMessage(`Opened “${saved.title}” from your ${user ? 'private account' : 'guest session'}.`);
@@ -523,6 +561,53 @@ export default function AstrologyPage() {
       setSaveMessage(requestError.message || 'The saved Kundali could not be opened.');
     } finally {
       setOpeningSavedKundaliId('');
+    }
+  };
+
+  useEffect(() => {
+    if (!requestedReportId) {
+      requestedReportHandled.current = '';
+      return;
+    }
+    if (requestedReportHandled.current === requestedReportId || loadingSavedKundalis || (!user && !guestSession?.credential)) return;
+    const selectedReport = savedKundalis.find((item) => String(item._id) === String(requestedReportId));
+    requestedReportHandled.current = requestedReportId;
+    if (!selectedReport) {
+      setSaveMessage('The requested report is not available in this account or active guest session.');
+      return;
+    }
+    void openSavedKundali(requestedReportId);
+  }, [guestSession?.credential, loadingSavedKundalis, openSavedKundali, requestedReportId, savedKundalis, user]);
+
+  const downloadListedReport = async (report) => {
+    const id = String(report?._id || '');
+    const guestCredential = guestSession?.credential || getStoredGuestSession()?.credential;
+    const languages = reportLanguages(report);
+    const language = selectAllowedReportLanguage(reportDownloadLanguage[id], languages, 'en_ne');
+    if (!id || !canDownloadReport(report) || languages.length === 0) return;
+    if (!user && !guestCredential) {
+      setSaveMessage('An active guest credential is required to download this report.');
+      return;
+    }
+    setReportDownloadState((current) => ({ ...current, [id]: 'loading' }));
+    setSaveMessage('');
+    try {
+      const blob = user
+        ? await authService.downloadMyJyotishaReportPdf(id, language)
+        : await authService.downloadMyGuestJyotishaReportPdf(guestCredential, id, language);
+      const objectUrl = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = objectUrl;
+      anchor.download = `veda-dharma-kundali-${id.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 60) || 'assigned'}.pdf`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+      setSaveMessage('The report PDF was downloaded using its assigned fields and language.');
+    } catch (requestError) {
+      setSaveMessage(requestError.message || 'The assigned report PDF could not be downloaded.');
+    } finally {
+      setReportDownloadState((current) => ({ ...current, [id]: '' }));
     }
   };
 
@@ -540,6 +625,10 @@ export default function AstrologyPage() {
     }
     if (!savedChartId) {
       setPdfMessage('Save this chart first; the server generates PDFs only from owner-verified saved reports.');
+      return;
+    }
+    if (!reportLanguages(savedReport).some((option) => option.value === reportLanguage)) {
+      setPdfMessage('This language is not included in the assigned report.');
       return;
     }
     setDownloadingPdf(true);
@@ -592,7 +681,7 @@ export default function AstrologyPage() {
       {(user || guestSession) && <section className="mb-7 sacred-manuscript-card rounded-2xl p-5" aria-labelledby="saved-kundalis-heading">
         <div className="flex items-center gap-2"><FolderOpen className="h-5 w-5 text-maroon-800" /><h2 id="saved-kundalis-heading" className="font-sacred text-xl font-bold text-maroon-900">{user ? 'My saved Kundalis' : 'Guest saved Kundalis'}</h2></div>
         <p className="mt-1 text-xs text-earth-600">{user ? 'Saved birth details and chart snapshots are private to your account.' : 'Saved birth details and chart snapshots are private to this guest credential in this browser. Register here to transfer them into your account.'}</p>
-        {loadingSavedKundalis ? <p className="mt-3 text-sm text-earth-600">Loading your saved Kundalis…</p> : savedKundalis.length ? <div className="mt-3 grid gap-2 sm:grid-cols-2">{savedKundalis.map((item) => <article key={item._id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gold-500/25 bg-ivory-50 p-3"><div className="min-w-0"><p className="break-words text-sm font-semibold text-maroon-900">{item.title}</p><p className="mt-1 text-xs text-earth-600">{item.input?.birthCity}{item.input?.birthCountry ? `, ${item.input.birthCountry}` : ''} · {item.createdAt ? new Date(item.createdAt).toLocaleDateString() : 'Saved'}</p></div><button type="button" disabled={Boolean(openingSavedKundaliId)} onClick={() => openSavedKundali(item._id)} className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-maroon-700 px-3 py-1.5 text-xs font-semibold text-maroon-800 disabled:opacity-50"><FolderOpen className="h-3.5 w-3.5" />{openingSavedKundaliId === String(item._id) ? 'Opening…' : 'Open / Load'}</button></article>)}</div> : <p className="mt-3 text-sm text-earth-600">No saved Kundalis yet. Calculate a chart and choose “Save” to keep it here.</p>}
+        {loadingSavedKundalis ? <p role="status" className="mt-3 text-sm text-earth-600">Loading your saved Kundalis and assigned reports…</p> : savedKundalis.length ? <div className="mt-3 grid gap-2 sm:grid-cols-2">{savedKundalis.map((item) => { const assigned = isAssignedReport(item); const languages = reportLanguages(item); const id = String(item._id); const listDownloadAllowed = shouldShowJyotishaReportDownload(item, settings?.publicVisibility?.pdfDownload !== false) && languages.length > 0; return <article key={item._id} className="rounded-xl border border-gold-500/25 bg-ivory-50 p-3"><div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><p className="break-words text-sm font-semibold text-maroon-900">{item.title || 'Jyotisha report'}</p><p className="mt-1 text-xs text-earth-600">{reportListLabel(item) || 'Location not included'} · {item.createdAt ? new Date(item.createdAt).toLocaleDateString() : 'Saved'}</p>{assigned && <p className="mt-1 text-[11px] text-earth-700">Assigned template: {item.access.templateName || 'Unnamed'} · version {item.access.templateVersion ?? '—'}</p>}{assigned && <p className="mt-1 text-[11px] text-earth-700">Granted fields: {item.access.viewFields?.length ? item.access.viewFields.join(', ') : 'No view fields'} · languages: {languages.map((language) => language.value).join(', ') || 'none'}</p>}</div><div className="flex flex-wrap items-center justify-end gap-2"><button type="button" disabled={Boolean(openingSavedKundaliId) || !canViewReport(item)} onClick={() => openSavedKundali(item._id)} className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-maroon-700 px-3 py-1.5 text-xs font-semibold text-maroon-800 disabled:cursor-not-allowed disabled:opacity-50"><FolderOpen className="h-3.5 w-3.5" />{!canViewReport(item) ? 'View not granted' : openingSavedKundaliId === String(item._id) ? 'Opening…' : 'Open / Load'}</button>{listDownloadAllowed && <><label className="sr-only" htmlFor={`report-language-${id}`}>Download language for {item.title || 'report'}</label><select id={`report-language-${id}`} value={selectAllowedReportLanguage(reportDownloadLanguage[id], languages, '')} onChange={(event) => setReportDownloadLanguage((current) => ({ ...current, [id]: event.target.value }))} className="rounded-lg border border-gold-500/40 bg-white px-2 py-1.5 text-xs">{languages.map((language) => <option key={language.value} value={language.value}>{language.label}</option>)}</select><button type="button" disabled={reportDownloadState[id] === 'loading'} onClick={() => downloadListedReport(item)} className="rounded-lg bg-maroon-800 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">{reportDownloadState[id] === 'loading' ? 'Downloading…' : 'Download PDF'}</button></>}</div></div></article>; })}</div> : <p className="mt-3 text-sm text-earth-600">No saved Kundalis or assigned reports yet. Calculate a chart and choose “Save” to keep it here.</p>}
         {!user && guestSession?.guestId && <p className="mt-2 text-[11px] text-earth-600">Guest ID for Admin access assignments: <code className="select-all break-all font-mono">{guestSession.guestId}</code> · this ID is not the guest credential.</p>}
         {!user && guestSession?.expiresAt && <p className="mt-2 text-[11px] text-earth-600">Guest access expires {new Date(guestSession.expiresAt).toLocaleDateString()}.</p>}
         {!user && <Link to="/register" className="mt-3 inline-block text-xs font-semibold text-maroon-800 hover:underline">Create a free account and transfer these Kundalis</Link>}
@@ -673,17 +762,19 @@ export default function AstrologyPage() {
           {!result && <div className="sacred-manuscript-card rounded-2xl p-6 text-sm leading-relaxed text-earth-700"><h2 className="font-sacred text-2xl font-bold text-maroon-900">What the local calculator supports</h2><p className="mt-2">The local engine maps all 16 Shodashavarga charts: D1, D2, D3, D4, D7, D9, D10, D12, D16, D20, D24, D27, D30, D40, D45, and D60. D27 uses element-based starts, D30 uses unequal segments, and D60 maps half-degree sections from within-sign degrees. D9/D10, extended vargas, Vimshottari periods, current transit positions, and whole-sign aspects appear only when current server-side feature access allows them. Chart mappings alone do not generate interpretations or personalized predictions.</p><p className="mt-3">North and South chart previews use the same calculated data; changing layout changes only presentation. All divisional charts inherit the unverified local astronomical approximation; higher divisions are especially sensitive to exact birth time. Results are not a substitute for an ephemeris-certified professional chart.</p></div>}
 
           {result && <>
-            {data.birthSummary && <section className="sacred-manuscript-card rounded-2xl p-5 sm:p-6"><div className="flex flex-wrap items-start justify-between gap-2"><div><h2 className="font-sacred text-2xl font-bold text-maroon-900">Janma Kundali summary</h2><p className="mt-1 text-xs text-earth-700">{data.birthSummary.name || 'Birth chart'} · Selected DOB: {data.birthSummary.birthDateOriginal} {data.birthSummary.birthDateCalendar?.toUpperCase() || 'AD'} · AD: {data.birthSummary.birthDateGregorian || data.birthSummary.birthDate} · BS: {data.birthSummary.birthDateBikramSambat || 'outside converter range'} · {data.birthSummary.localBirthTime} · {data.birthSummary.city}, {data.birthSummary.country} · {data.birthSummary.coordinates?.latitude}, {data.birthSummary.coordinates?.longitude} ({data.birthSummary.timeZone}) · Conversion: {data.birthSummary.birthDateConversionStatus} · {data.birthSummary.birthDateConversionSource}</p></div><span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-900">Server-calculated</span></div><div className="mt-4 grid gap-3 sm:grid-cols-2"><div className="rounded-xl bg-ivory-200/50 p-3"><span className="text-xs text-earth-600">Lagna</span><p className="font-semibold text-maroon-900">{data.birthSummary.lagna.sign} · {data.birthSummary.lagna.degreeInSign}°</p><p className="text-xs text-earth-700">{data.birthSummary.lagna.nakshatra}, Pada {data.birthSummary.lagna.pada}</p></div><div className="rounded-xl bg-ivory-200/50 p-3"><span className="text-xs text-earth-600">Moon Rashi & Janma Nakshatra</span><p className="font-semibold text-maroon-900">{data.birthSummary.moonRashi || '—'}</p><p className="text-xs text-earth-700">{data.birthSummary.moonNakshatra?.name}, Pada {data.birthSummary.moonNakshatra?.pada}</p></div></div><p className="mt-3 text-xs text-earth-700">Ayanamsha: {data.birthSummary.ayanamsha.name} · {data.birthSummary.ayanamsha.degrees}°</p></section>}
+            {data.birthSummary && <AssignedBirthSummaryCard summary={data.birthSummary} />}
 
-            {settings?.publicVisibility?.interactiveExplorer !== false && <>
+            {isAssignedReport(savedReport) && <section className="sacred-manuscript-card rounded-2xl border border-saffron-300 p-4" aria-label="Assigned report access"><h2 className="font-semibold text-maroon-900">Assigned report access</h2><p className="mt-1 text-xs text-earth-700">Template: {savedReport.access.templateName || 'Unnamed'} · version {savedReport.access.templateVersion ?? '—'}</p><p className="mt-1 text-xs text-earth-700">Granted fields: {savedReport.access.viewFields?.length ? savedReport.access.viewFields.join(', ') : 'No additional fields listed'} · languages: {reportLanguages(savedReport).map((option) => option.value).join(', ') || 'none'}</p><p className="mt-2 text-[11px] text-earth-600">Only fields projected by this assignment are shown. Birth input, private gender, and other raw values are not used for this view.</p></section>}
+
+            {shouldShowJyotishaReportView(savedReport, settings?.publicVisibility?.interactiveExplorer !== false) && <>
               <JyotishaInteractiveExplorer featureData={reportData} engine={savedReport?.engine || result.engine} chartLayout={layout} onChartLayoutChange={setLayout} savedSnapshot={Boolean(savedReport)} language={reportLanguage} />
-              <JyotishaKundaliMatching primaryFeatureData={reportData} primaryGender={birth.gender} language={reportLanguage} />
+              {settings?.publicVisibility?.interactiveExplorer !== false && <JyotishaKundaliMatching primaryFeatureData={reportData} primaryGender={birth.gender} language={reportLanguage} />}
             </>}
 
             {planetaryPositions.length > 0 && <section className="sacred-manuscript-card overflow-hidden rounded-2xl p-5 sm:p-6"><h2 className="font-sacred text-2xl font-bold text-maroon-900">Planetary positions</h2><div className="mt-3 overflow-x-auto"><table className="w-full min-w-[34rem] text-left text-xs"><thead><tr className="border-b border-gold-500/30 text-maroon-900"><th className="py-2">Graha</th><th>Sidereal longitude</th><th>Rashi</th><th>Degree</th><th>Nakshatra / Pada</th><th>House</th></tr></thead><tbody className="divide-y divide-gold-500/15">{[...planetaryPositions].sort((a, b) => planetaryOrder.indexOf(a.name) - planetaryOrder.indexOf(b.name)).map((planet) => <tr key={planet.name}><td className="py-2 font-semibold">{planet.name}</td><td>{planet.longitude}°</td><td>{planet.sign}</td><td>{planet.degreeInSign}°</td><td>{planet.nakshatra} · {planet.pada}</td><td>{planet.house}</td></tr>)}</tbody></table></div></section>}
 
-            {settings?.publicVisibility?.reportPreview !== false && reportPreview && (reportData.birthSummary || savedReport) && <JyotishaReportPreview report={reportPreview} language={reportLanguage} onLanguageChange={setReportLanguage} layout={savedReport?.chartLayout || layout} />}
-            {result && settings?.publicVisibility?.pdfDownload !== false && <section className="sacred-manuscript-card rounded-2xl p-4"><h2 className="font-semibold text-maroon-900">Server-generated PDF</h2><p className="mt-1 text-xs text-earth-700">The server applies current Admin-selected fields and rechecks ownership and access. Guest sessions also need an individual field grant.</p>{!savedChartId && <p className="mt-2 text-xs text-earth-700">Save this chart before downloading.</p>}{!user && !guestSession?.credential && <p className="mt-2 text-xs text-amber-900">An active guest session is required; guest downloads need a separate Admin assignment.</p>}<button type="button" disabled={downloadingPdf || !savedChartId || (!user && !guestSession?.credential)} onClick={downloadServerPdf} className="mt-3 rounded-xl bg-maroon-800 px-4 py-2.5 text-sm font-semibold text-white hover:bg-maroon-900 disabled:cursor-not-allowed disabled:opacity-50">{downloadingPdf ? 'Generating PDF…' : 'Download server PDF'}</button>{pdfMessage && <p role="status" className="mt-2 text-xs text-earth-700">{pdfMessage}</p>}</section>}
+            {shouldShowJyotishaReportView(savedReport, settings?.publicVisibility?.reportPreview !== false) && reportPreview && (reportData.birthSummary || savedReport) && <JyotishaReportPreview report={reportPreview} language={reportLanguage} languageOptions={reportLanguages(savedReport)} onLanguageChange={setReportLanguage} layout={savedReport?.chartLayout || layout} />}
+            {result && shouldShowJyotishaReportDownload(savedReport, settings?.publicVisibility?.pdfDownload !== false) && reportLanguages(savedReport).length > 0 && <section className="sacred-manuscript-card rounded-2xl p-4"><h2 className="font-semibold text-maroon-900">Server-generated PDF</h2><p className="mt-1 text-xs text-earth-700">The server applies current Admin-selected fields and rechecks ownership and access. Guest sessions also need an individual field grant.</p>{!savedChartId && <p className="mt-2 text-xs text-earth-700">Save this chart before downloading.</p>}{!user && !guestSession?.credential && <p className="mt-2 text-xs text-amber-900">An active guest session is required; guest downloads need a separate Admin assignment.</p>}<button type="button" disabled={downloadingPdf || !savedChartId || (!user && !guestSession?.credential)} onClick={downloadServerPdf} className="mt-3 rounded-xl bg-maroon-800 px-4 py-2.5 text-sm font-semibold text-white hover:bg-maroon-900 disabled:cursor-not-allowed disabled:opacity-50">{downloadingPdf ? 'Generating PDF…' : 'Download server PDF'}</button>{pdfMessage && <p role="status" className="mt-2 text-xs text-earth-700">{pdfMessage}</p>}</section>}
 
             {dasha && <section className="sacred-manuscript-card rounded-2xl p-5"><h2 className="font-sacred text-2xl font-bold text-maroon-900">Vimshottari Dasha</h2><p className="mt-1 text-xs text-earth-700">Birth Mahadasha: {dasha.birthMahadashaLord} · balance {dasha.birthMahadashaBalanceYears} years</p>{dasha.current ? <div className="mt-3 grid gap-2 sm:grid-cols-3">{[['Maha', dasha.current.mahadasha], ['Antar', dasha.current.antardasha], ['Pratyantar', dasha.current.pratyantardasha]].map(([label, period]) => <div key={label} className="rounded-xl bg-ivory-200/50 p-3"><span className="text-xs text-earth-600">Current {label} Dasha</span><p className="font-semibold text-maroon-900">{period.lord}</p><p className="text-[10px] text-earth-600">{period.start.slice(0, 10)} – {period.end.slice(0, 10)}</p></div>)}</div> : <p className="mt-2 text-sm text-earth-700">No current period fell in the calculator’s generated date range.</p>}<p className="mt-3 text-[11px] text-earth-600">{dasha.calculationConvention}</p></section>}
 
@@ -694,8 +785,8 @@ export default function AstrologyPage() {
 
             {d1 && <section className="sacred-manuscript-card rounded-2xl p-5"><h2 className="font-semibold text-maroon-900">Save this Kundali</h2><p className="mt-1 text-xs leading-relaxed text-earth-600">Saving stores the birth date, exact time, birthplace, coordinates, optional gender label, and this chart snapshot. Signed-in charts stay in your private account; guest charts stay linked to this browser’s guest credential and can be transferred during registration. The local chart remains approximate as noted below.</p><button type="button" disabled={savingChart || Boolean(savedChartId)} onClick={saveKundali} className="mt-3 rounded-xl bg-maroon-800 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{savingChart ? 'Saving…' : savedChartId ? (user ? 'Saved to account' : 'Saved to guest session') : (user ? 'Save to my account' : 'Save in guest session')}</button>{!user && <p className="mt-2 text-xs text-earth-700"><Link to="/login" className="font-semibold text-saffron-700 hover:underline">Sign in</Link> or <Link to="/register" className="font-semibold text-saffron-700 hover:underline">create a free account</Link>; registration from this browser transfers saved guest Kundalis.</p>}{saveMessage && <p role="status" className="mt-2 text-xs text-earth-700">{saveMessage}</p>}</section>}
 
-            <section className="sacred-manuscript-card rounded-2xl p-5"><h2 className="font-semibold text-maroon-900">Not configured in this local build</h2><div className="mt-2 space-y-2">{result.notConfigured?.map((item) => <p key={item.feature} className="text-xs text-earth-700"><strong>{item.feature}:</strong> {item.reason}</p>)}</div><p className="mt-3 border-t border-gold-500/20 pt-3 text-xs leading-relaxed text-earth-700">Method: {result.engine.calculationMethod} Engine: {result.engine.astronomy}. {result.engine.siderealConvention} {result.engine.validation}</p></section>
-            {calculationManifest && <details className="sacred-manuscript-card rounded-2xl p-5"><summary className="cursor-pointer font-semibold text-maroon-900">Calculation provenance · manifest v{calculationManifest.schemaVersion}</summary><dl className="mt-3 grid gap-2 text-xs sm:grid-cols-2"><div className="rounded-lg bg-ivory-100 p-3"><dt className="font-semibold text-earth-700">Algorithm version</dt><dd className="mt-1">{calculationManifest.algorithmVersion || 'Not recorded'}</dd></div><div className="rounded-lg bg-ivory-100 p-3"><dt className="font-semibold text-earth-700">Astronomy library</dt><dd className="mt-1">{calculationManifest.astronomyProvider?.package || 'Not recorded'} {calculationManifest.astronomyProvider?.version || ''}</dd></div><div className="rounded-lg bg-ivory-100 p-3"><dt className="font-semibold text-earth-700">AD/BS converter</dt><dd className="mt-1">{calculationManifest.dateConverter?.source || 'Not recorded'}</dd><dd className="mt-1">BS {calculationManifest.dateConverter?.supportedRanges?.bs?.start || '—'} to {calculationManifest.dateConverter?.supportedRanges?.bs?.end || '—'} · AD {calculationManifest.dateConverter?.supportedRanges?.ad?.start || '—'} to {calculationManifest.dateConverter?.supportedRanges?.ad?.end || '—'}</dd></div><div className="rounded-lg bg-ivory-100 p-3"><dt className="font-semibold text-earth-700">Ayanamsha</dt><dd className="mt-1">{calculationManifest.conventions?.ayanamsha || 'Not recorded'}</dd></div></dl><p className="mt-3 text-xs leading-relaxed text-amber-950">{calculationManifest.status || 'Local calculation'}. This manifest records the implemented conventions; it does not certify the astronomical values. Independent professional-ephemeris certification: {calculationManifest.validation?.professionalEphemerisCertified ? 'yes' : 'no'}.</p></details>}
+            {!isAssignedReport(savedReport) && <section className="sacred-manuscript-card rounded-2xl p-5"><h2 className="font-semibold text-maroon-900">Not configured in this local build</h2><div className="mt-2 space-y-2">{result.notConfigured?.map((item) => <p key={item.feature} className="text-xs text-earth-700"><strong>{item.feature}:</strong> {item.reason}</p>)}</div><p className="mt-3 border-t border-gold-500/20 pt-3 text-xs leading-relaxed text-earth-700">Method: {result.engine.calculationMethod} Engine: {result.engine.astronomy}. {result.engine.siderealConvention} {result.engine.validation}</p></section>}
+            {calculationManifest && !isAssignedReport(savedReport) && <details className="sacred-manuscript-card rounded-2xl p-5"><summary className="cursor-pointer font-semibold text-maroon-900">Calculation provenance · manifest v{calculationManifest.schemaVersion}</summary><dl className="mt-3 grid gap-2 text-xs sm:grid-cols-2"><div className="rounded-lg bg-ivory-100 p-3"><dt className="font-semibold text-earth-700">Algorithm version</dt><dd className="mt-1">{calculationManifest.algorithmVersion || 'Not recorded'}</dd></div><div className="rounded-lg bg-ivory-100 p-3"><dt className="font-semibold text-earth-700">Astronomy library</dt><dd className="mt-1">{calculationManifest.astronomyProvider?.package || 'Not recorded'} {calculationManifest.astronomyProvider?.version || ''}</dd></div><div className="rounded-lg bg-ivory-100 p-3"><dt className="font-semibold text-earth-700">AD/BS converter</dt><dd className="mt-1">{calculationManifest.dateConverter?.source || 'Not recorded'}</dd><dd className="mt-1">BS {calculationManifest.dateConverter?.supportedRanges?.bs?.start || '—'} to {calculationManifest.dateConverter?.supportedRanges?.bs?.end || '—'} · AD {calculationManifest.dateConverter?.supportedRanges?.ad?.start || '—'} to {calculationManifest.dateConverter?.supportedRanges?.ad?.end || '—'}</dd></div><div className="rounded-lg bg-ivory-100 p-3"><dt className="font-semibold text-earth-700">Ayanamsha</dt><dd className="mt-1">{calculationManifest.conventions?.ayanamsha || 'Not recorded'}</dd></div></dl><p className="mt-3 text-xs leading-relaxed text-amber-950">{calculationManifest.status || 'Local calculation'}. This manifest records the implemented conventions; it does not certify the astronomical values. Independent professional-ephemeris certification: {calculationManifest.validation?.professionalEphemerisCertified ? 'yes' : 'no'}.</p></details>}
           </>}
         </section>
       </div>

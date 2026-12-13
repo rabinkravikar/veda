@@ -3,10 +3,20 @@ import { randomUUID } from 'node:crypto';
 import { isMongoConnected } from '../config/db.js';
 import { canAccessContent } from '../services/access.service.js';
 import { calculateVedicKundali } from '../services/jyotisha.service.js';
-import { getJyotishaConfig } from '../services/jyotisha-config.service.js';
+import { getJyotishaConfig, JYOTISHA_PDF_CONTENT_DEFAULTS } from '../services/jyotisha-config.service.js';
 import { renderJyotishaReportPdf } from '../services/jyotisha-pdf.service.js';
 import { GuestSession, JyotishaReport, JyotishaReportDownload } from '../models/index.js';
 import { recordGuestActivity, withGuestWriteLock } from '../services/guest-session.service.js';
+import {
+  assignmentIsCurrent,
+  assertJyotishaAssignmentUsable,
+  claimJyotishaAssignmentDownload,
+  findPublishedJyotishaTemplate,
+  getJyotishaRecipientAssignments,
+  getJyotishaReportAssignment,
+  templatePayload,
+} from '../services/jyotisha-template.service.js';
+import { projectAssignedJyotishaReportView } from '../services/jyotisha-report-projection.service.js';
 import { ApiError } from '../utils/ApiError.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
@@ -148,6 +158,95 @@ const reportView = (record, available) => {
   };
 };
 
+const findReportById = async (id) => {
+  if (isMongoConnected()) {
+    if (!validObjectId(id)) return null;
+    return JyotishaReport.findById(id);
+  }
+  return memoryStore.jyotishaReports.find((item) => String(item._id) === String(id)) || null;
+};
+
+const reportOwnedByRecipient = (record, recipientType, recipientId) => {
+  const plain = reportDocument(record);
+  return recipientType === 'guest'
+    ? String(plain.guestSession || '') === String(recipientId)
+    : String(plain.user || '') === String(recipientId);
+};
+
+const getAssignedReportView = async (record, available, recipientType, recipientId) => {
+  const plain = reportDocument(record);
+  const assignment = await getJyotishaReportAssignment(plain._id, recipientType, recipientId);
+  const owned = reportOwnedByRecipient(plain, recipientType, recipientId);
+  if (!assignment) {
+    if (!owned) throw new ApiError(404, 'Saved Kundali not found.', [], 'REPORT_NOT_FOUND');
+    return reportView(plain, available);
+  }
+  assertJyotishaAssignmentUsable(assignment, 'view');
+  const template = await findPublishedJyotishaTemplate(assignment.templateId, assignment.templateVersion);
+  if (!template || template.permissions?.canView === false) {
+    throw new ApiError(403, 'The assigned report template is not available for viewing.', [], 'TEMPLATE_VIEW_DISABLED');
+  }
+  return projectAssignedJyotishaReportView(reportView(plain, () => true), assignment, templatePayload(template));
+};
+
+const getRecipientReportRecords = async (recipientType, recipientId) => {
+  const assignments = await getJyotishaRecipientAssignments(recipientType, recipientId);
+  const assignedIds = assignments.map((item) => String(item.report || '')).filter(Boolean);
+  if (isMongoConnected()) {
+    const ownerField = recipientType === 'guest' ? 'guestSession' : 'user';
+    return JyotishaReport.find({ $or: [{ [ownerField]: recipientId }, { _id: { $in: assignedIds } }] })
+      .sort({ createdAt: -1 }).limit(200);
+  }
+  const assignedSet = new Set(assignedIds);
+  return memoryStore.jyotishaReports
+    .filter((item) => reportOwnedByRecipient(item, recipientType, recipientId) || assignedSet.has(String(item._id)))
+    .sort((left, right) => String(right.createdAt || '').localeCompare(String(left.createdAt || '')))
+    .slice(0, 200);
+};
+
+const buildRecipientReportList = async (records, available, recipientType, recipientId) => {
+  const projected = await Promise.all(records.map(async (record) => {
+    const plain = reportDocument(record);
+    const assignment = await getJyotishaReportAssignment(plain._id, recipientType, recipientId);
+    if (!assignment) return reportOwnedByRecipient(plain, recipientType, recipientId) ? reportView(plain, available) : null;
+    if (!assignmentIsCurrent(assignment)) return null;
+    if (assignment.canView === true) {
+      try {
+        return await getAssignedReportView(plain, available, recipientType, recipientId);
+      } catch (error) {
+        if ([403, 404].includes(error?.statusCode)) return null;
+        throw error;
+      }
+    }
+    if (assignment.canDownload !== true) return null;
+    try {
+      const template = await findPublishedJyotishaTemplate(assignment.templateId, assignment.templateVersion);
+      if (!template || template.permissions?.canDownload === false) return null;
+      const config = templatePayload(template);
+      return {
+        _id: plain._id,
+        title: `${config.name} · PDF download only`,
+        createdAt: plain.createdAt,
+        access: {
+          canView: false,
+          canDownload: true,
+          canPrint: assignment.canPrint === true && config.permissions?.canPrint === true,
+          languages: assignment.languages || [],
+          templateId: config.templateId,
+          templateVersion: config.version,
+          templateName: config.name,
+          viewFields: [],
+          downloadFields: assignment.downloadFields || [],
+        },
+      };
+    } catch (error) {
+      if ([403, 404].includes(error?.statusCode)) return null;
+      throw error;
+    }
+  }));
+  return projected.filter(Boolean).slice(0, 100);
+};
+
 const buildSavedJyotishaReport = async (body, user) => {
   const { config, available } = await getAvailableFeatures(user);
   if (!config.isVisible) throw new ApiError(404, 'The Jyotisha calculator is currently not available.', [], 'MODULE_DISABLED');
@@ -244,39 +343,25 @@ export const createGuestJyotishaReport = asyncHandler(async (req, res) => {
 
 export const getGuestJyotishaReports = asyncHandler(async (req, res) => {
   const { available } = await getAvailableFeatures(null);
-  let records;
-  if (isMongoConnected()) {
-    requireMongoOwnerId(req.guestSession._id, 'guest session');
-    records = await JyotishaReport.find({ guestSession: req.guestSession._id }).sort({ createdAt: -1 }).limit(100);
-  } else {
-    records = memoryStore.jyotishaReports
-      .filter((record) => String(record.guestSession) === String(req.guestSession._id))
-      .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
-      .slice(0, 100);
-  }
+  if (isMongoConnected()) requireMongoOwnerId(req.guestSession._id, 'guest session');
+  const records = await getRecipientReportRecords('guest', req.guestSession._id);
   await recordGuestActivity(req.guestSession, {
     method: 'GET', action: 'kundali_list_viewed', resourceType: 'jyotisha_reports', statusCode: 200,
   });
-  return res.json(new ApiResponse(200, records.map((record) => reportView(record, available))));
+  const items = await buildRecipientReportList(records, available, 'guest', req.guestSession._id);
+  return res.json(new ApiResponse(200, items));
 });
 
 export const getGuestJyotishaReport = asyncHandler(async (req, res) => {
   const { available } = await getAvailableFeatures(null);
-  let record;
-  if (isMongoConnected()) {
-    if (!validObjectId(req.params.id)) throw new ApiError(404, 'Saved Kundali not found.');
-    requireMongoOwnerId(req.guestSession._id, 'guest session');
-    record = await JyotishaReport.findOne({ _id: req.params.id, guestSession: req.guestSession._id });
-  } else {
-    record = memoryStore.jyotishaReports.find((item) =>
-      String(item._id) === String(req.params.id) && String(item.guestSession) === String(req.guestSession._id)
-    );
-  }
+  if (isMongoConnected()) requireMongoOwnerId(req.guestSession._id, 'guest session');
+  const record = await findReportById(req.params.id);
   if (!record) throw new ApiError(404, 'Saved Kundali not found.');
+  const item = await getAssignedReportView(record, available, 'guest', req.guestSession._id);
   await recordGuestActivity(req.guestSession, {
     method: 'GET', action: 'kundali_opened', resourceType: 'jyotisha_report', resourceId: String(record._id), statusCode: 200,
   });
-  return res.json(new ApiResponse(200, reportView(record, available)));
+  return res.json(new ApiResponse(200, item));
 });
 
 export const deleteGuestJyotishaReport = asyncHandler(async (req, res) => withGuestWriteLock(req.guestSession, async () => {
@@ -304,33 +389,21 @@ export const deleteGuestJyotishaReport = asyncHandler(async (req, res) => withGu
 
 export const getMyJyotishaReports = asyncHandler(async (req, res) => {
   const { available } = await getAvailableFeatures(req.user);
-  let records;
-  if (isMongoConnected()) {
-    requireMongoUserId(req.user.id);
-    records = await JyotishaReport.find({ user: req.user.id }).sort({ createdAt: -1 }).limit(100);
-  } else {
-    records = memoryStore.jyotishaReports
-      .filter((record) => String(record.user) === String(req.user.id))
-      .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
-      .slice(0, 100);
-  }
-  return res.json(new ApiResponse(200, records.map((record) => reportView(record, available))));
+  if (isMongoConnected()) requireMongoUserId(req.user.id);
+  const recipientType = req.user.role === 'astrologer' ? 'astrologer' : 'user';
+  const records = await getRecipientReportRecords(recipientType, req.user.id);
+  const items = await buildRecipientReportList(records, available, recipientType, req.user.id);
+  return res.json(new ApiResponse(200, items));
 });
 
 export const getMyJyotishaReport = asyncHandler(async (req, res) => {
   const { available } = await getAvailableFeatures(req.user);
-  let record;
-  if (isMongoConnected()) {
-    if (!validObjectId(req.params.id)) throw new ApiError(404, 'Saved Kundali not found.');
-    requireMongoUserId(req.user.id);
-    record = await JyotishaReport.findOne({ _id: req.params.id, user: req.user.id });
-  } else {
-    record = memoryStore.jyotishaReports.find((item) =>
-      String(item._id) === String(req.params.id) && String(item.user) === String(req.user.id)
-    );
-  }
+  if (isMongoConnected()) requireMongoUserId(req.user.id);
+  const record = await findReportById(req.params.id);
   if (!record) throw new ApiError(404, 'Saved Kundali not found.');
-  return res.json(new ApiResponse(200, reportView(record, available)));
+  const recipientType = req.user.role === 'astrologer' ? 'astrologer' : 'user';
+  const item = await getAssignedReportView(record, available, recipientType, req.user.id);
+  return res.json(new ApiResponse(200, item));
 });
 
 export const deleteMyJyotishaReport = asyncHandler(async (req, res) => {
@@ -353,40 +426,59 @@ export const deleteMyJyotishaReport = asyncHandler(async (req, res) => {
 
 export const downloadMyJyotishaReportPdf = asyncHandler(async (req, res) => {
   const { config, available } = await getAvailableFeatures(req.user);
-  if (!config.isVisible) throw new ApiError(404, 'The Jyotisha calculator is currently not available.', [], 'MODULE_DISABLED');
-  if (!config.publicVisibility?.pdfDownload) throw new ApiError(403, 'PDF downloads are disabled by the Master Admin.', [], 'PDF_DOWNLOAD_DISABLED');
+  if (isMongoConnected()) requireMongoUserId(req.user.id);
+  const recipientType = req.user.role === 'astrologer' ? 'astrologer' : 'user';
+  const record = await findReportById(req.params.id);
+  if (!record) throw new ApiError(404, 'Saved Kundali not found.');
+  const assignment = await getJyotishaReportAssignment(record._id, recipientType, req.user.id);
+  const owned = reportOwnedByRecipient(record, recipientType, req.user.id);
+  if (!assignment && !config.isVisible) throw new ApiError(404, 'The Jyotisha calculator is currently not available.', [], 'MODULE_DISABLED');
+  let template = null;
+  let pdfContent;
+  if (assignment) {
+    assertJyotishaAssignmentUsable(assignment, 'download');
+    template = await findPublishedJyotishaTemplate(assignment.templateId, assignment.templateVersion);
+    if (!template || template.permissions?.canDownload === false) {
+      throw new ApiError(403, 'The assigned report template does not allow PDF downloads.', [], 'TEMPLATE_DOWNLOAD_DISABLED');
+    }
+    const templateConfig = templatePayload(template);
+    const allowed = new Set(templateConfig.pdfFields.filter((field) => assignment.downloadFields?.includes(field)));
+    pdfContent = Object.fromEntries(Object.keys(JYOTISHA_PDF_CONTENT_DEFAULTS).map((key) => [key, allowed.has(key)]));
+  } else {
+    if (!owned) throw new ApiError(404, 'Saved Kundali not found.');
+    if (!config.publicVisibility?.pdfDownload) throw new ApiError(403, 'PDF downloads are disabled by the Master Admin.', [], 'PDF_DOWNLOAD_DISABLED');
+    pdfContent = config.pdfContent;
+  }
 
   const language = req.query.language === undefined ? 'en_ne' : req.query.language;
   if (typeof language !== 'string' || !['en', 'ne', 'en_ne'].includes(language)) {
     throw new ApiError(400, 'Choose English, Nepali, or bilingual PDF language.', [], 'INVALID_PDF_LANGUAGE');
   }
-
-  let record;
-  if (isMongoConnected()) {
-    if (!validObjectId(req.params.id)) throw new ApiError(404, 'Saved Kundali not found.');
-    requireMongoUserId(req.user.id);
-    record = await JyotishaReport.findOne({ _id: req.params.id, user: req.user.id });
-  } else {
-    record = memoryStore.jyotishaReports.find((item) =>
-      String(item._id) === String(req.params.id) && String(item.user) === String(req.user.id)
-    );
+  if (assignment && (!assignment.languages?.includes(language) || !template.languages?.includes(language))) {
+    throw new ApiError(403, 'This language is not included in the assigned template and access grant.', [], 'REPORT_LANGUAGE_NOT_ASSIGNED');
   }
-  if (!record) throw new ApiError(404, 'Saved Kundali not found.');
 
-  const visibleReport = reportView(record, available);
+  const visibleReport = reportView(record, assignment ? (() => true) : available);
   const { buffer, includedFields, templateVersion } = await renderJyotishaReportPdf({
     reportView: visibleReport,
-    pdfContent: config.pdfContent,
+    pdfContent,
     language,
+    template: template ? templatePayload(template) : null,
+    strictFieldsOnly: Boolean(assignment),
   });
   if (!includedFields.length) throw new ApiError(409, 'No report fields are both enabled and available for this saved Kundali.', [], 'PDF_HAS_NO_ENABLED_FIELDS');
+
+  if (assignment) await claimJyotishaAssignmentDownload(assignment);
 
   const downloadedAt = new Date();
   if (isMongoConnected()) {
     await JyotishaReportDownload.create({
       user: req.user.id,
+      recipientCategory: recipientType,
       report: record._id,
       templateVersion,
+      assignedTemplateId: assignment?.templateId || null,
+      assignedTemplateVersion: assignment?.templateVersion || null,
       language,
       includedFields,
       status: 'success',
@@ -396,8 +488,11 @@ export const downloadMyJyotishaReportPdf = asyncHandler(async (req, res) => {
     memoryStore.jyotishaReportDownloads.unshift({
       _id: `jydl_${randomUUID()}`,
       user: String(req.user.id),
+      recipientCategory: recipientType,
       report: String(record._id),
       templateVersion,
+      assignedTemplateId: assignment?.templateId || null,
+      assignedTemplateVersion: assignment?.templateVersion || null,
       language,
       includedFields,
       status: 'success',
@@ -420,9 +515,6 @@ export const downloadMyJyotishaReportPdf = asyncHandler(async (req, res) => {
 
 export const downloadGuestJyotishaReportPdf = asyncHandler(async (req, res) => withGuestWriteLock(req.guestSession, async () => {
   const { config, available } = await getAvailableFeatures(null);
-  if (!config.isVisible) throw new ApiError(404, 'The Jyotisha calculator is currently not available.', [], 'MODULE_DISABLED');
-  if (!config.publicVisibility?.pdfDownload) throw new ApiError(403, 'PDF downloads are disabled by the Master Admin.', [], 'PDF_DOWNLOAD_DISABLED');
-
   let session;
   if (isMongoConnected()) {
     requireMongoOwnerId(req.guestSession._id, 'guest session');
@@ -430,55 +522,78 @@ export const downloadGuestJyotishaReportPdf = asyncHandler(async (req, res) => w
   } else {
     session = memoryStore.guestSessions.find((item) => String(item._id) === String(req.guestSession._id));
   }
-  const grant = session?.pdfAccess || {};
-  if (grant.enabled !== true) throw new ApiError(403, 'A Master Admin has not assigned PDF access to this guest session.', [], 'GUEST_PDF_NOT_ASSIGNED');
-  if (grant.expiresAt) {
-    const grantExpiresAt = new Date(grant.expiresAt).getTime();
-    if (!Number.isFinite(grantExpiresAt) || grantExpiresAt <= Date.now()) {
-      throw new ApiError(403, 'The assigned guest PDF access has expired.', [], 'GUEST_PDF_ACCESS_EXPIRED');
+  if (!session) throw new ApiError(404, 'Guest session not found.', [], 'GUEST_SESSION_NOT_FOUND');
+  const record = await findReportById(req.params.id);
+  if (!record) throw new ApiError(404, 'Saved Kundali not found for this guest session.');
+  const assignment = await getJyotishaReportAssignment(record._id, 'guest', req.guestSession._id);
+  const owned = reportOwnedByRecipient(record, 'guest', req.guestSession._id);
+  if (!assignment && !owned) throw new ApiError(404, 'Saved Kundali not found for this guest session.');
+  if (!assignment && !config.isVisible) throw new ApiError(404, 'The Jyotisha calculator is currently not available.', [], 'MODULE_DISABLED');
+
+  let template = null;
+  let pdfContent;
+  let grant = {};
+  if (assignment) {
+    assertJyotishaAssignmentUsable(assignment, 'download');
+    template = await findPublishedJyotishaTemplate(assignment.templateId, assignment.templateVersion);
+    if (!template || template.permissions?.canDownload === false) {
+      throw new ApiError(403, 'The assigned report template does not allow PDF downloads.', [], 'TEMPLATE_DOWNLOAD_DISABLED');
     }
+    const templateConfig = templatePayload(template);
+    const allowed = new Set(templateConfig.pdfFields.filter((field) => assignment.downloadFields?.includes(field)));
+    pdfContent = Object.fromEntries(Object.keys(JYOTISHA_PDF_CONTENT_DEFAULTS).map((key) => [key, allowed.has(key)]));
+  } else {
+    if (!config.publicVisibility?.pdfDownload) throw new ApiError(403, 'PDF downloads are disabled by the Master Admin.', [], 'PDF_DOWNLOAD_DISABLED');
+    grant = session.pdfAccess || {};
+    if (grant.enabled !== true) throw new ApiError(403, 'A Master Admin has not assigned PDF access to this guest session.', [], 'GUEST_PDF_NOT_ASSIGNED');
+    if (grant.expiresAt) {
+      const grantExpiresAt = new Date(grant.expiresAt).getTime();
+      if (!Number.isFinite(grantExpiresAt) || grantExpiresAt <= Date.now()) {
+        throw new ApiError(403, 'The assigned guest PDF access has expired.', [], 'GUEST_PDF_ACCESS_EXPIRED');
+      }
+    }
+    const allowedFields = new Set(Array.isArray(grant.allowedFields) ? grant.allowedFields : []);
+    pdfContent = Object.fromEntries(Object.entries(config.pdfContent || {}).map(([key, enabled]) => [key, enabled === true && allowedFields.has(key)]));
   }
 
   const language = req.query.language === undefined ? 'en_ne' : req.query.language;
   if (typeof language !== 'string' || !['en', 'ne', 'en_ne'].includes(language)) {
     throw new ApiError(400, 'Choose English, Nepali, or bilingual PDF language.', [], 'INVALID_PDF_LANGUAGE');
   }
-
-  let record;
-  if (isMongoConnected()) {
-    if (!validObjectId(req.params.id)) throw new ApiError(404, 'Saved Kundali not found.');
-    record = await JyotishaReport.findOne({ _id: req.params.id, guestSession: req.guestSession._id });
-  } else {
-    record = memoryStore.jyotishaReports.find((item) =>
-      String(item._id) === String(req.params.id) && String(item.guestSession) === String(req.guestSession._id)
-    );
+  if (assignment && (!assignment.languages?.includes(language) || !template.languages?.includes(language))) {
+    throw new ApiError(403, 'This language is not included in the assigned template and access grant.', [], 'REPORT_LANGUAGE_NOT_ASSIGNED');
   }
-  if (!record) throw new ApiError(404, 'Saved Kundali not found for this guest session.');
 
   const downloadLimit = Number.isInteger(grant.downloadLimit) && grant.downloadLimit > 0 ? grant.downloadLimit : null;
-  if (downloadLimit) {
+  if (!assignment && downloadLimit) {
     const downloadsUsed = isMongoConnected()
       ? await JyotishaReportDownload.countDocuments({ ownerType: 'guest', guestSession: req.guestSession._id, status: 'success' })
       : memoryStore.jyotishaReportDownloads.filter((item) => item.ownerType === 'guest' && String(item.guestSession) === String(req.guestSession._id) && item.status === 'success').length;
     if (downloadsUsed >= downloadLimit) throw new ApiError(403, 'This guest session has reached its assigned PDF download limit.', [], 'GUEST_PDF_DOWNLOAD_LIMIT_REACHED');
   }
 
-  const allowedFields = new Set(Array.isArray(grant.allowedFields) ? grant.allowedFields : []);
-  const pdfContent = Object.fromEntries(Object.entries(config.pdfContent || {}).map(([key, enabled]) => [key, enabled === true && allowedFields.has(key)]));
-  const visibleReport = reportView(record, available);
-  const { buffer, includedFields, templateVersion } = await renderJyotishaReportPdf({ reportView: visibleReport, pdfContent, language });
+  const visibleReport = reportView(record, assignment ? (() => true) : available);
+  const { buffer, includedFields, templateVersion } = await renderJyotishaReportPdf({ reportView: visibleReport, pdfContent, language, template: template ? templatePayload(template) : null, strictFieldsOnly: Boolean(assignment) });
   if (!includedFields.length) throw new ApiError(409, 'No fields are both assigned to this guest and currently enabled for this Kundali.', [], 'PDF_HAS_NO_ENABLED_FIELDS');
+
+  if (assignment) await claimJyotishaAssignmentDownload(assignment);
 
   const downloadedAt = new Date();
   if (isMongoConnected()) {
     await JyotishaReportDownload.create({
       ownerType: 'guest', guestSession: req.guestSession._id, guestPublicId: session.publicId,
-      report: record._id, templateVersion, language, includedFields, status: 'success', downloadedAt,
+      recipientCategory: 'guest', report: record._id, templateVersion,
+      assignedTemplateId: assignment?.templateId || null,
+      assignedTemplateVersion: assignment?.templateVersion || null,
+      language, includedFields, status: 'success', downloadedAt,
     });
   } else {
     memoryStore.jyotishaReportDownloads.unshift({
       _id: `jydl_${randomUUID()}`, ownerType: 'guest', guestSession: String(req.guestSession._id),
-      guestPublicId: session.publicId, report: String(record._id), templateVersion, language, includedFields,
+      guestPublicId: session.publicId, recipientCategory: 'guest', report: String(record._id), templateVersion,
+      assignedTemplateId: assignment?.templateId || null,
+      assignedTemplateVersion: assignment?.templateVersion || null,
+      language, includedFields,
       status: 'success', downloadedAt: downloadedAt.toISOString(),
     });
     if (memoryStore.jyotishaReportDownloads.length > 1000) memoryStore.jyotishaReportDownloads.length = 1000;
@@ -520,12 +635,15 @@ export const getAdminJyotishaReportDownloads = asyncHandler(async (_req, res) =>
     return {
       id: String(record._id),
       ownerType,
+      recipientCategory: record.recipientCategory || ownerType,
       userId: String(user?._id || record.user || ''),
       userName: user?.fullName || (ownerType === 'guest' ? 'Guest session' : 'Unknown account'),
       userEmail: user?.email || '',
       guestId: String(record.guestPublicId || ''),
       reportId: String(record.report || ''),
       templateVersion: record.templateVersion,
+      assignedTemplateId: record.assignedTemplateId || '',
+      assignedTemplateVersion: record.assignedTemplateVersion || null,
       language: record.language,
       includedFields: Array.isArray(record.includedFields) ? record.includedFields : [],
       status: record.status,

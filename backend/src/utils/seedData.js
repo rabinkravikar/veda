@@ -807,6 +807,8 @@ export const memoryStore = {
   memberships: [],
   numerologyReports: [],
   jyotishaReports: [],
+  jyotishaReportTemplates: [],
+  jyotishaReportAssignments: [],
   guestSessions: [],
   jyotishaReportDownloads: [],
   numerologyConfigs: [],

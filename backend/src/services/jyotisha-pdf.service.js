@@ -480,20 +480,21 @@ const addReportCapabilitySection = (doc, snapshot, language) => {
   }
 };
 
-export const renderJyotishaReportPdf = async ({ report, reportView, pdfContent, language = 'en_ne' }) => {
+export const renderJyotishaReportPdf = async ({ report, reportView, pdfContent, language = 'en_ne', template = null, strictFieldsOnly = false }) => {
   if (!['en', 'ne', 'en_ne'].includes(language)) throw new TypeError('A supported report language is required.');
   const visibleReport = reportView || report || {};
   const featureData = visibleReport.featureData || {};
   const engine = visibleReport.engine || {};
   const chartLayout = visibleReport.chartLayout === 'south_indian' ? 'south_indian' : 'north_indian';
   const options = pdfContent || {};
+  const documentTitle = scalar(template?.name, 120) || localized(SECTION_LABELS.title, language);
   const includedFields = new Set();
-  const doc = new PDFDocument({ size: 'A4', margin: 48, info: { Title: localized(SECTION_LABELS.title, language), Author: 'Veda Dharma' } });
+  const doc = new PDFDocument({ size: 'A4', margin: 48, info: { Title: documentTitle, Author: 'Veda Dharma' } });
   doc.registerFont('VedaDevanagari', FONT_PATH);
   doc.registerFont('VedaLatin', LATIN_FONT_PATH);
   doc._pdfContent = options;
   doc.fontSize(18).fillColor('#5b2421');
-  writeMixedText(doc, localized(SECTION_LABELS.title, language), { width: 499 });
+  writeMixedText(doc, documentTitle, { width: 499 });
   doc.moveDown(0.2);
 
   addBirthSection(doc, {
@@ -510,7 +511,7 @@ export const renderJyotishaReportPdf = async ({ report, reportView, pdfContent, 
   addDashaSection(doc, { featureData, pdfContent: options, language, includedFields });
   addAshtakavargaSection(doc, { featureData, pdfContent: options, language, includedFields });
   addTransitSection(doc, { featureData, pdfContent: options, language, includedFields });
-  addReportCapabilitySection(doc, visibleReport.reportCapabilitySnapshot, language);
+  if (!strictFieldsOnly) addReportCapabilitySection(doc, visibleReport.reportCapabilitySnapshot, language);
 
   const facts = featureData?.introductoryInterpretation?.text;
   if (isEnabled(options, 'introductoryInterpretation') && hasText(facts)) {
@@ -523,7 +524,7 @@ export const renderJyotishaReportPdf = async ({ report, reportView, pdfContent, 
   doc.moveDown(0.8);
   doc.fontSize(8).fillColor('#62564e');
   writeMixedText(doc, localized(SECTION_LABELS.limitation, language), { width: 499, lineGap: 1 });
-  if (hasText(engine.validation)) {
+  if (!strictFieldsOnly && hasText(engine.validation)) {
     doc.moveDown(0.35);
     addLine(doc, scalar(engine.validation, 3000), { size: 8, color: '#62564e' });
   }

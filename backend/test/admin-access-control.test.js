@@ -59,6 +59,24 @@ test('Astrology taxonomy endpoints use a separate branch-management capability',
   assert.deepEqual(getAdminAccessRequirement('GET', '/taxonomy'), { permissionId: 'content.taxonomy.manage', workspaceId: 'taxonomy' }, 'the existing whole-taxonomy endpoint remains separate');
 });
 
+test('Jyotisha template, assignment, and download-audit routes map to the Astrology workspace', () => {
+  const routes = [
+    ['GET', '/jyotisha-templates'],
+    ['POST', '/jyotisha-templates'],
+    ['PATCH', '/jyotisha-templates/jyt_example/versions/2'],
+    ['POST', '/jyotisha-templates/jyt_example/versions/2/publish'],
+    ['GET', '/jyotisha-report-assignments'],
+    ['POST', '/jyotisha-report-assignments'],
+    ['DELETE', '/jyotisha-report-assignments/jya_example'],
+    ['GET', '/jyotisha-report-downloads'],
+  ];
+  for (const [method, path] of routes) {
+    assert.deepEqual(getAdminAccessRequirement(method, path), {
+      permissionId: 'admin.astrology.manage', workspaceId: 'astrology',
+    }, `${method} ${path} uses the existing Jyotisha workspace mapping`);
+  }
+});
+
 test('sacred category-option reads use exact Mantra/Puja workspace grants', () => {
   for (const moduleId of ['mantras', 'puja-procedures']) {
     const requirement = getAdminAccessRequirement('GET', `/sacred/category-options/${moduleId}`);

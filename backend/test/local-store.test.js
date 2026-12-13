@@ -77,7 +77,7 @@ test('SQLite legacy migration preserves every saved record regardless of legacy-
     const migrated = JSON.parse(result.payload);
     migratedDb.close();
 
-    assert.equal(migrated._localStateVersion, 22);
+    assert.equal(migrated._localStateVersion, 23);
     for (const key of ['users', 'associatedPersons', 'associatedPersonRevisions', 'pandits', 'memberships', 'bookings', 'consultations', 'notifications', 'calendarEvents', 'paymentRecords', 'activityLogs', 'numerologyReports', 'jyotishaReports', 'numerologyConfigs', 'articles']) {
       assert.deepEqual(migrated[key], snapshot[key], `${key} records must remain unchanged`);
     }
@@ -157,7 +157,7 @@ test('SQLite startup prunes activity events outside the retention window before 
     assert.deepEqual(migrated.activityLogs, [currentEvent]);
     assert.deepEqual(migrated.associatedPersons, []);
     assert.deepEqual(migrated.associatedPersonRevisions, []);
-    assert.equal(migrated._localStateVersion, 22);
+    assert.equal(migrated._localStateVersion, 23);
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }

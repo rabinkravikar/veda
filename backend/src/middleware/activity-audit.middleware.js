@@ -41,10 +41,38 @@ const getResponseResourceId = (body) => {
   return '';
 };
 
+const getJyotishaMutationResourceId = (path, body) => {
+  const pathname = String(path || '').split('?')[0];
+  const responseItems = [body, body?.data, body?.data?.data, body?.data?.item, body?.item].filter(Boolean);
+  const templateRoute = pathname.match(/\/jyotisha-templates(?:\/([^/]+))?(?:\/versions(?:\/([^/]+))?)?/i);
+  if (templateRoute) {
+    const templateId = templateRoute[1] || responseItems.find((item) => item?.templateId)?.templateId;
+    if (templateId) {
+      const version = templateRoute[2] || responseItems.find((item) => item?.templateId === templateId && item?.version)?.version;
+      return SAFE_RESOURCE_ID.test(String(templateId))
+        ? `${String(templateId)}${version ? `-v${String(version)}` : ''}`.slice(0, 128)
+        : '';
+    }
+  }
+  const assignmentRoute = pathname.match(/\/jyotisha-report-assignments(?:\/([^/]+))?/i);
+  if (assignmentRoute) return assignmentRoute[1] || getResponseResourceId(body);
+  return '';
+};
+
 const getMutationAction = ({ routeGroup, segments, method, path, body, statusCode }) => {
   if (routeGroup === 'auth') return segments[1] === 'login' ? 'login' : 'logout';
   const route = String(path || '').toLowerCase();
   const status = String(body?.status || '').toLowerCase();
+  if (route.includes('/jyotisha-templates')) {
+    if (route.endsWith('/publish')) return 'jyotisha_template_version_published';
+    if (method === 'POST' && route.includes('/versions')) return 'jyotisha_template_version_created';
+    if (method === 'PATCH') return 'jyotisha_template_draft_updated';
+    if (method === 'POST') return 'jyotisha_template_created';
+  }
+  if (route.includes('/jyotisha-report-assignments')) {
+    if (method === 'DELETE') return 'jyotisha_report_assignment_revoked';
+    if (method === 'POST') return 'jyotisha_report_assignment_created';
+  }
   if (route.includes('/rights-review')) return 'rights_reviewed';
   if (route.includes('/calendar-events/') && route.endsWith('/approve')) return statusCode >= 400 ? 'approval_rejected' : 'approved';
   if (route.endsWith('/approve')) return 'approved';
@@ -110,6 +138,8 @@ export const createActivityAuditMiddleware = ({
   res.json = function captureAuditResourceId(body) {
     const responseId = getResponseResourceId(body);
     if (responseId) res.locals.auditResourceId = responseId;
+    const jyotishaResourceId = getJyotishaMutationResourceId(req.path, body);
+    if (jyotishaResourceId) res.locals.auditJyotishaResourceId = jyotishaResourceId;
     return originalJson.call(this, body);
   };
   res.once('finish', () => {
@@ -130,14 +160,20 @@ export const createActivityAuditMiddleware = ({
         const action = getMutationAction({ routeGroup, segments, method, path: req.path, body: req.body, statusCode: res.statusCode });
         const permissionMutation = String(req.path || '').includes('/access-control/accounts');
         const roleTemplateMutation = String(req.path || '').includes('/access-control/templates');
-        const resourceType = roleTemplateMutation ? 'role_templates' : permissionMutation ? 'permissions'
+        const jyotishaTemplateMutation = String(req.path || '').includes('/jyotisha-templates');
+        const jyotishaAssignmentMutation = String(req.path || '').includes('/jyotisha-report-assignments');
+        const resourceType = jyotishaTemplateMutation ? 'jyotisha_templates' : jyotishaAssignmentMutation ? 'jyotisha_report_assignments'
+          : roleTemplateMutation ? 'role_templates' : permissionMutation ? 'permissions'
           : routeGroup === 'admin' && segments[1] === 'sacred' ? segments[2] : (segments[1] || routeGroup);
         const parameterId = typeof req.params?.id === 'string' && SAFE_RESOURCE_ID.test(req.params.id) ? req.params.id : '';
         const taxonomyReorderIds = req.path.endsWith('/taxonomy/reorder')
           ? [req.body?.parentId, ...(Array.isArray(req.body?.orderedIds) ? req.body.orderedIds : [])]
           : [];
         const requestResourceId = taxonomyReorderIds.find((value) => typeof value === 'string' && SAFE_RESOURCE_ID.test(value)) || '';
-        const resourceId = parameterId || res.locals?.auditResourceId || requestResourceId;
+        const jyotishaResourceId = (jyotishaTemplateMutation || jyotishaAssignmentMutation)
+          ? (res.locals?.auditJyotishaResourceId || getJyotishaMutationResourceId(req.path, req.body))
+          : '';
+        const resourceId = jyotishaResourceId || parameterId || res.locals?.auditResourceId || requestResourceId;
         const changedFields = res.statusCode >= 400 ? [] : [...new Set([...Object.keys(req.body || {}), ...getTransitionChangedFields(req.path), ...(res.locals?.auditChangedFields || [])])]
           .filter((key) => !/(password|secret|token|authorization|card|cvv|otp)/i.test(key));
         const activity = { method, routeGroup, actorRole, actorId, actorName: actor.fullName || actor.name, action, resourceType, resourceId, changedFields, statusCode: res.statusCode };

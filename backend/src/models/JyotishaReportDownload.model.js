@@ -5,8 +5,11 @@ const jyotishaReportDownloadSchema = new mongoose.Schema({
   user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null, immutable: true, index: true },
   guestSession: { type: mongoose.Schema.Types.ObjectId, ref: 'GuestSession', default: null, immutable: true, index: true },
   guestPublicId: { type: String, trim: true, maxlength: 64, default: null, immutable: true },
+  recipientCategory: { type: String, enum: ['user', 'astrologer', 'guest'], default: 'user', immutable: true },
   report: { type: mongoose.Schema.Types.ObjectId, ref: 'JyotishaReport', required: true, immutable: true, index: true },
   templateVersion: { type: String, required: true, immutable: true, trim: true, maxlength: 80 },
+  assignedTemplateId: { type: String, trim: true, maxlength: 80, default: null, immutable: true },
+  assignedTemplateVersion: { type: Number, min: 1, default: null, immutable: true },
   language: { type: String, required: true, immutable: true, enum: ['en', 'ne', 'en_ne'] },
   includedFields: {
     type: [{ type: String, trim: true, maxlength: 80 }],

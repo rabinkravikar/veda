@@ -24,6 +24,12 @@ const withAuditServer = async (middleware, callback) => {
   app.post('/api/v1/admin/access-control/templates', (_req, res) => res.status(201).json({ data: { _id: 'role-template-created' } }));
   app.put('/api/v1/admin/access-control/templates/:id', (req, res) => res.status(200).json({ data: { _id: req.params.id } }));
   app.delete('/api/v1/admin/access-control/templates/:id', (req, res) => res.status(200).json({ data: { _id: req.params.id } }));
+  app.post('/api/v1/admin/jyotisha-templates', (_req, res) => res.status(201).json({ data: { id: 'jyt-row-v1', templateId: 'jyt-audit', version: 1 } }));
+  app.post('/api/v1/admin/jyotisha-templates/:templateId/versions', (req, res) => res.status(201).json({ data: { id: 'jyt-row-v2', templateId: req.params.templateId, version: 2 } }));
+  app.patch('/api/v1/admin/jyotisha-templates/:templateId/versions/:version', (_req, res) => res.status(200).json({ data: { id: 'jyt-row-v2', templateId: 'jyt-audit', version: 2 } }));
+  app.post('/api/v1/admin/jyotisha-templates/:templateId/versions/:version/publish', (_req, res) => res.status(200).json({ data: { id: 'jyt-row-v2', templateId: 'jyt-audit', version: 2, status: 'published' } }));
+  app.post('/api/v1/admin/jyotisha-report-assignments', (_req, res) => res.status(201).json({ data: { id: 'jya-audit-created' } }));
+  app.delete('/api/v1/admin/jyotisha-report-assignments/:assignmentId', (req, res) => res.status(200).json({ data: { id: req.params.assignmentId } }));
   app.patch('/api/v1/admin/taxonomy/reorder', (_req, res) => res.status(200).json({ data: [{ _id: 'taxonomy-section-first' }, { _id: 'taxonomy-section-second' }] }));
   app.delete('/api/v1/admin/sacred/bhajans/:id', (req, res) => res.status(200).json({ data: { _id: req.params.id } }));
   app.post('/api/v1/:routeGroup/:resource?/:action?', (req, res) => {
@@ -80,6 +86,12 @@ test('application audit middleware records authenticated mutations but excludes 
     assert.equal((await mutate('POST', `${base}/api/v1/admin/access-control/templates`, { name: 'News reviewer' })).status, 201);
     assert.equal((await mutate('PUT', `${base}/api/v1/admin/access-control/templates/role-template-updated`, { name: 'News publisher' })).status, 200);
     assert.equal((await mutate('DELETE', `${base}/api/v1/admin/access-control/templates/role-template-deleted`, {})).status, 200);
+    assert.equal((await mutate('POST', `${base}/api/v1/admin/jyotisha-templates`, { name: 'Scoped report' })).status, 201);
+    assert.equal((await mutate('POST', `${base}/api/v1/admin/jyotisha-templates/jyt-audit/versions`, {})).status, 201);
+    assert.equal((await mutate('PATCH', `${base}/api/v1/admin/jyotisha-templates/jyt-audit/versions/2`, { name: 'Scoped report v2' })).status, 200);
+    assert.equal((await mutate('POST', `${base}/api/v1/admin/jyotisha-templates/jyt-audit/versions/2/publish`, {})).status, 200);
+    assert.equal((await mutate('POST', `${base}/api/v1/admin/jyotisha-report-assignments`, { reportId: 'report-1', recipientType: 'user' })).status, 201);
+    assert.equal((await mutate('DELETE', `${base}/api/v1/admin/jyotisha-report-assignments/jya-audit-revoked`, {})).status, 200);
     assert.equal((await mutate('PATCH', `${base}/api/v1/admin/taxonomy/reorder`, { level: 'section', parentId: null, orderedIds: ['taxonomy-section-first', 'taxonomy-section-second'] })).status, 200);
     assert.equal((await mutate('POST', `${base}/api/v1/admin/calendar-events/calendar-event-approval-1/approve`, {})).status, 200);
     assert.equal((await mutate('POST', `${base}/api/v1/admin/calendar-events/calendar-event-archive-1/archive`, {})).status, 200);
@@ -91,7 +103,7 @@ test('application audit middleware records authenticated mutations but excludes 
     assert.equal((await post(`${base}/api/v1/admin/ai-interpretation/generate`, true)).status, 202, 'AI generation requests are excluded');
   });
 
-  assert.equal(events.length, 14, 'authenticated mutations, approval/publication/archive transitions, taxonomy reorders, role-template changes, sacred-content deletions, and successful login/logout are recorded');
+  assert.equal(events.length, 20, 'authenticated mutations, including template versions and recipient assignments, are recorded');
   assert.deepEqual(events[0], {
     method: 'POST', routeGroup: 'admin', actorRole: 'super_admin', actorId: 'admin-audit-1', actorName: 'Audit Admin', action: 'created', resourceType: 'articles', resourceId: 'created-article-1', changedFields: [], statusCode: 201,
   });
@@ -119,21 +131,29 @@ test('application audit middleware records authenticated mutations but excludes 
   assert.equal(events[9].action, 'role_template_deleted');
   assert.equal(events[9].resourceType, 'role_templates');
   assert.equal(events[9].resourceId, 'role-template-deleted');
-  assert.equal(events[10].resourceType, 'taxonomy');
-  assert.equal(events[10].resourceId, 'taxonomy-section-first', 'a root reorder references one affected taxonomy record when no parent exists');
-  assert.deepEqual(events[10].changedFields, ['level', 'parentId', 'orderedIds']);
-  assert.equal(events[11].action, 'approved');
-  assert.equal(events[11].resourceType, 'calendar-events');
-  assert.equal(events[11].resourceId, 'calendar-event-approval-1');
-  assert.deepEqual(events[11].changedFields, ['status', 'sourceVerified', 'approvedBy', 'approvedAt']);
-  assert.equal(events[12].action, 'archived');
-  assert.equal(events[12].resourceType, 'calendar-events');
-  assert.equal(events[12].resourceId, 'calendar-event-archive-1');
-  assert.deepEqual(events[12].changedFields, ['status', 'archivedBy', 'archivedAt']);
-  assert.equal(events[13].action, 'deleted');
-  assert.equal(events[13].resourceType, 'bhajans');
-  assert.equal(events[13].resourceId, 'bhajan-delete-1');
-  assert.equal(events[13].statusCode, 200);
+  assert.deepEqual(events.slice(10, 16).map(({ action, resourceType, resourceId }) => [action, resourceType, resourceId]), [
+    ['jyotisha_template_created', 'jyotisha_templates', 'jyt-audit-v1'],
+    ['jyotisha_template_version_created', 'jyotisha_templates', 'jyt-audit-v2'],
+    ['jyotisha_template_draft_updated', 'jyotisha_templates', 'jyt-audit-v2'],
+    ['jyotisha_template_version_published', 'jyotisha_templates', 'jyt-audit-v2'],
+    ['jyotisha_report_assignment_created', 'jyotisha_report_assignments', 'jya-audit-created'],
+    ['jyotisha_report_assignment_revoked', 'jyotisha_report_assignments', 'jya-audit-revoked'],
+  ]);
+  assert.equal(events[16].resourceType, 'taxonomy');
+  assert.equal(events[16].resourceId, 'taxonomy-section-first', 'a root reorder references one affected taxonomy record when no parent exists');
+  assert.deepEqual(events[16].changedFields, ['level', 'parentId', 'orderedIds']);
+  assert.equal(events[17].action, 'approved');
+  assert.equal(events[17].resourceType, 'calendar-events');
+  assert.equal(events[17].resourceId, 'calendar-event-approval-1');
+  assert.deepEqual(events[17].changedFields, ['status', 'sourceVerified', 'approvedBy', 'approvedAt']);
+  assert.equal(events[18].action, 'archived');
+  assert.equal(events[18].resourceType, 'calendar-events');
+  assert.equal(events[18].resourceId, 'calendar-event-archive-1');
+  assert.deepEqual(events[18].changedFields, ['status', 'archivedBy', 'archivedAt']);
+  assert.equal(events[19].action, 'deleted');
+  assert.equal(events[19].resourceType, 'bhajans');
+  assert.equal(events[19].resourceId, 'bhajan-delete-1');
+  assert.equal(events[19].statusCode, 200);
 });
 
 test('asset upload audit references the opaque asset and validated target without changing event semantics', async () => {

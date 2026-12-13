@@ -35,6 +35,16 @@ import { getMasterAdminNavigationConfig, patchMasterAdminNavigationConfig } from
 import { getAdminNumerologySettings, patchAdminNumerologySettings } from '../controllers/numerology.controller.js';
 import { getAdminJyotishaSettings, patchAdminJyotishaSettings } from '../controllers/jyotisha.controller.js';
 import { getAdminJyotishaReportDownloads } from '../controllers/jyotisha-report.controller.js';
+import {
+  createAdminJyotishaReportAssignment,
+  createAdminJyotishaTemplate,
+  createAdminJyotishaTemplateVersion,
+  getAdminJyotishaReportAssignments,
+  getAdminJyotishaTemplateVersions,
+  publishAdminJyotishaTemplateVersion,
+  revokeAdminJyotishaReportAssignment,
+  updateAdminJyotishaTemplateDraft,
+} from '../controllers/jyotisha-template.controller.js';
 import { getAdminGuestPdfAccess, updateAdminGuestPdfAccess } from '../controllers/guest-session.controller.js';
 import { getConsultationSettings, updateConsultationSettings } from '../controllers/consultation-config.controller.js';
 import { downloadAdminAnalyticsCsv, getAdminAnalytics } from '../controllers/admin-analytics.controller.js';
@@ -54,7 +64,13 @@ import { createArticleSchema, scheduleArticleSchema, updateArticleSchema } from 
 import { approveCalendarEventSchema, createCalendarEventSchema, publishCalendarEventSchema, updateCalendarEventSchema } from '../validators/calendar-event-admin.validator.js';
 import { numerologyConfigUpdateSchema } from '../validators/numerology.validator.js';
 import { associatedPersonArchiveSchema, associatedPersonUpdateSchema } from '../validators/associated-person.validator.js';
-import { guestPdfAccessUpdateSchema, jyotishaConfigUpdateSchema } from '../validators/panchanga-jyotisha.validator.js';
+import {
+  guestPdfAccessUpdateSchema,
+  jyotishaConfigUpdateSchema,
+  jyotishaReportAssignmentSchema,
+  jyotishaTemplateCreateSchema,
+  jyotishaTemplateUpdateSchema,
+} from '../validators/panchanga-jyotisha.validator.js';
 import sacredContentAdminRoutes from './sacred-content.routes.js';
 import { MASTER_ADMIN_ROLES } from '../config/roles.js';
 import { ADMIN_ACCESS_ROLES } from '../config/admin-access.js';
@@ -176,6 +192,14 @@ router.patch('/numerology-settings', authorizeRoles(...MASTER_ADMIN_ROLES), vali
 router.get('/jyotisha-settings', authorizeRoles(...MASTER_ADMIN_ROLES), getAdminJyotishaSettings);
 router.patch('/jyotisha-settings', authorizeRoles(...MASTER_ADMIN_ROLES), validateRequest(jyotishaConfigUpdateSchema), patchAdminJyotishaSettings);
 router.get('/jyotisha-report-downloads', authorizeRoles(...MASTER_ADMIN_ROLES), getAdminJyotishaReportDownloads);
+router.get('/jyotisha-templates', authorizeRoles(...MASTER_ADMIN_ROLES), getAdminJyotishaTemplateVersions);
+router.post('/jyotisha-templates', authorizeRoles(...MASTER_ADMIN_ROLES), validateRequest(jyotishaTemplateCreateSchema), createAdminJyotishaTemplate);
+router.post('/jyotisha-templates/:templateId/versions', authorizeRoles(...MASTER_ADMIN_ROLES), createAdminJyotishaTemplateVersion);
+router.patch('/jyotisha-templates/:templateId/versions/:version', authorizeRoles(...MASTER_ADMIN_ROLES), validateRequest(jyotishaTemplateUpdateSchema), updateAdminJyotishaTemplateDraft);
+router.post('/jyotisha-templates/:templateId/versions/:version/publish', authorizeRoles(...MASTER_ADMIN_ROLES), publishAdminJyotishaTemplateVersion);
+router.get('/jyotisha-report-assignments', authorizeRoles(...MASTER_ADMIN_ROLES), getAdminJyotishaReportAssignments);
+router.post('/jyotisha-report-assignments', authorizeRoles(...MASTER_ADMIN_ROLES), validateRequest(jyotishaReportAssignmentSchema), createAdminJyotishaReportAssignment);
+router.delete('/jyotisha-report-assignments/:assignmentId', authorizeRoles(...MASTER_ADMIN_ROLES), revokeAdminJyotishaReportAssignment);
 router.get('/guest-sessions/:guestId/pdf-access', authorizeRoles(...MASTER_ADMIN_ROLES), getAdminGuestPdfAccess);
 router.patch('/guest-sessions/:guestId/pdf-access', authorizeRoles(...MASTER_ADMIN_ROLES), validateRequest(guestPdfAccessUpdateSchema), updateAdminGuestPdfAccess);
 router.get('/consultation-settings', authorizeRoles(...MASTER_ADMIN_ROLES), getConsultationSettings);

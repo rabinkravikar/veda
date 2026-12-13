@@ -16,6 +16,23 @@ import { chatService } from '../../services/chatService.js';
 import { showToast } from '../../features/ui/uiSlice.js';
 import { useTranslation } from '../../i18n/index.js';
 
+const REPORT_LANGUAGES = [
+  { value: 'en_ne', label: 'English + नेपाली' },
+  { value: 'en', label: 'English only' },
+  { value: 'ne', label: 'नेपाली मात्र' },
+];
+const isAssignedReport = (report) => Boolean(report?.access && typeof report.access === 'object');
+const reportLanguages = (report) => {
+  if (!Array.isArray(report?.access?.languages) || !report.access.languages.length) return REPORT_LANGUAGES;
+  return REPORT_LANGUAGES.filter((option) => report.access.languages.includes(option.value));
+};
+const reportLocation = (report) => {
+  const summary = report?.featureData?.birthSummary || {};
+  if (summary.city || summary.country) return [summary.city, summary.country].filter(Boolean).join(', ');
+  if (!isAssignedReport(report)) return [report?.input?.birthCity, report?.input?.birthCountry].filter(Boolean).join(', ');
+  return 'Location not included';
+};
+
 const EMPTY_PROFILE = {
   fullName: '', phone: '', preferredLanguage: 'en', dateOfBirth: '', timeOfBirth: '',
   placeOfBirth: '', timezone: '', gotra: '',
@@ -45,6 +62,10 @@ export default function UserDashboardPage() {
   const [readingHistory, setReadingHistory] = useState([]);
   const [membershipData, setMembershipData] = useState(null);
   const [savedKundalis, setSavedKundalis] = useState([]);
+  const [savedKundalisLoading, setSavedKundalisLoading] = useState(true);
+  const [savedKundalisError, setSavedKundalisError] = useState('');
+  const [reportDownloadState, setReportDownloadState] = useState({});
+  const [reportDownloadLanguage, setReportDownloadLanguage] = useState({});
   const [numerologyReports, setNumerologyReports] = useState([]);
   const [profileDraft, setProfileDraft] = useState(EMPTY_PROFILE);
   const [profileSaving, setProfileSaving] = useState(false);
@@ -80,7 +101,9 @@ export default function UserDashboardPage() {
     authService.getNotifications().then((res) => setNotifications(res.data || [])).catch(() => {});
     authService.getReadingHistory().then((res) => setReadingHistory(res.data || [])).catch(() => {});
     membershipService.getMine().then((res) => setMembershipData(res.data || null)).catch(() => {});
-    authService.getMyJyotishaReports().then((res) => setSavedKundalis(res.data || [])).catch(() => setSavedKundalis([]));
+    setSavedKundalisLoading(true);
+    setSavedKundalisError('');
+    authService.getMyJyotishaReports().then((res) => setSavedKundalis(res.data || [])).catch((error) => { setSavedKundalis([]); setSavedKundalisError(error.message || 'Saved and assigned Jyotisha reports could not be loaded.'); }).finally(() => setSavedKundalisLoading(false));
     authService.getMyNumerologyReports().then((res) => setNumerologyReports(res.data || [])).catch(() => setNumerologyReports([]));
   }, [dispatch, user?._id]);
 
@@ -167,6 +190,30 @@ export default function UserDashboardPage() {
       dispatch(showToast({ type: 'success', message: t('dashboard.kundaliDeleted') }));
     } catch (error) {
       dispatch(showToast({ type: 'error', message: error.message || t('dashboard.kundaliDeleteFailed') }));
+    }
+  };
+
+  const downloadReport = async (report) => {
+    if (!report?.access?.canDownload) return;
+    const id = String(report._id || '');
+    const languages = reportLanguages(report);
+    const language = reportDownloadLanguage[id] || languages[0]?.value || 'en_ne';
+    setReportDownloadState((current) => ({ ...current, [id]: 'loading' }));
+    try {
+      const blob = await authService.downloadMyJyotishaReportPdf(id, language);
+      const objectUrl = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = objectUrl;
+      anchor.download = `veda-dharma-kundali-${id.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 60) || 'assigned'}.pdf`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+      dispatch(showToast({ type: 'success', message: 'The report PDF was downloaded using its assigned language.' }));
+    } catch (error) {
+      dispatch(showToast({ type: 'error', message: error.message || 'The report PDF could not be downloaded.' }));
+    } finally {
+      setReportDownloadState((current) => ({ ...current, [id]: '' }));
     }
   };
 
@@ -280,7 +327,7 @@ export default function UserDashboardPage() {
             <Link to="/numerology" className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-3 py-1.5 font-semibold text-emerald-900"><FileText className="h-3.5 w-3.5" /> {t('dashboard.openNumerology')}</Link>
             <Link to="/membership" className="rounded-full border border-gold-500/50 px-3 py-1.5 font-semibold text-maroon-800 hover:bg-ivory-100">{t('dashboard.viewMembership')}</Link>
           </div>
-          <div className="mt-5 border-t border-gold-500/20 pt-4"><h3 className="font-semibold text-maroon-900">{t('dashboard.savedKundalis')} ({savedKundalis.length})</h3>{savedKundalis.length ? <div className="mt-2 space-y-2">{savedKundalis.slice(0, 8).map((report) => <div key={report._id} className="flex flex-wrap items-start justify-between gap-3 rounded-lg bg-ivory-100 p-3 text-xs"><div><p className="font-semibold text-maroon-900">{report.title}</p><p className="mt-1 text-earth-600">{report.featureData?.birthSummary?.lagna?.sign ? `${t('dashboard.lagna')} ${report.featureData.birthSummary.lagna.sign} · ` : ''}{report.input?.birthCity}, {report.input?.birthCountry} · {report.chartLayout?.replaceAll('_', ' ')}</p><p className="mt-1 text-earth-500">{t('dashboard.saved')} {displayDate(report.createdAt, language)}</p></div><button type="button" onClick={() => deleteSavedKundali(report)} className="rounded-lg border border-red-300 px-2.5 py-1.5 font-semibold text-red-800">{t('dashboard.delete')}</button></div>)}</div> : <p className="mt-2 text-xs text-earth-600">{t('dashboard.noKundalis')}</p>}</div>
+          <div className="mt-5 border-t border-gold-500/20 pt-4"><h3 className="font-semibold text-maroon-900">{t('dashboard.savedKundalis')} ({savedKundalis.length})</h3>{savedKundalisLoading ? <p role="status" className="mt-2 text-xs text-earth-600">Loading saved and assigned reports…</p> : savedKundalisError ? <p role="alert" className="mt-2 rounded-lg bg-amber-50 p-2 text-xs text-amber-950">{savedKundalisError}</p> : savedKundalis.length ? <div className="mt-2 space-y-2">{savedKundalis.slice(0, 8).map((report) => { const assigned = isAssignedReport(report); const languages = reportLanguages(report); const id = String(report._id); return <div key={report._id} className="rounded-lg bg-ivory-100 p-3 text-xs"><div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><p className="break-words font-semibold text-maroon-900">{report.title || 'Jyotisha report'}</p><p className="mt-1 text-earth-600">{report.featureData?.birthSummary?.lagna?.sign ? `${t('dashboard.lagna')} ${report.featureData.birthSummary.lagna.sign} · ` : ''}{reportLocation(report)} · {report.chartLayout?.replaceAll('_', ' ') || 'chart'}</p><p className="mt-1 text-earth-500">{t('dashboard.saved')} {displayDate(report.createdAt, language)}</p>{assigned && <p className="mt-1 text-[11px] text-earth-700">Assigned template: {report.access.templateName || 'Unnamed'} · version {report.access.templateVersion ?? '—'} · fields: {report.access.viewFields?.length ? report.access.viewFields.join(', ') : 'download-only'}</p>}</div><div className="flex flex-wrap items-center gap-2">{assigned && report.access.canView === true && <Link to={`/astrology?report=${encodeURIComponent(id)}`} className="rounded-lg border border-maroon-700 px-2.5 py-1.5 font-semibold text-maroon-800">Open in Jyotisha</Link>}{assigned && report.access.canDownload === true && <><label className="sr-only" htmlFor={`dashboard-report-language-${id}`}>Download language for {report.title || 'report'}</label><select id={`dashboard-report-language-${id}`} value={reportDownloadLanguage[id] || languages[0]?.value || 'en_ne'} onChange={(event) => setReportDownloadLanguage((current) => ({ ...current, [id]: event.target.value }))} className="rounded-lg border border-gold-500/40 bg-white px-2 py-1.5"><option value="" disabled>Language</option>{languages.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select><button type="button" disabled={reportDownloadState[id] === 'loading'} onClick={() => downloadReport(report)} className="rounded-lg bg-maroon-800 px-2.5 py-1.5 font-semibold text-white disabled:opacity-50">{reportDownloadState[id] === 'loading' ? 'Downloading…' : 'Download PDF'}</button></>}{!assigned && <button type="button" onClick={() => deleteSavedKundali(report)} className="rounded-lg border border-red-300 px-2.5 py-1.5 font-semibold text-red-800">{t('dashboard.delete')}</button>}</div></div></div>; })}</div> : <p className="mt-2 text-xs text-earth-600">{t('dashboard.noKundalis')}</p>}</div>
           <div className="mt-5 border-t border-gold-500/20 pt-4"><h3 className="font-semibold text-maroon-900">{t('dashboard.savedNumerology')} ({numerologyReports.length})</h3>{numerologyReports.length ? <div className="mt-2 space-y-2">{numerologyReports.slice(0, 8).map((report) => <div key={report._id} className="rounded-lg bg-ivory-100 p-3 text-xs"><p className="font-semibold text-maroon-900">{report.title}</p><p className="mt-1 text-earth-600">{report.reportType || 'basic'} report{report.basic?.mulank?.number !== undefined ? ` · Mulank ${report.basic.mulank.number}` : ''}{report.basic?.bhagyank?.number !== undefined ? ` · Bhagyank ${report.basic.bhagyank.number}` : ''}</p><p className="mt-1 text-earth-500">{t('dashboard.saved')} {displayDate(report.createdAt, language)}</p></div>)}</div> : <p className="mt-2 text-xs text-earth-600">{t('dashboard.noNumerology')}</p>}</div>
         </section>
 

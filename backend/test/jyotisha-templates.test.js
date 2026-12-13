@@ -1,0 +1,298 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { after, before, test } from 'node:test';
+import app from '../src/app.js';
+import { JyotishaReportAssignment, JyotishaReportTemplate } from '../src/models/index.js';
+import { JYOTISHA_PDF_CONTENT_DEFAULTS } from '../src/services/jyotisha-config.service.js';
+import { getAdminAccessRequirement } from '../src/config/admin-access.js';
+import { memoryStore } from '../src/utils/seedData.js';
+import { signAccessToken } from './helpers/auth.js';
+
+let server;
+let apiRoot;
+before(async () => {
+  const port = await new Promise((resolve, reject) => {
+    server = app.listen(0, '127.0.0.1', () => resolve(server.address().port));
+    server.once('error', reject);
+  });
+  apiRoot = `http://127.0.0.1:${port}/api/v1`;
+});
+after(async () => { if (server) await new Promise((resolve) => server.close(resolve)); });
+
+const tokenFor = (user) => signAccessToken({ _id: user._id, email: user.email, role: user.role, fullName: user.fullName });
+const send = (path, { token, credential, method = 'GET', body } = {}) => fetch(`${apiRoot}${path}`, {
+  method,
+  headers: {
+    ...(body ? { 'content-type': 'application/json' } : {}),
+    ...(token ? { authorization: `Bearer ${token}` } : {}),
+    ...(credential ? { 'x-guest-session': credential } : {}),
+  },
+  ...(body ? { body: JSON.stringify(body) } : {}),
+});
+const pdfContent = (enabled = []) => Object.fromEntries(
+  Object.keys(JYOTISHA_PDF_CONTENT_DEFAULTS).map((key) => [key, enabled.includes(key)]),
+);
+const birthInput = {
+  name: 'Template Test Person',
+  dateOfBirth: '1996-04-14',
+  exactBirthTime: '07:30',
+  birthCountry: 'Nepal',
+  birthCity: 'Kathmandu',
+  latitude: 27.7172,
+  longitude: 85.324,
+  elevationMeters: 1400,
+  timeZone: 'Asia/Kathmandu',
+  chartLayout: 'north_indian',
+};
+
+const templateBody = {
+  name: 'Scoped Kundali',
+  description: 'Recipient-specific report template test.',
+  classification: 'paid',
+  detailLevel: 'detailed',
+  viewFields: ['birthName', 'birthDateAd', 'chartD1'],
+  pdfFields: ['birthName', 'birthDateAd', 'chartD1', 'planetarySign'],
+  languages: ['en', 'ne'],
+  permissions: { canView: true, canDownload: true, canPrint: true },
+};
+
+const assignmentBody = ({ reportId, recipientType, recipientId, templateId, templateVersion = 1, canView, canDownload, viewFields = [], downloadFields = [], languages = ['en'], downloadLimit = null, expiresAt = null }) => ({
+  reportId, recipientType, recipientId, templateId, templateVersion,
+  canView, canDownload, canPrint: false, viewFields, downloadFields, languages,
+  downloadLimit, expiresAt,
+});
+
+test('versioned templates enforce immutable publications and recipient-specific view/download access with legacy fallback', async () => {
+  const collections = [
+    'users', 'jyotishaReports', 'jyotishaConfigs', 'jyotishaReportDownloads',
+    'jyotishaReportTemplates', 'jyotishaReportAssignments', 'guestSessions', 'activityLogs',
+  ];
+  const saved = Object.fromEntries(collections.map((key) => [key, [...(memoryStore[key] || [])]]));
+  const owner = { _id: 'jyt-owner', email: 'jyt-owner@example.test', role: 'user', fullName: 'Report Owner', isActive: true };
+  const viewer = { _id: 'jyt-viewer', email: 'jyt-viewer@example.test', role: 'user', fullName: 'Limited Viewer', isActive: true };
+  const expiredViewer = { _id: 'jyt-expired-viewer', email: 'jyt-expired@example.test', role: 'user', fullName: 'Expired Viewer', isActive: true };
+  const astrologer = { _id: 'jyt-astrologer', email: 'jyt-astrologer@example.test', role: 'astrologer', fullName: 'Assigned Astrologer', isActive: true };
+  const stranger = { _id: 'jyt-stranger', email: 'jyt-stranger@example.test', role: 'user', fullName: 'Unassigned User', isActive: true };
+  const scopedAdmin = { _id: 'jyt-scoped-admin', email: 'jyt-scoped-admin@example.test', role: 'admin', fullName: 'Scoped Admin', isActive: true, adminAccess: { permissions: ['admin.astrology.manage'], workspaces: ['astrology'] } };
+  const admin = { _id: 'jyt-admin', email: 'jyt-admin@example.test', role: 'super_admin', fullName: 'Master Admin', isActive: true };
+  memoryStore.users.push(owner, viewer, expiredViewer, astrologer, stranger, scopedAdmin, admin);
+  memoryStore.jyotishaReports.splice(0);
+  memoryStore.jyotishaReportDownloads.splice(0);
+  memoryStore.jyotishaReportTemplates.splice(0);
+  memoryStore.jyotishaReportAssignments.splice(0);
+  memoryStore.guestSessions.splice(0);
+  memoryStore.activityLogs.splice(0);
+  memoryStore.jyotishaConfigs.splice(0, memoryStore.jyotishaConfigs.length, {
+    configKey: 'default',
+    isVisible: true,
+    featureAccess: {
+      basicKundali: 'free', basicPlanetaryPositions: 'free', d1Chart: 'free',
+      d9Chart: 'disabled', d10Chart: 'disabled', extendedVargas: 'disabled',
+      vimshottariDasha: 'disabled', ashtakavarga: 'disabled', currentTransits: 'disabled',
+    },
+    pdfContent: pdfContent(['birthName', 'birthDateAd', 'birthTime', 'birthCountry', 'birthPlace', 'chartD1', 'planetarySign']),
+    publicVisibility: { pdfDownload: true },
+  });
+
+  try {
+    assert.equal(JyotishaReportTemplate.schema.path('version').instance, 'Number');
+    assert.ok(JyotishaReportTemplate.schema.indexes().some(([keys, options]) => keys.templateId === 1 && keys.version === 1 && options.unique));
+    assert.ok(JyotishaReportAssignment.schema.indexes().some(([keys, options]) => keys.report === 1 && keys.recipientType === 1 && keys.recipientId === 1 && options.unique));
+    for (const path of ['/jyotisha-templates', '/jyotisha-templates/jyt_example/versions/1/publish', '/jyotisha-report-assignments', '/jyotisha-report-assignments/jya_example', '/jyotisha-report-downloads']) {
+      const method = path.endsWith('/publish') ? 'POST' : path.includes('assignments/jya_') ? 'DELETE' : path.includes('templates') && path !== '/jyotisha-templates' ? 'PATCH' : path.includes('assignments') ? 'POST' : 'GET';
+      assert.deepEqual(getAdminAccessRequirement(method, path), { permissionId: 'admin.astrology.manage', workspaceId: 'astrology' }, `${method} ${path} maps to Jyotisha workspace`);
+    }
+
+    const ownerToken = tokenFor(owner);
+    const viewerToken = tokenFor(viewer);
+    const expiredToken = tokenFor(expiredViewer);
+    const astrologerToken = tokenFor(astrologer);
+    const strangerToken = tokenFor(stranger);
+    const scopedAdminToken = tokenFor(scopedAdmin);
+    const adminToken = tokenFor(admin);
+
+    assert.equal((await send('/admin/jyotisha-templates', { token: viewerToken })).status, 403, 'recipient accounts cannot administer templates');
+    assert.equal((await send('/admin/jyotisha-templates', { token: scopedAdminToken })).status, 403, 'the mapped workspace does not weaken the route-level Master Admin-only guard');
+
+    const reportResponse = await send('/users/jyotisha-reports', { token: ownerToken, method: 'POST', body: birthInput });
+    assert.equal(reportResponse.status, 201);
+    const report = (await reportResponse.json()).data;
+    assert.equal(report.input.name, birthInput.name);
+    const globalConfig = memoryStore.jyotishaConfigs[0];
+    globalConfig.isVisible = false;
+    globalConfig.featureAccess.d1Chart = 'disabled';
+    globalConfig.pdfContent.birthName = false;
+    globalConfig.pdfContent.chartD1 = false;
+    globalConfig.publicVisibility.pdfDownload = false;
+
+    const createdTemplateResponse = await send('/admin/jyotisha-templates', { token: adminToken, method: 'POST', body: templateBody });
+    assert.equal(createdTemplateResponse.status, 201);
+    const createdTemplate = (await createdTemplateResponse.json()).data;
+    assert.equal(createdTemplate.status, 'draft');
+    assert.equal(createdTemplate.version, 1);
+    const templateId = createdTemplate.templateId;
+
+    const updatedDraft = await send(`/admin/jyotisha-templates/${templateId}/versions/1`, {
+      token: adminToken, method: 'PATCH', body: { name: 'Scoped Kundali v1', ...templateBody },
+    });
+    assert.equal(updatedDraft.status, 200);
+    const publishedResponse = await send(`/admin/jyotisha-templates/${templateId}/versions/1/publish`, { token: adminToken, method: 'POST' });
+    assert.equal(publishedResponse.status, 200);
+    assert.equal((await publishedResponse.json()).data.status, 'published');
+    assert.equal((await send(`/admin/jyotisha-templates/${templateId}/versions/1`, {
+      token: adminToken, method: 'PATCH', body: { name: 'Changed Published Template' },
+    })).status, 409, 'published template content cannot be edited');
+
+    const nextVersionResponse = await send(`/admin/jyotisha-templates/${templateId}/versions`, { token: adminToken, method: 'POST' });
+    assert.equal(nextVersionResponse.status, 201);
+    const nextVersion = (await nextVersionResponse.json()).data;
+    assert.equal(nextVersion.version, 2);
+    assert.equal(nextVersion.status, 'draft');
+    assert.equal((await send(`/admin/jyotisha-templates/${templateId}/versions/2/publish`, { token: adminToken, method: 'POST' })).status, 200);
+    assert.deepEqual(memoryStore.jyotishaReportTemplates.map((item) => [item.templateId, item.version, item.status]), [
+      [templateId, 1, 'published'], [templateId, 2, 'published'],
+    ]);
+
+    const userGrantResponse = await send('/admin/jyotisha-report-assignments', {
+      token: adminToken, method: 'POST',
+      body: assignmentBody({ reportId: report._id, recipientType: 'user', recipientId: viewer._id, templateId, canView: true, canDownload: false, viewFields: ['birthName', 'chartD1'], languages: ['en'] }),
+    });
+    assert.equal(userGrantResponse.status, 201);
+    const userGrant = (await userGrantResponse.json()).data;
+
+    const userListResponse = await send('/users/jyotisha-reports', { token: viewerToken });
+    assert.equal(userListResponse.status, 200);
+    const userList = (await userListResponse.json()).data;
+    assert.equal(userList.length, 1);
+    assert.deepEqual(userList[0].access.viewFields, ['birthName', 'chartD1']);
+    assert.deepEqual(Object.keys(userList[0].featureData.birthSummary), ['name'], 'only assigned birth fields are projected');
+    assert.ok(userList[0].featureData.d1Chart, 'an explicitly assigned chart remains viewable when global legacy feature access is disabled');
+    assert.equal(userList[0].featureData.birthSummary.birthDateGregorian, undefined, 'unselected birth details are not exposed');
+    assert.equal(userList[0].input, undefined, 'the private birth input is never exposed to assigned recipients');
+    assert.equal((await send(`/users/jyotisha-reports/${report._id}`, { token: viewerToken })).status, 200);
+    assert.equal((await send(`/users/jyotisha-reports/${report._id}/pdf`, { token: viewerToken })).status, 403, 'view and download are independent permissions');
+    assert.deepEqual((await (await send('/users/jyotisha-reports', { token: strangerToken })).json()).data, []);
+    assert.equal((await send(`/users/jyotisha-reports/${report._id}`, { token: strangerToken })).status, 404, 'unassigned accounts cannot read a report');
+
+    const expiredGrantResponse = await send('/admin/jyotisha-report-assignments', {
+      token: adminToken, method: 'POST',
+      body: assignmentBody({ reportId: report._id, recipientType: 'user', recipientId: expiredViewer._id, templateId, canView: true, canDownload: false, viewFields: ['birthName'], languages: ['en'], expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString() }),
+    });
+    assert.equal(expiredGrantResponse.status, 201);
+    const expiredGrant = (await expiredGrantResponse.json()).data;
+    const storedExpiredGrant = memoryStore.jyotishaReportAssignments.find((item) => String(item._id) === expiredGrant.id);
+    storedExpiredGrant.expiresAt = new Date(Date.now() - 1000).toISOString();
+    assert.deepEqual((await (await send('/users/jyotisha-reports', { token: expiredToken })).json()).data, [], 'expired grants are omitted from recipient lists');
+    assert.equal((await send(`/users/jyotisha-reports/${report._id}`, { token: expiredToken })).status, 403, 'expired grants cannot fall through to legacy access');
+
+    const astrologerGrantResponse = await send('/admin/jyotisha-report-assignments', {
+      token: adminToken, method: 'POST',
+      body: assignmentBody({ reportId: report._id, recipientType: 'astrologer', recipientId: astrologer._id, templateId, templateVersion: 2, canView: false, canDownload: true, downloadFields: ['birthName', 'chartD1'], languages: ['ne'], downloadLimit: 1 }),
+    });
+    assert.equal(astrologerGrantResponse.status, 201);
+    const astrologerList = (await (await send('/users/jyotisha-reports', { token: astrologerToken })).json()).data;
+    assert.equal(astrologerList.length, 1);
+    assert.equal(astrologerList[0].access.canView, false);
+    assert.equal(astrologerList[0].access.canDownload, true);
+    assert.equal(astrologerList[0].featureData, undefined);
+    assert.equal(astrologerList[0].input, undefined, 'download-only list entries contain no report fields');
+    assert.equal((await send(`/users/jyotisha-reports/${report._id}`, { token: astrologerToken })).status, 403, 'download-only grants do not enable viewing');
+
+    const wrongLanguage = await send(`/users/jyotisha-reports/${report._id}/pdf?language=en`, { token: astrologerToken });
+    assert.equal(wrongLanguage.status, 403, 'a supported but unassigned language is denied');
+    const invalidLanguage = await send(`/users/jyotisha-reports/${report._id}/pdf?language=fr`, { token: astrologerToken });
+    assert.equal(invalidLanguage.status, 400, 'unsupported languages are rejected as invalid input');
+    const storedReport = memoryStore.jyotishaReports.find((item) => String(item._id) === String(report._id));
+    const originalEngine = storedReport.engine;
+    storedReport.engine = { ...(storedReport.engine || {}), validation: 'RESTRICTED_ENGINE_VALIDATION_SENTINEL' };
+    const assignedPdfResponse = await send(`/users/jyotisha-reports/${report._id}/pdf?language=ne`, { token: astrologerToken });
+    assert.equal(assignedPdfResponse.status, 200);
+    const assignedPdf = Buffer.from(await assignedPdfResponse.arrayBuffer());
+    assert.ok(assignedPdf.subarray(0, 8).toString('ascii').startsWith('%PDF-'));
+    const extracted = spawnSync('pdftotext', ['-', '-'], { input: assignedPdf, encoding: 'utf8' });
+    if (!extracted.error) {
+      assert.equal(extracted.status, 0, extracted.stderr);
+      assert.match(extracted.stdout, /Scoped Kundali/);
+      assert.doesNotMatch(extracted.stdout, /1996-04-14|birthDateAd|Saved report ID/, 'PDF output excludes fields outside the assignment');
+      assert.doesNotMatch(extracted.stdout, /अनुरोधित प्रतिवेदन खण्डका क्षमताहरू|RESTRICTED_ENGINE_VALIDATION_SENTINEL/, 'assigned PDFs omit report capability inventories and engine-validation details');
+    }
+    storedReport.engine = originalEngine;
+    const downloadAudit = memoryStore.jyotishaReportDownloads.at(-1);
+    assert.equal(downloadAudit.recipientCategory, 'astrologer');
+    assert.equal(downloadAudit.assignedTemplateId, templateId);
+    assert.equal(downloadAudit.assignedTemplateVersion, 2);
+    assert.deepEqual(downloadAudit.includedFields, ['birthName', 'chartD1']);
+    assert.equal((await send(`/users/jyotisha-reports/${report._id}/pdf?language=ne`, { token: astrologerToken })).status, 403, 'the assigned download quota is enforced after one successful PDF');
+
+    const guestViewerIssued = (await (await send('/guest/sessions', { method: 'POST', body: {} })).json()).data;
+    const guestDownloaderIssued = (await (await send('/guest/sessions', { method: 'POST', body: {} })).json()).data;
+    const guestStrangerIssued = (await (await send('/guest/sessions', { method: 'POST', body: {} })).json()).data;
+    for (const guest of [guestViewerIssued, guestDownloaderIssued, guestStrangerIssued]) assert.ok(guest.credential && guest.guestId);
+
+    const guestViewerGrant = await send('/admin/jyotisha-report-assignments', {
+      token: adminToken, method: 'POST',
+      body: assignmentBody({ reportId: report._id, recipientType: 'guest', recipientId: guestViewerIssued.guestId, templateId, canView: true, canDownload: false, viewFields: ['birthName'], languages: ['en'] }),
+    });
+    assert.equal(guestViewerGrant.status, 201);
+    const guestViewList = (await (await send('/guest/sessions/reports', { credential: guestViewerIssued.credential })).json()).data;
+    assert.equal(guestViewList.length, 1);
+    assert.deepEqual(Object.keys(guestViewList[0].featureData.birthSummary), ['name']);
+    assert.equal((await send(`/guest/sessions/reports/${report._id}`, { credential: guestViewerIssued.credential })).status, 200);
+    assert.equal((await send(`/guest/sessions/reports/${report._id}/pdf`, { credential: guestViewerIssued.credential })).status, 403);
+
+    const guestDownloadGrantResponse = await send('/admin/jyotisha-report-assignments', {
+      token: adminToken, method: 'POST',
+      body: assignmentBody({ reportId: report._id, recipientType: 'guest', recipientId: guestDownloaderIssued.guestId, templateId, templateVersion: 2, canView: false, canDownload: true, downloadFields: ['birthName'], languages: ['ne'], downloadLimit: 1 }),
+    });
+    assert.equal(guestDownloadGrantResponse.status, 201);
+    const guestDownloadList = (await (await send('/guest/sessions/reports', { credential: guestDownloaderIssued.credential })).json()).data;
+    assert.equal(guestDownloadList.length, 1);
+    assert.equal(guestDownloadList[0].access.canView, false);
+    assert.equal(guestDownloadList[0].featureData, undefined);
+    assert.equal(guestDownloadList[0].input, undefined);
+    assert.equal((await send(`/guest/sessions/reports/${report._id}`, { credential: guestDownloaderIssued.credential })).status, 403);
+    assert.deepEqual((await (await send('/guest/sessions/reports', { credential: guestStrangerIssued.credential })).json()).data, []);
+    assert.equal((await send(`/guest/sessions/reports/${report._id}`, { credential: guestStrangerIssued.credential })).status, 404);
+
+    const concurrentDownloads = await Promise.all([
+      send(`/guest/sessions/reports/${report._id}/pdf?language=ne`, { credential: guestDownloaderIssued.credential }),
+      send(`/guest/sessions/reports/${report._id}/pdf?language=ne`, { credential: guestDownloaderIssued.credential }),
+    ]);
+    const concurrentStatuses = concurrentDownloads.map((response) => response.status);
+    assert.equal(concurrentStatuses.filter((status) => status === 200).length, 1, 'concurrent guest requests cannot exceed a one-download assignment quota');
+    assert.ok(concurrentStatuses.every((status) => status === 200 || status === 403 || status === 409));
+    for (const response of concurrentDownloads) if (response.status === 200) await response.arrayBuffer();
+    assert.equal((await send(`/guest/sessions/reports/${report._id}/pdf?language=ne`, { credential: guestDownloaderIssued.credential })).status, 403, 'a retry after the concurrent request is denied at the quota');
+    const guestDownloadAudit = memoryStore.jyotishaReportDownloads.find((item) => item.ownerType === 'guest' && item.guestPublicId === guestDownloaderIssued.guestId);
+    assert.equal(guestDownloadAudit.recipientCategory, 'guest');
+    assert.equal(guestDownloadAudit.assignedTemplateId, templateId);
+    assert.equal(guestDownloadAudit.assignedTemplateVersion, 2);
+    assert.deepEqual(guestDownloadAudit.includedFields, ['birthName']);
+
+    const revokeResponse = await send(`/admin/jyotisha-report-assignments/${userGrant.id}`, { token: adminToken, method: 'DELETE' });
+    assert.equal(revokeResponse.status, 200);
+    assert.deepEqual((await (await send('/users/jyotisha-reports', { token: viewerToken })).json()).data, []);
+    assert.equal((await send(`/users/jyotisha-reports/${report._id}`, { token: viewerToken })).status, 403, 'revoked grants cannot fall through to legacy access');
+
+    globalConfig.isVisible = true;
+    const ownerList = (await (await send('/users/jyotisha-reports', { token: ownerToken })).json()).data;
+    assert.equal(ownerList.length, 1, 'unassigned legacy owner access remains available');
+    assert.equal(ownerList[0].featureData.birthSummary.name, birthInput.name);
+    assert.equal((await send(`/users/jyotisha-reports/${report._id}/pdf?language=en`, { token: ownerToken })).status, 403, 'legacy PDF access still follows the global download-visibility setting');
+    globalConfig.publicVisibility.pdfDownload = true;
+    const legacyPdf = await send(`/users/jyotisha-reports/${report._id}/pdf?language=en`, { token: ownerToken });
+    assert.equal(legacyPdf.status, 200, 'legacy owner PDF continues to use global Jyotisha visibility and PDF fields');
+    const legacyAudit = memoryStore.jyotishaReportDownloads.find((item) => String(item.report) === String(report._id) && item.recipientCategory === 'user');
+    assert.equal(legacyAudit.assignedTemplateId, null, 'legacy download audit identifies that no recipient template was applied');
+    assert.ok(legacyAudit.includedFields.includes('birthDateAd'));
+    assert.ok(!legacyAudit.includedFields.includes('birthName') && !legacyAudit.includedFields.includes('chartD1'), 'legacy PDF fields continue to follow global content toggles');
+
+    const adminAssignments = await send(`/admin/jyotisha-report-assignments?reportId=${encodeURIComponent(report._id)}`, { token: adminToken });
+    assert.equal(adminAssignments.status, 200);
+    const assignmentList = (await adminAssignments.json()).data.items;
+    assert.ok(assignmentList.some((item) => item.status === 'revoked' && item.id === userGrant.id));
+    assert.ok(assignmentList.some((item) => item.status === 'active' && item.recipientType === 'astrologer' && item.templateVersion === 2));
+  } finally {
+    for (const key of collections) memoryStore[key].splice(0, memoryStore[key].length, ...saved[key]);
+  }
+});

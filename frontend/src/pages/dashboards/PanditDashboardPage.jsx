@@ -11,12 +11,23 @@ import { showToast } from '../../features/ui/uiSlice.js';
 import { getPujaBookingActions } from '../../utils/bookingActions.js';
 import EditorialDraftsPanel from './EditorialDraftsPanel.jsx';
 
+const REPORT_LANGUAGE_OPTIONS = [
+  { value: 'en', label: 'English' },
+  { value: 'ne', label: 'नेपाली' },
+  { value: 'en_ne', label: 'English + नेपाली' },
+];
+
 export default function PanditDashboardPage() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const { user } = useSelector((state) => state.auth);
   const { myBookings, myConsultations } = useSelector((state) => state.booking);
   const [notifications, setNotifications] = useState([]);
+  const [assignedReports, setAssignedReports] = useState([]);
+  const [assignedReportsLoading, setAssignedReportsLoading] = useState(false);
+  const [assignedReportsError, setAssignedReportsError] = useState('');
+  const [assignedReportDownloadState, setAssignedReportDownloadState] = useState({});
+  const [assignedReportLanguage, setAssignedReportLanguage] = useState({});
   const [noteDrafts, setNoteDrafts] = useState({});
   const [reportDrafts, setReportDrafts] = useState({});
   const [savingNoteId, setSavingNoteId] = useState('');
@@ -34,6 +45,27 @@ export default function PanditDashboardPage() {
       .catch(() => { if (active) setNotifications([]); });
     return () => { active = false; };
   }, [user?._id]);
+
+  useEffect(() => {
+    if (user?.role !== 'astrologer') {
+      setAssignedReports([]);
+      setAssignedReportsLoading(false);
+      setAssignedReportsError('');
+      return undefined;
+    }
+    let active = true;
+    setAssignedReportsLoading(true);
+    setAssignedReportsError('');
+    authService.getMyJyotishaReports()
+      .then((response) => { if (active) setAssignedReports(response.data || []); })
+      .catch((error) => {
+        if (!active) return;
+        setAssignedReports([]);
+        setAssignedReportsError(error.message || 'Assigned Jyotisha reports could not be loaded.');
+      })
+      .finally(() => { if (active) setAssignedReportsLoading(false); });
+    return () => { active = false; };
+  }, [user?._id, user?.role]);
 
   const markRead = async (notification) => {
     try {
@@ -62,6 +94,31 @@ export default function PanditDashboardPage() {
       navigate(`/dashboard/chat/${encodeURIComponent(result.data.conversation.id)}`);
     } catch (err) {
       dispatch(showToast({ type: 'error', message: err.message || 'Chat is not available for this case yet.' }));
+    }
+  };
+
+  const downloadAssignedReport = async (report) => {
+    const id = String(report?._id || '');
+    if (!id || report?.access?.canDownload !== true) return;
+    const languages = REPORT_LANGUAGE_OPTIONS.filter((option) => report.access.languages?.includes(option.value));
+    const language = assignedReportLanguage[id] || languages[0]?.value;
+    if (!language) return;
+    setAssignedReportDownloadState((current) => ({ ...current, [id]: 'loading' }));
+    try {
+      const blob = await authService.downloadMyJyotishaReportPdf(id, language);
+      const objectUrl = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = objectUrl;
+      anchor.download = `veda-dharma-kundali-${id.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 60) || 'assigned'}.pdf`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+      dispatch(showToast({ type: 'success', message: 'The assigned Jyotisha report PDF was downloaded.' }));
+    } catch (error) {
+      dispatch(showToast({ type: 'error', message: error.message || 'The assigned report PDF could not be downloaded.' }));
+    } finally {
+      setAssignedReportDownloadState((current) => ({ ...current, [id]: '' }));
     }
   };
 
@@ -213,6 +270,24 @@ export default function PanditDashboardPage() {
           ))}
         </div>
       </div>
+      {user?.role === 'astrologer' && <section className="sacred-manuscript-card rounded-2xl p-6" aria-label="Assigned Jyotisha reports">
+        <h2 className="font-sacred text-2xl font-bold text-maroon-900">Assigned Jyotisha reports ({assignedReports.length})</h2>
+        <p className="mt-1 text-xs text-earth-600">Reports and actions below follow the Master Admin’s recipient-specific permissions.</p>
+        {assignedReportsLoading ? <p role="status" className="mt-3 text-sm text-earth-600">Loading assigned reports…</p>
+          : assignedReportsError ? <p role="alert" className="mt-3 rounded-lg bg-amber-50 p-3 text-xs text-amber-950">{assignedReportsError}</p>
+            : assignedReports.length ? <div className="mt-4 space-y-3">{assignedReports.map((report) => {
+              const id = String(report._id);
+              const access = report.access || {};
+              const languages = REPORT_LANGUAGE_OPTIONS.filter((option) => access.languages?.includes(option.value));
+              return <article key={id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gold-500/30 bg-ivory-50 p-4 text-sm">
+                <div className="min-w-0"><p className="break-words font-semibold text-maroon-900">{report.title || 'Jyotisha report'}</p><p className="mt-1 text-xs text-earth-600">{access.templateName || 'Assigned template'} · version {access.templateVersion ?? '—'} · {access.canView ? 'Viewing assigned' : 'Download only'}</p></div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {access.canView === true && <button type="button" onClick={() => navigate(`/astrology?report=${encodeURIComponent(id)}`)} className="rounded-lg border border-maroon-700 px-3 py-1.5 text-xs font-semibold text-maroon-800">Open in Jyotisha</button>}
+                  {access.canDownload === true && <><label className="sr-only" htmlFor={`astrologer-report-language-${id}`}>Download language for {report.title || 'report'}</label><select id={`astrologer-report-language-${id}`} value={assignedReportLanguage[id] || languages[0]?.value || ''} onChange={(event) => setAssignedReportLanguage((current) => ({ ...current, [id]: event.target.value }))} className="rounded-lg border border-gold-500/40 bg-white px-2 py-1.5 text-xs">{languages.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select><button type="button" disabled={assignedReportDownloadState[id] === 'loading' || !languages.length} onClick={() => downloadAssignedReport(report)} className="rounded-lg bg-maroon-800 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">{assignedReportDownloadState[id] === 'loading' ? 'Downloading…' : 'Download PDF'}</button></>}
+                </div>
+              </article>;
+            })}</div> : <p className="mt-3 text-sm text-earth-600">No active report assignments.</p>}
+      </section>}
       <NotificationList notifications={notifications} onMarkRead={markRead} />
     </div>
   );
