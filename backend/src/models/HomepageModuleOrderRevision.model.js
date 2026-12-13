@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { HOMEPAGE_MODULE_IDS, isValidHomepageModuleOrder } from '../config/homepage-modules.js';
+import { HOMEPAGE_MODULE_IDS, isValidHomepageModuleOrder, isValidHomepageModuleVisibility } from '../config/homepage-modules.js';
 
 const homepageModuleOrderRevisionSchema = new mongoose.Schema({
   revisionNumber: { type: Number, required: true, min: 1, immutable: true },
@@ -10,6 +10,15 @@ const homepageModuleOrderRevisionSchema = new mongoose.Schema({
     validate: {
       validator: isValidHomepageModuleOrder,
       message: 'Homepage module order must contain every allowlisted module exactly once.',
+    },
+  },
+  visibleModuleIds: {
+    type: [{ type: String, enum: HOMEPAGE_MODULE_IDS }],
+    required: false,
+    immutable: true,
+    validate: {
+      validator: isValidHomepageModuleVisibility,
+      message: 'Visible homepage module IDs must be a unique subset of the allowlist.',
     },
   },
   actorId: { type: String, required: true, trim: true, maxlength: 200, immutable: true },

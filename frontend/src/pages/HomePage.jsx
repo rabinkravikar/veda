@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { useTranslation } from '../i18n/index.js';
 import { apiClient } from '../services/api.js';
-import { applyHomepageModuleOrder } from '../utils/homepageModuleOrder.js';
+import { applyHomepageModuleOrder, applyHomepageModuleVisibility } from '../utils/homepageModuleOrder.js';
 import { fetchHomeEssentials } from '../features/knowledge/knowledgeSlice.js';
 import { fetchPandits } from '../features/booking/bookingSlice.js';
 import MandalaDivider from '../components/common/MandalaDivider.jsx';
@@ -35,6 +35,7 @@ export default function HomePage() {
   );
   const { pandits } = useSelector((state) => state.booking);
   const [homepageModuleOrder, setHomepageModuleOrder] = useState([]);
+  const [homepageVisibleModuleIds, setHomepageVisibleModuleIds] = useState(null);
 
   useEffect(() => {
     dispatch(fetchHomeEssentials());
@@ -46,6 +47,7 @@ export default function HomePage() {
     apiClient.get('/homepage/module-order')
       .then((response) => {
         if (active && Array.isArray(response.data?.moduleOrder)) setHomepageModuleOrder(response.data.moduleOrder);
+        if (active && Array.isArray(response.data?.visibleModuleIds)) setHomepageVisibleModuleIds(response.data.visibleModuleIds);
       })
       .catch(() => {});
     return () => { active = false; };
@@ -130,7 +132,8 @@ export default function HomePage() {
       desc: 'Consultation requests are paused until a validated calculation and payment flow is configured.',
     },
   ];
-  const orderedEcosystemPillars = applyHomepageModuleOrder(ecosystemPillars, homepageModuleOrder);
+  const visibleEcosystemPillars = applyHomepageModuleVisibility(ecosystemPillars, homepageVisibleModuleIds, homepageModuleOrder);
+  const orderedEcosystemPillars = applyHomepageModuleOrder(visibleEcosystemPillars, homepageModuleOrder);
 
   return (
     <div>
@@ -248,7 +251,7 @@ export default function HomePage() {
       <MandalaDivider symbol="श्री" />
 
       {/* 11-Module Digital Spiritual Ecosystem Grid */}
-      <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+      {orderedEcosystemPillars.length > 0 && <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
         <SectionHeader
           eyebrow="Comprehensive Spiritual Ecosystem"
           title={t('sections.sacredModules')}
@@ -279,7 +282,7 @@ export default function HomePage() {
             );
           })}
         </div>
-      </section>
+      </section>}
 
       {/* Featured Scriptures */}
       <section className="mt-12 border-y border-gold-500/30 bg-ivory-100/80 py-16">

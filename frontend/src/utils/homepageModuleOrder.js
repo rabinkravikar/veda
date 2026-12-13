@@ -5,6 +5,19 @@ const moduleId = (module) => {
   return route.startsWith('/') ? route.slice(1) : '';
 };
 
+export const applyHomepageModuleVisibility = (modules, visibleModuleIds, configuredModuleIds) => {
+  const available = Array.isArray(modules) ? modules : [];
+  if (!Array.isArray(visibleModuleIds)) return [...available];
+  const visible = new Set(visibleModuleIds.filter((id) => typeof id === 'string'));
+  const configured = new Set(Array.isArray(configuredModuleIds)
+    ? configuredModuleIds.filter((id) => typeof id === 'string')
+    : available.map(moduleId));
+  return available.filter((module) => {
+    const id = moduleId(module);
+    return !configured.has(id) || visible.has(id);
+  });
+};
+
 export const applyHomepageModuleOrder = (modules, order) => {
   const available = Array.isArray(modules) ? modules : [];
   const byId = new Map();

@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { applyHomepageModuleOrder } from '../src/utils/homepageModuleOrder.js';
+import { applyHomepageModuleOrder, applyHomepageModuleVisibility } from '../src/utils/homepageModuleOrder.js';
 
+const homepage = readFileSync(new URL('../src/pages/HomePage.jsx', import.meta.url), 'utf8');
+const adminPanel = readFileSync(new URL('../src/pages/dashboards/AdminHomepageModuleOrderPanel.jsx', import.meta.url), 'utf8');
 const modules = [
   { id: 'scripture-library', to: '/scriptures', title: 'Scriptures' },
   { id: 'panchanga', to: '/calendar', title: 'Calendar' },
@@ -16,6 +19,28 @@ test('homepage module ordering respects valid order and always preserves every c
   assert.deepEqual(ids(applyHomepageModuleOrder(modules, ['panchanga', 'unknown', 'panchanga'])), ['panchanga', 'scripture-library', 'jyotisha']);
   assert.equal(applyHomepageModuleOrder(modules, ['jyotisha']).length, modules.length, 'missing IDs are appended instead of hiding existing modules');
   assert.equal(applyHomepageModuleOrder(modules, null).length, modules.length);
+});
+
+test('homepage visibility filters only explicit hidden cards and defaults to all for legacy responses', () => {
+  assert.deepEqual(ids(applyHomepageModuleVisibility(modules, ['jyotisha'])), ['jyotisha']);
+  assert.deepEqual(applyHomepageModuleVisibility(modules, []), []);
+  assert.deepEqual(applyHomepageModuleVisibility(modules, ['unknown']), []);
+  assert.deepEqual(applyHomepageModuleVisibility(modules, undefined), modules);
+  assert.deepEqual(applyHomepageModuleVisibility(null, undefined), []);
+  const futureModule = { id: 'future-module', to: '/future', title: 'Future' };
+  assert.deepEqual(
+    applyHomepageModuleVisibility([...modules, futureModule], ['jyotisha'], ids(modules)),
+    [modules[2], futureModule],
+    'a code-added card absent from the configured catalog stays visible',
+  );
+});
+
+test('Super Admin visibility controls save safely and the public homepage applies them to the card grid', () => {
+  assert.match(adminPanel, /checked=\{visibleModuleIds\.includes\(id\)\}/);
+  assert.match(adminPanel, /apiClient\.patch\('\/admin\/homepage\/module-order', \{ moduleOrder, visibleModuleIds \}\)/);
+  assert.match(homepage, /setHomepageVisibleModuleIds\(response\.data\.visibleModuleIds\)/);
+  assert.match(homepage, /applyHomepageModuleVisibility\(ecosystemPillars, homepageVisibleModuleIds, homepageModuleOrder\)/);
+  assert.match(homepage, /orderedEcosystemPillars\.length > 0 && <section/);
 });
 
 test('homepage ordering preserves cards with unknown, duplicate, or missing IDs and supports nested routes', () => {

@@ -14,6 +14,10 @@ export const HOMEPAGE_MODULES = Object.freeze([
 
 export const HOMEPAGE_MODULE_IDS = Object.freeze(HOMEPAGE_MODULES.map((module) => module.id));
 
+export const isValidHomepageModuleVisibility = (visibleModuleIds) => Array.isArray(visibleModuleIds) &&
+  new Set(visibleModuleIds).size === visibleModuleIds.length &&
+  visibleModuleIds.every((moduleId) => HOMEPAGE_MODULE_IDS.includes(moduleId));
+
 export const isValidHomepageModuleOrder = (order) => Array.isArray(order) &&
   order.length === HOMEPAGE_MODULE_IDS.length &&
   new Set(order).size === HOMEPAGE_MODULE_IDS.length &&

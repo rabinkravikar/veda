@@ -63,7 +63,8 @@ test('homepage order is an allowlisted Master Admin-only setting with immutable 
   assert.equal(publicInitial.status, 200);
   const publicInitialBody = (await publicInitial.json()).data;
   assert.deepEqual(publicInitialBody.moduleOrder, HOMEPAGE_MODULE_IDS);
-  assert.deepEqual(Object.keys(publicInitialBody), ['moduleOrder'], 'public response exposes order only, not actor or history metadata');
+  assert.deepEqual(publicInitialBody.visibleModuleIds, HOMEPAGE_MODULE_IDS, 'legacy configuration defaults to all homepage modules visible');
+  assert.deepEqual(Object.keys(publicInitialBody), ['moduleOrder', 'visibleModuleIds'], 'public response exposes only safe homepage settings');
 
   assert.equal((await fetch(`${base}/admin/homepage/module-order`)).status, 401);
   assert.equal((await fetch(`${base}/admin/homepage/module-order`, { headers: adminHeaders })).status, 403);
@@ -73,6 +74,7 @@ test('homepage order is an allowlisted Master Admin-only setting with immutable 
   const initialAdminData = (await adminRead.json()).data;
   assert.equal(initialAdminData.modules.length, HOMEPAGE_MODULE_IDS.length);
   assert.deepEqual(initialAdminData.moduleOrder, HOMEPAGE_MODULE_IDS, 'malformed legacy history falls back to the fixed default');
+  assert.deepEqual(initialAdminData.visibleModuleIds, HOMEPAGE_MODULE_IDS, 'legacy revisions remain all-visible');
   assert.deepEqual(initialAdminData.history, [], 'malformed entries are not exposed in admin history');
 
   const reversed = [...HOMEPAGE_MODULE_IDS].reverse();
@@ -87,6 +89,12 @@ test('homepage order is an allowlisted Master Admin-only setting with immutable 
     });
     assert.equal(invalid.status, 400, 'partial, unknown, and duplicate orders are rejected');
   }
+  for (const visibleModuleIds of [['unknown-module'], [HOMEPAGE_MODULE_IDS[0], HOMEPAGE_MODULE_IDS[0]]]) {
+    const invalidVisibility = await fetch(`${base}/admin/homepage/module-order`, {
+      method: 'PATCH', headers: masterHeaders, body: JSON.stringify({ moduleOrder: reversed, visibleModuleIds }),
+    });
+    assert.equal(invalidVisibility.status, 400, 'unknown and duplicate visibility IDs are rejected');
+  }
   const forged = await fetch(`${base}/admin/homepage/module-order`, {
     method: 'PATCH', headers: masterHeaders, body: JSON.stringify({ moduleOrder: reversed, actorId: 'forged' }),
   });
@@ -97,13 +105,16 @@ test('homepage order is an allowlisted Master Admin-only setting with immutable 
   });
   assert.equal(deniedWrite.status, 403);
 
+  const visibleModuleIds = HOMEPAGE_MODULE_IDS.filter((_, index) => index % 2 === 0);
   const saved = await fetch(`${base}/admin/homepage/module-order`, {
-    method: 'PATCH', headers: masterHeaders, body: JSON.stringify({ moduleOrder: reversed }),
+    method: 'PATCH', headers: masterHeaders, body: JSON.stringify({ moduleOrder: reversed, visibleModuleIds }),
   });
   assert.equal(saved.status, 200);
   const savedData = (await saved.json()).data;
   assert.deepEqual(savedData.moduleOrder, reversed);
+  assert.deepEqual(savedData.visibleModuleIds, visibleModuleIds);
   assert.equal(savedData.revision.revisionNumber, 1);
+  assert.deepEqual(savedData.revision.visibleModuleIds, visibleModuleIds);
   assert.equal(savedData.revision.actorId, master._id);
   assert.equal(savedData.revision.actorRole, 'super_admin');
   assert.ok(Number.isFinite(Date.parse(savedData.revision.createdAt)));
@@ -111,12 +122,14 @@ test('homepage order is an allowlisted Master Admin-only setting with immutable 
   const publicUpdated = await fetch(`${base}/homepage/module-order`);
   const publicUpdatedBody = (await publicUpdated.json()).data;
   assert.deepEqual(publicUpdatedBody.moduleOrder, reversed);
-  assert.deepEqual(Object.keys(publicUpdatedBody), ['moduleOrder'], 'public order remains free of revision and account metadata');
+  assert.deepEqual(publicUpdatedBody.visibleModuleIds, visibleModuleIds);
+  assert.deepEqual(Object.keys(publicUpdatedBody), ['moduleOrder', 'visibleModuleIds'], 'public config remains free of revision and account metadata');
 
   const historyResponse = await fetch(`${base}/admin/homepage/module-order`, { headers: masterHeaders });
   const historyData = (await historyResponse.json()).data;
   assert.equal(historyData.history.length, 1);
   assert.deepEqual(historyData.history[0].moduleOrder, reversed);
+  assert.deepEqual(historyData.history[0].visibleModuleIds, visibleModuleIds);
   assert.equal(historyData.history[0].actorId, master._id);
 
   const unchanged = await fetch(`${base}/admin/homepage/module-order`, {
@@ -125,14 +138,27 @@ test('homepage order is an allowlisted Master Admin-only setting with immutable 
   assert.equal(unchanged.status, 200);
   assert.equal((await unchanged.json()).data.revision.revisionNumber, 1, 'saving the same order does not create a false revision');
 
+  const legacyOrderOnlyUpdate = await fetch(`${base}/admin/homepage/module-order`, {
+    method: 'PATCH', headers: masterHeaders, body: JSON.stringify({ moduleOrder: HOMEPAGE_MODULE_IDS }),
+  });
+  assert.equal(legacyOrderOnlyUpdate.status, 200);
+  const legacyOrderOnlyData = (await legacyOrderOnlyUpdate.json()).data;
+  assert.equal(legacyOrderOnlyData.revision.revisionNumber, 2);
+  assert.deepEqual(legacyOrderOnlyData.visibleModuleIds, visibleModuleIds, 'order-only clients preserve current visibility');
+
   const database = new DatabaseSync(databasePath);
   const persisted = JSON.parse(database.prepare('SELECT payload FROM application_state WHERE id = 1').get().payload);
   database.close();
   assert.equal(persisted._localStateVersion, 23);
   assert.deepEqual(persisted.articles, [preservedArticle], 'migration and config edits preserve existing article records');
-  assert.equal(persisted.homepageModuleOrderRevisions.length, 2, 'malformed legacy data is retained rather than destructively rewritten');
+  assert.equal(persisted.homepageModuleOrderRevisions.length, 3, 'malformed legacy data is retained rather than destructively rewritten');
   const savedRevision = persisted.homepageModuleOrderRevisions.find((revision) => revision.revisionNumber === 1);
   assert.ok(savedRevision);
   assert.deepEqual(savedRevision.moduleOrder, reversed);
+  assert.deepEqual(savedRevision.visibleModuleIds, visibleModuleIds);
+  const orderOnlyRevision = persisted.homepageModuleOrderRevisions.find((revision) => revision.revisionNumber === 2);
+  assert.ok(orderOnlyRevision);
+  assert.deepEqual(orderOnlyRevision.moduleOrder, HOMEPAGE_MODULE_IDS);
+  assert.deepEqual(orderOnlyRevision.visibleModuleIds, visibleModuleIds);
   assert.deepEqual(persisted.homepageModuleOrderRevisions.find((revision) => revision.revisionNumber === 'bad-number'), malformedLegacyRevision);
 });
