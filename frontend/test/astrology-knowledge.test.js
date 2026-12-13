@@ -74,6 +74,7 @@ test('Jyotisha Knowledge uses the editorial Article module and a direct public r
   assert.ok(adminPanel.includes("pageSize: String(articlePageSize)"), 'the list sends its current page size to the server');
   assert.ok(adminPanel.includes("const pagination = response.meta?.pagination"), 'the list consumes server pagination metadata');
   assert.ok(!adminPanel.includes('filterSortPaginateContent'), 'articles are no longer searched and paginated only in the browser');
-  assert.match(adminPanel, /disabled=\{Boolean\(editingId\) \|\| \(!canCreateAllArticles && !manageableNewsLanes.length\)\}/, 'existing news lanes remain immutable while the editor only exposes assigned scopes');
+  assert.ok(adminPanel.includes("const canCreateWebsitePages = role === 'super_admin';"), 'Website Page creation remains Super Admin-only');
+  assert.ok(adminPanel.includes("const moduleOptions = canManageGeneralArticles\n    ? ['blog', 'vedic_knowledge', 'astrology_knowledge', 'tantra_agama', 'yoga_meditation', 'jivan_darshan', ...(canCreateWebsitePages ? ['website_page'] : [])]\n    : [...(manageableNewsLanes.length ? ['blog'] : []), ...(canManageAstrologyKnowledge ? ['astrology_knowledge'] : [])];"), 'non-general editors retain only their assigned news lanes or Astrology Knowledge module');
   assert.ok(adminPanel.includes('{ newsLane: draft.newsLane || null }'));
 });

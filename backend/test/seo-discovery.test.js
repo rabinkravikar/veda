@@ -48,6 +48,7 @@ const article = (slug, overrides = {}) => ({
 
 test('article SEO validator accepts local route paths and rejects unsafe canonical paths', () => {
   const base = { slug: 'canonical-test', title: { en: 'Title' }, body: { en: 'Body' } };
+  assert.equal(createArticleSchema.safeParse({ ...base, moduleType: 'website_page' }).success, true, 'website pages reuse the validated Article schema');
   for (const canonicalPath of ['/knowledge/canonical-test', '/knowledge/nested/path_2', '/']) {
     assert.equal(createArticleSchema.safeParse({ ...base, seo: { canonicalPath } }).success, true, canonicalPath);
   }
@@ -72,6 +73,8 @@ test('robots and sitemap fail closed without an HTTPS origin and expose only ver
     article('seo-draft-test', { status: 'draft' }),
     article('seo-unreviewed-test', { reviewedBy: null }),
     article('seo-scheduled-test', { publishedAt: new Date(Date.now() + 86_400_000).toISOString() }),
+    article('seo-site-page-test', { moduleType: 'website_page', seo: { title: 'Site page', description: 'Page metadata.', keywords: [], canonicalPath: '', indexable: true } }),
+    article('seo-premium-page-test', { moduleType: 'website_page', accessPolicy: { anyOf: ['premium'] }, seo: { title: 'Private page', description: '', keywords: [], canonicalPath: '', indexable: true } }),
   );
 
   const robotsResponse = await fetch(`${apiRoot}/robots.txt`);
@@ -90,7 +93,9 @@ test('robots and sitemap fail closed without an HTTPS origin and expose only ver
   assert.doesNotMatch(sitemap, /<loc>https:\/\/veda\.example\/religion-news<\/loc>/);
   assert.match(sitemap, /https:\/\/veda\.example\/knowledge\/seo-public-test/);
   assert.match(sitemap, /https:\/\/veda\.example\/articles\/seo-unsafe-canonical-test/);
-  for (const slug of ['seo-premium-test', 'seo-private-test', 'seo-initiation-test', 'seo-draft-test', 'seo-unreviewed-test', 'seo-scheduled-test']) {
+  assert.match(sitemap, /https:\/\/veda\.example\/pages\/seo-site-page-test/);
+  assert.doesNotMatch(sitemap, /https:\/\/veda\.example\/articles\/seo-site-page-test/);
+  for (const slug of ['seo-premium-test', 'seo-premium-page-test', 'seo-private-test', 'seo-initiation-test', 'seo-draft-test', 'seo-unreviewed-test', 'seo-scheduled-test']) {
     assert.doesNotMatch(sitemap, new RegExp(slug), `${slug} must not be discoverable in the public sitemap`);
   }
 
@@ -107,6 +112,11 @@ test('robots and sitemap fail closed without an HTTPS origin and expose only ver
   const unsafeCanonicalArticle = (await (await fetch(`${apiRoot}/api/v1/knowledge/articles/seo-unsafe-canonical-test`)).json()).data;
   assert.equal(unsafeCanonicalArticle.seo.canonicalPath, '');
   assert.equal((await fetch(`${apiRoot}/api/v1/knowledge/articles/seo-premium-test`)).status, 404);
+  assert.equal((await fetch(`${apiRoot}/api/v1/knowledge/articles/seo-site-page-test`)).status, 404, 'page records do not leak through article detail routes');
+  assert.equal((await fetch(`${apiRoot}/api/v1/knowledge/pages/seo-site-page-test`)).status, 200, 'published pages use their dedicated route');
+  assert.equal((await fetch(`${apiRoot}/api/v1/knowledge/pages/seo-premium-page-test`)).status, 404, 'page delivery retains backend access checks');
+  const articleList = await (await fetch(`${apiRoot}/api/v1/knowledge/articles`)).json();
+  assert.ok(!articleList.data.some((item) => item.slug === 'seo-site-page-test'), 'website pages are not mixed into Article listings');
 
   env.publicSiteUrl = 'http://localhost:5050';
   const disabledRobots = await (await fetch(`${apiRoot}/robots.txt`)).text();

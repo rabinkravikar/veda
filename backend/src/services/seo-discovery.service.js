@@ -99,6 +99,7 @@ const sitemapUrl = (origin, path) => {
 const canonicalPathForArticle = (article) => {
   const configured = article.seo?.canonicalPath;
   if (configured && isSafeInternalPath(configured)) return configured;
+  if (article.moduleType === 'website_page') return `/pages/${encodeURIComponent(article.slug)}`;
   return `/articles/${encodeURIComponent(article.slug)}`;
 };
 

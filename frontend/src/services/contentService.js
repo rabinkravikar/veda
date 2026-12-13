@@ -13,6 +13,7 @@ export const contentService = {
   getBhajans: (params) => apiClient.get('/scriptures/bhajans', { params }),
   getArticles: (params) => apiClient.get('/knowledge/articles', { params }),
   getArticleBySlug: (slug) => apiClient.get(`/knowledge/articles/${slug}`),
+  getWebsitePageBySlug: (slug) => apiClient.get(`/knowledge/pages/${encodeURIComponent(slug)}`),
   createArticle: (payload) => apiClient.post('/admin/articles', payload),
   getCourseProgress: (slug) => apiClient.get(`/users/course-progress/${encodeURIComponent(slug)}`),
   updateCourseProgress: (slug, completedLessons) => apiClient.put(`/users/course-progress/${encodeURIComponent(slug)}`, { completedLessons }),

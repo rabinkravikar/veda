@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { ADMIN_DASHBOARD_NAVIGATION, canManageAstrologyTaxonomy, canReadAstrologyNewsWorkspace, canReadAstrologyWorkspace, getAdminDashboardNavigation, hasAdminArticleAction, hasAdminContentPermission, hasAdminPermission, hasAdminSacredContentAction } from '../src/pages/dashboards/adminDashboardNavigation.js';
-import { buildMobileNavigationLinks, DEFAULT_NAVIGATION_STRUCTURE, FOOTER_NAVIGATION_IDS, NAVIGATION_ORDER_IDS, isValidFooterSections, isValidNavigationStructure, normalizeNavigationStructure, orderNavigationItems } from '../src/utils/navigationStructure.js';
+import { buildMobileNavigationLinks, DEFAULT_NAVIGATION_STRUCTURE, FOOTER_NAVIGATION_IDS, isWebsitePageNavigationId, NAVIGATION_ORDER_IDS, isValidFooterSections, isValidNavigationStructure, normalizeNavigationStructure, orderNavigationItems } from '../src/utils/navigationStructure.js';
 import { getAssignedAdminWorkspaceIds, getDashboardPathForRole, hasAssignedAdminWorkspace } from '../src/utils/dashboardAccess.js';
-import { NAVIGATION_ORDER_IDS as BACKEND_NAVIGATION_ORDER_IDS } from '../../backend/src/config/navigation-structure.js';
+import { isFooterNavigationId as isBackendFooterNavigationId, NAVIGATION_ORDER_IDS as BACKEND_NAVIGATION_ORDER_IDS } from '../../backend/src/config/navigation-structure.js';
 
 const adminDashboardPath = new URL('../src/pages/dashboards/AdminDashboardPage.jsx', import.meta.url);
 const sacredContentPanelPath = new URL('../src/pages/dashboards/AdminMantraPujaPanel.jsx', import.meta.url);
@@ -231,7 +231,11 @@ test('scoped content Manage enables editor actions only within its assigned work
 test('footer sections use unique allowlisted pages and legacy navigation migration preserves order', () => {
   assert.ok(FOOTER_NAVIGATION_IDS.includes('religion-news'));
   assert.ok(FOOTER_NAVIGATION_IDS.includes('jivan-darshan'));
-  const customFooter = [{ id: 'saint-stories', title: { en: 'Saint stories', ne: 'सन्तका कथा', hi: 'संत कथाएँ', sa: 'सन्तकथाः' }, itemIds: ['religion-news', 'jivan-darshan'] }];
+  const pageId = 'website-page--about-the-founder';
+  assert.equal(isWebsitePageNavigationId(pageId), true);
+  assert.equal(isBackendFooterNavigationId(pageId), true, 'backend and frontend accept the same safe dynamic page ID');
+  assert.equal(isWebsitePageNavigationId('website-page--x'), false, 'dynamic IDs must contain a valid CMS slug');
+  const customFooter = [{ id: 'saint-stories', title: { en: 'Saint stories', ne: 'सन्तका कथा', hi: 'संत कथाएँ', sa: 'सन्तकथाः' }, itemIds: ['religion-news', 'jivan-darshan', pageId] }];
   assert.equal(isValidFooterSections(customFooter), true);
   assert.equal(isValidFooterSections([{ ...customFooter[0], itemIds: ['jivan-darshan', 'jivan-darshan'] }]), false, 'one public page cannot be duplicated');
   assert.equal(isValidFooterSections([{ ...customFooter[0], itemIds: ['https://outside.example'] }]), false, 'arbitrary external destinations are rejected');

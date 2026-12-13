@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import app from '../src/app.js';
 import { cloneDefaultNavigationStructure, NAVIGATION_ORDER_IDS, upgradeStoredNavigationStructure } from '../src/config/navigation-structure.js';
 import { NavigationConfigRevision } from '../src/models/NavigationConfigRevision.model.js';
-import { initializeLocalStore } from '../src/utils/localStore.js';
+import { initializeLocalStore, persistLocalStore } from '../src/utils/localStore.js';
 import { memoryStore } from '../src/utils/seedData.js';
 import { signAccessToken } from '../src/utils/jwt.js';
 
@@ -17,10 +17,12 @@ const reverseStructure = (structure) => Object.fromEntries(
   Object.entries(structure).map(([key, ids]) => [key, [...ids].reverse()])
 );
 
-test('navigation revision schema accepts the Jyotisha Knowledge and Bhajans allowlist entries and rejects unknown links', async () => {
+test('navigation revision schema accepts dynamic Website Page and fixed allowlist entries and rejects unknown links', async () => {
+  const structure = cloneDefaultNavigationStructure();
+  structure.footerSections[0].itemIds.push('website-page--schema-validation-page');
   const valid = new NavigationConfigRevision({
     revisionNumber: 1,
-    structure: cloneDefaultNavigationStructure(),
+    structure,
     actorId: 'navigation-schema-master',
     actorRole: 'super_admin',
     createdAt: new Date(),
@@ -69,6 +71,10 @@ test('navigation config is code-allowlisted, public-sanitized, Master-Admin-only
   initializeLocalStore();
   assert.deepEqual(memoryStore.navigationConfigRevisions, [], 'migration starts with an empty history and does not fabricate a menu change');
   assert.ok(memoryStore.articles.some((article) => article._id === preservedArticle._id), 'existing content remains intact');
+  const publicPage = { _id: 'navigation-page-public', slug: 'navigation-test-page', title: { en: 'Navigation test page', ne: 'नेभिगेसन परीक्षण पृष्ठ', hi: 'नेविगेशन परीक्षण पृष्ठ', sa: 'दिग्दर्शन-परीक्षण-पृष्ठम्' }, moduleType: 'website_page', status: 'published', author: 'page-author', reviewedBy: 'page-reviewer', accessPolicy: { anyOf: ['public'] } };
+  const privatePage = { _id: 'navigation-page-private', slug: 'navigation-private-page', title: { en: 'Private page' }, moduleType: 'website_page', status: 'published', author: 'page-author', reviewedBy: 'page-reviewer', accessPolicy: { anyOf: ['premium'] } };
+  const draftPage = { _id: 'navigation-page-draft', slug: 'navigation-draft-page', title: { en: 'Draft page' }, moduleType: 'website_page', status: 'draft', author: 'page-author', reviewedBy: 'page-reviewer', accessPolicy: { anyOf: ['public'] } };
+  memoryStore.articles.push(publicPage, privatePage, draftPage);
   const malformedLegacyRevision = { revisionNumber: 'bad-number', structure: { headerOrder: ['javascript:alert(1)'] }, actorId: '', actorRole: 'admin', createdAt: 'not-a-date' };
   memoryStore.navigationConfigRevisions.push(malformedLegacyRevision);
 
@@ -103,7 +109,8 @@ test('navigation config is code-allowlisted, public-sanitized, Master-Admin-only
   assert.equal(publicInitial.status, 200);
   const publicInitialBody = (await publicInitial.json()).data;
   assert.deepEqual(publicInitialBody.structure, cloneDefaultNavigationStructure());
-  assert.deepEqual(Object.keys(publicInitialBody), ['structure'], 'public data excludes actors and revision history');
+  assert.deepEqual(publicInitialBody.websitePages, [{ id: 'website-page--navigation-test-page', slug: publicPage.slug, title: publicPage.title }], 'only published, reviewed, publicly accessible pages are menu candidates');
+  assert.deepEqual(Object.keys(publicInitialBody), ['structure', 'websitePages'], 'public data excludes actors and revision history');
 
   assert.equal((await fetch(`${base}/admin/navigation/config`)).status, 401);
   assert.equal((await fetch(`${base}/admin/navigation/config`, { headers: adminHeaders })).status, 403);
@@ -116,7 +123,7 @@ test('navigation config is code-allowlisted, public-sanitized, Master-Admin-only
 
   const reversed = reverseStructure(cloneDefaultNavigationStructure());
   reversed.footerSections = [
-    { id: 'custom-sanctuary', title: { en: 'Custom Sanctuary', ne: 'विशेष आध्यात्मिक मञ्च', hi: 'विशेष आध्यात्मिक केंद्र', sa: 'विशिष्टः आध्यात्मिकाश्रयः' }, itemIds: ['religion-news', 'jivan-darshan', 'articles'] },
+    { id: 'custom-sanctuary', title: { en: 'Custom Sanctuary', ne: 'विशेष आध्यात्मिक मञ्च', hi: 'विशेष आध्यात्मिक केंद्र', sa: 'विशिष्टः आध्यात्मिकाश्रयः' }, itemIds: ['religion-news', 'jivan-darshan', 'articles', 'website-page--navigation-test-page'] },
     { id: 'custom-community', title: { en: 'Custom Community', ne: 'विशेष समुदाय', hi: 'विशेष समुदाय', sa: 'विशिष्टः समुदायः' }, itemIds: ['contact', 'sign-in'] },
   ];
   const invalidStructures = [
@@ -137,6 +144,12 @@ test('navigation config is code-allowlisted, public-sanitized, Master-Admin-only
     });
     assert.equal(invalid.status, 400, 'partial, duplicate, unknown, and arbitrary link structures are rejected');
   }
+  const missingPageStructure = structuredClone(reversed);
+  missingPageStructure.footerSections[0].itemIds[3] = 'website-page--not-a-published-page';
+  const missingPage = await fetch(`${base}/admin/navigation/config`, {
+    method: 'PATCH', headers: masterHeaders, body: JSON.stringify({ structure: missingPageStructure }),
+  });
+  assert.equal(missingPage.status, 400, 'new page links must resolve to a currently published, publicly accessible Website Page');
   const forged = await fetch(`${base}/admin/navigation/config`, {
     method: 'PATCH', headers: masterHeaders, body: JSON.stringify({ structure: reversed, actorId: 'forged', actorRole: 'super_admin', revisionNumber: 99 }),
   });
@@ -161,7 +174,8 @@ test('navigation config is code-allowlisted, public-sanitized, Master-Admin-only
   const publicUpdatedBody = (await publicUpdated.json()).data;
   assert.deepEqual(publicUpdatedBody.structure, reversed);
   assert.deepEqual(publicUpdatedBody.structure.footerSections, reversed.footerSections, 'saved footer titles, ordering, and allowlisted links are immediately available to the public Footer');
-  assert.deepEqual(Object.keys(publicUpdatedBody), ['structure'], 'public output cannot expose change-history metadata');
+  assert.deepEqual(publicUpdatedBody.websitePages, [{ id: 'website-page--navigation-test-page', slug: publicPage.slug, title: publicPage.title }]);
+  assert.deepEqual(Object.keys(publicUpdatedBody), ['structure', 'websitePages'], 'public output cannot expose change-history metadata');
 
   const historyResponse = await fetch(`${base}/admin/navigation/config`, { headers: masterHeaders });
   const historyData = (await historyResponse.json()).data;
@@ -174,6 +188,13 @@ test('navigation config is code-allowlisted, public-sanitized, Master-Admin-only
   });
   assert.equal(unchanged.status, 200);
   assert.equal((await unchanged.json()).data.revision.revisionNumber, 1, 'unchanged saves do not create false revisions');
+
+  memoryStore.articles = memoryStore.articles.filter((article) => ![publicPage, privatePage, draftPage].includes(article));
+  persistLocalStore();
+  const publicWithoutPage = await fetch(`${base}/navigation/config`);
+  const publicWithoutPageData = (await publicWithoutPage.json()).data;
+  assert.deepEqual(publicWithoutPageData.websitePages, []);
+  assert.ok(!JSON.stringify(publicWithoutPageData.structure).includes('navigation-test-page'), 'stale page slugs are not exposed to the public after the page stops qualifying');
 
   const database = new DatabaseSync(databasePath);
   const persisted = JSON.parse(database.prepare('SELECT payload FROM application_state WHERE id = 1').get().payload);

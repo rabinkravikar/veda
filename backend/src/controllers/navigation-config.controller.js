@@ -1,13 +1,13 @@
 import {
   getAdminNavigationConfig,
-  getNavigationStructure,
+  getPublicNavigationConfigData,
   saveNavigationStructure,
 } from '../services/navigation-config.service.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 
 export const getPublicNavigationConfig = asyncHandler(async (_req, res) => {
-  return res.json(new ApiResponse(200, { structure: await getNavigationStructure() }));
+  return res.json(new ApiResponse(200, await getPublicNavigationConfigData()));
 });
 
 export const getMasterAdminNavigationConfig = asyncHandler(async (_req, res) => {

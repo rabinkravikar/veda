@@ -15,6 +15,7 @@ export const getArticleAccessScope = (article = {}) => {
 };
 
 export const hasAdminArticlePermission = (user, article, action) => {
+  if (article?.moduleType === 'website_page') return user?.role === 'super_admin';
   if (user?.role === 'super_admin') return true;
   const access = user?.adminAccess;
   if (!access || !Array.isArray(access.permissions) || !Array.isArray(access.workspaces)) return false;

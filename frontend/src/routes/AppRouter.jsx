@@ -67,6 +67,7 @@ export default function AppRouter() {
           <Route path="/pandits" element={<PanditBookingPage />} />
           <Route path="/consultations" element={<ConsultationPage />} />
           <Route path="/articles/:slug" element={<ArticleDetailPage />} />
+          <Route path="/pages/:slug" element={<ArticleDetailPage websitePage />} />
           <Route path="/dharmik-news" element={<ArticlesPage newsLane="religious_news" />} />
           <Route path="/religion-news" element={<ArticlesPage newsLane="religious_news" />} />
           <Route path="/jivan-darshan" element={<ArticlesPage moduleType="jivan_darshan" />} />

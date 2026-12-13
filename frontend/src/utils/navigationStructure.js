@@ -10,6 +10,8 @@ export const FOOTER_NAVIGATION_IDS = Object.freeze([
   'articles', 'religion-news', 'jivan-darshan', 'astrology-news', 'calendar', 'pandits', 'consultations', 'astrology',
   'numerology', 'about', 'contact', 'sign-in', 'practitioner-onboarding',
 ]);
+export const isWebsitePageNavigationId = (id) => typeof id === 'string' && /^website-page--[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id) && id.length >= 17 && id.length <= 174;
+export const isFooterNavigationId = (id) => FOOTER_NAVIGATION_IDS.includes(id) || isWebsitePageNavigationId(id);
 
 const frozenSection = (id, title, itemIds) => Object.freeze({ id, title: Object.freeze(title), itemIds: Object.freeze(itemIds) });
 export const DEFAULT_FOOTER_SECTIONS = Object.freeze([
@@ -45,9 +47,9 @@ export const isValidFooterSections = (sections) => {
     const locales = ['en', 'ne', 'hi', 'sa'];
     if (!section.title || typeof section.title !== 'object' || Array.isArray(section.title) || Object.keys(section.title).length !== locales.length ||
         !locales.every((locale) => typeof section.title[locale] === 'string' && section.title[locale].trim() && section.title[locale].length <= 80)) return false;
-    if (!Array.isArray(section.itemIds) || section.itemIds.length < 1 || section.itemIds.length > FOOTER_NAVIGATION_IDS.length) return false;
+    if (!Array.isArray(section.itemIds) || section.itemIds.length < 1 || section.itemIds.length > 200) return false;
     for (const id of section.itemIds) {
-      if (typeof id !== 'string' || !FOOTER_NAVIGATION_IDS.includes(id) || itemIds.has(id)) return false;
+      if (typeof id !== 'string' || !isFooterNavigationId(id) || itemIds.has(id)) return false;
       itemIds.add(id);
     }
   }

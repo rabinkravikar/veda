@@ -131,8 +131,8 @@ export const searchAllContent = asyncHandler(async (req, res) => {
 
   if (include('article', 'articles') || articleCategory || articleLane) {
     let items = await fromAuthoritativeSource(
-      () => Article.find({ status: 'published', author: { $exists: true, $ne: null }, reviewedBy: { $exists: true, $ne: null } }).limit(2000),
-      memoryStore.articles.filter((item) => item.status === 'published' && Boolean(item.author) && Boolean(item.reviewedBy)),
+      () => Article.find({ status: 'published', moduleType: { $ne: 'website_page' }, author: { $exists: true, $ne: null }, reviewedBy: { $exists: true, $ne: null } }).limit(2000),
+      memoryStore.articles.filter((item) => item.moduleType !== 'website_page' && item.status === 'published' && Boolean(item.author) && Boolean(item.reviewedBy)),
     );
     if (articleLane) items = items.filter((item) => item.newsLane === articleLane);
     else if (articleCategory === 'blog') items = items.filter((item) => item.moduleType === 'blog' && !item.newsLane);

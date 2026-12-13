@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { FOOTER_NAVIGATION_IDS, NAVIGATION_ORDER_IDS, isValidNavigationStructure } from '../config/navigation-structure.js';
+import { FOOTER_NAVIGATION_IDS, NAVIGATION_ORDER_IDS, isFooterNavigationId, isValidNavigationStructure } from '../config/navigation-structure.js';
 
 const orderSchema = (ids) => z.array(z.enum(ids))
   .length(ids.length)
@@ -11,7 +11,7 @@ const footerSectionSchema = z.object({
     en: z.string().trim().min(1).max(80), ne: z.string().trim().min(1).max(80),
     hi: z.string().trim().min(1).max(80), sa: z.string().trim().min(1).max(80),
   }).strict(),
-  itemIds: z.array(z.enum(FOOTER_NAVIGATION_IDS)).min(1).max(FOOTER_NAVIGATION_IDS.length),
+  itemIds: z.array(z.string().max(174).refine(isFooterNavigationId, 'Footer link must be a built-in page or a safe Website Page ID.')).min(1).max(200),
 }).strict();
 const footerSectionsSchema = z.array(footerSectionSchema).min(1).max(8)
   .refine((sections) => new Set(sections.map((section) => section.id)).size === sections.length, 'Footer section IDs must be unique.')

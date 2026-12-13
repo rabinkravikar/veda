@@ -239,11 +239,13 @@ export const getArticles = asyncHandler(async (req, res) => {
     || (requestedJyotishaVarga !== undefined && requestedJyotishaType !== 'divisional_chart')) {
     throw new ApiError(400, 'The exact Jyotisha filter does not match the selected record type.');
   }
+  if (moduleType === 'website_page') throw new ApiError(404, 'Website pages are delivered by their dedicated URL.');
   let items = isMongoConnected()
     ? await Article.find({ status: 'published', author: { $exists: true, $ne: null }, reviewedBy: { $exists: true, $ne: null } }).populate('author', 'fullName').populate('reviewedBy', 'fullName').sort({ createdAt: -1 }).limit(2000)
     : memoryStore.articles.filter((article) => article.status === 'published' && Boolean(article.author) && Boolean(article.reviewedBy));
   const taxonomyNodes = await listContentTaxonomyNodes();
   items = items.map((article) => applyTaxonomyPath(article, taxonomyNodes));
+  items = items.filter((article) => article.moduleType !== 'website_page');
   items = items.filter((article) => requestedNewsLane ? article.newsLane === requestedNewsLane : !article.newsLane);
   if (moduleType) items = items.filter((article) => article.moduleType === moduleType);
   if (requestedJyotishaType) items = items.filter((article) => article.moduleType === 'astrology_knowledge' && article.jyotishaType === requestedJyotishaType);
@@ -283,16 +285,29 @@ export const getArticles = asyncHandler(async (req, res) => {
 export const getArticleBySlug = asyncHandler(async (req, res) => {
   const { slug } = req.params;
   const article = isMongoConnected()
-    ? await Article.findOne({ slug, status: 'published', author: { $exists: true, $ne: null }, reviewedBy: { $exists: true, $ne: null } }).populate('author', 'fullName').populate('reviewedBy', 'fullName')
-    : memoryStore.articles.find((item) => item.slug === slug && item.status === 'published' && Boolean(item.author) && Boolean(item.reviewedBy));
+    ? await Article.findOne({ slug, moduleType: { $ne: 'website_page' }, status: 'published', author: { $exists: true, $ne: null }, reviewedBy: { $exists: true, $ne: null } }).populate('author', 'fullName').populate('reviewedBy', 'fullName')
+    : memoryStore.articles.find((item) => item.slug === slug && item.moduleType !== 'website_page' && item.status === 'published' && Boolean(item.author) && Boolean(item.reviewedBy));
   if (!article || !(await canAccessContent(article, req.user, 'article'))) throw new ApiError(404, 'Article not found');
   const taxonomyNodes = await listContentTaxonomyNodes();
   return res.json(new ApiResponse(200, sanitizeArticleForDelivery(article, taxonomyNodes)));
 });
 
+export const getWebsitePageBySlug = asyncHandler(async (req, res) => {
+  const { slug } = req.params;
+  const article = isMongoConnected()
+    ? await Article.findOne({ slug, moduleType: 'website_page', status: 'published', author: { $exists: true, $ne: null }, reviewedBy: { $exists: true, $ne: null } }).populate('author', 'fullName').populate('reviewedBy', 'fullName')
+    : memoryStore.articles.find((item) => item.slug === slug && item.moduleType === 'website_page' && item.status === 'published' && Boolean(item.author) && Boolean(item.reviewedBy));
+  if (!article || !(await canAccessContent(article, req.user, 'article'))) throw new ApiError(404, 'Page not found');
+  const taxonomyNodes = await listContentTaxonomyNodes();
+  return res.json(new ApiResponse(200, sanitizeArticleForDelivery(article, taxonomyNodes)));
+});
+
 export const createArticle = asyncHandler(async (req, res) => {
-  if (!EDITORIAL_ROLES.includes(req.user.role) && req.user.role !== 'astrologer') {
+  if (req.user.role !== 'super_admin' && !EDITORIAL_ROLES.includes(req.user.role) && req.user.role !== 'astrologer') {
     throw new ApiError(403, 'Only an authorized editorial account with the required workspace permission can create article drafts.');
+  }
+  if (req.body.moduleType === 'website_page' && req.user.role !== 'super_admin') {
+    throw new ApiError(403, 'Only the Super Admin can create website pages.');
   }
   assertAdminArticlePermission(req.user, {
     newsLane: req.body.newsLane || null,

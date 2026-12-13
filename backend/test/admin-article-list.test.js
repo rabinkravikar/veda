@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import app from '../src/app.js';
 import { buildAdminArticleMongoFilter, buildAdminArticleMongoPipeline, parseAdminArticleListQuery, readMongoAdminArticlePagination } from '../src/services/admin-article-list.service.js';
+import { hasAdminArticlePermission } from '../src/services/article-workspace-access.service.js';
 import { memoryStore } from '../src/utils/seedData.js';
 import { signAccessToken } from './helpers/auth.js';
 
@@ -217,4 +218,19 @@ test('Mongo article query helpers keep scope clauses and pagination bounded befo
   const normalized = parseAdminArticleListQuery({ sortBy: 'unsupported', pageSize: '1000' });
   assert.equal(normalized.sortBy, 'updated_desc');
   assert.equal(normalized.pageSize, 100);
+});
+
+test('website-page records are restricted to Super Admin even when an editor manages the Articles workspace', () => {
+  const page = { moduleType: 'website_page', newsLane: null };
+  const editor = { role: 'content_editor', adminAccess: { workspaces: ['articles'], permissions: ['content.articles.manage'] } };
+  const superAdmin = { role: 'super_admin' };
+  for (const action of ['read', 'create', 'edit', 'approve', 'publish', 'delete']) {
+    assert.equal(hasAdminArticlePermission(editor, page, action), false, `ordinary Article permission cannot grant page ${action}`);
+    assert.equal(hasAdminArticlePermission(superAdmin, page, action), true, `Super Admin retains page ${action}`);
+  }
+  const pageQuery = parseAdminArticleListQuery({ moduleType: 'website_page' });
+  const editorFilter = buildAdminArticleMongoFilter({ user: editor, query: pageQuery });
+  assert.match(JSON.stringify(editorFilter), /"moduleType":\{"\$ne":"website_page"\}/, 'Mongo query path excludes pages for ordinary editors');
+  const superAdminFilter = buildAdminArticleMongoFilter({ user: superAdmin, query: pageQuery });
+  assert.match(JSON.stringify(superAdminFilter), /"moduleType":"website_page"/, 'Super Admin can select the page-specific CMS filter');
 });

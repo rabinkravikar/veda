@@ -98,7 +98,7 @@ function KnowledgeDetails({ details, classification, l, t }) {
   </section>;
 }
 
-export default function ArticleDetailPage() {
+export default function ArticleDetailPage({ websitePage = false }) {
   const { slug } = useParams();
   const { l, t, language } = useTranslation();
   const isAuthenticated = useSelector((state) => state.auth.isAuthenticated);
@@ -108,16 +108,16 @@ export default function ArticleDetailPage() {
   useEffect(() => {
     let active = true;
     setLoading(true); setUnavailable(false); setArticle(null);
-    contentService.getArticleBySlug(slug)
+    (websitePage ? contentService.getWebsitePageBySlug(slug) : contentService.getArticleBySlug(slug))
       .then((response) => { if (active) setArticle(response.data || null); })
       .catch(() => { if (active) setUnavailable(true); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [slug]);
+  }, [slug, websitePage]);
 
   useEffect(() => {
     if (loading || unavailable || !article) {
-      return applySeoMetadata(getStaticPageSeo(`/articles/${slug || ''}`, language));
+      return applySeoMetadata(getStaticPageSeo(`${websitePage ? '/pages' : '/articles'}/${slug || ''}`, language));
     }
     const accessTags = Array.isArray(article.accessPolicy?.anyOf) ? article.accessPolicy.anyOf : [];
     const isPublic = accessTags.some((tag) => ['public', 'free'].includes(String(tag).toLowerCase()));
@@ -126,14 +126,14 @@ export default function ArticleDetailPage() {
       title: article.seo?.title?.trim() || l(article.title),
       description: article.seo?.description?.trim() || l(article.description) || l(article.summary),
       keywords: article.seo?.keywords || [],
-      pathname: `/articles/${encodeURIComponent(article.slug || slug || '')}`,
+      pathname: `${websitePage ? '/pages' : '/articles'}/${encodeURIComponent(article.slug || slug || '')}`,
       canonicalPath: article.seo?.canonicalPath || undefined,
       indexable: article.seo?.indexable !== false && isPublic && !isRestricted,
       language,
       article,
-      ogType: 'article',
+      ogType: websitePage ? 'website' : 'article',
     }));
-  }, [article, language, l, loading, slug, unavailable]);
+  }, [article, language, l, loading, slug, unavailable, websitePage]);
 
   if (loading) return <main className="mx-auto max-w-4xl px-4 py-16 text-center text-sm text-earth-600">{t('articlesPage.detail.loading')}</main>;
   if (unavailable || !article) return <main className="mx-auto max-w-4xl px-4 py-16 text-center"><h1 className="font-sacred text-3xl font-bold text-maroon-900">{t('articlesPage.detail.unavailableTitle')}</h1><p className="mt-3 text-sm text-earth-700">{t('articlesPage.detail.unavailableText')}</p><Link to="/articles" className="mt-6 inline-flex items-center gap-2 rounded-lg border border-gold-500/50 px-4 py-2 text-sm font-semibold text-maroon-900"><ArrowLeft className="h-4 w-4" /> {t('articlesPage.backToArticles')}</Link></main>;
@@ -157,25 +157,25 @@ export default function ArticleDetailPage() {
   const hasCourse = ['course', 'guided_session', 'lesson'].includes(course?.format);
   const image = details.media?.imageUrl || article.coverImage;
   return <main className="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
-    <Link to={articleListPath} className="inline-flex items-center gap-2 text-sm font-semibold text-maroon-800 hover:text-saffron-700"><ArrowLeft className="h-4 w-4" /> {articleListLabel}</Link>
+    {!websitePage && <Link to={articleListPath} className="inline-flex items-center gap-2 text-sm font-semibold text-maroon-800 hover:text-saffron-700"><ArrowLeft className="h-4 w-4" /> {articleListLabel}</Link>}
     <article className="sacred-manuscript-card mt-6 overflow-hidden rounded-2xl">
       {image && <ProtectedMedia as="img" src={image} alt="" className="max-h-[28rem] w-full object-cover" />}
       <div className="p-6 sm:p-10">
-        <div className="flex flex-wrap items-center gap-2 text-xs text-earth-600"><span className="rounded-full bg-saffron-500/15 px-3 py-1 font-semibold text-saffron-700">{categoryLabel}</span>{article.publicationDate && <time dateTime={article.publicationDate} className="rounded-full bg-ivory-200 px-3 py-1">{formatPublicationDate(article.publicationDate, language)}</time>}<span className="inline-flex items-center gap-1"><Clock className="h-3.5 w-3.5" /> {article.readingTimeMinutes || 6} {t('articlesPage.detail.readingTimeUnit')}</span><span className="rounded-full bg-ivory-200 px-3 py-1 font-semibold text-earth-700">{t('articlesPage.detail.access')} {tiers.join(' / ')}</span>{article.reviewedBy && <span className="inline-flex items-center gap-1 font-semibold text-emerald-800"><CheckCircle2 className="h-3.5 w-3.5" /> {t('articlesPage.detail.adminReviewed')}</span>}</div>
+        {!websitePage && <div className="flex flex-wrap items-center gap-2 text-xs text-earth-600"><span className="rounded-full bg-saffron-500/15 px-3 py-1 font-semibold text-saffron-700">{categoryLabel}</span>{article.publicationDate && <time dateTime={article.publicationDate} className="rounded-full bg-ivory-200 px-3 py-1">{formatPublicationDate(article.publicationDate, language)}</time>}<span className="inline-flex items-center gap-1"><Clock className="h-3.5 w-3.5" /> {article.readingTimeMinutes || 6} {t('articlesPage.detail.readingTimeUnit')}</span><span className="rounded-full bg-ivory-200 px-3 py-1 font-semibold text-earth-700">{t('articlesPage.detail.access')} {tiers.join(' / ')}</span>{article.reviewedBy && <span className="inline-flex items-center gap-1 font-semibold text-emerald-800"><CheckCircle2 className="h-3.5 w-3.5" /> {t('articlesPage.detail.adminReviewed')}</span>}</div>}
         {hierarchy.length > 0 && <p className="mt-4 text-xs text-earth-600">{hierarchy.join(' · ')}</p>}
         <h1 className="mt-4 font-sacred text-3xl font-bold leading-tight text-maroon-900 sm:text-4xl">{l(article.title)}</h1>
         {article.subtitle && <p className="mt-3 text-lg font-medium text-earth-600">{l(article.subtitle)}</p>}
         {article.description && <p className="mt-4 text-base leading-relaxed text-earth-800">{l(article.description)}</p>}
         {article.summary && <p className="mt-6 border-l-2 border-gold-500 pl-4 text-base leading-relaxed text-earth-700">{l(article.summary)}</p>}
-        <p className="mt-4 inline-flex rounded-full bg-maroon-800/10 px-3 py-1 text-xs font-semibold text-maroon-800">{isInitiationRestricted ? t('articlesPage.detail.initiationRestricted') : classification === 'tradition_dependent' ? t('articlesPage.detail.traditionDependent') : t('articlesPage.detail.scholarlyEntry')}</p>
+        {!websitePage && <p className="mt-4 inline-flex rounded-full bg-maroon-800/10 px-3 py-1 text-xs font-semibold text-maroon-800">{isInitiationRestricted ? t('articlesPage.detail.initiationRestricted') : classification === 'tradition_dependent' ? t('articlesPage.detail.traditionDependent') : t('articlesPage.detail.scholarlyEntry')}</p>}
         {!isInitiationRestricted && (article.bodyFormat === 'markdown'
           ? <SafeMarkdownBody value={l(article.body)} className="mt-8 space-y-4 text-base text-earth-900" />
           : <div className="mt-8 whitespace-pre-wrap text-base leading-8 text-earth-900">{l(article.body)}</div>)}
         {isInitiationRestricted && <p className="mt-6 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm leading-relaxed text-amber-950">{t('articlesPage.detail.restrictedBody')} {t('articlesPage.detail.qualifiedGuru')}</p>}
-        <KnowledgeDetails details={details} classification={classification} l={l} t={t} />
-        {hasCourse && <CourseProgress article={article} course={course} isAuthenticated={isAuthenticated} t={t} l={l} />}
-        {article.tags?.length > 0 && <div className="mt-8 flex flex-wrap gap-2 border-t border-gold-500/25 pt-5">{article.tags.map((tag) => <span key={tag} className="rounded-full bg-ivory-200 px-3 py-1 text-xs text-earth-700">{tag}</span>)}</div>}
-        <div className="mt-8 flex flex-wrap items-center justify-between gap-2 border-t border-gold-500/25 pt-5 text-xs text-earth-600"><span>{t('articlesPage.detail.authorBy')} {article.author?.fullName || article.authorName || t('articlesPage.detail.authorFallback')}</span>{article.reviewedBy && <span>{t('articlesPage.detail.reviewedForPublication')}</span>}</div>
+        {!websitePage && <KnowledgeDetails details={details} classification={classification} l={l} t={t} />}
+        {!websitePage && hasCourse && <CourseProgress article={article} course={course} isAuthenticated={isAuthenticated} t={t} l={l} />}
+        {!websitePage && article.tags?.length > 0 && <div className="mt-8 flex flex-wrap gap-2 border-t border-gold-500/25 pt-5">{article.tags.map((tag) => <span key={tag} className="rounded-full bg-ivory-200 px-3 py-1 text-xs text-earth-700">{tag}</span>)}</div>}
+        {!websitePage && <div className="mt-8 flex flex-wrap items-center justify-between gap-2 border-t border-gold-500/25 pt-5 text-xs text-earth-600"><span>{t('articlesPage.detail.authorBy')} {article.author?.fullName || article.authorName || t('articlesPage.detail.authorFallback')}</span>{article.reviewedBy && <span>{t('articlesPage.detail.reviewedForPublication')}</span>}</div>}
       </div>
     </article>
   </main>;

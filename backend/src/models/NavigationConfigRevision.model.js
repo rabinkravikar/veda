@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { FOOTER_NAVIGATION_IDS, NAVIGATION_ORDER_IDS, isValidNavigationStructure } from '../config/navigation-structure.js';
+import { NAVIGATION_ORDER_IDS, isFooterNavigationId, isValidNavigationStructure } from '../config/navigation-structure.js';
 
 const navigationStructureSchema = new mongoose.Schema({
   headerOrder: { type: [{ type: String, enum: NAVIGATION_ORDER_IDS.headerOrder }], required: true, immutable: true },
@@ -15,7 +15,7 @@ const navigationStructureSchema = new mongoose.Schema({
         hi: { type: String, required: true, trim: true, maxlength: 80 },
         sa: { type: String, required: true, trim: true, maxlength: 80 },
       },
-      itemIds: { type: [{ type: String, enum: FOOTER_NAVIGATION_IDS }], required: true },
+      itemIds: { type: [{ type: String, validate: { validator: isFooterNavigationId, message: 'Footer links must be approved internal pages.' } }], required: true },
     }],
     required: true,
     immutable: true,

@@ -31,6 +31,7 @@ const FOOTER_LINKS = Object.freeze({
 export default function Footer() {
   const { t, language } = useTranslation();
   const navigation = usePublicNavigationStructure();
+  const websitePagesById = new Map((navigation.websitePages || []).map((page) => [page.id, page]));
 
   return (
     <footer className="border-t-2 border-gold-500/40 bg-maroon-950 text-ivory-100">
@@ -62,8 +63,10 @@ export default function Footer() {
               <ul className="mt-3 space-y-2 text-sm text-ivory-200/80">
                 {(section.itemIds || []).map((id) => {
                   const item = FOOTER_LINKS[id];
-                  if (!item) return null;
-                  return <li key={id}><Link to={item.to} className="hover:text-gold-400">{t(item.key)}</Link></li>;
+                  if (item) return <li key={id}><Link to={item.to} className="hover:text-gold-400">{t(item.key)}</Link></li>;
+                  const page = websitePagesById.get(id);
+                  if (!page?.slug) return null;
+                  return <li key={id}><Link to={`/pages/${page.slug}`} className="hover:text-gold-400">{page.title?.[language] || page.title?.en || page.slug}</Link></li>;
                 })}
               </ul>
             </div>

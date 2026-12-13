@@ -6,7 +6,7 @@ const ARTICLE_STATUSES = new Set(['draft', 'approved', 'scheduled', 'published',
 const ARTICLE_SORTS = new Set(['updated_desc', 'updated_asc', 'title_asc', 'title_desc', 'publication_desc', 'publication_asc']);
 const NEWS_LANES = new Set(['religious_news', 'astrology_news']);
 const ARTICLE_SCOPES = new Set(['all', 'astrology']);
-const ARTICLE_MODULE_TYPES = new Set(['vedic_knowledge', 'blog', 'tantra_agama', 'yoga_meditation', 'astrology_knowledge', 'jivan_darshan']);
+const ARTICLE_MODULE_TYPES = new Set(['vedic_knowledge', 'blog', 'tantra_agama', 'yoga_meditation', 'astrology_knowledge', 'jivan_darshan', 'website_page']);
 const DEFAULT_SORT = 'updated_desc';
 const KNOWN_LANES = [...NEWS_LANES];
 const LANGUAGE_CODES = ['en', 'ne', 'hi', 'sa'];
@@ -79,6 +79,8 @@ export const buildAdminArticleMongoFilter = ({ user, query, matchingAuthorIds = 
   const conditions = [allowedScopes.length
     ? { $or: allowedScopes.map(scopeMongoClause) }
     : { _id: { $exists: false } }];
+
+  if (user?.role !== 'super_admin') conditions.push({ moduleType: { $ne: 'website_page' } });
 
   if (query.lane) conditions.push({ newsLane: query.lane });
   if (query.moduleType) conditions.push({ moduleType: query.moduleType, newsLane: { $nin: KNOWN_LANES } });

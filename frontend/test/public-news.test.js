@@ -93,7 +93,8 @@ test('News and Jivan Darshan page, navigation, and search copy are localized in 
 
 test('Admin Console footer section edits use allowlisted links and are rendered from the public configuration', () => {
   assert.match(adminFooter, /updateFooterSections/);
-  assert.match(adminFooter, /const availableLinks = FOOTER_NAVIGATION_IDS\.filter/);
+  assert.match(adminFooter, /const availableLinks = \[\.\.\.FOOTER_NAVIGATION_IDS, \.\.\.websitePages\.map\(\(page\) => page\.id\)\]/);
+  assert.match(adminFooter, /websitePages\.some\(\(page\) => page\.id === id\)/);
   assert.match(adminFooter, /apiClient\.patch\('\/admin\/navigation\/config', \{ structure \}\)/);
   assert.match(footer, /\(navigation\.footerSections \|\| \[\]\)\.map/);
   assert.match(footer, /section\.title\?\.\[language\]/);
