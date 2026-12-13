@@ -7,6 +7,7 @@ import { signAccessToken } from './helpers/auth.js';
 import { GuestSession, JyotishaReportDownload } from '../src/models/index.js';
 import { memoryStore } from '../src/utils/seedData.js';
 import { JYOTISHA_PDF_CONTENT_DEFAULTS } from '../src/services/jyotisha-config.service.js';
+import { renderJyotishaReportPdf } from '../src/services/jyotisha-pdf.service.js';
 
 let server;
 let apiRoot;
@@ -173,6 +174,57 @@ test('server PDF returns a conflict and writes no audit event when all configure
     memoryStore.jyotishaConfigs.splice(0, memoryStore.jyotishaConfigs.length, ...previousConfigs);
     memoryStore.jyotishaReportDownloads.splice(0, memoryStore.jyotishaReportDownloads.length, ...previousDownloads);
   }
+});
+
+test('server PDF honors South Indian fixed-Rashi chart layout and places signs in canonical cells', async () => {
+  const signs = ['Mesha', 'Vrishabha', 'Mithuna', 'Karka', 'Simha', 'Kanya', 'Tula', 'Vrischika', 'Dhanu', 'Makara', 'Kumbha', 'Meena'];
+  const ascendantSignIndex = 4;
+  const houses = Array.from({ length: 12 }, (_, index) => {
+    const house = index + 1;
+    const signIndex = (ascendantSignIndex + index) % 12;
+    return {
+      house, signIndex, sign: signs[signIndex], isLagna: house === 1,
+      planets: house === 9 ? ['Jupiter'] : [],
+    };
+  });
+  const { buffer, includedFields } = await renderJyotishaReportPdf({
+    reportView: { _id: 'south-layout-test', chartLayout: 'south_indian', featureData: { d1Chart: { division: 'D1', houses } } },
+    pdfContent: isolatedPdfContent(['chartD1']),
+    language: 'en',
+  });
+  assert.deepEqual(includedFields, ['chartD1']);
+
+  const extracted = spawnSync('pdftotext', ['-bbox', '-', '-'], { input: buffer, encoding: 'utf8' });
+  if (extracted.error?.code === 'ENOENT') {
+    assert.ok(buffer.toString('latin1').includes('/FontFile2'), 'the PDF embeds the chart fonts');
+    return;
+  }
+  assert.equal(extracted.status, 0, extracted.stderr || 'pdftotext could not read the generated PDF');
+  const plainText = extracted.stdout.replace(/<[^>]+>/g, ' ');
+  assert.match(plainText, /South\s+Indian\s+fixed-sign\s+layout/);
+  const firstX = (sign) => {
+    const escaped = sign.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const match = extracted.stdout.match(new RegExp(`<word xMin="([\\d.]+)" yMin="([\\d.]+)" xMax="[\\d.]+" yMax="[\\d.]+">${escaped}<\\/word>`));
+    assert.ok(match, `the PDF includes ${sign}`);
+    return { x: Number(match[1]), y: Number(match[2]) };
+  };
+  const meena = firstX('Meena');
+  const mesha = firstX('Mesha');
+  const vrishabha = firstX('Vrishabha');
+  const mithuna = firstX('Mithuna');
+  assert.ok(meena.x < mesha.x && mesha.x < vrishabha.x && vrishabha.x < mithuna.x, 'the first South Indian row follows fixed-sign order: Meena, Mesha, Vrishabha, Mithuna');
+  assert.ok([mesha, vrishabha, mithuna].every((position) => Math.abs(position.y - meena.y) < 2), 'the four fixed top-row signs share a row');
+
+  const northDefault = await renderJyotishaReportPdf({
+    reportView: { _id: 'north-default-test', featureData: { d1Chart: { division: 'D1', houses } } },
+    pdfContent: isolatedPdfContent(['chartD1']),
+    language: 'en',
+  });
+  const northExtracted = spawnSync('pdftotext', ['-bbox', '-', '-'], { input: northDefault.buffer, encoding: 'utf8' });
+  assert.equal(northExtracted.status, 0, northExtracted.stderr || 'pdftotext could not read the default-layout PDF');
+  const northPlainText = northExtracted.stdout.replace(/<[^>]+>/g, ' ');
+  assert.match(northPlainText, /North\s+Indian\s+house-first\s+layout/);
+  assert.doesNotMatch(northPlainText, /South\s+Indian\s+fixed-sign\s+layout/);
 });
 
 test('guest PDF downloads require a Super Admin field grant and enforce guest ownership, expiry, and quota', async () => {

@@ -1,5 +1,6 @@
 import PDFDocument from 'pdfkit';
 import { fileURLToPath } from 'node:url';
+import { SOUTH_INDIAN_RASHI_POSITIONS } from '../../../shared/kundali-chart-layout.js';
 import {
   createJyotishaReportCapabilitySnapshot,
   normalizeJyotishaReportCapabilitySnapshot,
@@ -40,6 +41,8 @@ const SECTION_LABELS = Object.freeze({
   title: ['Vedic Jyotisha chart report', 'वैदिक ज्योतिष कुण्डली प्रतिवेदन'],
   birth: ['Birth information and calculation', 'जन्म विवरण र गणना'],
   charts: ['Returned divisional chart placements', 'प्राप्त वर्ग कुण्डलीका ग्रह स्थिति'],
+  northIndianLayout: ['North Indian house-first layout', 'उत्तर भारतीय भाव-आधारित ढाँचा'],
+  southIndianLayout: ['South Indian fixed-sign layout', 'दक्षिण भारतीय स्थिर-राशि ढाँचा'],
   planets: ['Returned natal planetary data', 'प्राप्त जन्मकालीन ग्रह विवरण'],
   dasha: ['Returned Vimshottari periods', 'प्राप्त विम्शोत्तरी दशा अवधि'],
   dashaTimeline: ['Age-indexed Vimshottari timeline', 'उमेरअनुसार विम्शोत्तरी समयरेखा'],
@@ -271,7 +274,52 @@ const drawNorthIndianChart = (doc, houses) => {
   doc.y = top + PDF_CHART_SIZE + 8;
 };
 
-const addChartSections = (doc, { featureData, pdfContent, language, includedFields }) => {
+const drawSouthIndianChart = (doc, houses) => {
+  const top = doc.y + 2;
+  const cellSize = PDF_CHART_SIZE / 4;
+  const x = (doc.page.width - PDF_CHART_SIZE) / 2;
+  const housesByRashi = new Map();
+  for (const house of houses) {
+    const signIndex = Number(house?.signIndex);
+    if (!Number.isInteger(signIndex) || signIndex < 0 || signIndex > 11 || housesByRashi.has(signIndex)) continue;
+    housesByRashi.set(signIndex, house);
+  }
+
+  doc.save();
+  doc.lineWidth(0.8).strokeColor('#6f2c27');
+  for (let row = 0; row < 4; row += 1) {
+    for (let column = 0; column < 4; column += 1) {
+      if (row > 0 && row < 3 && column > 0 && column < 3) continue;
+      doc.rect(x + column * cellSize, top + row * cellSize, cellSize, cellSize).stroke();
+    }
+  }
+
+  SOUTH_INDIAN_RASHI_POSITIONS.forEach((position, signIndex) => {
+    const house = housesByRashi.get(signIndex);
+    const houseNumber = Number(house?.house);
+    if (!house || !Number.isInteger(houseNumber) || houseNumber < 1 || houseNumber > 12) return;
+    const planets = normalizePlanetList(house.planets);
+    const displayedPlanets = [...planets.slice(0, 3), ...(planets.length > 3 ? [`+${planets.length - 3}`] : [])];
+    const label = [
+      `H${houseNumber}${house.isLagna === true ? ' · Lagna' : ''}`,
+      scalar(house.sign, 80),
+      displayedPlanets.join(', '),
+    ].filter(Boolean).join('\n');
+    doc.fontSize(6).fillColor('#54221e');
+    writeMixedTextAt(doc, label, {
+      x: x + (position.column - 1) * cellSize + 3,
+      y: top + (position.row - 1) * cellSize + 5,
+      width: cellSize - 6,
+      align: 'center',
+      lineGap: 0,
+    });
+  });
+  doc.restore();
+  doc.x = doc.page.margins.left;
+  doc.y = top + PDF_CHART_SIZE + 8;
+};
+
+const addChartSections = (doc, { featureData, pdfContent, language, includedFields, chartLayout }) => {
   const charts = getCharts(featureData).filter((chart) => isEnabled(pdfContent, `chartD${ordinalDivision(chart.division)}`));
   for (const chart of charts) {
     const divisionNumber = ordinalDivision(chart.division);
@@ -280,8 +328,10 @@ const addChartSections = (doc, { featureData, pdfContent, language, includedFiel
     if (!houses.length) continue;
     includedFields.add(`chartD${divisionNumber}`);
     if (doc.y + PDF_CHART_SIZE + 55 > doc.page.height - doc.page.margins.bottom) doc.addPage();
-    addSection(doc, `${chart.division} · ${localized(SECTION_LABELS.charts, language)}`);
-    drawNorthIndianChart(doc, houses);
+    const layoutLabel = chartLayout === 'south_indian' ? SECTION_LABELS.southIndianLayout : SECTION_LABELS.northIndianLayout;
+    addSection(doc, `${chart.division} · ${localized(SECTION_LABELS.charts, language)} · ${localized(layoutLabel, language)}`);
+    if (chartLayout === 'south_indian') drawSouthIndianChart(doc, houses);
+    else drawNorthIndianChart(doc, houses);
     doc.moveDown(0.2);
     const placements = new Map((Array.isArray(chart.placements) ? chart.placements : [])
       .filter((item) => hasText(item?.planet))
@@ -435,6 +485,7 @@ export const renderJyotishaReportPdf = async ({ report, reportView, pdfContent, 
   const visibleReport = reportView || report || {};
   const featureData = visibleReport.featureData || {};
   const engine = visibleReport.engine || {};
+  const chartLayout = visibleReport.chartLayout === 'south_indian' ? 'south_indian' : 'north_indian';
   const options = pdfContent || {};
   const includedFields = new Set();
   const doc = new PDFDocument({ size: 'A4', margin: 48, info: { Title: localized(SECTION_LABELS.title, language), Author: 'Veda Dharma' } });
@@ -454,7 +505,7 @@ export const renderJyotishaReportPdf = async ({ report, reportView, pdfContent, 
     language,
     includedFields,
   });
-  addChartSections(doc, { featureData, pdfContent: options, language, includedFields });
+  addChartSections(doc, { featureData, pdfContent: options, language, includedFields, chartLayout });
   addPlanetSection(doc, { featureData, pdfContent: options, language, includedFields });
   addDashaSection(doc, { featureData, pdfContent: options, language, includedFields });
   addAshtakavargaSection(doc, { featureData, pdfContent: options, language, includedFields });
