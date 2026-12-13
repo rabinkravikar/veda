@@ -170,7 +170,7 @@ export const sa = {
       browseLibrary: 'पुस्तकालयम् अवलोकयतु', browseDescription: 'विषयाः प्रकाशितेषु वर्तमानप्रवेशाधिकारे दृश्येषु च लेखेषु आधारिताः।',
       searchAriaLabel: 'अस्मिन् पुस्तकालये अन्वेषयतु', searchPlaceholder: 'विषयं शीर्षकं स्रोतं वा अन्वेषयतु', topicFiltersLabel: 'पुस्तकालयविषयविकल्पाः', allTopics: 'सर्वे विषयाः',
       typeFilterLabel: 'ज्योतिषलेखप्रकारविकल्पाः', allTypes: 'सर्वे लेखप्रकाराः', recordDetails: 'लेखविवरणम्', house: 'भावः', pada: 'पादः', varga: 'वर्गः',
-      types: { general: 'सामान्यम्', system: 'ज्योतिषप्रणाली', methodology: 'गणनापद्धतिः', planet: 'ग्रहः', house: 'भावः', nakshatra: 'नक्षत्रम्', pada: 'नक्षत्रपादः', divisional_chart: 'वर्गकुण्डली', yoga: 'योगः', dosha: 'दोषः', other: 'अन्यत्' },
+      types: { general: 'सामान्यम्', system: 'ज्योतिषप्रणाली', methodology: 'गणनापद्धतिः', planet: 'ग्रहः', rashi: 'राशिः', house: 'भावः', nakshatra: 'नक्षत्रम्', pada: 'नक्षत्रपादः', divisional_chart: 'वर्गकुण्डली', yoga: 'योगः', dosha: 'दोषः', other: 'अन्यत्' },
       loadingEntries: 'समीक्षितलेखाः लोड् क्रियन्ते…', unavailable: 'ज्ञानसेवा इदानीम् अनुपलब्धा। कृपया पश्चात् पुनः प्रयतताम्।',
       noPublishedTitle: 'अद्यापि समीक्षितलेखाः न प्रकाशिताः', noPublishedText: 'अयं सङ्ग्रहः मुख्यप्रशासकस्य सम्पादनाय सज्जः। लेखाः समीक्षाप्रकाशनयोः अनन्तरमेव दृश्यन्ते।',
       noMatchesTitle: 'अस्मिन् विकल्पे लेखाः न मिलिताः', noMatchesText: 'अन्यं लेखप्रकारं विषयं वा अन्वेषणपदं प्रयतताम्। वर्तमानप्रवेशाधिकारात् बहिः सामग्री सर्भरः न प्रत्यर्पयति।',

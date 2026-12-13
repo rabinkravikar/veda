@@ -174,7 +174,7 @@ export const ne = {
       browseLibrary: 'पुस्तकालय हेर्नुहोस्', browseDescription: 'प्रकाशित र तपाईंको हालको पहुँचमा देखिने सामग्रीबाट विषयहरू देखाइन्छन्।',
       searchAriaLabel: 'यो पुस्तकालय खोज्नुहोस्', searchPlaceholder: 'विषय, शीर्षक वा स्रोत खोज्नुहोस्', topicFiltersLabel: 'पुस्तकालयका विषय फिल्टर', allTopics: 'सबै विषय',
       typeFilterLabel: 'ज्योतिष अभिलेखका प्रकारहरू', allTypes: 'सबै अभिलेख प्रकार', recordDetails: 'अभिलेख विवरण', house: 'भाव', pada: 'पाद', varga: 'वर्ग',
-      types: { general: 'सामान्य', system: 'ज्योतिष प्रणाली', methodology: 'गणना पद्धति', planet: 'ग्रह', house: 'भाव', nakshatra: 'नक्षत्र', pada: 'नक्षत्र पाद', divisional_chart: 'वर्ग कुण्डली', yoga: 'योग', dosha: 'दोष', other: 'अन्य' },
+      types: { general: 'सामान्य', system: 'ज्योतिष प्रणाली', methodology: 'गणना पद्धति', planet: 'ग्रह', rashi: 'राशि', house: 'भाव', nakshatra: 'नक्षत्र', pada: 'नक्षत्र पाद', divisional_chart: 'वर्ग कुण्डली', yoga: 'योग', dosha: 'दोष', other: 'अन्य' },
       loadingEntries: 'समीक्षित सामग्री लोड हुँदैछ…', unavailable: 'ज्ञान सेवा अहिले उपलब्ध छैन। कृपया पछि फेरि प्रयास गर्नुहोस्।',
       noPublishedTitle: 'समीक्षा भएका सामग्री अझै प्रकाशित छैनन्', noPublishedText: 'यो सूची मास्टर एडमिनले सामग्री थप्न तयार छ। समीक्षा र प्रकाशनपछि मात्र सामग्री देखिन्छ।',
       noMatchesTitle: 'यो फिल्टरसँग मिल्ने सामग्री छैन', noMatchesText: 'अर्को अभिलेख प्रकार, विषय वा खोज शब्द प्रयास गर्नुहोस्। तपाईंको पहुँचबाहिरको सामग्री सर्भरले फर्काउँदैन।',

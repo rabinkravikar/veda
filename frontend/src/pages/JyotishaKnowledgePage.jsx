@@ -10,7 +10,7 @@ const CATALOGUE_KEYS = [
   'sangha', 'individualPurchase', 'restricted', 'knowledgeEntry', 'sources', 'course', 'guidedSession',
   'lesson', 'lessons', 'courseAvailabilityNote', 'openReviewedEntry',
 ];
-const JYOTISHA_TYPE_KEYS = ['general', 'system', 'methodology', 'planet', 'house', 'nakshatra', 'pada', 'divisional_chart', 'yoga', 'dosha', 'other'];
+const JYOTISHA_TYPE_KEYS = ['general', 'system', 'methodology', 'planet', 'rashi', 'house', 'nakshatra', 'pada', 'divisional_chart', 'yoga', 'dosha', 'other'];
 
 export default function JyotishaKnowledgePage() {
   const { t } = useTranslation();

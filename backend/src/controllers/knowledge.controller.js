@@ -36,6 +36,13 @@ const safeLocalizedOrLegacyText = (value) => typeof value === 'string'
   ? { en: value, ne: '', hi: '', sa: '' }
   : safeLocalizedText(value);
 const safeStringList = (value) => Array.isArray(value) ? value.filter((entry) => typeof entry === 'string') : [];
+const parseJyotishaNumberFilter = (value, field, minimum, maximum) => {
+  if (value === undefined) return undefined;
+  if (typeof value !== 'string' || !/^\d+$/.test(value.trim())) throw new ApiError(400, `Invalid ${field} filter.`);
+  const parsed = Number(value.trim());
+  if (!Number.isSafeInteger(parsed) || parsed < minimum || parsed > maximum) throw new ApiError(400, `Invalid ${field} filter.`);
+  return parsed;
+};
 const publicPublicationDate = (article) => {
   const value = typeof article?.publicationDate === 'string' ? article.publicationDate : '';
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
@@ -190,6 +197,27 @@ export const getArticles = asyncHandler(async (req, res) => {
   if (requestedNewsLane && !NEWS_LANES.has(requestedNewsLane)) throw new ApiError(400, 'Unsupported news lane.');
   const requestedJyotishaType = typeof jyotishaType === 'string' ? jyotishaType.trim() : '';
   if (requestedJyotishaType && !JYOTISHA_KNOWLEDGE_TYPES.includes(requestedJyotishaType)) throw new ApiError(400, 'Unsupported Jyotisha record type.');
+  const hasJyotishaSubjectFilter = Object.hasOwn(req.query, 'jyotishaSubjectName');
+  const requestedJyotishaSubject = hasJyotishaSubjectFilter && typeof req.query.jyotishaSubjectName === 'string'
+    ? req.query.jyotishaSubjectName.trim()
+    : '';
+  if (hasJyotishaSubjectFilter && (!requestedJyotishaSubject || requestedJyotishaSubject.length > 180)) throw new ApiError(400, 'Invalid Jyotisha subject filter.');
+  const requestedJyotishaHouse = parseJyotishaNumberFilter(req.query.jyotishaHouseNumber, 'Jyotisha house number', 1, 12);
+  const requestedJyotishaPada = parseJyotishaNumberFilter(req.query.jyotishaPadaNumber, 'Jyotisha Pada number', 1, 4);
+  const requestedJyotishaVarga = parseJyotishaNumberFilter(req.query.jyotishaVargaNumber, 'Jyotisha Varga number', 1, 60);
+  const hasExactJyotishaFilters = hasJyotishaSubjectFilter
+    || requestedJyotishaHouse !== undefined
+    || requestedJyotishaPada !== undefined
+    || requestedJyotishaVarga !== undefined;
+  if (hasExactJyotishaFilters && (moduleType !== 'astrology_knowledge' || !requestedJyotishaType)) {
+    throw new ApiError(400, 'Exact Jyotisha filters require the Astrology Knowledge module and a record type.');
+  }
+  if ((hasJyotishaSubjectFilter && !['planet', 'rashi', 'nakshatra', 'pada', 'yoga', 'dosha', 'other'].includes(requestedJyotishaType))
+    || (requestedJyotishaHouse !== undefined && requestedJyotishaType !== 'house')
+    || (requestedJyotishaPada !== undefined && requestedJyotishaType !== 'pada')
+    || (requestedJyotishaVarga !== undefined && requestedJyotishaType !== 'divisional_chart')) {
+    throw new ApiError(400, 'The exact Jyotisha filter does not match the selected record type.');
+  }
   let items = isMongoConnected()
     ? await Article.find({ status: 'published', author: { $exists: true, $ne: null }, reviewedBy: { $exists: true, $ne: null } }).populate('author', 'fullName').populate('reviewedBy', 'fullName').sort({ createdAt: -1 }).limit(2000)
     : memoryStore.articles.filter((article) => article.status === 'published' && Boolean(article.author) && Boolean(article.reviewedBy));
@@ -198,6 +226,10 @@ export const getArticles = asyncHandler(async (req, res) => {
   items = items.filter((article) => requestedNewsLane ? article.newsLane === requestedNewsLane : !article.newsLane);
   if (moduleType) items = items.filter((article) => article.moduleType === moduleType);
   if (requestedJyotishaType) items = items.filter((article) => article.moduleType === 'astrology_knowledge' && article.jyotishaType === requestedJyotishaType);
+  if (hasJyotishaSubjectFilter) items = items.filter((article) => String(article.jyotishaDetails?.subjectName || '').trim().toLowerCase() === requestedJyotishaSubject.toLowerCase());
+  if (requestedJyotishaHouse !== undefined) items = items.filter((article) => Number(article.jyotishaDetails?.houseNumber) === requestedJyotishaHouse);
+  if (requestedJyotishaPada !== undefined) items = items.filter((article) => Number(article.jyotishaDetails?.padaNumber) === requestedJyotishaPada);
+  if (requestedJyotishaVarga !== undefined) items = items.filter((article) => Number(article.jyotishaDetails?.vargaNumber) === requestedJyotishaVarga);
   if (taxonomyTopicId) items = items.filter((article) => String(article.taxonomyTopicId || '') === String(taxonomyTopicId));
   if (tag) items = items.filter((article) => article.knowledgeDetails?.practiceClassification !== 'initiation_restricted' && article.tags?.includes(tag));
   for (const [key, value] of Object.entries({ section, subsection, category, subcategory, topic })) {

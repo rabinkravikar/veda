@@ -29,7 +29,7 @@ test('Jyotisha Knowledge public and search labels are localized in all supported
       assert.ok(locale.astrologyKnowledge[key]?.trim(), `${code} ${key} copy is present`);
     }
     for (const key of catalogueKeys) assert.ok(locale.astrologyKnowledge.catalogue[key]?.trim(), `${code} catalogue ${key} copy is present`);
-    for (const key of ['general', 'system', 'methodology', 'planet', 'house', 'nakshatra', 'pada', 'divisional_chart', 'yoga', 'dosha', 'other']) assert.ok(locale.astrologyKnowledge.catalogue.types[key]?.trim(), `${code} Jyotisha type ${key} is translated`);
+    for (const key of ['general', 'system', 'methodology', 'planet', 'rashi', 'house', 'nakshatra', 'pada', 'divisional_chart', 'yoga', 'dosha', 'other']) assert.ok(locale.astrologyKnowledge.catalogue.types[key]?.trim(), `${code} Jyotisha type ${key} is translated`);
   }
   assert.notEqual(en.astrologyKnowledge.title, ne.astrologyKnowledge.title);
 });
@@ -63,6 +63,8 @@ test('Jyotisha Knowledge uses the editorial Article module and a direct public r
   assert.match(catalogue, /typeOptions\.map/);
   assert.match(catalogue, /jyotishaType: selectedType/);
   assert.match(adminPanel, /const JYOTISHA_TYPE_OPTIONS/);
+  assert.match(adminPanel, /\['rashi', 'Rashi \/ sign'\]/);
+  assert.match(adminPanel, /\['planet', 'rashi', 'nakshatra', 'pada', 'yoga', 'dosha', 'other'\]/);
   assert.match(adminPanel, /draft\.moduleType === 'astrology_knowledge'/);
   assert.match(adminPanel, /jyotishaDetails/);
   assert.match(router, /path="\/jyotisha-knowledge"/);

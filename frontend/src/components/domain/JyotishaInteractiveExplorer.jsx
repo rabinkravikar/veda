@@ -1,5 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { getNorthIndianChartCells, getSouthIndianChartCells } from '../../utils/kundali-chart-layout.js';
+import { contentService } from '../../services/contentService.js';
+import { getJyotishaKnowledgeLinkQueries } from '../../utils/jyotisha-knowledge-links.js';
 import JyotishaCareerEvidence from './JyotishaCareerEvidence.jsx';
 import JyotishaRelationshipEvidence from './JyotishaRelationshipEvidence.jsx';
 import { buildJyotishaCareerEvidence } from '../../utils/jyotisha-career-evidence.js';
@@ -109,6 +112,81 @@ function NakshatraDetails({ featureData, selection, onSelect }) {
   return <div className="space-y-3"><p className="text-xs text-earth-700">Nakshatra: <strong>{details.nakshatra}</strong>{details.markers.length ? ` · also returned for ${details.markers.join(' and ')}` : ''}</p>
     {details.planets.length ? <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">{details.planets.map((planet) => <article key={planet.name} className="rounded-lg bg-ivory-100 p-3"><SelectableLabel label={`Open ${planet.name} chart links`} onClick={() => onSelect({ type: 'planet', planet: planet.name })}>{planet.name}</SelectableLabel><p className="mt-1 text-xs text-earth-700">{displayValue(planet.sign)} · {degrees(planet.degreeInSign, 3)} · Pada {displayValue(planet.pada)}</p></article>)}</div> : <p className="text-xs text-earth-700">No planets in this Nakshatra were returned under the current access settings.</p>}
   </div>;
+}
+
+const KNOWLEDGE_LINK_COPY = Object.freeze({
+  title: { en: 'Reviewed Jyotisha topics', ne: 'समीक्षा गरिएका ज्योतिष विषयहरू' },
+  description: { en: 'Exact matches from published Astrology Knowledge entries available to this account.', ne: 'यस खातामा उपलब्ध प्रकाशित ज्योतिष ज्ञान सामग्रीका ठ्याक्कै मिल्ने विषयहरू।' },
+  loading: { en: 'Checking matching reviewed topics…', ne: 'मिल्ने समीक्षा गरिएका विषयहरू खोजिँदैछ…' },
+  empty: { en: 'No matching reviewed topic is published yet.', ne: 'मिल्ने समीक्षा गरिएको विषय अझै प्रकाशित छैन।' },
+  unavailable: { en: 'Reviewed topics could not be loaded. Chart details remain available above.', ne: 'समीक्षा गरिएका विषयहरू लोड भएनन्। कुण्डलीका विवरण माथि उपलब्ध छन्।' },
+  partial: { en: 'Some matching topics could not be loaded.', ne: 'केही मिल्ने विषयहरू लोड भएनन्।' },
+  open: { en: 'Open reviewed topic', ne: 'समीक्षा गरिएको विषय खोल्नुहोस्' },
+});
+
+const localizedCopy = (value, language) => language === 'ne' ? value.ne : language === 'en_ne' ? `${value.en} / ${value.ne}` : value.en;
+const localizedArticleText = (value, language) => typeof value === 'string' ? value : language === 'ne' ? value?.ne || value?.en || '' : value?.en || value?.ne || '';
+
+function JyotishaKnowledgeLinks({ selection, featureData, currentChart, division, language }) {
+  const queries = useMemo(() => getJyotishaKnowledgeLinkQueries({ selection, featureData, currentChart, division }), [selection, featureData, currentChart, division]);
+  const queryKey = JSON.stringify(queries);
+  const [articles, setArticles] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [unavailable, setUnavailable] = useState(false);
+  const [partialFailure, setPartialFailure] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    setArticles([]);
+    setPartialFailure(false);
+    setUnavailable(false);
+    if (!queries.length) {
+      setLoading(false);
+      return () => { active = false; };
+    }
+    setLoading(true);
+    Promise.allSettled(queries.map((query) => contentService.getArticles(query)))
+      .then((results) => {
+        if (!active) return;
+        const successful = results.filter((result) => result.status === 'fulfilled');
+        const failed = successful.length !== results.length;
+        const matchingArticles = successful.flatMap((result) => result.value?.data || []);
+        const unique = new Map();
+        for (const article of matchingArticles) {
+          if (!article?.slug || article.moduleType !== 'astrology_knowledge') continue;
+          if (article.reviewedBy !== true) continue;
+          if (article.status && article.status !== 'published') continue;
+          const details = article.jyotishaDetails || {};
+          const matchesExactQuery = queries.some((query) => article.jyotishaType === query.jyotishaType
+            && (!query.jyotishaSubjectName || String(details.subjectName || '').trim().toLocaleLowerCase() === query.jyotishaSubjectName.toLocaleLowerCase())
+            && (query.jyotishaHouseNumber === undefined || Number(details.houseNumber) === query.jyotishaHouseNumber)
+            && (query.jyotishaPadaNumber === undefined || Number(details.padaNumber) === query.jyotishaPadaNumber)
+            && (query.jyotishaVargaNumber === undefined || Number(details.vargaNumber) === query.jyotishaVargaNumber));
+          if (!matchesExactQuery) continue;
+          unique.set(article.slug, article);
+        }
+        setArticles([...unique.values()]);
+        setPartialFailure(failed && successful.length > 0);
+        setUnavailable(failed && successful.length === 0);
+      })
+      .catch(() => { if (active) setUnavailable(true); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [queryKey]);
+
+  const copy = (key) => localizedCopy(KNOWLEDGE_LINK_COPY[key], language);
+  return <section aria-label="Reviewed Jyotisha knowledge links" className="mt-4 rounded-lg border border-gold-500/25 bg-ivory-50 p-3">
+    <h4 className="text-sm font-bold text-maroon-900">{copy('title')}</h4>
+    <p className="mt-1 text-[10px] leading-relaxed text-earth-600">{copy('description')}</p>
+    {loading ? <p role="status" className="mt-2 text-xs text-earth-700">{copy('loading')}</p>
+      : unavailable ? <p role="status" className="mt-2 rounded-md bg-amber-50 p-2 text-xs text-amber-950">{copy('unavailable')}</p>
+        : <>
+          {partialFailure && <p role="status" className="mt-2 rounded-md bg-amber-50 p-2 text-xs text-amber-950">{copy('partial')}</p>}
+          {articles.length ? <ul className="mt-2 grid gap-2 sm:grid-cols-2">{articles.map((article) => <li key={article.slug} className="min-w-0 rounded-md border border-gold-500/20 bg-white p-2">
+            <Link to={`/articles/${encodeURIComponent(article.slug)}`} className="block min-h-[44px] rounded px-1 py-2 text-xs font-semibold leading-relaxed text-maroon-800 underline decoration-dotted underline-offset-2 hover:bg-gold-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-maroon-700">{localizedArticleText(article.title, language) || article.slug}<span className="mt-0.5 block text-[10px] font-normal text-earth-600">{localizedCopy(KNOWLEDGE_LINK_COPY.open, language)}</span></Link>
+          </li>)}</ul> : <p className="mt-2 text-xs text-earth-700">{copy('empty')}</p>}
+        </>}
+  </section>;
 }
 
 const DASHA_TIMELINE_COPY = Object.freeze({
@@ -257,6 +335,7 @@ export default function JyotishaInteractiveExplorer({ featureData, engine, chart
         {selection?.type === 'house' && <div className="mt-3"><LinkedHouseDetails featureData={featureData} selection={selection} onSelect={setSelection} /></div>}
         {selection?.type === 'sign' && <div className="mt-3"><LinkedSignDetails featureData={featureData} selection={selection} onSelect={setSelection} /></div>}
         {selection?.type === 'nakshatra' && <div className="mt-3"><NakshatraDetails featureData={featureData} selection={selection} onSelect={setSelection} /></div>}
+        <JyotishaKnowledgeLinks selection={selection} featureData={featureData} currentChart={currentChart} division={division} language={language} />
       </div>
     </div>
 

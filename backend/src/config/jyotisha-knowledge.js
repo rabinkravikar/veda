@@ -3,6 +3,7 @@ export const JYOTISHA_KNOWLEDGE_TYPES = Object.freeze([
   'system',
   'methodology',
   'planet',
+  'rashi',
   'house',
   'nakshatra',
   'pada',

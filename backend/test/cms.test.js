@@ -119,7 +119,7 @@ test('administrator CMS drafts, review, publication, access rules, hierarchy edi
     await new Promise((resolve) => server.close(resolve));
     memoryStore.users = memoryStore.users.filter((user) => ![admin, editor, reader, sanghaReader].includes(user));
     memoryStore.memberships = memoryStore.memberships.filter((item) => item !== sanghaMembership);
-    memoryStore.articles = memoryStore.articles.filter((article) => ![baseArticle.slug, jyotishaArticle.slug, 'cms-module-switch-taxonomy', 'cms-jyotisha-restricted', 'cms-premium-article', 'cms-sangha-course-test', 'cms-restricted-tantra-test', 'cms-unverified-assets', 'cms-cover-rights-rotation'].includes(article.slug));
+    memoryStore.articles = memoryStore.articles.filter((article) => ![baseArticle.slug, jyotishaArticle.slug, 'cms-module-switch-taxonomy', 'cms-jyotisha-restricted', 'cms-premium-article', 'cms-sangha-course-test', 'cms-restricted-tantra-test', 'cms-unverified-assets', 'cms-cover-rights-rotation', 'cms-exact-rashi-mesha-public', 'cms-exact-rashi-mesha-sangha', 'cms-exact-rashi-prefix', 'cms-exact-house-1', 'cms-exact-house-2', 'cms-exact-nakshatra-ashwini', 'cms-exact-pada-2', 'cms-exact-divisional-d9'].includes(article.slug));
     memoryStore.contentTaxonomyNodes = memoryStore.contentTaxonomyNodes.filter((node) => !taxonomyNodes.includes(node));
     rmSync(directory, { recursive: true, force: true });
   });
@@ -249,6 +249,57 @@ test('administrator CMS drafts, review, publication, access rules, hierarchy edi
   const houseFilter = await fetch(`${base}/knowledge/articles?moduleType=astrology_knowledge&jyotishaType=house`);
   assert.ok(!(await houseFilter.json()).data.some((item) => item.slug === jyotishaArticle.slug), 'a different record type does not appear in the filtered list');
   assert.equal((await fetch(`${base}/knowledge/articles?jyotishaType=unsupported`)).status, 400, 'unsupported public type filters are rejected');
+  const publishJyotishaFixture = async (slug, jyotishaType, jyotishaDetails, accessPolicy = { anyOf: ['public'] }) => {
+    const response = await fetch(`${base}/admin/articles`, {
+      method: 'POST', headers: adminHeaders,
+      body: JSON.stringify({
+        ...jyotishaArticle,
+        slug,
+        title: { en: `Test-only ${jyotishaType} ${slug}` },
+        jyotishaType,
+        jyotishaDetails,
+        accessPolicy,
+      }),
+    });
+    assert.equal(response.status, 201, await response.clone().text());
+    const draft = (await response.json()).data;
+    const publishResponse = await approveAndPublish(draft._id);
+    assert.equal(publishResponse.status, 200, await publishResponse.clone().text());
+  };
+  await publishJyotishaFixture('cms-exact-rashi-mesha-public', 'rashi', { subjectName: 'Mesha' });
+  await publishJyotishaFixture('cms-exact-rashi-mesha-sangha', 'rashi', { subjectName: 'Mesha' }, { anyOf: ['sangha'] });
+  await publishJyotishaFixture('cms-exact-rashi-prefix', 'rashi', { subjectName: 'Mesha Rising' });
+  await publishJyotishaFixture('cms-exact-house-1', 'house', { houseNumber: 1 });
+  await publishJyotishaFixture('cms-exact-house-2', 'house', { houseNumber: 2 });
+  await publishJyotishaFixture('cms-exact-nakshatra-ashwini', 'nakshatra', { subjectName: 'Ashwini' });
+  await publishJyotishaFixture('cms-exact-pada-2', 'pada', { subjectName: 'Ashwini', padaNumber: 2 });
+  await publishJyotishaFixture('cms-exact-divisional-d9', 'divisional_chart', { vargaNumber: 9 });
+  const rashiExactQuery = new URLSearchParams({ moduleType: 'astrology_knowledge', jyotishaType: 'rashi', jyotishaSubjectName: 'MESHA' });
+  const publicRashiExact = await fetch(`${base}/knowledge/articles?${rashiExactQuery}`);
+  assert.equal(publicRashiExact.status, 200);
+  const publicRashiSlugs = (await publicRashiExact.json()).data.map((item) => item.slug);
+  assert.ok(publicRashiSlugs.includes('cms-exact-rashi-mesha-public'), 'typed Rashi records are publishable and match subject names case-insensitively');
+  assert.equal(publicRashiSlugs.includes('cms-exact-rashi-mesha-sangha'), false, 'exact filters preserve membership access filtering');
+  assert.equal(publicRashiSlugs.includes('cms-exact-rashi-prefix'), false, 'subject filters use exact equality rather than partial matches');
+  const sanghaRashiExact = await fetch(`${base}/knowledge/articles?${rashiExactQuery}`, { headers: sanghaHeaders });
+  assert.ok((await sanghaRashiExact.json()).data.some((item) => item.slug === 'cms-exact-rashi-mesha-sangha'), 'eligible members receive exact matching Sangha content');
+  const exactFilter = async (params) => {
+    const response = await fetch(`${base}/knowledge/articles?${new URLSearchParams({ moduleType: 'astrology_knowledge', ...params })}`);
+    assert.equal(response.status, 200);
+    return (await response.json()).data;
+  };
+  assert.ok((await exactFilter({ jyotishaType: 'house', jyotishaHouseNumber: '1' })).some((item) => item.slug === 'cms-exact-house-1'));
+  assert.equal((await exactFilter({ jyotishaType: 'house', jyotishaHouseNumber: '1' })).some((item) => item.slug === 'cms-exact-house-2'), false, 'house number filters match exact integers');
+  assert.ok((await exactFilter({ jyotishaType: 'nakshatra', jyotishaSubjectName: 'Ashwini' })).some((item) => item.slug === 'cms-exact-nakshatra-ashwini'));
+  assert.ok((await exactFilter({ jyotishaType: 'pada', jyotishaSubjectName: 'Ashwini', jyotishaPadaNumber: '2' })).some((item) => item.slug === 'cms-exact-pada-2'));
+  assert.ok((await exactFilter({ jyotishaType: 'divisional_chart', jyotishaVargaNumber: '9' })).some((item) => item.slug === 'cms-exact-divisional-d9'));
+  assert.equal((await fetch(`${base}/knowledge/articles?jyotishaType=rashi&jyotishaSubjectName=Mesha`)).status, 400, 'exact filters require Astrology Knowledge module context');
+  assert.equal((await fetch(`${base}/knowledge/articles?moduleType=astrology_knowledge&jyotishaSubjectName=Mesha`)).status, 400, 'exact filters require an explicit record type');
+  assert.equal((await fetch(`${base}/knowledge/articles?moduleType=astrology_knowledge&jyotishaType=planet&jyotishaHouseNumber=1`)).status, 400, 'filter fields must match the selected record type');
+  assert.equal((await fetch(`${base}/knowledge/articles?moduleType=astrology_knowledge&jyotishaType=house&jyotishaHouseNumber=13`)).status, 400, 'house filters reject values outside 1–12');
+  assert.equal((await fetch(`${base}/knowledge/articles?moduleType=astrology_knowledge&jyotishaType=pada&jyotishaPadaNumber=5`)).status, 400, 'Pada filters reject values outside 1–4');
+  assert.equal((await fetch(`${base}/knowledge/articles?moduleType=astrology_knowledge&jyotishaType=divisional_chart&jyotishaVargaNumber=61`)).status, 400, 'Varga filters reject values outside 1–60');
+  assert.equal((await fetch(`${base}/knowledge/articles?moduleType=astrology_knowledge&jyotishaType=rashi&jyotishaSubjectName=`)).status, 400, 'blank exact subject filters are rejected');
   const jyotishaSearch = await fetch(`${base}/search?q=Jyotisha%20editorial%20fixture&type=astrology_knowledge`);
   const jyotishaSearchResult = (await jyotishaSearch.json()).data.results.find((item) => item.slug === jyotishaArticle.slug);
   assert.ok(jyotishaSearchResult, 'published Jyotisha knowledge is searchable by its module filter');

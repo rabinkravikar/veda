@@ -170,7 +170,7 @@ export const hi = {
       browseLibrary: 'पुस्तकालय देखें', browseDescription: 'विषय केवल प्रकाशित और आपकी वर्तमान पहुँच में उपलब्ध प्रविष्टियों से लिए जाते हैं।',
       searchAriaLabel: 'इस पुस्तकालय में खोजें', searchPlaceholder: 'विषय, शीर्षक या स्रोत खोजें', topicFiltersLabel: 'पुस्तकालय विषय फ़िल्टर', allTopics: 'सभी विषय',
       typeFilterLabel: 'ज्योतिष अभिलेख प्रकार फ़िल्टर', allTypes: 'सभी अभिलेख प्रकार', recordDetails: 'अभिलेख विवरण', house: 'भाव', pada: 'पाद', varga: 'वर्ग',
-      types: { general: 'सामान्य', system: 'ज्योतिष प्रणाली', methodology: 'गणना-पद्धति', planet: 'ग्रह', house: 'भाव', nakshatra: 'नक्षत्र', pada: 'नक्षत्र पाद', divisional_chart: 'वर्ग-कुण्डली', yoga: 'योग', dosha: 'दोष', other: 'अन्य' },
+      types: { general: 'सामान्य', system: 'ज्योतिष प्रणाली', methodology: 'गणना-पद्धति', planet: 'ग्रह', rashi: 'राशि', house: 'भाव', nakshatra: 'नक्षत्र', pada: 'नक्षत्र पाद', divisional_chart: 'वर्ग-कुण्डली', yoga: 'योग', dosha: 'दोष', other: 'अन्य' },
       loadingEntries: 'समीक्षित प्रविष्टियाँ लोड हो रही हैं…', unavailable: 'ज्ञान सेवा अभी उपलब्ध नहीं है। कृपया बाद में फिर प्रयास करें।',
       noPublishedTitle: 'अभी कोई समीक्षित प्रविष्टि प्रकाशित नहीं है', noPublishedText: 'यह सूची मास्टर एडमिन द्वारा संपादन के लिए तैयार है। प्रविष्टियाँ समीक्षा और प्रकाशन के बाद ही दिखाई देती हैं।',
       noMatchesTitle: 'इस फ़िल्टर से कोई प्रविष्टि मेल नहीं खाती', noMatchesText: 'दूसरा अभिलेख प्रकार, विषय या खोज शब्द आज़माएँ। आपकी वर्तमान पहुँच से बाहर की सामग्री सर्वर नहीं लौटाता।',

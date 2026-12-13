@@ -120,6 +120,7 @@ const addJyotishaTypeIssues = (type, details = {}, context) => {
     system: ['systemName'],
     methodology: ['systemName', 'methodologyName'],
     planet: ['subjectName'],
+    rashi: ['subjectName'],
     house: ['houseNumber'],
     nakshatra: ['subjectName'],
     pada: ['subjectName', 'padaNumber'],
