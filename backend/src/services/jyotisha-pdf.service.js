@@ -7,6 +7,7 @@ import {
 } from '../../../shared/jyotisha-report-capabilities.js';
 import { buildValidatedCurrentTransitSnapshot } from '../../../shared/jyotisha-transit-snapshot.js';
 import { buildTransitNatalSameSignComparison, buildWholeSignTransitHouseProjection } from '../../../shared/jyotisha-transit-projection.js';
+import { classifyParashariSignDignity, PARASHARI_DIGNITY_CATEGORY_LABELS } from '../../../shared/jyotisha-planetary-dignity.js';
 
 const FONT_PATH = fileURLToPath(new URL('../../assets/fonts/NotoSansDevanagari-Regular.ttf', import.meta.url));
 const LATIN_FONT_PATH = fileURLToPath(new URL('../../assets/fonts/NotoSans-Regular.ttf', import.meta.url));
@@ -37,6 +38,7 @@ const FIELD_LABELS = Object.freeze({
   planetaryPada: ['Pada', 'पाद'],
   planetaryMotionDirection: ['Motion estimate', 'गतिको अनुमान'],
   planetaryDailyMotion: ['Daily motion estimate (°/day)', 'दैनिक गति अनुमान (°/दिन)'],
+  planetaryDignity: ['Limited BPHS sign / degree category', 'सीमित BPHS राशि / अंश वर्गीकरण'],
   transitHouseFromLagna: ['Transit house from Lagna', 'लग्नबाट गोचर भाव'],
   transitHouseFromMoon: ['Transit house from Moon', 'चन्द्रबाट गोचर भाव'],
   transitReferenceLagna: ['D1 Lagna sign', 'D1 लग्न राशि'],
@@ -51,6 +53,14 @@ const SECTION_LABELS = Object.freeze({
   northIndianLayout: ['North Indian house-first layout', 'उत्तर भारतीय भाव-आधारित ढाँचा'],
   southIndianLayout: ['South Indian fixed-sign layout', 'दक्षिण भारतीय स्थिर-राशि ढाँचा'],
   planets: ['Returned natal planetary data', 'प्राप्त जन्मकालीन ग्रह विवरण'],
+  planetaryDignityDisclosure: [
+    'Limited sign/degree classification of the seven classical grahas from BPHS Chapter 3, verses 49–54, applied to returned local positions. Positions are approximate; this is not an overall strength or affliction assessment. Rahu and Ketu are not classified by this table.',
+    'BPHS अध्याय ३, श्लोक ४९–५४ को सात शास्त्रीय ग्रहको सीमित राशि/अंश वर्गीकरण प्राप्त स्थानीय ग्रहस्थितिमा लागू गरिएको हो। स्थिति अनुमानित छन्; यो समग्र ग्रहबल वा पीडा मूल्याङ्कन होइन। यस तालिकाले राहु र केतुलाई वर्गीकृत गर्दैन।',
+  ],
+  planetaryDignityUnavailable: [
+    'The selected dignity field could not be classified because valid returned sign/degree positions were unavailable.',
+    'मान्य प्राप्त राशि/अंश उपलब्ध नभएकाले चयन गरिएको गरिमा क्षेत्र वर्गीकृत गर्न सकिएन।',
+  ],
   dasha: ['Returned Vimshottari periods', 'प्राप्त विम्शोत्तरी दशा अवधि'],
   dashaTimeline: ['Age-indexed Vimshottari timeline', 'उमेरअनुसार विम्शोत्तरी समयरेखा'],
   ashtakavarga: ['Numeric Ashtakavarga · no interpretation', 'अष्टकवर्गका संख्यात्मक मान · व्याख्या होइन'],
@@ -375,14 +385,37 @@ const addChartSections = (doc, { featureData, pdfContent, language, includedFiel
 
 const addPlanetSection = (doc, { featureData, pdfContent, language, includedFields }) => {
   const positions = Array.isArray(featureData?.planetaryPositions) ? featureData.planetaryPositions : [];
+  const dignityRequested = pdfContent?.planetaryDignity === true;
+  const dignityByPlanet = new Map();
+  if (dignityRequested) {
+    for (const planet of positions) {
+      const name = scalar(planet?.name, 80);
+      const category = classifyParashariSignDignity({
+        name,
+        sign: scalar(planet?.sign, 80),
+        degreeInSign: planet?.degreeInSign,
+        longitude: planet?.longitude,
+      });
+      if (name && category && category !== 'not_in_seven_graha_scheme') dignityByPlanet.set(name, category);
+    }
+  }
   const columns = [
     ['planetaryLongitude', 'longitude'], ['planetarySign', 'sign'], ['planetaryDegree', 'degreeInSign'],
     ['planetaryHouse', 'house'], ['planetaryNakshatra', 'nakshatra'], ['planetaryPada', 'pada'],
     ['planetaryMotionDirection', 'motionDirection'], ['planetaryDailyMotion', 'dailyMotionDegPerDay'],
   ].filter(([key]) => isEnabled(pdfContent, key));
-  if (!positions.length || !columns.length) return;
-  const availableColumns = columns.filter(([, property]) => positions.some((planet) => hasText(planet?.[property])));
-  if (!availableColumns.length) return;
+  if (dignityRequested) columns.push(['planetaryDignity', 'dignity']);
+  if (!positions.length) return;
+  const availableColumns = columns.filter(([key, property]) => key === 'planetaryDignity'
+    ? dignityByPlanet.size > 0
+    : positions.some((planet) => hasText(planet?.[property])));
+  if (!availableColumns.length) {
+    if (dignityRequested) {
+      addSection(doc, localized(SECTION_LABELS.planets, language));
+      addLine(doc, localized(SECTION_LABELS.planetaryDignityUnavailable, language), { size: 8, color: '#62564e' });
+    }
+    return;
+  }
   addSection(doc, localized(SECTION_LABELS.planets, language));
   for (const [key] of availableColumns) includedFields.add(key);
   const grahaLabel = localized(SECTION_LABELS.graha, language);
@@ -390,6 +423,10 @@ const addPlanetSection = (doc, { featureData, pdfContent, language, includedFiel
     const name = scalar(planet?.name, 80);
     if (!name) continue;
     const values = availableColumns.map(([key, property]) => {
+      if (key === 'planetaryDignity') {
+        const category = dignityByPlanet.get(name);
+        return category ? `${localized(FIELD_LABELS[key], language)}: ${localized(PARASHARI_DIGNITY_CATEGORY_LABELS[category], language)}` : '';
+      }
       const raw = scalar(planet?.[property], 160);
       if (!raw) return '';
       if (key === 'planetaryDailyMotion') return `${localized(FIELD_LABELS[key], language)}: ${raw}°/day`;
@@ -397,6 +434,11 @@ const addPlanetSection = (doc, { featureData, pdfContent, language, includedFiel
       return `${columnLabel}: ${raw}`;
     }).filter(Boolean);
     if (values.length) addLine(doc, `${grahaLabel} ${name} · ${values.join(' · ')}`, { indent: 4 });
+  }
+  if (dignityRequested) {
+    addLine(doc, localized(dignityByPlanet.size
+      ? SECTION_LABELS.planetaryDignityDisclosure
+      : SECTION_LABELS.planetaryDignityUnavailable, language), { size: 8, color: '#62564e' });
   }
 };
 

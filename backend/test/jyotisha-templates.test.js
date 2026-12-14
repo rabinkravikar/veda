@@ -51,7 +51,7 @@ const templateBody = {
   classification: 'paid',
   detailLevel: 'detailed',
   viewFields: ['birthName', 'birthDateAd', 'chartD1'],
-  pdfFields: ['birthName', 'birthDateAd', 'chartD1', 'planetarySign', 'vimshottariDasha', 'transitNatalSameSign'],
+  pdfFields: ['birthName', 'birthDateAd', 'chartD1', 'planetarySign', 'planetaryDignity', 'vimshottariDasha', 'transitNatalSameSign'],
   languages: ['en', 'ne'],
   permissions: { canView: true, canDownload: true, canPrint: true },
 };
@@ -98,6 +98,8 @@ test('versioned templates enforce immutable publications and recipient-specific 
   let originalPdfEngine;
   let originalPdfDasha;
   let originalPdfDashaPresent = false;
+  let originalPdfPositions;
+  let originalPdfPositionsPresent = false;
   try {
     assert.equal(JyotishaReportTemplate.schema.path('version').instance, 'Number');
     assert.ok(JyotishaReportTemplate.schema.indexes().some(([keys, options]) => keys.templateId === 1 && keys.version === 1 && options.unique));
@@ -135,6 +137,12 @@ test('versioned templates enforce immutable publications and recipient-specific 
     assert.equal(createdTemplate.status, 'draft');
     assert.equal(createdTemplate.version, 1);
     assert.ok(createdTemplate.pdfFields.includes('transitNatalSameSign'), 'the comparison is independently selectable in versioned templates');
+    assert.ok(createdTemplate.pdfFields.includes('planetaryDignity'), 'the limited classifier is accepted as a selectable PDF field');
+    const interactiveDignity = await send('/admin/jyotisha-templates', {
+      token: adminToken, method: 'POST',
+      body: { ...templateBody, name: 'Interactive Dignity Rejected', viewFields: ['birthName', 'planetaryDignity'] },
+    });
+    assert.equal(interactiveDignity.status, 400, 'the PDF-only classifier is rejected from interactive report view fields');
     const templateId = createdTemplate.templateId;
 
     const updatedDraft = await send(`/admin/jyotisha-templates/${templateId}/versions/1`, {
@@ -235,7 +243,7 @@ test('versioned templates enforce immutable publications and recipient-specific 
 
     const astrologerGrantResponse = await send('/admin/jyotisha-report-assignments', {
       token: adminToken, method: 'POST',
-      body: assignmentBody({ reportId: report._id, recipientType: 'astrologer', recipientId: astrologer._id, templateId, templateVersion: 2, canView: false, canDownload: true, downloadFields: ['birthName', 'chartD1', 'vimshottariDasha'], languages: ['ne'], downloadLimit: 1 }),
+      body: assignmentBody({ reportId: report._id, recipientType: 'astrologer', recipientId: astrologer._id, templateId, templateVersion: 2, canView: false, canDownload: true, downloadFields: ['birthName', 'chartD1', 'planetaryDignity', 'vimshottariDasha'], languages: ['ne'], downloadLimit: 1 }),
     });
     assert.equal(astrologerGrantResponse.status, 201);
     const astrologerList = (await (await send('/users/jyotisha-reports', { token: astrologerToken })).json()).data;
@@ -256,7 +264,14 @@ test('versioned templates enforce immutable publications and recipient-specific 
     originalPdfEngine = storedReport.engine;
     originalPdfDashaPresent = Object.hasOwn(storedReport.featureData, 'vimshottariDasha');
     originalPdfDasha = structuredClone(storedReport.featureData.vimshottariDasha);
+    originalPdfPositionsPresent = Object.hasOwn(storedReport.featureData, 'planetaryPositions');
+    originalPdfPositions = structuredClone(storedReport.featureData.planetaryPositions);
     storedReport.engine = { ...(storedReport.engine || {}), validation: 'RESTRICTED_ENGINE_VALIDATION_SENTINEL' };
+    storedReport.featureData.planetaryPositions = [
+      { name: 'Sun', longitude: 10, sign: 'Mesha', degreeInSign: 10 },
+      { name: 'Moon', longitude: 33, sign: 'Vrishabha', degreeInSign: 3 },
+      { name: 'Rahu', longitude: 30, sign: 'Vrishabha', degreeInSign: 0 },
+    ];
     storedReport.featureData.vimshottariDasha = {
       birthMahadashaLord: 'Saturn',
       atBirth: { mahadasha: { lord: 'Saturn', start: '1996-04-14T01:45:00.000Z', end: '2012-04-14T01:45:00.000Z' } },
@@ -278,17 +293,21 @@ test('versioned templates enforce immutable publications and recipient-specific 
       assert.match(extracted.stdout, /0\.00–16\.00 years/, 'assigned PDFs retain permitted age-indexed facts');
       assert.match(extracted.stdout, /पेशेवर/);
       assert.match(extracted.stdout, /दशाका ठ्याक्कै/, 'the localized date-omission explanation remains present');
+      assert.match(extracted.stdout, /BPHS अध्याय ३/);
+      assert.match(extracted.stdout, /राहु र केतुलाई/);
       assert.doesNotMatch(extracted.stdout, /14 Apr 1996|14 Apr 2012|2012-04-14|01:45/);
     }
     storedReport.engine = originalPdfEngine;
     if (originalPdfDashaPresent) storedReport.featureData.vimshottariDasha = originalPdfDasha;
     else delete storedReport.featureData.vimshottariDasha;
+    if (originalPdfPositionsPresent) storedReport.featureData.planetaryPositions = originalPdfPositions;
+    else delete storedReport.featureData.planetaryPositions;
     pdfMutationTarget = null;
     const downloadAudit = memoryStore.jyotishaReportDownloads.at(-1);
     assert.equal(downloadAudit.recipientCategory, 'astrologer');
     assert.equal(downloadAudit.assignedTemplateId, templateId);
     assert.equal(downloadAudit.assignedTemplateVersion, 2);
-    assert.deepEqual(downloadAudit.includedFields, ['birthName', 'chartD1', 'vimshottariDasha']);
+    assert.deepEqual(downloadAudit.includedFields, ['birthName', 'chartD1', 'planetaryDignity', 'vimshottariDasha']);
     assert.equal((await send(`/users/jyotisha-reports/${report._id}/pdf?language=ne`, { token: astrologerToken })).status, 403, 'the assigned download quota is enforced after one successful PDF');
 
     const guestViewerIssued = (await (await send('/guest/sessions', { method: 'POST', body: {} })).json()).data;
@@ -353,6 +372,7 @@ test('versioned templates enforce immutable publications and recipient-specific 
     assert.equal(legacyAudit.assignedTemplateId, null, 'legacy download audit identifies that no recipient template was applied');
     assert.ok(legacyAudit.includedFields.includes('birthDateAd'));
     assert.ok(!legacyAudit.includedFields.includes('birthName') && !legacyAudit.includedFields.includes('chartD1'), 'legacy PDF fields continue to follow global content toggles');
+    assert.ok(!legacyAudit.includedFields.includes('planetaryDignity'), 'legacy PDFs retain the new field’s off-by-default global fallback');
 
     const adminAssignments = await send(`/admin/jyotisha-report-assignments?reportId=${encodeURIComponent(report._id)}`, { token: adminToken });
     assert.equal(adminAssignments.status, 200);
@@ -364,6 +384,8 @@ test('versioned templates enforce immutable publications and recipient-specific 
       pdfMutationTarget.engine = originalPdfEngine;
       if (originalPdfDashaPresent) pdfMutationTarget.featureData.vimshottariDasha = originalPdfDasha;
       else delete pdfMutationTarget.featureData.vimshottariDasha;
+      if (originalPdfPositionsPresent) pdfMutationTarget.featureData.planetaryPositions = originalPdfPositions;
+      else delete pdfMutationTarget.featureData.planetaryPositions;
     }
     for (const key of collections) memoryStore[key].splice(0, memoryStore[key].length, ...saved[key]);
   }

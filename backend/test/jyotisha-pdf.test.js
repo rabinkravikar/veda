@@ -6,7 +6,7 @@ import app from '../src/app.js';
 import { signAccessToken } from './helpers/auth.js';
 import { GuestSession, JyotishaReportDownload } from '../src/models/index.js';
 import { memoryStore } from '../src/utils/seedData.js';
-import { JYOTISHA_PDF_CONTENT_DEFAULTS } from '../src/services/jyotisha-config.service.js';
+import { JYOTISHA_PDF_CONTENT_DEFAULTS, normalizeJyotishaConfig } from '../src/services/jyotisha-config.service.js';
 import { renderJyotishaReportPdf } from '../src/services/jyotisha-pdf.service.js';
 
 let server;
@@ -47,6 +47,13 @@ const isolatedPdfContent = (enabledKeys = []) => Object.fromEntries(
   Object.keys(JYOTISHA_PDF_CONTENT_DEFAULTS).map((key) => [key, enabledKeys.includes(key)])
 );
 
+test('the limited dignity PDF field defaults off and accepts only an explicit boolean opt-in', () => {
+  assert.equal(JYOTISHA_PDF_CONTENT_DEFAULTS.planetaryDignity, false);
+  assert.equal(normalizeJyotishaConfig({}).pdfContent.planetaryDignity, false, 'legacy and partial configuration falls back to off');
+  assert.equal(normalizeJyotishaConfig({ pdfContent: { planetaryDignity: true } }).pdfContent.planetaryDignity, true);
+  assert.equal(normalizeJyotishaConfig({ pdfContent: { planetaryDignity: 'true' } }).pdfContent.planetaryDignity, false);
+});
+
 test('PDF download audit schema supports exactly one account or guest owner and new guest access defaults off', async () => {
   const report = new mongoose.Types.ObjectId();
   const user = new mongoose.Types.ObjectId();
@@ -56,6 +63,48 @@ test('PDF download audit schema supports exactly one account or guest owner and 
   await assert.doesNotReject(() => new JyotishaReportDownload({ ...common, ownerType: 'guest', guestSession, guestPublicId: 'gst_01234567-89ab-cdef-0123-456789abcdef' }).validate());
   await assert.rejects(() => new JyotishaReportDownload({ ...common, ownerType: 'guest', user }).validate());
   assert.equal(GuestSession.schema.path('pdfAccess').schema.path('enabled').defaultValue, false);
+});
+
+test('server PDF dignity is opt-in, classifies only validated returned positions, and audits only an emitted field', async () => {
+  const featureData = { planetaryPositions: [
+    { name: 'Sun', longitude: 10, sign: 'Mesha', degreeInSign: 10 },
+    { name: 'Moon', longitude: 33, sign: 'Vrishabha', degreeInSign: 3 },
+    { name: 'Rahu', longitude: 30, sign: 'Vrishabha', degreeInSign: 0 },
+  ] };
+  const defaultPdf = await renderJyotishaReportPdf({
+    reportView: { featureData }, pdfContent: {}, language: 'en', strictFieldsOnly: true,
+  });
+  assert.equal(defaultPdf.includedFields.includes('planetaryDignity'), false, 'an omitted field stays off on direct render inputs');
+  const defaultText = spawnSync('pdftotext', ['-', '-'], { input: defaultPdf.buffer, encoding: 'utf8' });
+  if (!defaultText.error) {
+    assert.equal(defaultText.status, 0, defaultText.stderr);
+    assert.doesNotMatch(defaultText.stdout, /Limited BPHS sign \/ degree category|Moolatrikona/);
+  }
+
+  const selected = await renderJyotishaReportPdf({
+    reportView: { featureData }, pdfContent: isolatedPdfContent(['planetaryDignity']), language: 'en', strictFieldsOnly: true,
+  });
+  assert.deepEqual(selected.includedFields, ['planetaryDignity']);
+  const selectedText = spawnSync('pdftotext', ['-', '-'], { input: selected.buffer, encoding: 'utf8' });
+  if (!selectedText.error) {
+    assert.equal(selectedText.status, 0, selectedText.stderr);
+    assert.match(selectedText.stdout, /Limited BPHS sign \/ degree category/);
+    assert.match(selectedText.stdout, /Moolatrikona/);
+    assert.match(selectedText.stdout, /not an overall strength or affliction assessment/);
+    assert.match(selectedText.stdout, /Rahu and Ketu are not classified/);
+  }
+
+  const invalid = await renderJyotishaReportPdf({
+    reportView: { featureData: { planetaryPositions: [{ name: 'Sun', longitude: 130, sign: 'Mesha', degreeInSign: 10 }] } },
+    pdfContent: isolatedPdfContent(['planetaryDignity']), language: 'en', strictFieldsOnly: true,
+  });
+  assert.deepEqual(invalid.includedFields, [], 'invalid sign/longitude pairs do not enter the PDF field audit');
+  const invalidText = spawnSync('pdftotext', ['-', '-'], { input: invalid.buffer, encoding: 'utf8' });
+  if (!invalidText.error) {
+    assert.equal(invalidText.status, 0, invalidText.stderr);
+    assert.match(invalidText.stdout, /valid returned sign\/degree positions were unavailable/);
+    assert.doesNotMatch(invalidText.stdout, /Moolatrikona/);
+  }
 });
 
 

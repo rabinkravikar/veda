@@ -97,8 +97,8 @@ const sectionDefinitions = [
     capability: 'partial',
     title: { en: 'Jaimini Chara Karakas', ne: 'जैमिनी चर कारक' },
     reason: {
-      en: 'A numeric seven-graha ranking is shown only when all seven classical planetary longitudes are returned consistently. Dignity, divisional-chart assessment, and interpretations remain unavailable.',
-      ne: 'सातवटै शास्त्रीय ग्रहका देशान्तर सुसंगत रूपमा प्राप्त हुँदा मात्र संख्यात्मक सात-ग्रह क्रम देखाइन्छ। गरिमा, वर्ग कुण्डली मूल्याङ्कन र व्याख्या उपलब्ध छैनन्।',
+      en: 'A numeric seven-graha ranking is shown only when all seven classical planetary longitudes are returned consistently. A limited BPHS sign/degree category is available only as an opt-in PDF field; Chara-karaka-specific dignity, divisional-chart assessment, and interpretations remain unavailable.',
+      ne: 'सातवटै शास्त्रीय ग्रहका देशान्तर सुसंगत रूपमा प्राप्त हुँदा मात्र संख्यात्मक सात-ग्रह क्रम देखाइन्छ। सीमित BPHS राशि/अंश वर्गीकरण वैकल्पिक PDF क्षेत्रमा मात्र उपलब्ध छ; चर-कारक-विशिष्ट गरिमा, वर्ग कुण्डली मूल्याङ्कन र व्याख्या उपलब्ध छैनन्।',
     },
   },
   {

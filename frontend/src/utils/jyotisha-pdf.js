@@ -2,6 +2,7 @@ import { getAgeIndexedDashaTimeline, getReturnedVargaCharts, getTransitNatalSame
 import { hasProfessionalEphemerisCertification } from './jyotisha-certification.js';
 import { buildValidatedCurrentTransitSnapshot } from './jyotisha-transit-snapshot.js';
 import { buildWholeSignTransitHouseProjection } from '../../../shared/jyotisha-transit-projection.js';
+import { classifyParashariSignDignity, PARASHARI_DIGNITY_CATEGORY_LABELS } from '../../../shared/jyotisha-planetary-dignity.js';
 
 const LABELS = Object.freeze({
   birthName: 'Name', birthDateAd: 'Birth date · Gregorian / AD', birthDateBs: 'Birth date · Bikram Sambat / BS',
@@ -11,6 +12,7 @@ const LABELS = Object.freeze({
   planetaryLongitude: 'Sidereal longitude', planetarySign: 'Rashi / sign', planetaryDegree: 'Degree in sign', planetaryHouse: 'Whole-sign house',
   planetaryNakshatra: 'Nakshatra', planetaryPada: 'Pada', planetaryMotionDirection: 'Motion estimate',
   planetaryDailyMotion: 'Daily motion estimate (°/day)',
+  planetaryDignity: 'Limited BPHS sign / degree category',
 });
 
 const esc = (value) => String(value).replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
@@ -60,22 +62,49 @@ export const buildJyotishaPdfHtml = ({ featureData = {}, engine = {}, calculatio
   }).join('');
 
   const positions = Array.isArray(featureData.planetaryPositions) ? featureData.planetaryPositions : [];
+  const dignityRequested = pdfContent.planetaryDignity === true;
+  const dignityByPlanet = new Map();
+  if (dignityRequested) {
+    for (const planet of positions) {
+      const name = fmt(planet?.name);
+      const category = classifyParashariSignDignity({
+        name,
+        sign: fmt(planet?.sign),
+        degreeInSign: planet?.degreeInSign,
+        longitude: planet?.longitude,
+      });
+      if (name && category && category !== 'not_in_seven_graha_scheme') dignityByPlanet.set(name, category);
+    }
+  }
   const planetColumns = [
     ['planetaryLongitude', 'longitude'], ['planetarySign', 'sign'], ['planetaryDegree', 'degreeInSign'],
     ['planetaryHouse', 'house'], ['planetaryNakshatra', 'nakshatra'], ['planetaryPada', 'pada'],
     ['planetaryMotionDirection', 'motionDirection'], ['planetaryDailyMotion', 'dailyMotionDegPerDay'],
   ].filter(([key]) => enabled(pdfContent, key));
+  if (dignityRequested) planetColumns.push(['planetaryDignity', 'dignity']);
+  const availablePlanetColumns = planetColumns.filter(([key, property]) => key === 'planetaryDignity'
+    ? dignityByPlanet.size > 0
+    : positions.some((planet) => present(planet?.[property])));
   const planetRows = positions.map((planet) => {
-    const values = planetColumns.map(([key, property]) => {
+    const values = availablePlanetColumns.map(([key, property]) => {
+      if (key === 'planetaryDignity') {
+        const category = dignityByPlanet.get(fmt(planet?.name));
+        return `<td>${esc(category ? PARASHARI_DIGNITY_CATEGORY_LABELS[category][0] : '')}</td>`;
+      }
       const value = planet[property];
       return `<td>${esc(key === 'planetaryDailyMotion' && present(value) ? `${fmt(value)}°/day` : fmt(value))}</td>`;
     });
     return `<tr><th>${esc(planet.name || '')}</th>${values.join('')}</tr>`;
   });
-  const planetTable = positions.length && planetColumns.length
-    ? table(['Graha', ...planetColumns.map(([key]) => LABELS[key])], planetRows)
+  const planetTable = positions.length && availablePlanetColumns.length
+    ? table(['Graha', ...availablePlanetColumns.map(([key]) => LABELS[key])], planetRows)
     : '';
-  const planetarySection = section('Returned natal planetary data · local approximation', planetTable);
+  const dignityNote = dignityRequested
+    ? `<p class="caption">${esc(dignityByPlanet.size
+      ? 'Limited seven-graha classification from BPHS Chapter 3, verses 49–54, applied to returned local positions. Positions are approximate; this is not an overall strength or affliction assessment. Rahu and Ketu are not classified by this table.'
+      : 'The selected dignity field could not be classified because valid returned sign/degree positions were unavailable.')}</p>`
+    : '';
+  const planetarySection = section('Returned natal planetary data · local approximation', `${planetTable}${dignityNote}`);
 
   const dasha = featureData.vimshottariDasha;
   const dashaRows = [];

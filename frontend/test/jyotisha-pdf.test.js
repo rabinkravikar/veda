@@ -94,6 +94,30 @@ test('PDF renderer includes only the Admin-selected, returned fields and charts'
   assert.match(html, /Approximate and not ephemeris-certified/);
 });
 
+test('browser PDF adds limited BPHS dignity only when explicitly selected and discloses its scope', () => {
+  const featureData = { planetaryPositions: [
+    { name: 'Sun', longitude: 10, sign: 'Mesha', degreeInSign: 10 },
+    { name: 'Moon', longitude: 33, sign: 'Vrishabha', degreeInSign: 3 },
+    { name: 'Rahu', longitude: 30, sign: 'Vrishabha', degreeInSign: 0 },
+  ] };
+  const omitted = buildJyotishaPdfHtml({ featureData, pdfContent: {} });
+  assert.doesNotMatch(omitted, /Limited BPHS sign \/ degree category|Moolatrikona/);
+
+  const selected = buildJyotishaPdfHtml({
+    featureData,
+    pdfContent: {
+      planetaryDignity: true, planetaryLongitude: false, planetarySign: false, planetaryDegree: false,
+      planetaryHouse: false, planetaryNakshatra: false, planetaryPada: false,
+      planetaryMotionDirection: false, planetaryDailyMotion: false,
+    },
+  });
+  assert.match(selected, /Limited BPHS sign \/ degree category/);
+  assert.match(selected, /Moolatrikona/);
+  assert.match(selected, /not an overall strength or affliction assessment/);
+  assert.match(selected, /Rahu and Ketu are not classified/);
+  assert.doesNotMatch(selected, /Rahu<\/th><td>Limited BPHS/);
+});
+
 test('PDF renderer never synthesizes data absent from the current access-filtered response', () => {
   const html = buildJyotishaPdfHtml({
     featureData: { birthSummary: { city: 'Kathmandu' } },
