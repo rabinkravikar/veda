@@ -3,7 +3,7 @@ import { after, before, test } from 'node:test';
 import app from '../src/app.js';
 import { BS_DATE_CONVERTER, computePanchangaForDate, computePanchangaRange, isValidGregorianDate, resolveKundaliBirthDate } from '../src/services/calendar.service.js';
 import { calculateParashariVargaPosition, calculateVedicKundali, JYOTISHA_CALCULATION_MANIFEST, SHODASHAVARGA_DIVISIONS } from '../src/services/jyotisha.service.js';
-import { getSiderealDailyMotion, getSiderealLongitudes, localDateTimeToUtc, normalizeLocation } from '../src/services/astronomy.service.js';
+import { getSiderealDailyMotion, getSiderealLongitudes, getTropicalLongitudes, localDateTimeToUtc, normalizeLocation } from '../src/services/astronomy.service.js';
 import { getAgeIndexedDashaTimeline } from '../../frontend/src/utils/jyotisha-explorer-data.js';
 import { memoryStore } from '../src/utils/seedData.js';
 import { signAccessToken } from './helpers/auth.js';
@@ -114,6 +114,34 @@ test('birth time conversion rejects daylight-saving gaps and duplicated local cl
   const resolved = localDateTimeToUtc('2024-06-01', '12:00', 'America/New_York');
   assert.equal(resolved.offsetMinutes, -240);
   assert.equal(resolved.instant.toISOString(), '2024-06-01T16:00:00.000Z');
+});
+
+// Independent values from the NASA/JPL Horizons API using DE441: COMMAND=301,
+// EPHEM_TYPE=OBSERVER, CENTER=500@399 (geocenter), QUANTITIES=31, TIME_TYPE=UT,
+// TLIST_TYPE=JD, CSV_FORMAT=YES, EXTRA_PREC=YES. Horizons labels these as
+// apparent geocentric IAU76/80 ecliptic-of-date coordinates (with light-time,
+// gravitational deflection, and stellar aberration). API/docs:
+// https://ssd-api.jpl.nasa.gov/doc/horizons.html
+// https://ssd.jpl.nasa.gov/horizons/manual.html
+// This checks only the local tropical Moon longitude, not Lahiri ayanamsha,
+// the complete planetary ephemeris, or Dasha/outcome accuracy.
+test('tropical Moon longitude stays within 0.003 degrees of JPL Horizons DE441 reference epochs', () => {
+  const references = [
+    { instant: '1996-04-14T01:45:00.000Z', jdUt: 2450187.572916667, longitude: 335.1264146 },
+    { instant: '2000-01-01T12:00:00.000Z', jdUt: 2451545.000000000, longitude: 223.3237860 },
+    { instant: '2020-01-01T00:00:00.000Z', jdUt: 2458849.500000000, longitude: 346.1383767 },
+    { instant: '2026-12-08T00:00:00.000Z', jdUt: 2461382.500000000, longitude: 244.4856600 },
+  ];
+  const toleranceDegrees = 0.003;
+
+  for (const reference of references) {
+    const actual = getTropicalLongitudes(new Date(reference.instant)).Moon;
+    const difference = ((actual - reference.longitude + 540) % 360) - 180;
+    assert.ok(
+      Math.abs(difference) <= toleranceDegrees,
+      `JPL DE441 Moon longitude at JD(UT) ${reference.jdUt}: expected ${reference.longitude}°, got ${actual}° (difference ${difference}°)`,
+    );
+  }
 });
 
 test('sidereal daily motion classifies direct and retrograde positions from a centered 24-hour sample', () => {
