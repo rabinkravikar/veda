@@ -1,4 +1,4 @@
-import { getAgeIndexedDashaTimeline, getReturnedVargaCharts } from './jyotisha-explorer-data.js';
+import { getAgeIndexedDashaTimeline, getReturnedVargaCharts, getTransitNatalSameSignComparison } from './jyotisha-explorer-data.js';
 import { hasProfessionalEphemerisCertification } from './jyotisha-certification.js';
 import { buildValidatedCurrentTransitSnapshot } from './jyotisha-transit-snapshot.js';
 import { buildWholeSignTransitHouseProjection } from '../../../shared/jyotisha-transit-projection.js';
@@ -130,12 +130,21 @@ export const buildJyotishaPdfHtml = ({ featureData = {}, engine = {}, calculatio
   const ashtakavargaSection = enabled(pdfContent, 'ashtakavarga') && avHeaders.length ? section('Numeric Ashtakavarga · no interpretation', table(avHeaders, bavRows)) : '';
 
   const transit = buildValidatedCurrentTransitSnapshot(featureData.currentTransits, { includeMotion: true });
-  const transitHouseProjection = transit ? buildWholeSignTransitHouseProjection(featureData.d1Chart, featureData.currentTransits) : null;
+  const d1PdfEnabled = enabled(pdfContent, 'chartD1');
+  const transitHouseProjection = transit && d1PdfEnabled ? buildWholeSignTransitHouseProjection(featureData.d1Chart, featureData.currentTransits) : null;
+  const sameSignRequested = enabled(pdfContent, 'transitNatalSameSign');
+  const sameSignComparison = enabled(pdfContent, 'currentTransits') && d1PdfEnabled && sameSignRequested
+    ? getTransitNatalSameSignComparison(featureData)
+    : null;
   const transitHouseByPlanet = new Map((transitHouseProjection?.positions || []).map((placement) => [placement.name, placement]));
+  const sameSignByPlanet = new Map((sameSignComparison?.positions || []).map((placement) => [placement.name, placement]));
+  const transitHeaders = ['Graha', 'Longitude', 'Sign', 'Degree', 'Motion', 'Whole-sign house from Lagna', 'Whole-sign house from Moon', ...(sameSignComparison ? ['Natal planets in the same sign'] : [])];
   const transitTable = transit
-    ? table(['Graha', 'Longitude', 'Sign', 'Degree', 'Motion', 'Whole-sign house from Lagna', 'Whole-sign house from Moon'], transit.positions.map((planet) => {
+    ? table(transitHeaders, transit.positions.map((planet) => {
       const house = transitHouseByPlanet.get(planet.name);
-      return `<tr><th>${esc(planet.name || '')}</th><td>${esc(fmt(planet.longitude))}</td><td>${esc(fmt(planet.sign))}</td><td>${esc(fmt(planet.degreeInSign))}</td><td>${esc(fmt(planet.motionDirection))}</td><td>${esc(fmt(house?.fromLagna ?? '—'))}</td><td>${esc(fmt(house?.fromMoon ?? '—'))}</td></tr>`;
+      const sameSign = sameSignByPlanet.get(planet.name);
+      const sameSignCell = sameSignComparison ? `<td>${esc(sameSign?.natalPlanetsSameSign.join(', ') || 'None')}</td>` : '';
+      return `<tr><th>${esc(planet.name || '')}</th><td>${esc(fmt(planet.longitude))}</td><td>${esc(fmt(planet.sign))}</td><td>${esc(fmt(planet.degreeInSign))}</td><td>${esc(fmt(planet.motionDirection))}</td><td>${esc(fmt(house?.fromLagna ?? '—'))}</td><td>${esc(fmt(house?.fromMoon ?? '—'))}</td>${sameSignCell}</tr>`;
     }))
     : '';
   const transitUnavailable = featureData.currentTransits != null && !transit
@@ -144,10 +153,15 @@ export const buildJyotishaPdfHtml = ({ featureData = {}, engine = {}, calculatio
   const transitHouseDisclosure = transit
     ? transitHouseProjection
       ? `<p class="caption">Whole-sign houses count from validated D1 Lagna (${esc(transitHouseProjection.referenceSigns.lagna)}) and Moon (${esc(transitHouseProjection.referenceSigns.moon)}) signs. Numeric placement only; no outcomes are inferred.</p>`
-      : '<p class="empty">Whole-sign houses are unavailable because a validated D1 chart with Lagna and Moon references is not available.</p>'
+      : '<p class="empty">D1-derived houses are unavailable because D1 is not enabled for this PDF or validated D1 references are unavailable.</p>'
     : '';
+  const transitSameSignDisclosure = sameSignComparison
+    ? '<p class="caption">Same-sign matches compare validated signs only; they do not assert conjunction, aspect, timing or outcomes.</p>'
+    : transit && sameSignRequested
+      ? '<p class="empty">The natal same-sign comparison is unavailable because D1 is not enabled for this PDF or the validated D1 snapshot is unavailable.</p>'
+      : '';
   const transitSection = enabled(pdfContent, 'currentTransits')
-    ? section(savedSnapshot ? 'Saved transit snapshot' : 'Current transit snapshot', transit ? `<p class="caption">Server snapshot time: ${esc(fmt(transit.calculatedAt))}</p>${transitHouseDisclosure}${transitTable}` : transitUnavailable)
+    ? section(savedSnapshot ? 'Saved transit snapshot' : 'Current transit snapshot', transit ? `<p class="caption">Server snapshot time: ${esc(fmt(transit.calculatedAt))}</p>${transitHouseDisclosure}${transitSameSignDisclosure}${transitTable}` : transitUnavailable)
     : '';
 
   const chartFacts = enabled(pdfContent, 'introductoryInterpretation') ? featureData.introductoryInterpretation?.text : '';
@@ -156,7 +170,7 @@ export const buildJyotishaPdfHtml = ({ featureData = {}, engine = {}, calculatio
   const disclosure = engine.validation || 'The local astronomical values are approximate and have not been independently ephemeris-certified.';
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Jyotisha chart · printable PDF</title><style>
     *{box-sizing:border-box}body{font:14px/1.5 Arial,sans-serif;color:#2c2520;margin:0;padding:32px;background:#fff}header{border-bottom:2px solid #7a312c;margin-bottom:24px;padding-bottom:16px}h1{font-size:24px;color:#5b2421;margin:0}h2{font-size:17px;color:#5b2421;margin:0 0 10px}section{margin:0 0 22px;break-inside:avoid}.dasha-timeline{break-inside:auto;page-break-inside:auto}.dasha-timeline thead{display:table-header-group}.dasha-timeline tr{break-inside:avoid;page-break-inside:avoid}p{margin:7px 0}.caption{font-size:11px;color:#61564f}table{width:100%;border-collapse:collapse;font-size:11px}th,td{border:1px solid #d9c9a6;padding:6px;text-align:left;vertical-align:top}thead{background:#f6efd9}tbody th{background:#fbf8ef}.key-values{max-width:780px}.key-values th{width:30%}.table-wrap{overflow:visible}.disclosure{border-top:1px solid #d9c9a6;padding-top:12px;font-size:10px;color:#61564f}.empty{border:1px solid #e0c88e;background:#fff8e6;padding:12px}@media print{body{padding:12mm}section{break-inside:avoid}.dasha-timeline{break-inside:auto;page-break-inside:auto}.table-wrap{overflow:visible}a{color:inherit;text-decoration:none}}@page{size:auto;margin:12mm}
-    </style></head><body><header><h1>Jyotisha chart</h1><p class="caption">Printable view · server-returned values selected by the Master Admin are included; whole-sign transit houses are derived only from validated D1 and transit signs.</p></header>${contents || '<p class="empty">No selected PDF fields are present in this result under the current access settings.</p>'}<p class="disclosure">${esc(disclosure)} No personal predictions, transit dates, remedies, or astronomical positions are added. Choose “Save as PDF” in the browser print dialog to create a PDF file.</p></body></html>`;
+    </style></head><body><header><h1>Jyotisha chart</h1><p class="caption">Printable view · server-returned values selected by the Master Admin are included; D1-derived houses and same-sign natal/transit matches appear only when their PDF fields and validated inputs are enabled.</p></header>${contents || '<p class="empty">No selected PDF fields are present in this result under the current access settings.</p>'}<p class="disclosure">${esc(disclosure)} No personal predictions, transit dates, remedies, or astronomical positions are added. Choose “Save as PDF” in the browser print dialog to create a PDF file.</p></body></html>`;
 };
 
 export const openJyotishaPdfPrintView = (options, browserWindow = window) => {

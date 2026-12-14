@@ -40,7 +40,7 @@ export const JYOTISHA_PDF_CONTENT_DEFAULTS = Object.freeze({
   chartD12: true, chartD16: true, chartD20: true, chartD24: true, chartD27: true, chartD30: true, chartD40: true, chartD45: true, chartD60: true,
   planetaryLongitude: true, planetarySign: true, planetaryDegree: true, planetaryHouse: true, planetaryNakshatra: true,
   planetaryPada: true, planetaryMotionDirection: true, planetaryDailyMotion: true,
-  vimshottariDasha: true, ashtakavarga: true, currentTransits: true, introductoryInterpretation: true,
+  vimshottariDasha: true, ashtakavarga: true, currentTransits: true, transitNatalSameSign: true, introductoryInterpretation: true,
 });
 
 export const JYOTISHA_PDF_CONTENT_LABELS = Object.freeze({
@@ -56,7 +56,9 @@ export const JYOTISHA_PDF_CONTENT_LABELS = Object.freeze({
   planetaryHouse: 'Whole-sign house (when returned)', planetaryNakshatra: 'Nakshatra', planetaryPada: 'Pada',
   planetaryMotionDirection: 'Motion direction estimate', planetaryDailyMotion: 'Daily motion estimate',
   vimshottariDasha: 'Returned Vimshottari periods and age-indexed timeline (0–120)', ashtakavarga: 'Numeric Ashtakavarga (BAV / SAV)',
-  currentTransits: 'Returned transit snapshot', introductoryInterpretation: 'Calculated chart facts summary (non-AI)',
+  currentTransits: 'Returned transit snapshot',
+  transitNatalSameSign: 'Validated same-sign natal/transit facts (requires D1 and current transits)',
+  introductoryInterpretation: 'Calculated chart facts summary (non-AI)',
 });
 
 export const JYOTISHA_PUBLIC_VISIBILITY_DEFAULTS = Object.freeze({

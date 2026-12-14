@@ -1,5 +1,5 @@
 import { buildValidatedCurrentTransitSnapshot } from './jyotisha-transit-snapshot.js';
-import { buildWholeSignTransitHouseProjection, projectReturnedDivisionalChart } from '../../../shared/jyotisha-transit-projection.js';
+import { buildTransitNatalSameSignComparison, buildWholeSignTransitHouseProjection, projectReturnedDivisionalChart } from '../../../shared/jyotisha-transit-projection.js';
 
 const DIVISION_ORDER = Object.freeze(['D1', 'D2', 'D3', 'D4', 'D7', 'D9', 'D10', 'D12', 'D16', 'D20', 'D24', 'D27', 'D30', 'D40', 'D45', 'D60']);
 const EXPLORER_PLANET_ORDER = Object.freeze(['Sun', 'Moon', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Rahu', 'Ketu']);
@@ -127,21 +127,7 @@ export const getTransitHouseProjection = (featureData) =>
   buildWholeSignTransitHouseProjection(featureData?.d1Chart, featureData?.currentTransits);
 
 export const getTransitNatalSameSignComparison = (featureData) => {
-  const d1 = projectReturnedDivisionalChart(featureData?.d1Chart, 'D1');
-  const transitSnapshot = buildValidatedCurrentTransitSnapshot(featureData?.currentTransits);
-  if (!d1 || !transitSnapshot) return null;
-
-  const natalSignByPlanet = new Map();
-  for (const house of d1.houses) {
-    for (const planet of house.planets) natalSignByPlanet.set(planet, house.sign);
-  }
-  return {
-    positions: transitSnapshot.positions.map(({ name, sign }) => ({
-      name,
-      sign,
-      natalPlanetsSameSign: EXPLORER_PLANET_ORDER.filter((natalPlanet) => natalSignByPlanet.get(natalPlanet) === sign),
-    })),
-  };
+  return buildTransitNatalSameSignComparison(featureData?.d1Chart, featureData?.currentTransits);
 };
 
 export const getLinkedPlanetData = (featureData, planetName) => {

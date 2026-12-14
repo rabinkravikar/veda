@@ -6,7 +6,7 @@ import {
   normalizeJyotishaReportCapabilitySnapshot,
 } from '../../../shared/jyotisha-report-capabilities.js';
 import { buildValidatedCurrentTransitSnapshot } from '../../../shared/jyotisha-transit-snapshot.js';
-import { buildWholeSignTransitHouseProjection } from '../../../shared/jyotisha-transit-projection.js';
+import { buildTransitNatalSameSignComparison, buildWholeSignTransitHouseProjection } from '../../../shared/jyotisha-transit-projection.js';
 
 const FONT_PATH = fileURLToPath(new URL('../../assets/fonts/NotoSansDevanagari-Regular.ttf', import.meta.url));
 const LATIN_FONT_PATH = fileURLToPath(new URL('../../assets/fonts/NotoSans-Regular.ttf', import.meta.url));
@@ -41,6 +41,7 @@ const FIELD_LABELS = Object.freeze({
   transitHouseFromMoon: ['Transit house from Moon', 'चन्द्रबाट गोचर भाव'],
   transitReferenceLagna: ['D1 Lagna sign', 'D1 लग्न राशि'],
   transitReferenceMoon: ['D1 Moon sign', 'D1 चन्द्र राशि'],
+  transitNatalSameSign: ['Natal planets in the same sign', 'गोचरकै राशिमा रहेका जन्मकालीन ग्रह'],
 });
 
 const SECTION_LABELS = Object.freeze({
@@ -56,7 +57,10 @@ const SECTION_LABELS = Object.freeze({
   transits: ['Returned transit snapshot', 'प्राप्त गोचर विवरण'],
   transitUnavailable: ['Returned transit data did not pass validation and was omitted.', 'प्राप्त गोचर विवरण प्रमाणीकरणमा सफल नभएकाले हटाइएको छ।'],
   transitHouseDisclosure: ['Whole-sign houses are numeric sign counts from validated D1 Lagna/Moon signs to validated transit signs; no outcomes are inferred.', 'समराशि भाव मान्य D1 लग्न/चन्द्र राशि र मान्य गोचर राशिबीचको संख्यात्मक राशि गणना मात्र हुन्; कुनै परिणामको निष्कर्ष निकालिएको छैन।'],
-  transitHouseUnavailable: ['Whole-sign houses are unavailable because a validated D1 chart with both Lagna and Moon references is not available.', 'लग्न र चन्द्र दुवै सन्दर्भ भएको मान्य D1 कुण्डली उपलब्ध नभएकाले समराशि भाव देखाइएको छैन।'],
+  transitHouseUnavailable: ['D1-derived houses are unavailable because D1 is not enabled for this PDF or validated D1 references are unavailable.', 'यस PDF मा D1 सक्षम नभएकाले वा मान्य D1 सन्दर्भ उपलब्ध नभएकाले D1-आधारित भाव उपलब्ध छैनन्।'],
+  transitSameSignUnavailable: ['The natal same-sign comparison is unavailable because D1 is not enabled for this PDF or the validated D1 snapshot is unavailable.', 'यस PDF मा D1 सक्षम नभएकाले वा मान्य D1 विवरण उपलब्ध नभएकाले जन्मकालीन समान-राशि तुलना उपलब्ध छैन।'],
+  transitSameSignDisclosure: ['Same-sign matches compare validated signs only; they do not assert conjunction, aspect, timing or outcomes.', 'समान-राशि मिलान मान्य राशिको तुलना मात्र हो; यसले युति, दृष्टि, समय वा परिणाम जनाउँदैन।'],
+  noSameSignPlanets: ['None', 'कुनै छैन'],
   chartFacts: ['Calculated chart facts · non-AI', 'गणना गरिएका कुण्डली तथ्य · AI-विहीन'],
   noData: ['No selected, access-enabled report fields are available.', 'हालको पहुँचअनुसार प्रतिवेदनका चयनित विवरण उपलब्ध छैनन्।'],
   reportCapabilities: ['Requested report section capabilities', 'अनुरोधित प्रतिवेदन खण्डका क्षमताहरू'],
@@ -64,8 +68,8 @@ const SECTION_LABELS = Object.freeze({
   partialCapability: ['Partial, facts-only scope', 'आंशिक, तथ्य मात्रको दायरा'],
   unconfiguredCapability: ['Not configured', 'सेटअप गरिएको छैन'],
   limitation: [
-    'This server-generated file contains only values returned by the local chart engine and currently allowed by Master Admin settings, plus clearly labelled whole-sign transit houses counted from validated D1 and transit signs. It adds no predictions, remedies, life events, or astronomical positions. The complete 11-section predictive report is not configured.',
-    'यो सर्भरबाट बनेको फाइलमा स्थानीय कुण्डली इञ्जिनले दिएका र हाल Master Admin सेटिङले अनुमति दिएका विवरण तथा मान्य D1 र गोचर राशिबाट गनिएका स्पष्ट रूपमा चिनाइएका समराशि गोचर भाव मात्र छन्। यसले भविष्यवाणी, उपाय, जीवन घटना वा खगोलीय स्थिति थप्दैन। पूर्ण ११-खण्डीय भविष्यवाणी प्रतिवेदन हाल कन्फिगर गरिएको छैन।',
+    'This server-generated file contains only values returned by the local chart engine and allowed by Master Admin settings. D1-derived whole-sign transit houses and same-sign natal/transit matches appear only when their PDF fields and validated inputs are enabled. It adds no predictions, remedies, life events, or astronomical positions. The complete 11-section predictive report is not configured.',
+    'यो सर्भरबाट बनेको फाइलमा स्थानीय कुण्डली इञ्जिनले दिएका र Master Admin सेटिङले अनुमति दिएका विवरण मात्र छन्। D1-आधारित समराशि गोचर भाव र जन्मकालीन/गोचर समान-राशि मिलान सम्बन्धित PDF विकल्प तथा मान्य इनपुट सक्षम हुँदा मात्र देखिन्छन्। यसले भविष्यवाणी, उपाय, जीवन घटना वा खगोलीय स्थिति थप्दैन। पूर्ण ११-खण्डीय भविष्यवाणी प्रतिवेदन हाल कन्फिगर गरिएको छैन।',
   ],
   localEngine: ['Local calculation method', 'स्थानीय गणना विधि'],
   house: ['House', 'भाव'],
@@ -485,9 +489,16 @@ const addTransitSection = (doc, { featureData, pdfContent, language, includedFie
     return;
   }
   const positions = transit.positions;
-  const houseProjection = buildWholeSignTransitHouseProjection(featureData?.d1Chart, rawTransit);
+  const d1PdfEnabled = isEnabled(pdfContent, 'chartD1');
+  const houseProjection = d1PdfEnabled ? buildWholeSignTransitHouseProjection(featureData?.d1Chart, rawTransit) : null;
+  const sameSignRequested = isEnabled(pdfContent, 'transitNatalSameSign');
+  const sameSignComparison = d1PdfEnabled && sameSignRequested
+    ? buildTransitNatalSameSignComparison(featureData?.d1Chart, rawTransit)
+    : null;
   const houseByPlanet = new Map((houseProjection?.positions || []).map((placement) => [placement.name, placement]));
+  const sameSignByPlanet = new Map((sameSignComparison?.positions || []).map((placement) => [placement.name, placement]));
   includedFields.add('currentTransits');
+  if (sameSignComparison) includedFields.add('transitNatalSameSign');
   addSection(doc, localized(SECTION_LABELS.transits, language));
   if (hasText(transit.calculatedAt)) addLine(doc, `${localized(FIELD_LABELS.reportDate, language)}: ${scalar(transit.calculatedAt)}`, { size: 8 });
   if (houseProjection) {
@@ -495,16 +506,22 @@ const addTransitSection = (doc, { featureData, pdfContent, language, includedFie
   } else {
     addLine(doc, localized(SECTION_LABELS.transitHouseUnavailable, language), { size: 8, color: '#62564e' });
   }
+  if (sameSignComparison) addLine(doc, localized(SECTION_LABELS.transitSameSignDisclosure, language), { size: 8, color: '#62564e' });
+  else if (sameSignRequested) addLine(doc, localized(SECTION_LABELS.transitSameSignUnavailable, language), { size: 8, color: '#62564e' });
   for (const planet of positions) {
     const name = scalar(planet?.name, 80);
     if (!name) continue;
     const house = houseByPlanet.get(name);
+    const sameSign = sameSignByPlanet.get(name);
     const values = [
       ['longitude', planet.longitude], ['sign', planet.sign], ['degree', planet.degreeInSign], ['motion', planet.motionDirection],
       ...(house ? [
         [localized(FIELD_LABELS.transitHouseFromLagna, language), house.fromLagna],
         [localized(FIELD_LABELS.transitHouseFromMoon, language), house.fromMoon],
       ] : []),
+      ...(sameSign ? [[localized(FIELD_LABELS.transitNatalSameSign, language), sameSign.natalPlanetsSameSign.length
+        ? sameSign.natalPlanetsSameSign.join(', ')
+        : localized(SECTION_LABELS.noSameSignPlanets, language)]] : []),
     ].filter(([, value]) => hasText(value)).map(([key, value]) => `${key}: ${scalar(value, 120)}`);
     addLine(doc, `${localized(SECTION_LABELS.graha, language)} ${name}${values.length ? ` · ${values.join(' · ')}` : ''}`, { indent: 4 });
   }

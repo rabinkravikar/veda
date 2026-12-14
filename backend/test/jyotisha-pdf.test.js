@@ -377,14 +377,14 @@ test('guest PDF downloads require a Super Admin field grant and enforce guest ow
 });
 
 
-test('server PDF excludes malformed transit snapshots and audits only a valid sanitized nine-planet snapshot', async () => {
+test('server PDF gates D1-derived transit facts and independently audits a validated same-sign comparison', async () => {
   const malformedTransit = {
     calculatedAt: '2026-12-08T00:00:00.000Z',
     positions: [{ name: 'Mars', longitude: 999, sign: 'Invented', degreeInSign: 77, motionDirection: 'stationary', marker: 'MALFORMED_TRANSIT_SENTINEL' }],
   };
-  const render = (currentTransits, d1Chart) => renderJyotishaReportPdf({
+  const render = (currentTransits, d1Chart, enabledKeys = ['currentTransits']) => renderJyotishaReportPdf({
     reportView: { _id: 'isolated-transit-validation-test', featureData: { currentTransits, ...(d1Chart ? { d1Chart } : {}) } },
-    pdfContent: isolatedPdfContent(['currentTransits']),
+    pdfContent: isolatedPdfContent(enabledKeys),
     language: 'en',
   });
   const textFrom = (buffer) => {
@@ -435,8 +435,8 @@ test('server PDF excludes malformed transit snapshots and audits only a valid sa
       planets: names[index] ? [names[index]] : [],
     })),
   };
-  const included = await render(validTransit, validD1);
-  assert.deepEqual(included.includedFields, ['currentTransits']);
+  const included = await render(validTransit, validD1, ['currentTransits', 'chartD1', 'transitNatalSameSign']);
+  assert.deepEqual(included.includedFields, ['chartD1', 'currentTransits', 'transitNatalSameSign']);
   const includedText = textFrom(included.buffer);
   if (includedText !== null) {
     assert.match(includedText, /Returned transit snapshot/);
@@ -447,6 +447,8 @@ test('server PDF excludes malformed transit snapshots and audits only a valid sa
     assert.match(includedText, /D1 Moon sign: Vrishabha/);
     assert.match(includedText, /Transit house\s+from Lagna:\s+1/);
     assert.match(includedText, /Transit house\s+from Moon:\s+12/);
+    assert.match(includedText, /Natal planets in the same sign:\s*Sun/);
+    assert.match(includedText, /Same-sign matches compare validated signs only/);
     assert.doesNotMatch(includedText, /UNTRUSTED_TRANSIT_NOTE|UNTRUSTED_TRANSIT_INTERPRETATION|stationary/);
   } else {
     assert.ok(included.buffer.toString('latin1').includes('/FontFile2'), 'the PDF embeds the chart fonts');
@@ -455,16 +457,34 @@ test('server PDF excludes malformed transit snapshots and audits only a valid sa
   const withoutD1 = await render(validTransit);
   const withoutD1Text = textFrom(withoutD1.buffer);
   if (withoutD1Text !== null) {
-    assert.match(withoutD1Text, /validated D1 chart with both Lagna and Moon references is not available/);
-    assert.doesNotMatch(withoutD1Text, /Transit house\s+from Lagna:|Transit house\s+from Moon:/);
+    assert.match(withoutD1Text, /D1 is not enabled for this PDF/);
+    assert.doesNotMatch(withoutD1Text, /Transit house\s+from Lagna:|Transit house\s+from Moon:|Natal planets in the same sign:/);
   }
+
+  const withoutD1Permission = await render(validTransit, validD1, ['currentTransits', 'transitNatalSameSign']);
+  assert.deepEqual(withoutD1Permission.includedFields, ['currentTransits']);
+  const withoutD1PermissionText = textFrom(withoutD1Permission.buffer);
+  if (withoutD1PermissionText !== null) {
+    assert.doesNotMatch(withoutD1PermissionText, /Transit house\s+from Lagna:|Transit house\s+from Moon:|Natal planets in the same sign:/);
+    assert.match(withoutD1PermissionText, /natal same-sign comparison is unavailable/);
+  }
+
+  const withoutComparisonPermission = await render(validTransit, validD1, ['currentTransits', 'chartD1']);
+  assert.deepEqual(withoutComparisonPermission.includedFields, ['chartD1', 'currentTransits']);
+  const withoutComparisonText = textFrom(withoutComparisonPermission.buffer);
+  if (withoutComparisonText !== null) assert.doesNotMatch(withoutComparisonText, /Natal planets in the same sign:|natal same-sign comparison is unavailable/);
+
+  const withoutTransitPermission = await render(validTransit, validD1, ['chartD1', 'transitNatalSameSign']);
+  assert.deepEqual(withoutTransitPermission.includedFields, ['chartD1']);
+  const withoutTransitText = textFrom(withoutTransitPermission.buffer);
+  if (withoutTransitText !== null) assert.doesNotMatch(withoutTransitText, /Returned transit snapshot|Natal planets in the same sign:/);
 
   const invalidD1 = structuredClone(validD1);
   invalidD1.houses[0].sign = 'Invented';
-  const withInvalidD1 = await render(validTransit, invalidD1);
+  const withInvalidD1 = await render(validTransit, invalidD1, ['currentTransits', 'chartD1', 'transitNatalSameSign']);
   const withInvalidD1Text = textFrom(withInvalidD1.buffer);
   if (withInvalidD1Text !== null) {
-    assert.match(withInvalidD1Text, /validated D1 chart with both Lagna and Moon references is not available/);
-    assert.doesNotMatch(withInvalidD1Text, /Transit house\s+from Lagna:|Transit house\s+from Moon:/);
+    assert.match(withInvalidD1Text, /validated D1\s+references are unavailable/);
+    assert.doesNotMatch(withInvalidD1Text, /Transit house\s+from Lagna:|Transit house\s+from Moon:|Natal planets in the same sign:/);
   }
 });

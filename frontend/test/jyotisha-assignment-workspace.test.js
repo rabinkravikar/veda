@@ -9,8 +9,10 @@ test('interactive view fields exclude PDF-only report identifiers', () => {
   const pdfFields = new Set(PDF_FIELD_GROUPS.flatMap((group) => group.keys));
   assert.equal(viewFields.has('reportDate'), false);
   assert.equal(viewFields.has('reportId'), false);
+  assert.equal(viewFields.has('transitNatalSameSign'), false);
   assert.equal(pdfFields.has('reportDate'), true);
   assert.equal(pdfFields.has('reportId'), true);
+  assert.equal(pdfFields.has('transitNatalSameSign'), true);
 });
 
 test('user and astrologer dashboard report actions open the selected saved report', async () => {

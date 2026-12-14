@@ -194,7 +194,7 @@ const completeD1Chart = () => ({
   })),
 });
 
-test('PDF transit projection rejects malformed snapshots and sanitizes complete validated snapshots', () => {
+test('PDF transit output gates D1-derived facts and sanitizes complete validated same-sign comparisons', () => {
   const malformedTransit = {
     calculatedAt: '2026-12-08T00:00:00.000Z',
     positions: [{ name: 'Mars', longitude: 999, sign: 'Invented', degreeInSign: 77, motionDirection: 'stationary', marker: 'MALFORMED_TRANSIT_SENTINEL' }],
@@ -204,20 +204,31 @@ test('PDF transit projection rejects malformed snapshots and sanitizes complete 
   assert.doesNotMatch(omitted, /MALFORMED_TRANSIT_SENTINEL|Invented|999|stationary/);
 
   const validTransit = completeTransitSnapshot();
-  const html = buildJyotishaPdfHtml({ featureData: { d1Chart: completeD1Chart(), currentTransits: validTransit }, pdfContent: { currentTransits: true, chartD1: false } });
+  const html = buildJyotishaPdfHtml({ featureData: { d1Chart: completeD1Chart(), currentTransits: validTransit }, pdfContent: { currentTransits: true, chartD1: true, transitNatalSameSign: true } });
   assert.match(html, /Current transit snapshot/);
   assert.match(html, /2026-12-08T00:00:00\.000Z/);
   assert.match(html, /Whole-sign house from Lagna/);
   assert.match(html, /Whole-sign house from Moon/);
-  assert.match(html, /<th>Sun<\/th><td>1\.25<\/td><td>Mesha<\/td><td>1\.25<\/td><td>direct<\/td><td>1<\/td><td>12<\/td>/);
+  assert.match(html, /Natal planets in the same sign/);
+  assert.match(html, /<th>Sun<\/th><td>1\.25<\/td><td>Mesha<\/td><td>1\.25<\/td><td>direct<\/td><td>1<\/td><td>12<\/td><td>Sun<\/td>/);
+  assert.match(html, /Same-sign matches compare validated signs only/);
   assert.match(html, /Sun/);
   assert.match(html, /Saturn/);
   assert.match(html, /direct/);
   assert.match(html, /retrograde/);
   assert.doesNotMatch(html, /UNTRUSTED_TRANSIT_NOTE|UNTRUSTED_TRANSIT_INTERPRETATION|stationary/);
-  assert.equal((html.match(/<tr>/g) || []).length, 10, 'the table contains a header and all nine canonical planets');
+  const transitSection = html.match(/<section><h2>Current transit snapshot<\/h2>([\s\S]*?)<\/section>/)?.[1] || '';
+  assert.equal((transitSection.match(/<tr>/g) || []).length, 10, 'the transit table contains a header and all nine canonical planets');
 
-  const noD1 = buildJyotishaPdfHtml({ featureData: { currentTransits: validTransit }, pdfContent: { currentTransits: true, chartD1: false } });
-  assert.match(noD1, /Whole-sign houses are unavailable because a validated D1 chart with Lagna and Moon references is not available/);
+  const noD1 = buildJyotishaPdfHtml({ featureData: { d1Chart: completeD1Chart(), currentTransits: validTransit }, pdfContent: { currentTransits: true, chartD1: false, transitNatalSameSign: true } });
+  assert.match(noD1, /D1 is not enabled for this PDF/);
+  assert.match(noD1, /natal same-sign comparison is unavailable/);
   assert.match(noD1, /<td>—<\/td><td>—<\/td>/, 'missing D1 references produce no numeric house claims');
+  assert.doesNotMatch(noD1, /Natal planets in the same sign|<td>Sun<\/td>/, 'D1-derived comparison is omitted when the D1 PDF field is disabled');
+
+  const comparisonDisabled = buildJyotishaPdfHtml({ featureData: { d1Chart: completeD1Chart(), currentTransits: validTransit }, pdfContent: { currentTransits: true, chartD1: true, transitNatalSameSign: false } });
+  assert.doesNotMatch(comparisonDisabled, /Natal planets in the same sign|Same-sign matches compare|natal same-sign comparison is unavailable/);
+
+  const transitsDisabled = buildJyotishaPdfHtml({ featureData: { d1Chart: completeD1Chart(), currentTransits: validTransit }, pdfContent: { currentTransits: false, chartD1: true, transitNatalSameSign: true } });
+  assert.doesNotMatch(transitsDisabled, /Current transit snapshot|Natal planets in the same sign/);
 });

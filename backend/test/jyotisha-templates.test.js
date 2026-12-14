@@ -51,7 +51,7 @@ const templateBody = {
   classification: 'paid',
   detailLevel: 'detailed',
   viewFields: ['birthName', 'birthDateAd', 'chartD1'],
-  pdfFields: ['birthName', 'birthDateAd', 'chartD1', 'planetarySign', 'vimshottariDasha'],
+  pdfFields: ['birthName', 'birthDateAd', 'chartD1', 'planetarySign', 'vimshottariDasha', 'transitNatalSameSign'],
   languages: ['en', 'ne'],
   permissions: { canView: true, canDownload: true, canPrint: true },
 };
@@ -134,6 +134,7 @@ test('versioned templates enforce immutable publications and recipient-specific 
     const createdTemplate = (await createdTemplateResponse.json()).data;
     assert.equal(createdTemplate.status, 'draft');
     assert.equal(createdTemplate.version, 1);
+    assert.ok(createdTemplate.pdfFields.includes('transitNatalSameSign'), 'the comparison is independently selectable in versioned templates');
     const templateId = createdTemplate.templateId;
 
     const updatedDraft = await send(`/admin/jyotisha-templates/${templateId}/versions/1`, {

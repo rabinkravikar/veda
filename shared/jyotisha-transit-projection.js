@@ -1,6 +1,7 @@
 import { buildValidatedCurrentTransitSnapshot, RASHI_NAMES } from './jyotisha-transit-snapshot.js';
 
 const PLANET_NAMES = Object.freeze(['Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn', 'Rahu', 'Ketu']);
+const NATAL_COMPARISON_ORDER = Object.freeze(['Sun', 'Moon', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Rahu', 'Ketu']);
 
 export const projectReturnedDivisionalChart = (source, expectedDivision) => {
   if (!source || source.division !== expectedDivision || !Array.isArray(source.houses) || source.houses.length !== 12) return null;
@@ -41,5 +42,24 @@ export const buildWholeSignTransitHouseProjection = (d1Source, transitSource) =>
   return {
     referenceSigns: { lagna: d1.ascendantSign, moon: moonHouse.sign },
     positions,
+  };
+};
+
+export const buildTransitNatalSameSignComparison = (d1Source, transitSource) => {
+  const d1 = projectReturnedDivisionalChart(d1Source, 'D1');
+  const transit = buildValidatedCurrentTransitSnapshot(transitSource);
+  if (!d1 || !transit) return null;
+
+  const natalSignByPlanet = new Map();
+  for (const house of d1.houses) {
+    for (const planet of house.planets) natalSignByPlanet.set(planet, house.sign);
+  }
+
+  return {
+    positions: transit.positions.map(({ name, sign }) => ({
+      name,
+      sign,
+      natalPlanetsSameSign: NATAL_COMPARISON_ORDER.filter((planet) => natalSignByPlanet.get(planet) === sign),
+    })),
   };
 };
