@@ -10,6 +10,7 @@ import { buildWholeSignTransitHouseProjection, projectReturnedDivisionalChart } 
 import { buildCurrentSaturnMoonTransitClassification, formatSaturnMoonTransitClassification } from '../../../shared/jyotisha-saturn-moon-transit.js';
 import { validateYoginiDashaFacts } from '../../../shared/yogini-dasha.js';
 import { validateAshtottariDashaFacts } from '../../../shared/ashtottari-dasha.js';
+import { ASHTOTTARI_PRATYANTARDASHA_RULE_VERSION, buildAshtottariPratyantardashaBreakdown } from '../../../shared/ashtottari-pratyantardasha.js';
 import { buildCharaKarakas, validateCharaKarakas } from '../../../shared/jyotisha-chara-karaka.js';
 import { validateParashariDignityFacts } from '../../../shared/jyotisha-planetary-dignity.js';
 
@@ -49,7 +50,7 @@ const copy = Object.freeze({
   yoginiFormula: { en: 'Manasagari Antardasha rule: major-period years × subperiod-lord years ÷ 36. No exact dates or period-result interpretations are included.', ne: 'मानसागरी अन्तर्दशा नियम: महादशाका वर्ष × अन्तर्दशा स्वामीका वर्ष ÷ ३६। ठ्याक्कै मिति वा अवधिफल व्याख्या समावेश छैन।' },
   yoginiDisclosure: { en: 'The birth Moon position inherits the local astronomical approximation, which is not ephemeris-certified. These are numeric rule calculations only; no date boundaries, period results, or predictions are provided.', ne: 'जन्मकालीन चन्द्र स्थिति स्थानीय खगोलीय अनुमानमा आधारित छ, जुन इफेमेरिसबाट प्रमाणित छैन। यी संख्यात्मक नियम-गणना मात्र हुन्; मिति सीमा, अवधिफल वा भविष्यवाणी दिइँदैन।' },
   ashtottariTitle: { en: 'Ashtottari Dasha · numeric facts only', ne: 'अष्टोत्तरी दशा · संख्यात्मक तथ्य मात्र' },
-  ashtottariDisclosure: { en: 'BPHS Chapter 46 numeric sequence and birth balance only. The local Moon longitude uses a longitude-fraction model for the special Uttara Ashadha/Abhijit/Shravana spans. Verse 23 day/night-paksha and chart-conditional Moon/Mercury classifications are not evaluated. No exact dates, period results, or predictions are provided.', ne: 'BPHS अध्याय ४६ को संख्यात्मक क्रम र जन्ममा बाँकी अवधि मात्र। स्थानीय चन्द्र देशान्तरले उत्तराषाढा/अभिजित/श्रवणका विशेष खण्डका लागि देशान्तर-अंश मोडेल प्रयोग गर्छ। श्लोक २३ को पक्ष/दिन-रात र कुण्डलीअनुसार बदलिने चन्द्र/बुध वर्गीकरण मूल्याङ्कन गरिएको छैन। ठ्याक्कै मिति, अवधिफल वा भविष्यवाणी दिइँदैन।' },
+  ashtottariDisclosure: { en: 'BPHS Chapter 46 numeric sequence and birth balance plus Chapter 51 verses 1–2 numeric Antardasha and nested Pratyantardasha durations. The local Moon longitude uses a longitude-fraction model for the special Uttara Ashadha/Abhijit/Shravana spans. Verse 23 day/night-paksha and chart-conditional Moon/Mercury classifications are not evaluated. No exact dates, period results, or predictions are provided.', ne: 'BPHS अध्याय ४६ को संख्यात्मक क्रम र जन्ममा बाँकी अवधि तथा अध्याय ५१ श्लोक १–२ का संख्यात्मक अन्तर्दशा र तहगत प्रत्यन्तर्दशा अवधि मात्र। स्थानीय चन्द्र देशान्तरले उत्तराषाढा/अभिजित/श्रवणका विशेष खण्डका लागि देशान्तर-अंश मोडेल प्रयोग गर्छ। श्लोक २३ को पक्ष/दिन-रात र कुण्डलीअनुसार बदलिने चन्द्र/बुध वर्गीकरण मूल्याङ्कन गरिएको छैन। ठ्याक्कै मिति, अवधिफल वा भविष्यवाणी दिइँदैन।' },
   ashtottariLegacyBalanceDisclosure: { en: 'Legacy v1 snapshot: elapsed and balance values cover only the share of the birth Nakshatra, not the full birth Mahadasha. The saved values are preserved as recorded.', ne: 'पुरानो v1 स्न्यापसट: बितेको र बाँकी मान जन्म नक्षत्रको हिस्सामा मात्र लागू हुन्छन्, पूर्ण जन्म महादशामा होइन। सुरक्षित मानहरू अभिलेखअनुसार जस्ताको तस्तै राखिएका छन्।' },
   ashtottariEligibilityUnavailable: { en: 'Not applicable: the BPHS Chapter 46 verse 17 Rahu condition is not met.', ne: 'लागू हुँदैन: BPHS अध्याय ४६ श्लोक १७ को राहु सर्त पूरा भएको छैन।' },
   ashtottariNakshatra: { en: 'Birth Moon Nakshatra', ne: 'जन्म चन्द्र नक्षत्र' },
@@ -59,6 +60,8 @@ const copy = Object.freeze({
   ashtottariSequence: { en: '108-year Mahadasha order', ne: '१०८-वर्षीय महादशा क्रम' },
   ashtottariAntardashas: { en: 'Birth-Mahadasha Antardasha durations (years)', ne: 'जन्म महादशाका अन्तर्दशा अवधि (वर्ष)' },
   ashtottariFormula: { en: 'Antardasha duration = major-period years × subperiod-lord years ÷ 108; the sequence starts with the Mahadasha lord.', ne: 'अन्तर्दशा अवधि = महादशाका वर्ष × अन्तर्दशा स्वामीका वर्ष ÷ १०८; क्रम महादशा स्वामीबाट सुरु हुन्छ।' },
+  ashtottariPratyantardashas: { en: 'Pratyantardasha durations within each birth-Mahadasha Antardasha (years)', ne: 'जन्म महादशाका प्रत्येक अन्तर्दशाभित्रका प्रत्यन्तर्दशा अवधि (वर्ष)' },
+  ashtottariPratyantardashaFormula: { en: 'Pratyantardasha duration = Antardasha years × subperiod-lord years ÷ 108; each sequence starts with its parent Antardasha lord (BPHS Chapter 51.1–2). Numeric lengths only; no dates or period results.', ne: 'प्रत्यन्तर्दशा अवधि = अन्तर्दशाका वर्ष × प्रत्यन्तर्दशा स्वामीका वर्ष ÷ १०८; प्रत्येक क्रम आफ्नै अन्तर्दशा स्वामीबाट सुरु हुन्छ (BPHS अध्याय ५१.१–२)। संख्यात्मक अवधि मात्र; मिति वा अवधिफल छैन।' },
   ashtottariYears: { en: 'years', ne: 'वर्ष' },
   dashaDatesWithheld: { en: 'Exact Dasha date boundaries are hidden because this calculation is not independently ephemeris-certified.', ne: 'यो गणना स्वतन्त्र रूपमा इफेमेरिस प्रमाणित नभएकाले दशाका ठ्याक्कै मिति सीमाहरू लुकाइएका छन्।' },
   section7: { en: 'Section 7 · Current sidereal transit snapshot', ne: 'खण्ड ७ · हालको सायन गोचर स्न्यापसट' },
@@ -413,7 +416,14 @@ export const buildJyotishaReportPreview = (featureData, engine, generatedAt = ne
   const planetaryDignity = validateParashariDignityFacts(featureData?.planetaryDignity);
   const vimshottariDasha = buildVimshottariPreview(featureData?.vimshottariDasha);
   const yoginiDasha = buildYoginiDashaPreview(featureData?.yoginiDasha, featureData?.planetaryPositions);
-  const ashtottariDasha = validateAshtottariDashaFacts(featureData?.ashtottariDasha);
+  const validatedAshtottariDasha = validateAshtottariDashaFacts(featureData?.ashtottariDasha);
+  const ashtottariDasha = validatedAshtottariDasha?.status === 'available'
+    ? {
+      ...validatedAshtottariDasha,
+      pratyantardashaRuleVersion: ASHTOTTARI_PRATYANTARDASHA_RULE_VERSION,
+      birthMahadashaPratyantardashas: buildAshtottariPratyantardashaBreakdown(validatedAshtottariDasha.birthMahadashaLord),
+    }
+    : validatedAshtottariDasha;
   const dashaDatesAvailable = hasProfessionalEphemerisCertification(calculationManifest);
   const validatedTransitSnapshot = buildCurrentTransitSnapshot(featureData?.currentTransits);
   const transitHouseProjection = validatedTransitSnapshot

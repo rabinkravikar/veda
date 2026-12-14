@@ -489,7 +489,12 @@ test('Section 4 and Section 8 expose only canonical numeric Yogini facts and nev
 test('Section 8 exposes only validated numeric Ashtottari facts in a partial bilingual view', () => {
   const facts = calculateAshtottariDashaFacts({ moonLongitude: 70.5, lagnaSignIndex: 0, lagnaLordSignIndex: 1, rahuSignIndex: 4 });
   assert.equal(facts.status, 'available');
-  const report = buildJyotishaReportPreview({ ashtottariDasha: { ...facts, predictions: 'UNTRUSTED_ASHTOTTARI_PREDICTION', startsAt: '1996-04-14' } }, {});
+  const report = buildJyotishaReportPreview({ ashtottariDasha: {
+    ...facts,
+    predictions: 'UNTRUSTED_ASHTOTTARI_PREDICTION',
+    startsAt: '1996-04-14',
+    birthMahadashaPratyantardashas: [{ antardashaLord: 'UNTRUSTED_PARENT', pratyantardashas: [{ lord: 'UNTRUSTED_LORD', durationYears: 999 }]}],
+  } }, {});
   assert.equal(report.ashtottariDasha.status, 'available');
   assert.equal(report.ashtottariDasha.birthNakshatraName, 'Ardra');
   assert.equal(report.ashtottariDasha.birthMahadashaLord, 'Sun');
@@ -497,11 +502,20 @@ test('Section 8 exposes only validated numeric Ashtottari facts in a partial bil
   assert.equal(report.ashtottariDasha.legacyBalanceScope, undefined);
   assert.deepEqual(report.ashtottariDasha.mahadashaSequence.map(({ lord }) => lord), ['Sun', 'Moon', 'Mars', 'Mercury', 'Saturn', 'Jupiter', 'Rahu', 'Venus']);
   assert.equal(report.ashtottariDasha.birthMahadashaAntardashas.length, 8);
+  assert.equal(report.ashtottariDasha.pratyantardashaRuleVersion, 'bphs-ch51-v1-v2-ashtottari-108-v1');
+  assert.equal(report.ashtottariDasha.birthMahadashaPratyantardashas.length, 8);
+  assert.deepEqual(report.ashtottariDasha.birthMahadashaPratyantardashas.map(({ antardashaLord }) => antardashaLord), report.ashtottariDasha.birthMahadashaAntardashas.map(({ lord }) => lord));
+  assert.equal(report.ashtottariDasha.birthMahadashaPratyantardashas[0].pratyantardashas.length, 8);
+  assert.equal(report.ashtottariDasha.birthMahadashaPratyantardashas[0].pratyantardashas[0].lord, 'Sun');
+  assert.ok(Math.abs(report.ashtottariDasha.birthMahadashaPratyantardashas[0].pratyantardashas[0].durationYears - 0.018518519) < 1e-8);
   assert.equal(Object.keys(report.ashtottariDasha).some((key) => /start|end|date|prediction|result/i.test(key)), false);
+  assert.doesNotMatch(JSON.stringify(report.ashtottariDasha), /UNTRUSTED_(?:PARENT|LORD)|1996-04-14|UNTRUSTED_ASHTOTTARI_PREDICTION/);
   assert.equal(report.sectionAvailability.find((section) => section.number === 8).status, 'partial');
   assert.equal(report.unavailableSections.some((section) => section.number === 8), false);
   assert.ok(getJyotishaReportCopy('en').ashtottariDisclosure.includes('Verse 23'));
   assert.ok(getJyotishaReportCopy('ne').ashtottariDisclosure.includes('श्लोक २३'));
+  assert.ok(getJyotishaReportCopy('en').ashtottariPratyantardashaFormula.includes('Chapter 51.1–2'));
+  assert.ok(getJyotishaReportCopy('ne').ashtottariPratyantardashaFormula.includes('अध्याय ५१.१–२'));
   const legacyFacts = {
     ...facts,
     ruleVersion: LEGACY_ASHTOTTARI_DASHA_RULE_VERSION,

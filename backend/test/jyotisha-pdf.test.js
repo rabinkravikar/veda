@@ -161,14 +161,22 @@ test('server PDF includes only selected, validated numeric Ashtottari facts and 
     return extracted.stdout;
   };
 
-  const selected = await render(facts);
+  const selected = await render({
+    ...facts,
+    birthMahadashaPratyantardashas: [{ antardashaLord: 'UNTRUSTED_PARENT', pratyantardashas: [{ lord: 'UNTRUSTED_LORD', durationYears: 999 }]}],
+  });
   assert.deepEqual(selected.includedFields, ['ashtottariDasha']);
+  assert.equal(selected.templateVersion, 'kundali-facts-v3');
   const selectedText = textFrom(selected.buffer);
   if (selectedText !== null) {
     assert.match(selectedText, /Ashtottari Dasha · numeric facts only/);
     assert.match(selectedText, /Birth Moon Nakshatra: Ardra/);
     assert.match(selectedText, /Birth-Mahadasha Antardasha durations/);
     assert.match(selectedText, /major-period years × subperiod-lord years ÷ 108/);
+    assert.match(selectedText, /Birth-Mahadasha Pratyantardasha durations/);
+    assert.match(selectedText, /Pratyantardasha duration = Antardasha years × subperiod-lord years ÷ 108/);
+    assert.match(selectedText, /Sun: Sun 0\.018518519/);
+    assert.doesNotMatch(selectedText, /UNTRUSTED_PARENT|UNTRUSTED_LORD/);
     assert.doesNotMatch(selectedText, /\b(?:18|19|20)\d\d-\d\d-\d\d\b|\b\d{2} [A-Z][a-z]{2} \d{4}\b|Period at birth|Period at calculation time|Prediction:/);
   }
 

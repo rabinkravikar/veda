@@ -5,6 +5,7 @@ import { buildWholeSignTransitHouseProjection } from '../../../shared/jyotisha-t
 import { classifyParashariSignDignity, PARASHARI_DIGNITY_CATEGORY_LABELS } from '../../../shared/jyotisha-planetary-dignity.js';
 import { buildCurrentSaturnMoonTransitClassification, formatSaturnMoonTransitClassification } from '../../../shared/jyotisha-saturn-moon-transit.js';
 import { validateAshtottariDashaFacts } from '../../../shared/ashtottari-dasha.js';
+import { buildAshtottariPratyantardashaBreakdown } from '../../../shared/ashtottari-pratyantardasha.js';
 
 const LABELS = Object.freeze({
   birthName: 'Name', birthDateAd: 'Birth date · Gregorian / AD', birthDateBs: 'Birth date · Bikram Sambat / BS',
@@ -151,13 +152,28 @@ export const buildJyotishaPdfHtml = ({ featureData = {}, engine = {}, calculatio
   }
   const dashaSection = section('Returned Vimshottari periods', `${dashaDateDisclosure}${dashaRows.length ? `<table class="key-values"><tbody>${dashaRows.join('')}</tbody></table>` : ''}${ageTimelineSection}`);
   const ashtottari = validateAshtottariDashaFacts(featureData.ashtottariDasha);
+  const ashtottariPratyantardashaGroups = ashtottari?.status === 'available'
+    ? buildAshtottariPratyantardashaBreakdown(ashtottari.birthMahadashaLord)
+    : [];
+  const ashtottariPratyantardashaRows = ashtottariPratyantardashaGroups.flatMap((group) => group.pratyantardashas.map((period) => (
+    `<tr><th>${esc(group.antardashaLord)}</th><td>${esc(period.lord)}</td><td>${esc(fmt(period.durationYears))}</td></tr>`
+  )));
   const legacyAshtottariDisclosure = ashtottari?.legacyBalanceScope === 'birth_nakshatra_share_only'
     ? '<p class="caption">Legacy v1 snapshot: elapsed and balance values cover only the share of the birth Nakshatra, not the full birth Mahadasha. The saved values are preserved as recorded.</p>'
     : '';
   const ashtottariSection = pdfContent?.ashtottariDasha === true && ashtottari
     ? ashtottari.status === 'not_applicable'
       ? section('Ashtottari Dasha · numeric facts only', '<p class="caption">Not applicable: the BPHS Chapter 46 verse 17 Rahu condition is not met.</p>')
-      : section('Ashtottari Dasha · numeric facts only', `<p class="caption">BPHS Chapter 46 numeric sequence and birth balance only. The local Moon longitude uses a longitude-fraction model for the special Uttara Ashadha/Abhijit/Shravana spans. Verse 23 day/night-paksha and chart-conditional Moon/Mercury classifications are not evaluated. No exact dates, period results, or predictions are included.</p>${legacyAshtottariDisclosure}${table(['Birth fact', 'Value'], [row('Birth Moon Nakshatra', ashtottari.birthNakshatraName), row('Birth Mahadasha', `${ashtottari.birthMahadashaLord} · ${ashtottari.birthMahadashaYears} years`), row('Elapsed at birth (years)', ashtottari.birthMahadashaElapsedYears), row('Birth balance (years)', ashtottari.birthMahadashaBalanceYears), row('Cycle length (years)', ashtottari.cycleYears)])}${table(['108-year Mahadasha order', 'Years'], ashtottari.mahadashaSequence.map(({ lord, years }) => `<tr><th>${esc(lord)}</th><td>${esc(fmt(years))}</td></tr>`))}<p class="caption">Birth-Mahadasha Antardasha duration = major-period years × subperiod-lord years ÷ 108; the sequence starts with the Mahadasha lord.</p>${table(['Birth-Mahadasha Antardasha', 'Years'], ashtottari.birthMahadashaAntardashas.map(({ lord, durationYears }) => `<tr><th>${esc(lord)}</th><td>${esc(fmt(durationYears))}</td></tr>`))}`)
+      : section('Ashtottari Dasha · numeric facts only', `
+        <p class="caption">BPHS Chapter 46 numeric sequence and birth balance plus Chapter 51 verses 1–2 numeric Antardasha and nested Pratyantardasha durations. The local Moon longitude uses a longitude-fraction model for the special Uttara Ashadha/Abhijit/Shravana spans. Verse 23 day/night-paksha and chart-conditional Moon/Mercury classifications are not evaluated. No exact dates, period results, or predictions are included.</p>
+        ${legacyAshtottariDisclosure}
+        ${table(['Birth fact', 'Value'], [row('Birth Moon Nakshatra', ashtottari.birthNakshatraName), row('Birth Mahadasha', `${ashtottari.birthMahadashaLord} · ${ashtottari.birthMahadashaYears} years`), row('Elapsed at birth (years)', ashtottari.birthMahadashaElapsedYears), row('Birth balance (years)', ashtottari.birthMahadashaBalanceYears), row('Cycle length (years)', ashtottari.cycleYears)])}
+        ${table(['108-year Mahadasha order', 'Years'], ashtottari.mahadashaSequence.map(({ lord, years }) => `<tr><th>${esc(lord)}</th><td>${esc(fmt(years))}</td></tr>`))}
+        <p class="caption">Birth-Mahadasha Antardasha duration = major-period years × subperiod-lord years ÷ 108; the sequence starts with the Mahadasha lord.</p>
+        ${table(['Birth-Mahadasha Antardasha', 'Years'], ashtottari.birthMahadashaAntardashas.map(({ lord, durationYears }) => `<tr><th>${esc(lord)}</th><td>${esc(fmt(durationYears))}</td></tr>`))}
+        <p class="caption">Pratyantardasha duration = Antardasha years × subperiod-lord years ÷ 108; each sequence starts with its parent Antardasha lord (BPHS Chapter 51.1–2).</p>
+        ${table(['Birth-Mahadasha Antardasha', 'Pratyantardasha', 'Years'], ashtottariPratyantardashaRows)}
+      `)
     : '';
 
   const ashtakavarga = featureData.ashtakavarga;

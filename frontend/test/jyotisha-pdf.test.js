@@ -124,11 +124,17 @@ test('browser PDF includes only explicitly selected, validated numeric Ashtottar
   const omitted = buildJyotishaPdfHtml({ featureData: { ashtottariDasha: facts }, pdfContent: {} });
   assert.doesNotMatch(omitted, /Ashtottari Dasha|Birth-Mahadasha Antardasha/);
 
-  const selected = buildJyotishaPdfHtml({ featureData: { ashtottariDasha: facts }, pdfContent: { ashtottariDasha: true } });
+  const selected = buildJyotishaPdfHtml({ featureData: { ashtottariDasha: {
+    ...facts,
+    birthMahadashaPratyantardashas: [{ antardashaLord: 'UNTRUSTED_PARENT', pratyantardashas: [{ lord: 'UNTRUSTED_LORD', durationYears: 999 }]}],
+  } }, pdfContent: { ashtottariDasha: true } });
   assert.match(selected, /Ashtottari Dasha · numeric facts only/);
   assert.match(selected, /<th>Birth Moon Nakshatra<\/th><td>Ardra<\/td>/);
   assert.match(selected, /<th>Birth-Mahadasha Antardasha<\/th>/);
   assert.match(selected, /major-period years × subperiod-lord years ÷ 108/);
+  assert.match(selected, /Pratyantardasha duration = Antardasha years × subperiod-lord years ÷ 108/);
+  assert.match(selected, /Birth-Mahadasha Antardasha<\/th><th>Pratyantardasha<\/th><th>Years<\/th>/);
+  assert.doesNotMatch(selected, /UNTRUSTED_PARENT|UNTRUSTED_LORD/);
   assert.doesNotMatch(selected, /Legacy v1 snapshot/);
   assert.doesNotMatch(selected, /\b(?:18|19|20)\d\d-\d\d-\d\d\b|\b\d{2} [A-Z][a-z]{2} \d{4}\b|Prediction:/);
 
