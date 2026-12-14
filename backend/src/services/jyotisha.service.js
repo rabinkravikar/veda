@@ -100,9 +100,11 @@ export const JYOTISHA_CALCULATION_MANIFEST = Object.freeze({
       lahiriMeanAyanamsha: {
         source: 'Indian Astronomical Ephemeris mean-Lahiri values reproduced in the Swiss Ephemeris documentation',
         sourceUrl: 'https://www.astro.com/swisseph/doc/swisseph3.htm',
-        epochs: ['1989-01-01', '1990-01-01'],
-        maxObservedDifferenceArcseconds: 0.026,
+        sourceNote: 'IAE 1989 p. 512 values; Swiss documentation reports a 0.47 arcsecond reconstruction difference at 1950 and flags mean-epoch ambiguity.',
+        epochs: ['1950-01-01', '1989-01-01', '1990-01-01'],
+        maxObservedDifferenceArcseconds: 0.1937,
         comparisonToleranceArcseconds: 0.05,
+        historical1950ToleranceArcseconds: 0.5,
         certifiedAcrossSupportedDateRange: false,
       },
       tropicalMoonDe441AnnualPointSamples: {

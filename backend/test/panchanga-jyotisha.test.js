@@ -327,20 +327,23 @@ test('tropical Moon matches daily JPL DE441 geometric vectors at all 2020 UTC-mi
   assert.ok(Math.abs(Math.sqrt(sumSquaredDifferenceArcseconds / references.length) - spotCheck.rmsDifferenceArcseconds) < 0.000001);
 });
 
-// The official Swiss Ephemeris manual's "Mean ayanamshas in IAE" section
-// gives IAE values for swetest -nonut -sid1 -sidbit8192 (mean Lahiri, original
-// IAU 1976 precession): 1 Jan 1989 = 23°42'12.34" and 1 Jan 1990 = 23°43'02.62".
-// The manual's Swiss results differ from those published IAE values by 0.04"
-// and 0.01" respectively. Its TT/UTC label difference is below 0.001" here.
-// This is a two-epoch mean-offset spot check, not certification across dates.
-test('linear mean Lahiri offset matches two published IAE reference epochs within 0.05 arcseconds', () => {
+// The official Swiss Ephemeris manual's Appendix E reproduces mean-Lahiri
+// values from IAE 1989 p. 512 for 1 Jan 1950 (23°09'30.79"), 1989
+// (23°42'12.34"), and 1990 (23°43'02.62"). Its own original-IAU-1976,
+// no-nutation calculation differs from the 1950 IAE value by 0.47" and the
+// manual notes ambiguity in reproducing mean values and the "1989.0" epoch.
+// Keep a wider 0.5" tolerance for that historical point; 1989/1990 remain
+// 0.05" checks. These sparse points are not certification across dates.
+test('linear mean Lahiri offset matches three published IAE point samples with declared tolerances', () => {
   const spotCheck = JYOTISHA_CALCULATION_MANIFEST.validation.componentReferenceSpotChecks.lahiriMeanAyanamsha;
   const references = [
-    { date: '1989-01-01', instant: '1989-01-01T00:00:00.000Z', jdReference: 2447527.5, degrees: 23 + 42 / 60 + 12.34 / 3600 },
-    { date: '1990-01-01', instant: '1990-01-01T00:00:00.000Z', jdReference: 2447892.5, degrees: 23 + 43 / 60 + 2.62 / 3600 },
+    { date: '1950-01-01', instant: '1950-01-01T00:00:00.000Z', jdReference: 2433282.5, degrees: 23 + 9 / 60 + 30.79 / 3600, toleranceArcseconds: spotCheck.historical1950ToleranceArcseconds },
+    { date: '1989-01-01', instant: '1989-01-01T00:00:00.000Z', jdReference: 2447527.5, degrees: 23 + 42 / 60 + 12.34 / 3600, toleranceArcseconds: spotCheck.comparisonToleranceArcseconds },
+    { date: '1990-01-01', instant: '1990-01-01T00:00:00.000Z', jdReference: 2447892.5, degrees: 23 + 43 / 60 + 2.62 / 3600, toleranceArcseconds: spotCheck.comparisonToleranceArcseconds },
   ];
   assert.deepEqual(spotCheck.epochs, references.map(({ date }) => date));
   assert.equal(spotCheck.comparisonToleranceArcseconds, 0.05);
+  assert.equal(spotCheck.historical1950ToleranceArcseconds, 0.5);
   assert.equal(spotCheck.certifiedAcrossSupportedDateRange, false);
   assert.equal(JYOTISHA_CALCULATION_MANIFEST.validation.independentlyComparedToProfessionalEphemeris, false);
   assert.equal(JYOTISHA_CALCULATION_MANIFEST.validation.professionalEphemerisCertified, false);
@@ -351,11 +354,11 @@ test('linear mean Lahiri offset matches two published IAE reference epochs withi
     const differenceArcseconds = (((actual - reference.degrees + 540) % 360) - 180) * 3600;
     maximumDifferenceArcseconds = Math.max(maximumDifferenceArcseconds, Math.abs(differenceArcseconds));
     assert.ok(
-      Math.abs(differenceArcseconds) <= spotCheck.comparisonToleranceArcseconds,
+      Math.abs(differenceArcseconds) <= reference.toleranceArcseconds,
       `IAE mean Lahiri at JD ${reference.jdReference}: expected ${reference.degrees}°, got ${actual}° (difference ${differenceArcseconds} arcsec)`,
     );
   }
-  assert.ok(maximumDifferenceArcseconds <= spotCheck.maxObservedDifferenceArcseconds);
+  assert.ok(Math.abs(maximumDifferenceArcseconds - spotCheck.maxObservedDifferenceArcseconds) < 0.000001);
 });
 
 test('sidereal daily motion classifies direct and retrograde positions from a centered 24-hour sample', () => {
