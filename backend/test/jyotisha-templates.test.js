@@ -50,7 +50,7 @@ const templateBody = {
   description: 'Recipient-specific report template test.',
   classification: 'paid',
   detailLevel: 'detailed',
-  viewFields: ['birthName', 'birthDateAd', 'chartD1'],
+  viewFields: ['birthName', 'birthDateAd', 'chartD1', 'vimshottariDasha'],
   pdfFields: ['birthName', 'birthDateAd', 'chartD1', 'planetarySign', 'planetaryDignity', 'vimshottariDasha', 'transitNatalSameSign'],
   languages: ['en', 'ne'],
   permissions: { canView: true, canDownload: true, canPrint: true },
@@ -88,7 +88,7 @@ test('versioned templates enforce immutable publications and recipient-specific 
     featureAccess: {
       basicKundali: 'free', basicPlanetaryPositions: 'free', d1Chart: 'free',
       d9Chart: 'disabled', d10Chart: 'disabled', extendedVargas: 'disabled',
-      vimshottariDasha: 'disabled', ashtakavarga: 'disabled', currentTransits: 'disabled',
+      vimshottariDasha: 'free', ashtakavarga: 'disabled', currentTransits: 'disabled',
     },
     pdfContent: pdfContent(['birthName', 'birthDateAd', 'birthTime', 'birthCountry', 'birthPlace', 'chartD1', 'planetarySign']),
     publicVisibility: { pdfDownload: true },
@@ -125,8 +125,10 @@ test('versioned templates enforce immutable publications and recipient-specific 
     const report = (await reportResponse.json()).data;
     assert.equal(report.input.name, birthInput.name);
     const globalConfig = memoryStore.jyotishaConfigs[0];
+    assert.ok(report.featureData.yoginiDasha, 'the saved fixture contains supported numeric Yogini facts');
     globalConfig.isVisible = false;
     globalConfig.featureAccess.d1Chart = 'disabled';
+    globalConfig.featureAccess.vimshottariDasha = 'disabled';
     globalConfig.pdfContent.birthName = false;
     globalConfig.pdfContent.chartD1 = false;
     globalConfig.publicVisibility.pdfDownload = false;
@@ -211,7 +213,7 @@ test('versioned templates enforce immutable publications and recipient-specific 
 
     const userGrantResponse = await send('/admin/jyotisha-report-assignments', {
       token: adminToken, method: 'POST',
-      body: assignmentBody({ reportId: report._id, recipientType: 'user', recipientId: viewer._id, templateId, canView: true, canDownload: false, viewFields: ['birthName', 'chartD1'], languages: ['en'] }),
+      body: assignmentBody({ reportId: report._id, recipientType: 'user', recipientId: viewer._id, templateId, canView: true, canDownload: false, viewFields: ['birthName', 'chartD1', 'vimshottariDasha'], languages: ['en'] }),
     });
     assert.equal(userGrantResponse.status, 201);
     const userGrant = (await userGrantResponse.json()).data;
@@ -220,9 +222,11 @@ test('versioned templates enforce immutable publications and recipient-specific 
     assert.equal(userListResponse.status, 200);
     const userList = (await userListResponse.json()).data;
     assert.equal(userList.length, 1);
-    assert.deepEqual(userList[0].access.viewFields, ['birthName', 'chartD1']);
+    assert.deepEqual(userList[0].access.viewFields, ['birthName', 'chartD1', 'vimshottariDasha']);
     assert.deepEqual(Object.keys(userList[0].featureData.birthSummary), ['name'], 'only assigned birth fields are projected');
     assert.ok(userList[0].featureData.d1Chart, 'an explicitly assigned chart remains viewable when global legacy feature access is disabled');
+    assert.ok(userList[0].featureData.vimshottariDasha, 'the assigned Dasha access exposes the selected Dasha snapshot');
+    assert.equal(userList[0].featureData.yoginiDasha.birthMahadashaLord, report.featureData.yoginiDasha.birthMahadashaLord, 'the same selected Dasha field exposes validated Yogini facts');
     assert.equal(userList[0].featureData.birthSummary.birthDateGregorian, undefined, 'unselected birth details are not exposed');
     assert.equal(userList[0].input, undefined, 'the private birth input is never exposed to assigned recipients');
     assert.equal((await send(`/users/jyotisha-reports/${report._id}`, { token: viewerToken })).status, 200);
@@ -293,6 +297,7 @@ test('versioned templates enforce immutable publications and recipient-specific 
       assert.match(extracted.stdout, /0\.00–16\.00 years/, 'assigned PDFs retain permitted age-indexed facts');
       assert.match(extracted.stdout, /पेशेवर/);
       assert.match(extracted.stdout, /दशाका ठ्याक्कै/, 'the localized date-omission explanation remains present');
+      assert.ok(extracted.stdout.includes(report.featureData.yoginiDasha.birthNakshatraName), 'the assigned PDF includes the saved birth Nakshatra fact');
       assert.match(extracted.stdout, /BPHS अध्याय ३/);
       assert.match(extracted.stdout, /राहु र केतुलाई/);
       assert.doesNotMatch(extracted.stdout, /14 Apr 1996|14 Apr 2012|2012-04-14|01:45/);
@@ -323,7 +328,10 @@ test('versioned templates enforce immutable publications and recipient-specific 
     const guestViewList = (await (await send('/guest/sessions/reports', { credential: guestViewerIssued.credential })).json()).data;
     assert.equal(guestViewList.length, 1);
     assert.deepEqual(Object.keys(guestViewList[0].featureData.birthSummary), ['name']);
-    assert.equal((await send(`/guest/sessions/reports/${report._id}`, { credential: guestViewerIssued.credential })).status, 200);
+    const guestViewedResponse = await send(`/guest/sessions/reports/${report._id}`, { credential: guestViewerIssued.credential });
+    assert.equal(guestViewedResponse.status, 200);
+    const guestViewedReport = (await guestViewedResponse.json()).data;
+    assert.equal(guestViewedReport.featureData.yoginiDasha, undefined, 'Yogini facts are withheld when the Dasha field is not selected');
     assert.equal((await send(`/guest/sessions/reports/${report._id}/pdf`, { credential: guestViewerIssued.credential })).status, 403);
 
     const guestDownloadGrantResponse = await send('/admin/jyotisha-report-assignments', {
@@ -364,6 +372,7 @@ test('versioned templates enforce immutable publications and recipient-specific 
     const ownerList = (await (await send('/users/jyotisha-reports', { token: ownerToken })).json()).data;
     assert.equal(ownerList.length, 1, 'unassigned legacy owner access remains available');
     assert.equal(ownerList[0].featureData.birthSummary.name, birthInput.name);
+    assert.equal(ownerList[0].featureData.yoginiDasha, undefined, 'legacy fallback respects the current disabled Dasha access setting');
     assert.equal((await send(`/users/jyotisha-reports/${report._id}/pdf?language=en`, { token: ownerToken })).status, 403, 'legacy PDF access still follows the global download-visibility setting');
     globalConfig.publicVisibility.pdfDownload = true;
     const legacyPdf = await send(`/users/jyotisha-reports/${report._id}/pdf?language=en`, { token: ownerToken });

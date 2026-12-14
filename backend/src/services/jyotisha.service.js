@@ -14,6 +14,7 @@ import {
 } from './astronomy.service.js';
 import { ASHTAKAVARGA_PLANETS, calculateAshtakavargaFromSignIndices } from './ashtakavarga.service.js';
 import { classifyParashariSignDignity } from '../../../shared/jyotisha-planetary-dignity.js';
+import { calculateYoginiDashaFacts } from '../../../shared/yogini-dasha.js';
 
 export const RASHIS = ['Mesha', 'Vrishabha', 'Mithuna', 'Karka', 'Simha', 'Kanya', 'Tula', 'Vrischika', 'Dhanu', 'Makara', 'Kumbha', 'Meena'];
 export const RASHI_LORDS = ['Mars', 'Venus', 'Mercury', 'Moon', 'Sun', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Saturn', 'Jupiter'];
@@ -76,6 +77,10 @@ export const JYOTISHA_CALCULATION_MANIFEST = Object.freeze({
       cycleYears: 120,
       yearLengthDays: 365.2425,
       basis: 'Moon nakshatra fraction and elapsed time from the exact local birth instant.',
+    },
+    yoginiDasha: {
+      cycleYears: 36,
+      basis: 'Birth Moon Nakshatra number and elapsed fraction; Manasagari cyclic Antardasha durations use the /36 rule. No calendar dates are produced.',
     },
   },
   validation: {
@@ -392,6 +397,8 @@ export const calculateVedicKundali = (input, now = new Date()) => {
     };
   });
   const moon = planets.find((planet) => planet.name === 'Moon');
+  const moonNakshatraSpan = 360 / NAKSHATRAS.length;
+  const moonNakshatraElapsedFraction = mod(moon.longitude, moonNakshatraSpan) / moonNakshatraSpan;
   const lagnaSignIndex = Math.floor(lagnaLongitude / 30);
   const lagnaNakshatra = nakshatraAt(lagnaLongitude);
   const lagna = {
@@ -444,6 +451,7 @@ export const calculateVedicKundali = (input, now = new Date()) => {
       aspects: buildGrahaDrishti(planets.map((planet) => ({ ...planet, signIndex: planet.signIndex })), lagnaSignIndex),
     },
     vimshottariDasha: findDashaAt(moon.longitude, birthInstant, now),
+    yoginiDasha: calculateYoginiDashaFacts(moon.nakshatraIndex, moonNakshatraElapsedFraction),
     currentTransits: {
       calculatedAt: now.toISOString(),
       positions: Object.entries(getSiderealLongitudes(now).positions).map(([name, longitude]) => {

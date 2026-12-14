@@ -9,6 +9,7 @@ import { buildValidatedCurrentTransitSnapshot } from '../../../shared/jyotisha-t
 import { buildTransitNatalSameSignComparison, buildWholeSignTransitHouseProjection } from '../../../shared/jyotisha-transit-projection.js';
 import { classifyParashariSignDignity, PARASHARI_DIGNITY_CATEGORY_LABELS } from '../../../shared/jyotisha-planetary-dignity.js';
 import { buildCurrentSaturnMoonTransitClassification, formatSaturnMoonTransitClassification } from '../../../shared/jyotisha-saturn-moon-transit.js';
+import { validateYoginiDashaFacts } from '../../../shared/yogini-dasha.js';
 
 const FONT_PATH = fileURLToPath(new URL('../../assets/fonts/NotoSansDevanagari-Regular.ttf', import.meta.url));
 const LATIN_FONT_PATH = fileURLToPath(new URL('../../assets/fonts/NotoSans-Regular.ttf', import.meta.url));
@@ -62,8 +63,20 @@ const SECTION_LABELS = Object.freeze({
     'The selected dignity field could not be classified because valid returned sign/degree positions were unavailable.',
     'मान्य प्राप्त राशि/अंश उपलब्ध नभएकाले चयन गरिएको गरिमा क्षेत्र वर्गीकृत गर्न सकिएन।',
   ],
-  dasha: ['Returned Vimshottari periods', 'प्राप्त विम्शोत्तरी दशा अवधि'],
+  dasha: ['Returned Vimshottari and numeric Yogini Dasha facts', 'प्राप्त विम्शोत्तरी र संख्यात्मक योगिनी दशा तथ्य'],
   dashaTimeline: ['Age-indexed Vimshottari timeline', 'उमेरअनुसार विम्शोत्तरी समयरेखा'],
+  yogini: ['Yogini Dasha · numeric sequence and birth balance only', 'योगिनी दशा · संख्यात्मक क्रम र जन्ममा बाँकी अवधि मात्र'],
+  yoginiDisclosure: [
+    'Manasagari 1–8-year periods and /36 Antardasha rule; dates and period-result interpretations are not included. Moon positions inherit the local approximation.',
+    'मानसागरीका १–८ वर्षका अवधि र /३६ अन्तर्दशा नियम; मिति र अवधिफल व्याख्या समावेश छैन। चन्द्र स्थिति स्थानीय अनुमानमा आधारित छ।',
+  ],
+  yoginiNakshatra: ['Birth Moon Nakshatra', 'जन्म चन्द्र नक्षत्र'],
+  yoginiBirthLord: ['Birth Mahadasha', 'जन्म महादशा'],
+  yoginiElapsed: ['Elapsed at birth (years)', 'जन्मसम्म बितेको अवधि (वर्ष)'],
+  yoginiBalance: ['Birth balance (years)', 'जन्ममा बाँकी अवधि (वर्ष)'],
+  yoginiSequence: ['Mahadasha sequence (years)', 'महादशा क्रम (वर्ष)'],
+  yoginiAntardashas: ['Birth-Mahadasha Antardasha durations (years)', 'जन्म महादशाका अन्तर्दशा अवधि (वर्ष)'],
+  yoginiFormula: ['Antardasha duration = major-period years × subperiod-lord years ÷ 36.', 'अन्तर्दशा अवधि = महादशाका वर्ष × अन्तर्दशा स्वामीका वर्ष ÷ ३६।'],
   ashtakavarga: ['Numeric Ashtakavarga · no interpretation', 'अष्टकवर्गका संख्यात्मक मान · व्याख्या होइन'],
   transits: ['Returned transit snapshot', 'प्राप्त गोचर विवरण'],
   transitUnavailable: ['Returned transit data did not pass validation and was omitted.', 'प्राप्त गोचर विवरण प्रमाणीकरणमा सफल नभएकाले हटाइएको छ।'],
@@ -448,15 +461,16 @@ const addPlanetSection = (doc, { featureData, pdfContent, language, includedFiel
 
 const addDashaSection = (doc, { featureData, pdfContent, language, includedFields, calculationManifest }) => {
   const dasha = featureData?.vimshottariDasha;
-  if (!isEnabled(pdfContent, 'vimshottariDasha') || !dasha || typeof dasha !== 'object') return;
+  const yogini = validateYoginiDashaFacts(featureData?.yoginiDasha);
+  if (!isEnabled(pdfContent, 'vimshottariDasha') || ((!dasha || typeof dasha !== 'object') && !yogini)) return;
   const birthSummary = featureData?.birthSummary || {};
   const timezone = scalar(birthSummary.timeZone, 100) || 'UTC';
   const datesAreVerified = hasCertifiedEphemeris(calculationManifest);
   let omittedUnverifiedDates = false;
   const rows = [];
-  if (hasText(dasha.birthMahadashaLord)) rows.push(['Birth Mahadasha lord', scalar(dasha.birthMahadashaLord)]);
-  if (hasText(dasha.birthMahadashaBalanceYears)) rows.push(['Birth balance (years)', scalar(dasha.birthMahadashaBalanceYears)]);
-  for (const [title, stack] of [['Period at birth', dasha.atBirth], ['Period at calculation time', dasha.current]]) {
+  if (hasText(dasha?.birthMahadashaLord)) rows.push(['Birth Mahadasha lord', scalar(dasha.birthMahadashaLord)]);
+  if (hasText(dasha?.birthMahadashaBalanceYears)) rows.push(['Birth balance (years)', scalar(dasha.birthMahadashaBalanceYears)]);
+  for (const [title, stack] of [['Period at birth', dasha?.atBirth], ['Period at calculation time', dasha?.current]]) {
     if (!stack || typeof stack !== 'object') continue;
     for (const [level, period] of Object.entries(stack)) {
       if (!period || typeof period !== 'object' || !hasText(period.lord)) continue;
@@ -465,11 +479,22 @@ const addDashaSection = (doc, { featureData, pdfContent, language, includedField
       rows.push([`${title} · ${level}`, [scalar(period.lord), dates].filter(Boolean).join(' · ')]);
     }
   }
-  const timeline = dasha.ageIndexedTimeline;
-  if (!rows.length && !Array.isArray(timeline?.periods)) return;
+  const timeline = dasha?.ageIndexedTimeline;
+  if (!rows.length && !Array.isArray(timeline?.periods) && !yogini) return;
   includedFields.add('vimshottariDasha');
   addSection(doc, localized(SECTION_LABELS.dasha, language));
   for (const [label, value] of rows) addLine(doc, `${label}: ${value}`, { indent: 4 });
+  if (yogini) {
+    const years = (value) => Number(value).toFixed(6).replace(/0+$/, '').replace(/\.$/, '');
+    addSection(doc, localized(SECTION_LABELS.yogini, language));
+    addLine(doc, `${localized(SECTION_LABELS.yoginiNakshatra, language)}: ${yogini.birthNakshatraName} (#${yogini.birthNakshatraNumber})`, { indent: 4 });
+    addLine(doc, `${localized(SECTION_LABELS.yoginiBirthLord, language)}: ${yogini.birthMahadashaLord} · ${yogini.birthMahadashaYears} years`, { indent: 4 });
+    addLine(doc, `${localized(SECTION_LABELS.yoginiElapsed, language)}: ${years(yogini.birthMahadashaElapsedYears)} · ${localized(SECTION_LABELS.yoginiBalance, language)}: ${years(yogini.birthMahadashaBalanceYears)}`, { indent: 4 });
+    addLine(doc, `${localized(SECTION_LABELS.yoginiSequence, language)}: ${yogini.mahadashaSequence.map(({ lord, years: duration }) => `${lord} ${duration}`).join(' → ')}`, { indent: 4 });
+    addLine(doc, `${localized(SECTION_LABELS.yoginiAntardashas, language)}: ${yogini.birthMahadashaAntardashas.map(({ lord, durationYears }) => `${lord} ${years(durationYears)}`).join(' · ')}`, { indent: 4 });
+    addLine(doc, localized(SECTION_LABELS.yoginiFormula, language), { indent: 4, size: 8, color: '#62564e' });
+    addLine(doc, localized(SECTION_LABELS.yoginiDisclosure, language), { indent: 4, size: 8, color: '#62564e' });
+  }
   if (Array.isArray(timeline?.periods)) {
     addSection(doc, localized(SECTION_LABELS.dashaTimeline, language));
     if (hasText(dasha.calculationConvention)) addLine(doc, scalar(dasha.calculationConvention), { size: 8, color: '#62564e' });

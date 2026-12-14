@@ -37,8 +37,8 @@ const sectionDefinitions = [
     capability: 'partial',
     title: { en: 'Dasha timeline', ne: 'दशा समयरेखा' },
     reason: {
-      en: 'A validated local Vimshottari timeline is shown only when the server returns consistent nested periods. The values remain approximate and not ephemeris-certified; other Dasha systems and predictions are unavailable.',
-      ne: 'सर्भरबाट सुसंगत नेस्टेड अवधि प्राप्त हुँदा मात्र स्थानीय विम्शोत्तरी समयरेखा देखाइन्छ। मानहरू अनुमानित र प्रमाणित खगोलीय गणना नभएका हुन्; अन्य दशा प्रणाली र भविष्यवाणी उपलब्ध छैनन्।',
+      en: 'A validated local Vimshottari timeline and numeric Yogini birth sequence/balance/Antardasha lengths are shown only when returned under Dasha access. Moon-based values inherit the local approximation; exact Yogini dates and personalized predictions are unavailable.',
+      ne: 'दशा पहुँचअन्तर्गत प्राप्त भएमा मात्र मान्य स्थानीय विम्शोत्तरी समयरेखा र संख्यात्मक योगिनी जन्मक्रम/शेष/अन्तर्दशा अवधि देखाइन्छ। चन्द्रमा-आधारित मान स्थानीय अनुमानमै आधारित छन्; योगिनीका ठ्याक्कै मिति र व्यक्तिगत भविष्यवाणी उपलब्ध छैनन्।',
     },
   },
   {
@@ -74,11 +74,11 @@ const sectionDefinitions = [
   {
     number: 8,
     key: 'alternative_dasha_systems',
-    capability: 'not_configured',
+    capability: 'partial',
     title: { en: 'Alternative Dasha systems', ne: 'वैकल्पिक दशा प्रणाली' },
     reason: {
-      en: 'Yogini, Ashtottari, Kalachakra, Jaimini Chara, and Tribhagi Dasha are not implemented.',
-      ne: 'योगिनी, अष्टोत्तरी, कालचक्र, जैमिनी चर र त्रिभागी दशा कार्यान्वयन भएका छैनन्।',
+      en: 'Yogini start, birth balance, the 1–8-year sequence, and cyclic Antardasha lengths using the Manasagari /36 rule are available as numeric facts only. Exact dates, period results, predictions, and Ashtottari, Kalachakra, Jaimini Chara, and Tribhagi calculations are not implemented.',
+      ne: 'योगिनीको आरम्भ, जन्ममा बाँकी अवधि, १–८ वर्षको क्रम र मानसागरीको /३६ नियमअनुसार चक्रीय अन्तर्दशा अवधि संख्यात्मक तथ्यका रूपमा मात्र उपलब्ध छन्। ठ्याक्कै मिति, अवधिका फल, भविष्यवाणी तथा अष्टोत्तरी, कालचक्र, जैमिनी चर र त्रिभागी गणना कार्यान्वयन भएका छैनन्।',
     },
   },
   {

@@ -8,6 +8,7 @@ import { hasProfessionalEphemerisCertification } from './jyotisha-certification.
 import { buildValidatedCurrentTransitSnapshot, RASHI_NAMES } from './jyotisha-transit-snapshot.js';
 import { buildWholeSignTransitHouseProjection, projectReturnedDivisionalChart } from '../../../shared/jyotisha-transit-projection.js';
 import { buildCurrentSaturnMoonTransitClassification, formatSaturnMoonTransitClassification } from '../../../shared/jyotisha-saturn-moon-transit.js';
+import { validateYoginiDashaFacts } from '../../../shared/yogini-dasha.js';
 
 export const JYOTISHA_REPORT_LANGUAGES = Object.freeze([
   { value: 'en_ne', label: 'English + नेपाली' },
@@ -22,7 +23,7 @@ const copy = Object.freeze({
   section1: { en: 'Section 1 · Birth details and D1 Kundali', ne: 'खण्ड १ · जन्म विवरण र D1 कुण्डली' },
   section2: { en: 'Section 2 · Divisional chart placements', ne: 'खण्ड २ · वर्ग कुण्डलीका स्थिति' },
   section4: { en: 'Section 4 · Dasha timeline', ne: 'खण्ड ४ · दशा समयरेखा' },
-  dashaTitle: { en: 'Vimshottari periods · local calculated values', ne: 'विम्शोत्तरी अवधि · स्थानीय गणना मान' },
+  dashaTitle: { en: 'Vimshottari and Yogini Dasha · local calculated values', ne: 'विम्शोत्तरी र योगिनी दशा · स्थानीय गणना मान' },
   dashaBirthLord: { en: 'Birth Mahadasha lord', ne: 'जन्म महादशा स्वामी' },
   dashaBirthBalance: { en: 'Birth balance (years)', ne: 'जन्ममा बाँकी अवधि (वर्ष)' },
   dashaAtBirth: { en: 'Period at birth', ne: 'जन्मको समयको अवधि' },
@@ -33,7 +34,17 @@ const copy = Object.freeze({
   dashaAntar: { en: 'Antardasha', ne: 'अन्तर्दशा' },
   dashaPratyantar: { en: 'Pratyantardasha', ne: 'प्रत्यन्तर्दशा' },
   dashaRange: { en: 'Period boundary', ne: 'अवधि सीमा' },
-  dashaDisclosure: { en: 'Dasha periods are server-returned timing values only. Exact date boundaries are shown only when the calculation manifest records professional-ephemeris certification. No life-event prediction is inferred; other Dasha systems are not included.', ne: 'दशा अवधि सर्भरबाट प्राप्त समय मान मात्र हुन्। गणना म्यानिफेस्टमा व्यावसायिक इफेमेरिस प्रमाणीकरण स्पष्ट रूपमा अभिलेख भएमा मात्र ठ्याक्कै मिति सीमा देखाइन्छ। कुनै जीवन-घटना भविष्यवाणी गरिएको छैन; अन्य दशा प्रणाली समावेश छैनन्।' },
+  dashaDisclosure: { en: 'Vimshottari periods are server-returned timing values only. Exact date boundaries are shown only when the calculation manifest records professional-ephemeris certification. Yogini is limited to numeric sequence, birth balance, and Antardasha lengths; no date boundaries or life-event predictions are inferred.', ne: 'विम्शोत्तरी अवधि सर्भरबाट प्राप्त समय मान मात्र हुन्। गणना म्यानिफेस्टमा व्यावसायिक इफेमेरिस प्रमाणीकरण स्पष्ट रूपमा अभिलेख भएमा मात्र ठ्याक्कै मिति सीमा देखाइन्छ। योगिनी संख्यात्मक क्रम, जन्ममा बाँकी अवधि र अन्तर्दशा अवधिमा सीमित छ; मिति सीमा वा जीवन-घटना भविष्यवाणी निकालिँदैन।' },
+  yoginiTitle: { en: 'Yogini Dasha · numeric facts only', ne: 'योगिनी दशा · संख्यात्मक तथ्य मात्र' },
+  yoginiNakshatra: { en: 'Birth Moon Nakshatra', ne: 'जन्म चन्द्र नक्षत्र' },
+  yoginiBirthLord: { en: 'Birth Mahadasha', ne: 'जन्म महादशा' },
+  yoginiElapsed: { en: 'Elapsed at birth (years)', ne: 'जन्मसम्म बितेको अवधि (वर्ष)' },
+  yoginiBalance: { en: 'Birth balance (years)', ne: 'जन्ममा बाँकी अवधि (वर्ष)' },
+  yoginiYears: { en: 'years', ne: 'वर्ष' },
+  yoginiSequence: { en: 'Mahadasha order and years', ne: 'महादशा क्रम र वर्ष' },
+  yoginiAntardashas: { en: 'Antardasha durations within the birth Mahadasha (years)', ne: 'जन्म महादशाभित्रका अन्तर्दशा अवधि (वर्ष)' },
+  yoginiFormula: { en: 'Manasagari Antardasha rule: major-period years × subperiod-lord years ÷ 36. No exact dates or period-result interpretations are included.', ne: 'मानसागरी अन्तर्दशा नियम: महादशाका वर्ष × अन्तर्दशा स्वामीका वर्ष ÷ ३६। ठ्याक्कै मिति वा अवधिफल व्याख्या समावेश छैन।' },
+  yoginiDisclosure: { en: 'The birth Moon position inherits the local astronomical approximation, which is not ephemeris-certified. These are numeric rule calculations only; no date boundaries, period results, or predictions are provided.', ne: 'जन्मकालीन चन्द्र स्थिति स्थानीय खगोलीय अनुमानमा आधारित छ, जुन इफेमेरिसबाट प्रमाणित छैन। यी संख्यात्मक नियम-गणना मात्र हुन्; मिति सीमा, अवधिफल वा भविष्यवाणी दिइँदैन।' },
   dashaDatesWithheld: { en: 'Exact Dasha date boundaries are hidden because this calculation is not independently ephemeris-certified.', ne: 'यो गणना स्वतन्त्र रूपमा इफेमेरिस प्रमाणित नभएकाले दशाका ठ्याक्कै मिति सीमाहरू लुकाइएका छन्।' },
   section7: { en: 'Section 7 · Current sidereal transit snapshot', ne: 'खण्ड ७ · हालको सायन गोचर स्न्यापसट' },
   transitAsOf: { en: 'Server calculation time', ne: 'सर्भर गणना समय' },
@@ -337,6 +348,35 @@ const buildVimshottariPreview = (source) => {
   };
 };
 
+const buildYoginiDashaPreview = (source, planetaryPositions) => {
+  const facts = validateYoginiDashaFacts(source);
+  if (!facts) return null;
+  const moonPositions = Array.isArray(planetaryPositions)
+    ? planetaryPositions.filter((planet) => planet?.name === 'Moon')
+    : [];
+  if (moonPositions.length === 1 && Number.isFinite(moonPositions[0].longitude)
+    && moonPositions[0].longitude >= 0 && moonPositions[0].longitude < 360) {
+    const span = 360 / 27;
+    const expectedNumber = Math.floor(moonPositions[0].longitude / span) + 1;
+    const elapsedFraction = (moonPositions[0].longitude % span) / span;
+    if (expectedNumber !== facts.birthNakshatraNumber
+      || Math.abs(elapsedFraction - facts.nakshatraElapsedFraction) > 0.00001) return null;
+  }
+  return {
+    ruleVersion: facts.ruleVersion,
+    birthNakshatraNumber: facts.birthNakshatraNumber,
+    birthNakshatraName: facts.birthNakshatraName,
+    birthMahadashaLord: facts.birthMahadashaLord,
+    birthMahadashaYears: facts.birthMahadashaYears,
+    birthMahadashaElapsedYears: facts.birthMahadashaElapsedYears,
+    birthMahadashaBalanceYears: facts.birthMahadashaBalanceYears,
+    mahadashaSequence: facts.mahadashaSequence,
+    birthMahadashaAntardashas: facts.birthMahadashaAntardashas,
+    antardashaFormula: facts.antardashaFormula,
+    calculationConvention: facts.calculationConvention,
+  };
+};
+
 const buildAshtakavargaPreview = (source) => {
   if (!source || source.version !== EXPECTED_RULE_VERSION) return null;
   const signOrder = source.signOrder;
@@ -396,6 +436,7 @@ export const buildJyotishaReportPreview = (featureData, engine, generatedAt = ne
     : null;
   const charaKarakas = buildCharaKarakasPreview(featureData?.planetaryPositions, d1);
   const vimshottariDasha = buildVimshottariPreview(featureData?.vimshottariDasha);
+  const yoginiDasha = buildYoginiDashaPreview(featureData?.yoginiDasha, featureData?.planetaryPositions);
   const dashaDatesAvailable = hasProfessionalEphemerisCertification(calculationManifest);
   const validatedTransitSnapshot = buildCurrentTransitSnapshot(featureData?.currentTransits);
   const transitHouseProjection = validatedTransitSnapshot
@@ -455,6 +496,7 @@ export const buildJyotishaReportPreview = (featureData, engine, generatedAt = ne
     divisionalChartAvailability: { count: divisionalCharts.length, total: VARGA_ORDER.length, complete: divisionalCharts.length === VARGA_ORDER.length },
     planetaryPositions,
     vimshottariDasha,
+    yoginiDasha,
     dashaDatesAvailable,
     charaKarakas,
     currentTransitSnapshot,
@@ -465,7 +507,8 @@ export const buildJyotishaReportPreview = (featureData, engine, generatedAt = ne
       let status = section.capability === 'not_configured' ? 'not_configured' : 'not_returned';
       if (section.number === 1 && (summary.name || summary.birthDate || d1)) status = 'partial';
       if (section.number === 2 && divisionalCharts.length > 0) status = 'partial';
-      if (section.number === 4 && vimshottariDasha) status = 'partial';
+      if (section.number === 4 && (vimshottariDasha || yoginiDasha)) status = 'partial';
+      if (section.number === 8 && yoginiDasha) status = 'partial';
       if (section.number === 7) status = currentTransitSnapshot ? 'partial' : (featureData?.currentTransits == null ? 'not_returned' : 'invalid_data');
       if (section.number === 10 && charaKarakas) status = 'partial';
       return { ...section, status };
@@ -475,7 +518,8 @@ export const buildJyotishaReportPreview = (featureData, engine, generatedAt = ne
       .map((section) => {
         let status = section.capability === 'not_configured' ? 'not_configured' : 'not_returned';
         if (section.number === 2 && divisionalCharts.length > 0) status = 'partial';
-        if (section.number === 4 && vimshottariDasha) status = 'partial';
+        if (section.number === 4 && (vimshottariDasha || yoginiDasha)) status = 'partial';
+        if (section.number === 8 && yoginiDasha) status = 'partial';
         if (section.number === 7) status = currentTransitSnapshot ? 'partial' : (featureData?.currentTransits == null ? 'not_returned' : 'invalid_data');
         if (section.number === 10 && charaKarakas) status = 'partial';
         return { number: section.number, title: section.title, reason: section.reason, status };

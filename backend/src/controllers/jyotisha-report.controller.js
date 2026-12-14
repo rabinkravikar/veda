@@ -160,7 +160,10 @@ const reportView = (record, available) => {
   }
   if (available('ashtakavarga') && plain.featureData?.ashtakavarga) featureData.ashtakavarga = plain.featureData.ashtakavarga;
   if (available('currentTransits') && plain.featureData?.currentTransits) featureData.currentTransits = plain.featureData.currentTransits;
-  if (available('vimshottariDasha') && plain.featureData?.vimshottariDasha) featureData.vimshottariDasha = plain.featureData.vimshottariDasha;
+  if (available('vimshottariDasha') && plain.featureData?.vimshottariDasha) {
+    featureData.vimshottariDasha = plain.featureData.vimshottariDasha;
+    if (plain.featureData.yoginiDasha) featureData.yoginiDasha = plain.featureData.yoginiDasha;
+  }
   return {
     _id: plain._id,
     ...(plain.user ? { user: String(plain.user) } : {}),
@@ -298,7 +301,10 @@ const buildSavedJyotishaReport = async (body, user) => {
   }
   if (available('ashtakavarga')) savedFeatureData.ashtakavarga = calculated.featureData.ashtakavarga;
   if (available('currentTransits')) savedFeatureData.currentTransits = calculated.featureData.currentTransits;
-  if (available('vimshottariDasha')) savedFeatureData.vimshottariDasha = calculated.featureData.vimshottariDasha;
+  if (available('vimshottariDasha')) {
+    savedFeatureData.vimshottariDasha = calculated.featureData.vimshottariDasha;
+    savedFeatureData.yoginiDasha = calculated.featureData.yoginiDasha;
+  }
 
   return {
     available,

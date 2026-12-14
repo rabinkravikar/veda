@@ -8,6 +8,7 @@ import { GuestSession, JyotishaReportDownload } from '../src/models/index.js';
 import { memoryStore } from '../src/utils/seedData.js';
 import { JYOTISHA_PDF_CONTENT_DEFAULTS, normalizeJyotishaConfig } from '../src/services/jyotisha-config.service.js';
 import { renderJyotishaReportPdf } from '../src/services/jyotisha-pdf.service.js';
+import { calculateYoginiDashaFacts } from '../../shared/yogini-dasha.js';
 
 let server;
 let apiRoot;
@@ -138,6 +139,7 @@ test('server PDF enforces ownership and current access, honors selected fields, 
     const created = (await createdResponse.json()).data;
     assert.equal(created.reportCapabilitySnapshot.sections.length, 11);
     assert.equal(created.featureData.vimshottariDasha, undefined, 'paid Dasha is not returned to a user without verified premium entitlement');
+    assert.equal(created.featureData.yoginiDasha, undefined, 'paid Yogini facts follow the same existing Dasha entitlement');
     assert.ok(created.featureData.planetaryPositions.every((planet) => !Object.hasOwn(planet, 'house')), 'paid house data is absent from the saved-report view');
 
     assert.equal((await send(`/users/jyotisha-reports/${created._id}/pdf`)).status, 401, 'download requires authentication');
@@ -224,6 +226,7 @@ test('PDF shows exact Dasha dates only when the calculation manifest explicitly 
         periods: [{ lord: 'Saturn', start, end, ageStartYears: 0, ageEndYears: 16, antardashas: [] }],
       },
     },
+    yoginiDasha: calculateYoginiDashaFacts(6, 0.25),
   };
   const render = (certified) => renderJyotishaReportPdf({
     reportView: {
@@ -241,7 +244,21 @@ test('PDF shows exact Dasha dates only when the calculation manifest explicitly 
   assert.match(unverifiedText.stdout, /Saturn/);
   assert.match(unverifiedText.stdout, /0\.00–16\.00 years/, 'age-indexed facts remain available');
   assert.match(unverifiedText.stdout, /Exact Dasha dates are omitted/);
+  assert.match(unverifiedText.stdout, /Yogini Dasha/);
+  assert.match(unverifiedText.stdout, /Birth Moon Nakshatra: Ardra/);
+  assert.match(unverifiedText.stdout, /major-period years × subperiod-lord years ÷ 36/);
   assert.doesNotMatch(unverifiedText.stdout, /14 Apr 1996|14 Apr 2012|1996-04-14|2012-04-14/);
+
+  const hidden = await renderJyotishaReportPdf({
+    reportView: { calculationManifest: { validation: { professionalEphemerisCertified: false } }, featureData },
+    pdfContent: isolatedPdfContent(),
+    language: 'en',
+    strictFieldsOnly: true,
+  });
+  assert.deepEqual(hidden.includedFields, [], 'the disabled existing Dasha field excludes both Dasha systems');
+  const hiddenText = spawnSync('pdftotext', ['-', '-'], { input: hidden.buffer, encoding: 'utf8' });
+  assert.equal(hiddenText.status, 0, hiddenText.stderr || 'pdftotext could not read the generated PDF');
+  assert.doesNotMatch(hiddenText.stdout, /Birth Moon Nakshatra: Ardra|Birth-Mahadasha Antardasha durations/);
 
   const verified = await render(true);
   assert.deepEqual(verified.includedFields, ['vimshottariDasha']);

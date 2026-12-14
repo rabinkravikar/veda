@@ -27,7 +27,7 @@ export const JYOTISHA_FEATURE_LABELS = Object.freeze({
   d10Chart: 'D10 Dashamsha chart',
   extendedVargas: 'Additional local vargas (D2, D3, D4, D7, D12, D16, D20, D24, D27, D30, D40, D45, D60)',
   ashtakavarga: 'Ashtakavarga (numeric BAV/SAV only)',
-  vimshottariDasha: 'Vimshottari Maha/Antar/Pratyantar timing · birth to age 120 (approximate)',
+  vimshottariDasha: 'Vimshottari Maha/Antar/Pratyantar timing and Yogini numeric sequence/balance/Antardasha lengths · local approximation',
   currentTransits: 'Current transit positions',
   bhavaAndGrahaDrishti: 'Whole-sign Bhava and Parashari Graha Drishti',
 });
@@ -57,7 +57,7 @@ export const JYOTISHA_PDF_CONTENT_LABELS = Object.freeze({
   planetaryHouse: 'Whole-sign house (when returned)', planetaryNakshatra: 'Nakshatra', planetaryPada: 'Pada',
   planetaryMotionDirection: 'Motion direction estimate', planetaryDailyMotion: 'Daily motion estimate',
   planetaryDignity: 'Limited seven-graha sign / degree category · BPHS Chapter 3, verses 49–54',
-  vimshottariDasha: 'Returned Vimshottari periods and age-indexed timeline (0–120)', ashtakavarga: 'Numeric Ashtakavarga (BAV / SAV)',
+  vimshottariDasha: 'Returned Vimshottari timeline (0–120) and numeric Yogini sequence/balance/Antardasha lengths', ashtakavarga: 'Numeric Ashtakavarga (BAV / SAV)',
   currentTransits: 'Returned transit snapshot',
   transitNatalSameSign: 'Validated same-sign natal/transit facts (requires D1 and current transits)',
   introductoryInterpretation: 'Calculated chart facts summary (non-AI)',

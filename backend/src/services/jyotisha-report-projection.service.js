@@ -91,6 +91,9 @@ export const projectAssignedJyotishaReportView = (source, assignment, template) 
   ]) {
     if (viewFields.has(field) && originalData[dataKey] !== undefined) featureData[dataKey] = clone(originalData[dataKey]);
   }
+  if (viewFields.has('vimshottariDasha') && originalData.yoginiDasha !== undefined) {
+    featureData.yoginiDasha = clone(originalData.yoginiDasha);
+  }
 
   const birthName = viewFields.has('birthName') ? String(birthSummary.name || '').trim() : '';
   const engine = viewFields.has('calculationMethod') && source.engine?.calculationMethod

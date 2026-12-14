@@ -199,6 +199,11 @@ test('local Jyotisha calculation returns documented chart foundations and nested
   assert.ok(data.vimshottariDasha.current.mahadasha);
   assert.ok(data.vimshottariDasha.current.antardasha);
   assert.ok(data.vimshottariDasha.current.pratyantardasha);
+  assert.equal(data.yoginiDasha.birthNakshatraName, data.birthSummary.moonNakshatra.name);
+  assert.equal(data.yoginiDasha.mahadashaSequence[0].lord, data.yoginiDasha.birthMahadashaLord);
+  assert.equal(data.yoginiDasha.mahadashaSequence.reduce((sum, period) => sum + period.years, 0), 36);
+  assert.equal(data.yoginiDasha.birthMahadashaAntardashas.length, 8);
+  assert.equal(Object.hasOwn(data.yoginiDasha, 'start'), false, 'Yogini facts contain no calendar boundaries');
   const ageTimeline = data.vimshottariDasha.ageIndexedTimeline;
   const dashaOrder = ['Ketu', 'Venus', 'Sun', 'Moon', 'Mars', 'Rahu', 'Jupiter', 'Saturn', 'Mercury'];
   const yearMs = 365.2425 * 86400000;
@@ -307,16 +312,16 @@ test('Jyotisha API keeps basic fields public and never lets admin assignments ma
     assert.equal(publicSettings.publicVisibility.astrologerOption, true);
     assert.equal(publicSettings.pdfContent.chartD1, true);
     assert.equal(publicSettings.pdfContent.planetaryLongitude, true);
-    assert.match(publicSettings.featureLabels.vimshottariDasha, /age 120/i);
+    assert.match(publicSettings.featureLabels.vimshottariDasha, /Yogini.*Antardasha/i);
     assert.equal(publicSettings.reportCapabilitySnapshot.version, JYOTISHA_REPORT_CAPABILITY_VERSION);
     assert.equal(publicSettings.reportCapabilitySnapshot.sections.length, 11);
-    assert.deepEqual(publicSettings.reportCapabilitySnapshot.sections.filter((section) => section.capability === 'partial').map((section) => section.number), [1, 2, 4, 7, 10]);
+    assert.deepEqual(publicSettings.reportCapabilitySnapshot.sections.filter((section) => section.capability === 'partial').map((section) => section.number), [1, 2, 4, 7, 8, 10]);
 
     const adminSettingsResponse = await send('/admin/jyotisha-settings', { token: master });
     assert.equal(adminSettingsResponse.status, 200);
     const adminSettings = (await adminSettingsResponse.json()).data;
-    assert.match(adminSettings.featureLabels.vimshottariDasha, /age 120/i);
-    assert.match(adminSettings.pdfContentLabels.vimshottariDasha, /timeline \(0–120\)/i);
+    assert.match(adminSettings.featureLabels.vimshottariDasha, /Yogini.*Antardasha/i);
+    assert.match(adminSettings.pdfContentLabels.vimshottariDasha, /Yogini.*Antardasha/i);
     assert.equal(adminSettings.reportCapabilitySnapshot.version, JYOTISHA_REPORT_CAPABILITY_VERSION);
     assert.equal(adminSettings.reportCapabilitySnapshot.sections.length, 11);
 
@@ -343,6 +348,7 @@ test('Jyotisha API keeps basic fields public and never lets admin assignments ma
     assert.equal(basic.featureData.extendedDivisionalCharts, undefined);
     assert.equal(basic.featureData.ashtakavarga, undefined);
     assert.equal(basic.featureData.vimshottariDasha, undefined);
+    assert.equal(basic.featureData.yoginiDasha, undefined, 'Yogini uses the same Dasha entitlement gate');
     assert.ok(basic.notConfigured.some((item) => item.feature === 'shadbala'));
 
     const reportsBeforeMatching = memoryStore.jyotishaReports.length;
@@ -396,6 +402,7 @@ test('Jyotisha API keeps basic fields public and never lets admin assignments ma
     assert.deepEqual(newlyFreeData.featureData.extendedDivisionalCharts.map((chart) => chart.division), ['D2', 'D3', 'D4', 'D7', 'D12', 'D16', 'D20', 'D24', 'D27', 'D30', 'D40', 'D45', 'D60']);
     assert.equal(newlyFreeData.featureData.ashtakavarga.sarvashtakavarga.total, 337);
     assert.ok(newlyFreeData.featureData.vimshottariDasha);
+    assert.ok(newlyFreeData.featureData.yoginiDasha, 'the same Dasha entitlement unlocks verified numeric Yogini facts');
     assert.equal(newlyFreeData.featureData.vimshottariDasha.ageIndexedTimeline.periods.length, 10);
     assert.equal(memoryStore.memberships.length, membershipCount);
     assert.equal(memoryStore.paymentRecords.length, paymentCount);
@@ -416,7 +423,9 @@ test('Jyotisha API keeps basic fields public and never lets admin assignments ma
     assert.equal(dashaPaid.status, 200);
     const withoutDashaAccess = await send('/jyotisha/calculate', { token: freeUser, method: 'POST', body: chartInput });
     assert.equal(withoutDashaAccess.status, 200);
-    assert.equal((await withoutDashaAccess.json()).data.featureData.vimshottariDasha, undefined);
+    const withoutDashaData = (await withoutDashaAccess.json()).data.featureData;
+    assert.equal(withoutDashaData.vimshottariDasha, undefined);
+    assert.equal(withoutDashaData.yoginiDasha, undefined);
 
     const ashtakavargaDisabled = await send('/admin/jyotisha-settings', { token: master, method: 'PATCH', body: { featureAccess: { ashtakavarga: 'disabled' } } });
     assert.equal(ashtakavargaDisabled.status, 200);

@@ -9,6 +9,7 @@ import {
 } from '../src/utils/jyotisha-report-preview.js';
 import { calculateVedicKundali } from '../../backend/src/services/jyotisha.service.js';
 import { createJyotishaReportCapabilitySnapshot, JYOTISHA_REPORT_CAPABILITY_VERSION } from '../../shared/jyotisha-report-capabilities.js';
+import { calculateYoginiDashaFacts } from '../../shared/yogini-dasha.js';
 
 const chartSignOrder = ['Mesha', 'Vrishabha', 'Mithuna', 'Karka', 'Simha', 'Kanya', 'Tula', 'Vrischika', 'Dhanu', 'Makara', 'Kumbha', 'Meena'];
 const chartPlanetOrder = ['Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn', 'Rahu', 'Ketu'];
@@ -411,6 +412,33 @@ test('report preview exposes navigation eligibility only for a complete validate
   assert.ok(getJyotishaReportCopy('ne').dashaTimelineLink.includes('जन्मदेखि १२० वर्षसम्म'));
 });
 
+test('Section 4 and Section 8 expose only canonical numeric Yogini facts and never create dates or outcomes', () => {
+  const planetaryPositions = validNatalPositions();
+  const moon = planetaryPositions.find(({ name }) => name === 'Moon');
+  const span = 360 / 27;
+  const nakshatraNumber = Math.floor(moon.longitude / span) + 1;
+  const elapsedFraction = (moon.longitude % span) / span;
+  const yoginiDasha = calculateYoginiDashaFacts(nakshatraNumber, elapsedFraction);
+  const report = buildJyotishaReportPreview({ planetaryPositions, yoginiDasha }, {});
+  assert.equal(report.yoginiDasha.birthNakshatraName, yoginiDasha.birthNakshatraName);
+  assert.equal(report.yoginiDasha.birthMahadashaLord, yoginiDasha.birthMahadashaLord);
+  assert.equal(report.yoginiDasha.birthMahadashaAntardashas.length, 8);
+  assert.deepEqual(report.yoginiDasha.mahadashaSequence, yoginiDasha.mahadashaSequence);
+  assert.equal(Object.keys(report.yoginiDasha).some((key) => /start|end|date|prediction|result/i.test(key)), false);
+  assert.equal(report.sectionAvailability.find((section) => section.number === 4).status, 'partial');
+  assert.equal(report.sectionAvailability.find((section) => section.number === 8).status, 'partial');
+  assert.equal(report.unavailableSections.some((section) => [4, 8].includes(section.number)), false);
+  assert.ok(getJyotishaReportCopy('en').yoginiDisclosure.includes('not ephemeris-certified'));
+  assert.ok(getJyotishaReportCopy('ne').yoginiDisclosure.includes('प्रमाणित छैन'));
+
+  const tampered = structuredClone(yoginiDasha);
+  tampered.birthMahadashaAntardashas[0].durationYears += 1;
+  assert.equal(buildJyotishaReportPreview({ yoginiDasha: tampered }, {}).yoginiDasha, null);
+  const mismatchedMoon = calculateYoginiDashaFacts((nakshatraNumber % 27) + 1, elapsedFraction);
+  assert.equal(buildJyotishaReportPreview({ planetaryPositions, yoginiDasha: mismatchedMoon }, {}).yoginiDasha, null);
+  assert.equal(buildJyotishaReportPreview({}, {}).yoginiDasha, null, 'the preview does not invent the gated Dasha feature');
+});
+
 test('unrecognized motion claims and non-finite daily speeds are omitted', () => {
   const planetaryPositions = validNatalPositions();
   const mercury = planetaryPositions.find(({ name }) => name === 'Mercury');
@@ -427,10 +455,10 @@ test('Sections without a returned divisional chart remain explicit not-configure
   assert.deepEqual(report.unavailableSections.map((section) => section.number), [3, 4, 5, 6, 7, 8, 9, 10, 11]);
   assert.deepEqual(report.sectionAvailability.map((section) => section.status), [
     'partial', 'partial', 'not_configured', 'not_returned', 'not_configured', 'not_configured',
-    'not_returned', 'not_configured', 'not_configured', 'not_returned', 'not_configured',
+    'not_returned', 'not_returned', 'not_configured', 'not_returned', 'not_configured',
   ]);
-  assert.ok(report.unavailableSections.filter((section) => [3, 5, 6, 8, 9, 11].includes(section.number)).every((section) => section.status === 'not_configured'));
-  assert.ok(report.unavailableSections.filter((section) => [4, 7, 10].includes(section.number)).every((section) => section.status === 'not_returned'));
+  assert.ok(report.unavailableSections.filter((section) => [3, 5, 6, 9, 11].includes(section.number)).every((section) => section.status === 'not_configured'));
+  assert.ok(report.unavailableSections.filter((section) => [4, 7, 8, 10].includes(section.number)).every((section) => section.status === 'not_returned'));
   assert.ok(report.unavailableSections.every((section) => section.title.en && section.title.ne && section.reason.en && section.reason.ne));
   assert.match(report.unavailableFields.en, /not available/i);
   assert.match(report.unavailableFields.ne, /उपलब्ध छैन/);
@@ -466,8 +494,8 @@ test('missing server fields remain absent instead of being fabricated', () => {
   assert.deepEqual(report.divisionalChartAvailability, { count: 0, total: 16, complete: false });
   assert.deepEqual(report.unavailableSections.map((section) => section.number), [2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
   assert.equal(report.unavailableSections[0].status, 'not_returned');
-  assert.ok(report.unavailableSections.filter((section) => [3, 5, 6, 8, 9, 11].includes(section.number)).every((section) => section.status === 'not_configured'));
-  assert.ok(report.unavailableSections.filter((section) => [2, 4, 7, 10].includes(section.number)).every((section) => section.status === 'not_returned'));
+  assert.ok(report.unavailableSections.filter((section) => [3, 5, 6, 9, 11].includes(section.number)).every((section) => section.status === 'not_configured'));
+  assert.ok(report.unavailableSections.filter((section) => [2, 4, 7, 8, 10].includes(section.number)).every((section) => section.status === 'not_returned'));
   assert.deepEqual(report.planetaryPositions, []);
   assert.equal(report.birth.name, null);
   assert.equal(report.birth.gregorianDate, null);
