@@ -16,6 +16,148 @@ const NAKSHATRAS = Object.freeze([
 ]);
 const DASHA_LORDS = new Set(['Ketu', 'Venus', 'Sun', 'Moon', 'Mars', 'Rahu', 'Jupiter', 'Saturn', 'Mercury']);
 const NOT_RETURNED = 'Not returned under the current server-side feature access.';
+const CAREER_HOUSE_TOPICS = Object.freeze({
+  1: { en: 'initiative and direction', ne: 'उद्यम र दिशा' },
+  2: { en: 'resources and income', ne: 'स्रोत र आय' },
+  3: { en: 'skills and sustained effort', ne: 'सीप र निरन्तर प्रयास' },
+  6: { en: 'service and daily work', ne: 'सेवा र दैनिक काम' },
+  9: { en: 'learning and guidance', ne: 'अध्ययन र मार्गदर्शन' },
+  10: { en: 'profession and responsibility', ne: 'पेशा र जिम्मेवारी' },
+  11: { en: 'networks and gains', ne: 'सम्पर्क र लाभ' },
+});
+const OUTLOOK_SOURCES = Object.freeze([
+  { label: { en: 'BPHS Chapter 47 · Mahadasha results', ne: 'BPHS अध्याय ४७ · महादशा फल' }, url: 'https://vedicpupil.in/library/books/brihat-parashara-hora-shastra/chapter-47/' },
+  { label: { en: 'BPHS Chapter 48 · Antardasha results', ne: 'BPHS अध्याय ४८ · अन्तर्दशा फल' }, url: 'https://vedicpupil.in/library/books/brihat-parashara-hora-shastra/chapter-48' },
+  { label: { en: 'Phaladeepika Chapter 15 · house indications', ne: 'फलदीपिका अध्याय १५ · भाव संकेत' }, url: 'https://www.wisdomlib.org/hinduism/book/phaladeepika-by-mantreswara-text-and-translation/d/doc1621587.html' },
+  { label: { en: 'Phaladeepika Chapter 20 · Mahadasha indications', ne: 'फलदीपिका अध्याय २० · महादशा संकेत' }, url: 'https://www.wisdomlib.org/hinduism/book/phaladeepika-by-mantreswara-text-and-translation/d/doc1621592.html' },
+  { label: { en: 'Phaladeepika Chapter 21 · Dasha/Bhukti results', ne: 'फलदीपिका अध्याय २१ · दशा/भुक्ति फल' }, url: 'https://www.wisdomlib.org/hinduism/book/phaladeepika-by-mantreswara-text-and-translation/d/doc1621593.html' },
+  { label: { en: 'BPHS Chapter 7 · D10 power/position scope', ne: 'BPHS अध्याय ७ · D10 शक्ति/पदको विषय' }, url: 'https://archive.org/stream/BPHSEnglish/BPHS%20-%201%20RSanthanam_djvu.txt' },
+]);
+
+const uniqueHouseForPlanet = (chart, planet) => {
+  const matches = chart?.houses?.filter((house) => Array.isArray(house.planets) && house.planets.includes(planet)) || [];
+  return matches.length === 1 ? matches[0] : null;
+};
+
+const joinEnglish = (values) => values.length < 2 ? (values[0] || '') : values.length === 2 ? `${values[0]} and ${values[1]}` : `${values.slice(0, -1).join(', ')}, and ${values.at(-1)}`;
+const joinNepali = (values) => values.length < 2 ? (values[0] || '') : `${values.slice(0, -1).join(', ')} र ${values.at(-1)}`;
+
+const buildDashaOutlook = (report) => {
+  const d1 = report.divisionalCharts.find((chart) => chart.division === 'D1');
+  const current = report.vimshottariDasha?.current;
+  if (!d1 || !current || report.planetaryPositions.length !== PLANETS.length) {
+    return {
+      status: 'insufficient_data',
+      reason: {
+        en: 'This conditional reading appears only when the current Vimshottari periods, a validated D1 chart, and the period lords’ Rashi and Nakshatra fields are all included in this report view.',
+        ne: 'हालका विम्शोत्तरी अवधि, मान्य D1 कुण्डली र अवधि स्वामीका राशि तथा नक्षत्र विवरण यो प्रतिवेदन दृश्यमा सबै उपलब्ध हुँदा मात्र यो सशर्त पठन देखाइन्छ।',
+      },
+      sources: OUTLOOK_SOURCES,
+    };
+  }
+
+  const positionsByPlanet = new Map(report.planetaryPositions.map((planet) => [planet.name, planet]));
+  const currentPeriods = [current.mahadasha, current.antardasha];
+  const periodEvidence = [];
+  for (const period of currentPeriods) {
+    if (!period || !DASHA_LORDS.has(period.lord)) {
+      return { status: 'insufficient_data', reason: { en: 'A valid current Vimshottari Mahadasha and Antardasha were not returned.', ne: 'मान्य हालको विम्शोत्तरी महादशा र अन्तर्दशा प्राप्त भएन।' }, sources: OUTLOOK_SOURCES };
+    }
+    const position = positionsByPlanet.get(period.lord);
+    const placement = uniqueHouseForPlanet(d1, period.lord);
+    if (!position || !position.sign || !position.nakshatra || !placement) {
+      return {
+        status: 'insufficient_data',
+        reason: {
+          en: 'Rashi, Nakshatra, or a unique D1 placement is missing for one of the returned period lords; no career theme is inferred.',
+          ne: 'प्राप्त अवधि स्वामीमध्ये कुनै एकको राशि, नक्षत्र वा अद्वितीय D1 स्थिति उपलब्ध छैन; करियर विषय अनुमान गरिँदैन।',
+        },
+        sources: OUTLOOK_SOURCES,
+      };
+    }
+    if (position.sign !== placement.sign || (position.house != null && position.house !== placement.house)) {
+      return {
+        status: 'contradictory_data',
+        reason: {
+          en: `The returned D1 placement and planetary position disagree for ${period.lord}; no career reading is shown.`,
+          ne: `${period.lord} का लागि प्राप्त D1 स्थिति र ग्रहस्थितिबीच मेल छैन; करियर पठन देखाइँदैन।`,
+        },
+        sources: OUTLOOK_SOURCES,
+      };
+    }
+    const ownedHouses = d1.houses
+      .filter((house) => RASHI_LORDS[house.signIndex] === period.lord)
+      .map((house) => house.house);
+    periodEvidence.push({ period, position, placement, ownedHouses });
+  }
+
+  const linkedCareerHouses = [...new Set(periodEvidence.flatMap(({ placement, ownedHouses }) => [placement.house, ...ownedHouses]))]
+    .filter((house) => Object.hasOwn(CAREER_HOUSE_TOPICS, house))
+    .sort((left, right) => left - right);
+  const topicsEn = linkedCareerHouses.map((house) => CAREER_HOUSE_TOPICS[house].en);
+  const topicsNe = linkedCareerHouses.map((house) => CAREER_HOUSE_TOPICS[house].ne);
+  const stack = [current.mahadasha.lord, current.antardasha.lord, current.pratyantardasha?.lord].filter(Boolean).join(' / ');
+  const describeLord = ({ period, position, placement, ownedHouses }) => {
+    const ownershipEn = ownedHouses.length ? `rules D1 House${ownedHouses.length === 1 ? '' : 's'} ${ownedHouses.join(', ')}` : 'has no D1 sign-based house ownership assigned in this model';
+    const ownershipNe = ownedHouses.length ? `D1 भाव ${ownedHouses.join(', ')} को स्वामी हो` : 'यो मोडेलमा D1 राशिमा आधारित भाव स्वामित्व दिइएको छैन';
+    return {
+      en: `${period.lord} is in ${position.sign} / ${position.nakshatra}, D1 House ${placement.house}, and ${ownershipEn}`,
+      ne: `${period.lord} ${position.sign} राशि / ${position.nakshatra} नक्षत्रमा, D1 भाव ${placement.house} मा छ र ${ownershipNe}`,
+    };
+  };
+  const mahaFact = describeLord(periodEvidence[0]);
+  const antarFact = describeLord(periodEvidence[1]);
+  const d10 = report.divisionalCharts.find((chart) => chart.division === 'D10');
+  const d10Facts = d10 ? periodEvidence.map(({ period }) => {
+    const house = uniqueHouseForPlanet(d10, period.lord);
+    return house ? `${period.lord} · House ${house.house} · ${house.sign}` : null;
+  }).filter(Boolean) : [];
+  const d10Context = d10
+    ? d10Facts.length === periodEvidence.length
+      ? {
+        en: `Returned D10 (profession/position context): ${d10Facts.join('; ')}. This is chart context only; the reviewed sources do not establish a universal rule that activates each varga placement as a Dasha result.`,
+        ne: `प्राप्त D10 (पेशा/पदको सन्दर्भ): ${d10Facts.join('; ')}। यो कुण्डली सन्दर्भ मात्र हो; समीक्षा गरिएका स्रोतले प्रत्येक वर्गस्थितिलाई दशाफलका रूपमा सक्रिय गर्ने सार्वभौम नियम स्थापित गर्दैनन्।`,
+      }
+      : {
+        en: 'A validated D10 chart was returned, but it does not provide a unique placement for each period lord; no D10 context is inferred.',
+        ne: 'मान्य D10 कुण्डली प्राप्त भए पनि प्रत्येक अवधि स्वामीको अद्वितीय स्थिति उपलब्ध छैन; D10 सन्दर्भ अनुमान गरिँदैन।',
+      }
+    : {
+      en: 'No validated D10 chart was returned in this view; no divisional-chart context is inferred.',
+      ne: 'यो दृश्यमा मान्य D10 कुण्डली प्राप्त भएन; वर्ग कुण्डलीको सन्दर्भ अनुमान गरिँदैन।',
+    };
+  const yogini = report.yoginiDasha
+    ? {
+      en: `Yogini facts returned here are numeric birth-period data (${report.yoginiDasha.birthNakshatraName} · ${report.yoginiDasha.birthMahadashaLord} · ${report.yoginiDasha.birthMahadashaBalanceYears} years remaining). They do not establish a validated current Yogini period or a chart-conditioned outcome, so they are not used to time this Vimshottari reading.`,
+      ne: `यहाँ प्राप्त योगिनी तथ्य जन्म-अवधिका संख्यात्मक विवरण हुन् (${report.yoginiDasha.birthNakshatraName} · ${report.yoginiDasha.birthMahadashaLord} · ${report.yoginiDasha.birthMahadashaBalanceYears} वर्ष बाँकी)। यिनले मान्य हालको योगिनी अवधि वा कुण्डलीअनुसार शर्तबद्ध फल स्थापित गर्दैनन्, त्यसैले यो विम्शोत्तरी पठनको समय निर्धारणमा प्रयोग गरिँदैनन्।`,
+    }
+    : {
+      en: 'No validated Yogini facts were returned in this view; no Yogini result is inferred.',
+      ne: 'यो दृश्यमा मान्य योगिनी तथ्य प्राप्त भएन; योगिनी फल अनुमान गरिँदैन।',
+    };
+  const topicLineEn = topicsEn.length
+    ? `Their returned D1 links touch ${joinEnglish(topicsEn)}, so this period may be read as a conditional emphasis on those career themes.`
+    : 'The returned D1 placements do not link these two period lords to the career houses used by this reading, so no career-specific emphasis is stated.';
+  const topicLineNe = topicsNe.length
+    ? `D1 का प्राप्त सम्बन्धले ${joinNepali(topicsNe)} विषयलाई छुन्छन्, त्यसैले यो अवधिलाई ती करियर विषयमा सशर्त जोडका रूपमा पढ्न सकिन्छ।`
+    : 'प्राप्त D1 स्थितिले यी दुई अवधि स्वामीलाई यस पठनका करियर भावसँग जोड्दैन, त्यसैले करियर-विशेष जोड बताइएको छैन।';
+
+  return {
+    status: 'available',
+    stack,
+    summary: {
+      en: `At this report’s calculation snapshot, the returned Vimshottari stack is ${stack}. The Mahadasha lord ${mahaFact.en}; the Antardasha lord ${antarFact.en}. ${topicLineEn}`,
+      ne: `यस प्रतिवेदनको गणना स्न्यापसटमा प्राप्त विम्शोत्तरी क्रम ${stack} हो। महादशा स्वामी ${mahaFact.ne}; अन्तर्दशा स्वामी ${antarFact.ne}। ${topicLineNe}`,
+    },
+    d10Context,
+    yoginiContext: yogini,
+    disclosure: {
+      en: 'This is a deterministic, source-linked, non-AI conditional career reading—not a promised event or a date-based forecast. The classical framework also weighs planetary strength, aspects/associations, and other chart conditions; this slice does not fully assess them. Nakshatra is shown as returned chart context, not as a standalone event rule. Local positions and Dasha timing are approximate and not ephemeris-certified.',
+      ne: 'यो स्रोतसँग जोडिएको, नियममा आधारित, AI-विहीन सशर्त करियर पठन हो—निश्चित घटना वा मिति-आधारित भविष्यवाणी होइन। शास्त्रीय ढाँचाले ग्रहबल, दृष्टि/सम्बन्ध र अन्य कुण्डली अवस्था पनि विचार गर्छ; यस सीमित भागले तिनको पूर्ण मूल्याङ्कन गर्दैन। नक्षत्र प्राप्त कुण्डली सन्दर्भका रूपमा मात्र देखाइएको हो, छुट्टै घटना नियमका रूपमा होइन। स्थानीय ग्रहस्थिति र दशा समय अनुमानित हुन्, इफेमेरिसबाट प्रमाणित छैनन्।',
+    },
+    sources: OUTLOOK_SOURCES,
+  };
+};
 
 const nakshatraAt = (longitude) => {
   const span = 360 / 27;
@@ -75,9 +217,9 @@ const addAgeRange = (period, timeline) => {
 };
 
 /**
- * Prepare a career-focused evidence index from the same validated projections used by
- * the report preview. It maps returned facts for navigation only; it does not interpret
- * placements or calculate career outcomes.
+ * Prepare a career-focused evidence index and a bounded conditional Dasha outlook from
+ * the same validated projections used by the report preview. The outlook fails closed
+ * unless the returned D1, Vimshottari, and period-lord Rashi/Nakshatra facts agree.
  */
 export const buildJyotishaCareerEvidence = (featureData) => {
   const report = buildJyotishaReportPreview(featureData, {});
@@ -128,6 +270,7 @@ export const buildJyotishaCareerEvidence = (featureData) => {
     : [];
 
   const dasha = report.vimshottariDasha;
+  const dashaOutlook = buildDashaOutlook(report);
   const currentMahaEnd = dasha?.current?.mahadasha?.end ? Date.parse(dasha.current.mahadasha.end) : null;
   const upcomingMahadashas = dasha?.upcomingMahadashas
     .filter((period) => !Number.isFinite(currentMahaEnd) || Date.parse(period.start) >= currentMahaEnd)
@@ -148,6 +291,7 @@ export const buildJyotishaCareerEvidence = (featureData) => {
       upcomingMahadashas,
       ageIndexedTimelineAvailable: Boolean(dashaTimeline),
     } : null,
+    dashaOutlook,
     currentTransitSnapshot: currentTransitSnapshot ? {
       calculatedAt: currentTransitSnapshot.calculatedAt,
       positions: transitPositions,

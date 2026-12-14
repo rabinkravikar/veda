@@ -2,20 +2,20 @@ import React from 'react';
 import { localizeReportText } from '../../utils/jyotisha-report-preview.js';
 
 const copy = Object.freeze({
-  title: { en: 'Career evidence · returned chart facts only', ne: 'करियरसम्बन्धी प्रमाण · प्राप्त कुण्डली तथ्य मात्र' },
-  intro: { en: 'A navigation index for the requested career-related houses and grahas. This view connects returned facts; it does not interpret them or predict a profession, result, or event.', ne: 'अनुरोधित करियरसम्बन्धी भाव र ग्रहका लागि नेभिगेसन सूची। यसले प्राप्त तथ्यहरू जोड्छ; व्याख्या गर्दैन र पेशा, परिणाम वा घटना भविष्यवाणी गर्दैन।' },
+  title: { en: 'Career evidence · conditional Dasha outlook', ne: 'करियरसम्बन्धी प्रमाण · सशर्त दशा पठन' },
+  intro: { en: 'This view links returned D1, Dasha, Rashi/Nakshatra, and divisional-chart facts. When the required fields are present, it adds a limited source-linked career-theme reading—not an event or date forecast.', ne: 'यो दृश्यले प्राप्त D1, दशा, राशि/नक्षत्र र वर्ग कुण्डली तथ्य जोड्छ। आवश्यक विवरण उपलब्ध हुँदा स्रोतसँग जोडिएको सीमित करियर-विषयक पठन थपिन्छ—घटना वा मिति भविष्यवाणी होइन।' },
   houses: { en: 'D1 houses and sign lords', ne: 'D1 भाव र राशि स्वामी' },
   focus: { en: 'Requested and chart-linked planets', ne: 'अनुरोधित तथा कुण्डलीसँग जोडिएका ग्रह' },
   karakas: { en: 'Atmakaraka and Amatyakaraka', ne: 'आत्मकारक र अमात्यकारक' },
   vargas: { en: 'Returned divisional charts', ne: 'प्राप्त वर्ग कुण्डलीहरू' },
-  dasha: { en: 'Returned Vimshottari timing · not a career forecast', ne: 'प्राप्त विम्शोत्तरी समय · करियर भविष्यवाणी होइन' },
+  dasha: { en: 'Returned Vimshottari timing and conditional career outlook', ne: 'प्राप्त विम्शोत्तरी समय र सशर्त करियर पठन' },
   transit: { en: 'Returned transit positions · snapshot only', ne: 'प्राप्त गोचर स्थिति · स्न्यापसट मात्र' },
   yogas: { en: 'Career Yogas', ne: 'करियर योग' },
   notReturned: { en: 'Not returned under the current server-side feature access.', ne: 'हालको सर्भर सुविधा-पहुँचअनुसार प्राप्त भएन।' },
   missingHouse: { en: 'D1 was not returned, so house evidence and house lords cannot be shown here.', ne: 'D1 प्राप्त नभएकाले यहाँ भाव प्रमाण र भाव स्वामी देखाउन सकिँदैन।' },
   missingKarakas: { en: 'A validated seven-graha numeric ranking is not available. No Atmakaraka or Amatyakaraka is assigned here.', ne: 'प्रमाणित सात-ग्रह संख्यात्मक क्रम उपलब्ध छैन। यहाँ आत्मकारक वा अमात्यकारक निर्धारण गरिएको छैन।' },
   noPlanetaryPositions: { en: 'Validated natal planetary details were not returned; chart-only placements remain available where a validated varga was returned.', ne: 'प्रमाणित जन्मकालीन ग्रह विवरण प्राप्त भएन; प्रमाणित वर्ग कुण्डली प्राप्त भएका ठाउँमा कुण्डलीका स्थिति मात्र उपलब्ध छन्।' },
-  timingLimit: { en: 'The periods below are returned timing values only. They do not identify professional-development windows or life events. Exact boundaries are shown only when independent professional-ephemeris certification is recorded.', ne: 'तलका अवधि प्राप्त समय मान मात्र हुन्। यिनले व्यावसायिक विकासको समय वा जीवन घटना पहिचान गर्दैनन्। स्वतन्त्र व्यावसायिक इफेमेरिस प्रमाणीकरण अभिलेख हुँदा मात्र ठ्याक्कै सीमा देखाइन्छ।' },
+  timingLimit: { en: 'The period cards are returned timing values. The written section below is a limited conditional career-theme reading when validated D1 and period-lord Rashi/Nakshatra facts are available; it does not forecast a specific job, promotion, income result, life event, or date window. Exact boundaries are shown only with independent professional-ephemeris certification.', ne: 'अवधि कार्डहरू प्राप्त समय मान हुन्। मान्य D1 र अवधि स्वामीका राशि/नक्षत्र तथ्य उपलब्ध हुँदा तलको लिखित खण्ड सीमित सशर्त करियर-विषयक पठन हो; यसले विशेष जागिर, बढुवा, आय परिणाम, जीवन घटना वा मिति अवधि भविष्यवाणी गर्दैन। स्वतन्त्र व्यावसायिक इफेमेरिस प्रमाणीकरण हुँदा मात्र ठ्याक्कै सीमा देखाइन्छ।' },
   datesWithheld: { en: 'Exact Dasha date boundaries are hidden because this calculation is not independently ephemeris-certified.', ne: 'यो गणना स्वतन्त्र रूपमा इफेमेरिस प्रमाणित नभएकाले दशाका ठ्याक्कै मिति सीमाहरू लुकाइएका छन्।' },
   transitLimit: { en: 'Positions only: no transit-house placement, career relevance, event timing, or personal outcome is inferred.', ne: 'स्थिति मात्र: गोचर भाव स्थिति, करियरसँगको सम्बन्ध, घटना समय वा व्यक्तिगत परिणाम अनुमान गरिएको छैन।' },
   yogaLimit: { en: 'Not calculated: classical yoga rules and exceptions have not been independently validated. The app does not report whether a career yoga is present or absent.', ne: 'गणना गरिएको छैन: शास्त्रीय योगका नियम र अपवाद स्वतन्त्र रूपमा प्रमाणित छैनन्। एपले करियर योग छ वा छैन भनी बताउँदैन।' },
@@ -32,12 +32,14 @@ const copy = Object.freeze({
   asOf: { en: 'Calculated at', ne: 'गणना समय' },
   openTimeline: { en: 'Open full age-indexed timeline below', ne: 'तलको पूर्ण उमेरअनुसार समयरेखा खोल्नुहोस्' },
   extraCharts: { en: 'Other returned vargas', ne: 'अन्य प्राप्त वर्गहरू' },
+  outlookTitle: { en: 'Written career outlook · non-AI and conditional', ne: 'लिखित करियर पठन · AI-विहीन र सशर्त' },
+  outlookSources: { en: 'Classical source references', ne: 'शास्त्रीय स्रोत सन्दर्भ' },
   chartLabelD1: { en: 'D1 Rashi', ne: 'D1 राशि' },
   chartLabelD9: { en: 'D9 Navamsha', ne: 'D9 नवांश' },
   chartLabelD10: { en: 'D10 Dashamsha', ne: 'D10 दशांश' },
   savedTransit: { en: 'Saved transit snapshot', ne: 'सुरक्षित गोचर स्न्यापसट' },
   currentTransit: { en: 'Current transit snapshot', ne: 'हालको गोचर स्न्यापसट' },
-  evidenceLimit: { en: 'This evidence map respects the server response and its existing access gates. It does not generate AI analysis, classical career conclusions, yogas, strengths, remedies, or predictions.', ne: 'यो प्रमाण नक्साले सर्भरको नतिजा र विद्यमान पहुँच नियम पालना गर्छ। यसले AI विश्लेषण, शास्त्रीय करियर निष्कर्ष, योग, बल, उपाय वा भविष्यवाणी बनाउँदैन।' },
+  evidenceLimit: { en: 'The written outlook uses only validated facts returned for this view and cites the rules it applies. It is not AI-generated or a complete classical judgment; planetary strength, aspects/associations, yogas, remedies, and specific career events are not assessed.', ne: 'लिखित पठनले यस दृश्यका लागि प्राप्त मान्य तथ्य मात्र प्रयोग गर्छ र लागू नियमको स्रोत दिन्छ। यो AI बाट बनेको वा पूर्ण शास्त्रीय मूल्याङ्कन होइन; ग्रहबल, दृष्टि/सम्बन्ध, योग, उपाय र विशेष करियर घटना मूल्याङ्कन गरिँदैन।' },
 });
 
 const t = (key, language) => localizeReportText(copy[key] || '', language);
@@ -132,6 +134,16 @@ export default function JyotishaCareerEvidence({ evidence, selection, onOpenHous
         {evidence.dasha.upcomingMahadashas.length > 0 && <><p className="mt-3 text-xs font-semibold text-earth-800">{t('next', language)}</p><div className="mt-2 grid gap-2 sm:grid-cols-2">{evidence.dasha.upcomingMahadashas.map((period) => <PeriodCard key={`${period.lord}-${period.start}`} label="Mahadasha" period={period} onOpenPlanet={onOpenPlanet} canNavigate={canNavigate} exactDashaDatesAvailable={exactDashaDatesAvailable} language={language} ageStartYears={period.ageStartYears} ageEndYears={period.ageEndYears} />)}</div></>}
         {evidence.dasha.ageIndexedTimelineAvailable && evidence.charts.length > 0 && <a href="#age-indexed-vimshottari" className="mt-3 inline-block text-xs font-semibold text-maroon-800 underline decoration-dotted underline-offset-2">{t('openTimeline', language)}</a>}
       </> : <p className="mt-2 rounded-lg bg-amber-50 p-3 text-xs text-amber-950">{t('notReturned', language)}</p>}
+      <section className="mt-4 rounded-xl border border-gold-500/30 bg-white p-4" aria-label={t('outlookTitle', language)}>
+        <h5 className="text-sm font-semibold text-maroon-900">{t('outlookTitle', language)}</h5>
+        {evidence.dashaOutlook?.status === 'available' ? <>
+          <p className="mt-2 text-xs leading-relaxed text-earth-800">{localizeReportText(evidence.dashaOutlook.summary, language)}</p>
+          <p className="mt-2 text-xs leading-relaxed text-earth-700">{localizeReportText(evidence.dashaOutlook.d10Context, language)}</p>
+          <p className="mt-2 text-xs leading-relaxed text-earth-700">{localizeReportText(evidence.dashaOutlook.yoginiContext, language)}</p>
+          <p className="mt-2 text-[10px] leading-relaxed text-earth-600">{localizeReportText(evidence.dashaOutlook.disclosure, language)}</p>
+          <div className="mt-3 border-t border-gold-500/20 pt-3"><p className="text-[10px] font-semibold text-earth-700">{t('outlookSources')}</p><ul className="mt-1 space-y-1">{evidence.dashaOutlook.sources.map((source) => <li key={source.url}><a href={source.url} target="_blank" rel="noreferrer" className="text-[10px] text-maroon-800 underline decoration-dotted underline-offset-2">{localizeReportText(source.label, language)}</a></li>)}</ul></div>
+        </> : <p className="mt-2 rounded-lg bg-amber-50 p-3 text-xs leading-relaxed text-amber-950">{localizeReportText(evidence.dashaOutlook?.reason || { en: 'The validated D1, current Vimshottari, or period-lord planetary facts required for this reading are not available in this view.', ne: 'यो पठनका लागि आवश्यक मान्य D1, हालको विम्शोत्तरी वा अवधि स्वामीका ग्रह तथ्य यस दृश्यमा उपलब्ध छैनन्।' }, language)}</p>}
+      </section>
     </section>
 
     <section aria-labelledby="career-evidence-transit" className="mt-4 border-t border-gold-500/20 pt-4">

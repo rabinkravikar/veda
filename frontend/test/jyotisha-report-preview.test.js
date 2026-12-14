@@ -515,6 +515,9 @@ test('Section 4 shows only canonical, nested server-returned Vimshottari periods
   assert.equal('extra' in report.vimshottariDasha, false);
   assert.equal(report.unavailableSections.some((section) => section.number === 4), false);
   assert.ok(getJyotishaReportCopy('en').dashaDisclosure.includes('professional-ephemeris certification'));
+  assert.ok(getJyotishaReportCopy('en').dashaDisclosure.includes('source-linked conditional career-theme reading'));
+  assert.ok(getJyotishaReportCopy('ne').dashaDisclosure.includes('सशर्त करियर-विषयक पठन'));
+  assert.ok(getJyotishaReportCopy('en').dashaDisclosure.includes('Yogini remains numeric-only'));
 
   const overlapping = structuredClone(dasha);
   overlapping.current.pratyantardasha.end = '2028-06-01T00:00:00.000Z';
@@ -525,6 +528,20 @@ test('Section 4 shows only canonical, nested server-returned Vimshottari periods
   const malformedDate = structuredClone(dasha);
   malformedDate.atBirth.mahadasha.start = '1996-01-01';
   assert.equal(buildJyotishaReportPreview({ vimshottariDasha: malformedDate }, {}).vimshottariDasha, null);
+});
+
+test('report capability v7 scopes the conditional career reading without enabling full event forecasts', () => {
+  const snapshot = createJyotishaReportCapabilitySnapshot();
+  assert.equal(JYOTISHA_REPORT_CAPABILITY_VERSION, 'jyotisha-report-capability-v7');
+  assert.equal(snapshot.version, JYOTISHA_REPORT_CAPABILITY_VERSION);
+  const dashaSection = snapshot.sections.find((section) => section.number === 4);
+  assert.match(dashaSection.reason.en, /limited source-linked career-theme reading/);
+  assert.match(dashaSection.reason.en, /D10 is context only/);
+  assert.match(dashaSection.reason.en, /Yogini remains numeric-only/);
+  const predictionsSection = snapshot.sections.find((section) => section.number === 6);
+  assert.match(predictionsSection.reason.en, /Full event-level career/);
+  assert.match(predictionsSection.reason.en, /does not forecast a specific job, promotion, income result, event, or date/);
+  assert.match(predictionsSection.reason.ne, /विशेष जागिर, बढुवा/);
 });
 
 test('report preview exposes navigation eligibility only for a complete validated age-indexed timeline', () => {

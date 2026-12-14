@@ -14,6 +14,7 @@ import {
 } from './astronomy.service.js';
 import { ASHTAKAVARGA_PLANETS, calculateAshtakavargaFromSignIndices } from './ashtakavarga.service.js';
 import { classifyParashariSignDignity } from '../../../shared/jyotisha-planetary-dignity.js';
+import { buildParashariCombustionFacts, PARASHARI_COMBUSTION_BOUNDARY_RULE, PARASHARI_COMBUSTION_RULE_VERSION, PARASHARI_COMBUSTION_SOURCE } from '../../../shared/jyotisha-combustion.js';
 import { isKundaliGenderValue } from '../../../shared/jyotisha-gender.js';
 import { calculateYoginiDashaFacts } from '../../../shared/yogini-dasha.js';
 import { calculateAshtottariDashaFacts } from '../../../shared/ashtottari-dasha.js';
@@ -70,6 +71,12 @@ export const JYOTISHA_CALCULATION_MANIFEST = Object.freeze({
     ayanamsha: 'Lahiri / Chitrapaksha linear approximation anchored at J2000',
     planetaryMotion: 'Centered 24-hour difference of locally calculated sidereal longitudes',
     lunarNodes: 'Mean lunar node for Rahu; Ketu exactly opposite',
+    combustion: {
+      ruleVersion: PARASHARI_COMBUSTION_RULE_VERSION,
+      source: PARASHARI_COMBUSTION_SOURCE,
+      boundaryRule: PARASHARI_COMBUSTION_BOUNDARY_RULE,
+      application: 'Shortest circular separation between returned sidereal longitudes; one verse-listed orb per visible graha regardless of motion direction; no strength or prediction interpretation.',
+    },
     houses: 'Whole-sign Bhava from calculated sidereal Lagna',
     divisionalCharts: {
       method: 'Parashari-style Shodashavarga sign mappings',
@@ -399,6 +406,7 @@ export const calculateVedicKundali = (input, now = new Date()) => {
       tropicalLongitude: roundTo(tropical[name], 5),
     };
   });
+  const planetaryCombustion = buildParashariCombustionFacts(planets);
   const moon = planets.find((planet) => planet.name === 'Moon');
   const moonNakshatraSpan = 360 / NAKSHATRAS.length;
   const moonNakshatraElapsedFraction = mod(moon.longitude, moonNakshatraSpan) / moonNakshatraSpan;
@@ -445,6 +453,7 @@ export const calculateVedicKundali = (input, now = new Date()) => {
       moonNakshatra: moon ? { name: moon.nakshatra, pada: moon.pada, lord: moon.nakshatraLord } : null,
     },
     planetaryPositions: chartPlanets,
+    planetaryCombustion,
     planetaryDignityConvention: 'BPHS Chapter 3 sign/degree categories only; not an overall strength, affliction, or prediction assessment. Rahu and Ketu are outside this seven-graha scheme.',
     ashtakavarga: { ...ashtakavarga, signOrder: RASHIS },
     d1Chart: d1,

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { buildJyotishaCareerEvidence, CAREER_EVIDENCE_HOUSES } from '../src/utils/jyotisha-career-evidence.js';
+import { projectAssignedJyotishaReportView } from '../../backend/src/services/jyotisha-report-projection.service.js';
+import { calculateYoginiDashaFacts } from '../../shared/yogini-dasha.js';
 
 const RASHIS = ['Mesha', 'Vrishabha', 'Mithuna', 'Karka', 'Simha', 'Kanya', 'Tula', 'Vrischika', 'Dhanu', 'Makara', 'Kumbha', 'Meena'];
 const RASHI_LORDS = ['Mars', 'Venus', 'Mercury', 'Moon', 'Sun', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Saturn', 'Jupiter'];
@@ -131,6 +133,97 @@ test('career evidence uses the validated seven-graha roles and exposes only retu
   assert.equal(evidence.currentTransitSnapshot.calculatedAt, '2026-12-08T12:00:00.000Z');
   assert.ok(evidence.currentTransitSnapshot.positions.some((item) => item.name === 'Saturn'));
   assert.equal(evidence.yogaStatus, 'Not calculated: classical yoga rules and exceptions have not been independently validated.');
+});
+
+test('career Dasha outlook names returned lords, Rashi/Nakshatra, D1 links, and contextual D10 in both languages', () => {
+  const outlook = buildJyotishaCareerEvidence(validData()).dashaOutlook;
+  assert.equal(outlook.status, 'available');
+  assert.equal(outlook.stack, 'Jupiter / Mars / Venus');
+  assert.match(outlook.summary.en, /Jupiter is in Simha \/ Magha, D1 House 5/);
+  assert.match(outlook.summary.en, /rules D1 Houses 9, 12/);
+  assert.match(outlook.summary.en, /Mars is in Mithuna \/ Ardra, D1 House 3/);
+  assert.match(outlook.summary.en, /rules D1 Houses 1, 8/);
+  assert.match(outlook.summary.en, /initiative and direction, skills and sustained effort, and learning and guidance/);
+  assert.match(outlook.summary.ne, /सशर्त जोडका रूपमा/);
+  assert.match(outlook.d10Context.en, /D10 \(profession\/position context\): Jupiter · House 10 · Makara; Mars · House 8 · Vrischika/);
+  assert.match(outlook.d10Context.en, /context only/);
+  assert.match(outlook.yoginiContext.en, /No validated Yogini facts were returned/);
+  assert.match(outlook.disclosure.en, /non-AI conditional career reading/);
+  assert.match(outlook.disclosure.en, /not ephemeris-certified/);
+  assert.ok(outlook.sources.some(({ label }) => label.en.includes('Phaladeepika Chapter 21')));
+  assert.ok(outlook.sources.some(({ label }) => label.en.includes('D10 power/position')));
+  assert.doesNotMatch(outlook.summary.en, /will (?:get|be|receive)|guaranteed|on \d{4}-\d{2}-\d{2}/i);
+});
+
+test('career outlook fails closed when D1, current Vimshottari, or period-lord Rashi/Nakshatra facts are missing', () => {
+  const noD1 = validData();
+  delete noD1.d1Chart;
+  assert.equal(buildJyotishaCareerEvidence(noD1).dashaOutlook.status, 'insufficient_data');
+
+  const noDasha = validData();
+  delete noDasha.vimshottariDasha;
+  assert.equal(buildJyotishaCareerEvidence(noDasha).dashaOutlook.status, 'insufficient_data');
+
+  const noPositions = validData();
+  delete noPositions.planetaryPositions;
+  assert.equal(buildJyotishaCareerEvidence(noPositions).dashaOutlook.status, 'insufficient_data');
+
+  const noNakshatra = validData();
+  delete noNakshatra.planetaryPositions.find(({ name }) => name === 'Jupiter').nakshatra;
+  assert.equal(buildJyotishaCareerEvidence(noNakshatra).dashaOutlook.status, 'insufficient_data');
+
+  const noRashi = validData();
+  delete noRashi.planetaryPositions.find(({ name }) => name === 'Mars').sign;
+  assert.equal(buildJyotishaCareerEvidence(noRashi).dashaOutlook.status, 'insufficient_data');
+});
+
+test('career outlook hides contradictory D1 and returned planetary placements', () => {
+  const data = validData();
+  data.planetaryPositions.find(({ name }) => name === 'Jupiter').house = 4;
+  const outlook = buildJyotishaCareerEvidence(data).dashaOutlook;
+  assert.equal(outlook.status, 'contradictory_data');
+  assert.match(outlook.reason.en, /placement and planetary position disagree for Jupiter/);
+});
+
+test('Yogini contributes numeric birth facts only and is not treated as current Dasha timing or an outcome', () => {
+  const data = validData();
+  const moon = data.planetaryPositions.find(({ name }) => name === 'Moon');
+  const nakshatraSpan = 360 / 27;
+  data.yoginiDasha = calculateYoginiDashaFacts(
+    Math.floor(moon.longitude / nakshatraSpan) + 1,
+    (moon.longitude % nakshatraSpan) / nakshatraSpan,
+  );
+  const context = buildJyotishaCareerEvidence(data).dashaOutlook.yoginiContext.en;
+  assert.match(context, /numeric birth-period data/);
+  assert.match(context, /Rohini/);
+  assert.match(context, /do not establish a validated current Yogini period/);
+  assert.match(context, /not used to time this Vimshottari reading/);
+});
+
+test('the written outlook uses only assigned chart and planetary fields and fails closed when Nakshatra access is filtered', () => {
+  const data = validData();
+  data.introductoryInterpretation = 'FILTERED_PERSONAL_TEXT_CANARY';
+  data.unassignedNarrative = 'FILTERED_UNKNOWN_FIELD_CANARY';
+  const viewFields = ['chartD1', 'planetarySign', 'planetaryNakshatra', 'vimshottariDasha'];
+  const template = {
+    templateId: 'fixture-template', version: 1, name: 'Fixture', viewFields,
+    printFields: [], permissions: { canDownload: false, canPrint: false },
+  };
+  const assignment = { viewFields, printFields: [], canView: true, canDownload: false, canPrint: false, languages: ['en_ne'] };
+  const source = { _id: 'fixture-report', featureData: data, engine: { calculationMethod: 'fixture' } };
+  const assigned = projectAssignedJyotishaReportView(source, assignment, template);
+  const outlook = buildJyotishaCareerEvidence(assigned.featureData).dashaOutlook;
+  assert.equal(outlook.status, 'available');
+  assert.equal(assigned.featureData.planetaryPositions[0].longitude, undefined, 'only selected planetary properties are projected');
+  assert.equal(assigned.featureData.introductoryInterpretation, undefined);
+  assert.equal(assigned.featureData.unassignedNarrative, undefined);
+  assert.doesNotMatch(JSON.stringify(outlook), /FILTERED_(?:PERSONAL_TEXT|UNKNOWN_FIELD)_CANARY/);
+
+  const withoutNakshatra = projectAssignedJyotishaReportView(source, {
+    ...assignment,
+    viewFields: viewFields.filter((field) => field !== 'planetaryNakshatra'),
+  }, template);
+  assert.equal(buildJyotishaCareerEvidence(withoutNakshatra.featureData).dashaOutlook.status, 'insufficient_data');
 });
 
 test('malformed natal data fails closed while independently validated D1 house facts remain available', () => {

@@ -1,4 +1,4 @@
-export const JYOTISHA_REPORT_CAPABILITY_VERSION = 'jyotisha-report-capability-v5';
+export const JYOTISHA_REPORT_CAPABILITY_VERSION = 'jyotisha-report-capability-v7';
 
 const sectionDefinitions = [
   {
@@ -7,8 +7,8 @@ const sectionDefinitions = [
     capability: 'partial',
     title: { en: 'Birth details and D1 Kundali', ne: 'जन्म विवरण र D1 कुण्डली' },
     reason: {
-      en: 'Returned birth details and D1 chart facts only; no personalized interpretation is generated.',
-      ne: 'प्राप्त जन्म विवरण र D1 कुण्डलीका तथ्य मात्र; व्यक्तिगत व्याख्या उत्पन्न गरिँदैन।',
+      en: 'Returned birth details and D1 chart facts only; no personalized interpretation is generated. A separate BPHS Chapter 92 verse 2 combustion field may be included only when explicitly assigned for a recipient view or enabled for PDF; it reports numeric Sun-relative status only from approximate local positions.',
+      ne: 'प्राप्त जन्म विवरण र D1 कुण्डलीका तथ्य मात्र; व्यक्तिगत व्याख्या उत्पन्न गरिँदैन। BPHS अध्याय ९२ श्लोक २ को छुट्टै अस्त क्षेत्र प्राप्तकर्ताको दृश्यमा स्पष्ट रूपमा तोकिएमा वा PDF का लागि सक्षम भएमा मात्र समावेश हुन सक्छ; यसले स्थानीय अनुमानित स्थितिबाट सूर्यसँगको संख्यात्मक स्थिति मात्र देखाउँछ।',
     },
   },
   {
@@ -37,8 +37,8 @@ const sectionDefinitions = [
     capability: 'partial',
     title: { en: 'Dasha timeline', ne: 'दशा समयरेखा' },
     reason: {
-      en: 'A validated local Vimshottari timeline and numeric Yogini birth sequence/balance/Antardasha lengths are shown only when returned under Dasha access. Moon-based values inherit the local approximation; exact Yogini dates and personalized predictions are unavailable.',
-      ne: 'दशा पहुँचअन्तर्गत प्राप्त भएमा मात्र मान्य स्थानीय विम्शोत्तरी समयरेखा र संख्यात्मक योगिनी जन्मक्रम/शेष/अन्तर्दशा अवधि देखाइन्छ। चन्द्रमा-आधारित मान स्थानीय अनुमानमै आधारित छन्; योगिनीका ठ्याक्कै मिति र व्यक्तिगत भविष्यवाणी उपलब्ध छैनन्।',
+      en: 'A validated local Vimshottari timeline and numeric Yogini birth sequence/balance/Antardasha lengths are shown only when returned under Dasha access. In the interactive explorer, a limited source-linked career-theme reading may appear only when the current Vimshottari stack, validated D1, and both period lords’ Rashi/Nakshatra facts are returned consistently. D10 is context only; Yogini remains numeric-only in this slice. Moon-based values inherit the local approximation; exact Yogini dates and specific career-event or date forecasts are unavailable.',
+      ne: 'दशा पहुँचअन्तर्गत प्राप्त भएमा मात्र मान्य स्थानीय विम्शोत्तरी समयरेखा र संख्यात्मक योगिनी जन्मक्रम/शेष/अन्तर्दशा अवधि देखाइन्छ। अन्तरक्रियात्मक एक्सप्लोररमा हालको विम्शोत्तरी क्रम, मान्य D1 र दुवै अवधि स्वामीका राशि/नक्षत्र तथ्य सुसंगत रूपमा प्राप्त हुँदा मात्र स्रोतसँग जोडिएको सीमित करियर-विषयक पठन देखिन सक्छ। D10 सन्दर्भ मात्र हो; यो सीमित भागमा योगिनी संख्यात्मक विवरणमै सीमित छ। चन्द्रमा-आधारित मान स्थानीय अनुमानमै आधारित छन्; योगिनीका ठ्याक्कै मिति तथा विशेष करियर-घटना वा मिति भविष्यवाणी उपलब्ध छैनन्।',
     },
   },
   {
@@ -57,8 +57,8 @@ const sectionDefinitions = [
     capability: 'not_configured',
     title: { en: 'Future predictions', ne: 'भविष्यवाणी' },
     reason: {
-      en: 'Personalized career, health, relationship, finance, or annual forecasts are not generated.',
-      ne: 'व्यक्तिगत करियर, स्वास्थ्य, सम्बन्ध, आर्थिक वा वार्षिक भविष्यवाणी उत्पन्न गरिँदैन।',
+      en: 'Full event-level career, health, relationship, finance, or annual forecasts are not generated. A separate limited, conditional Dasha-linked career-theme reading may appear in the interactive explorer from validated returned facts; it does not forecast a specific job, promotion, income result, event, or date.',
+      ne: 'घटना-स्तरका पूर्ण करियर, स्वास्थ्य, सम्बन्ध, आर्थिक वा वार्षिक भविष्यवाणी उत्पन्न गरिँदैनन्। मान्य प्राप्त तथ्यबाट अन्तरक्रियात्मक एक्सप्लोररमा छुट्टै सीमित, सशर्त दशा-सम्बन्धित करियर-विषयक पठन देखिन सक्छ; यसले विशेष जागिर, बढुवा, आय परिणाम, घटना वा मिति भविष्यवाणी गर्दैन।',
     },
   },
   {

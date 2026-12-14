@@ -177,6 +177,11 @@ function JyotishaReportPreview({ report, language, languageOptions = JYOTISHA_RE
           return <div key={name} className="rounded-lg bg-ivory-100 p-3"><dt className="text-[11px] text-earth-600">{name}</dt><dd className="mt-1 text-sm font-semibold text-earth-900">{categoryLabel ? localizeReportText({ en: categoryLabel[0], ne: categoryLabel[1] }, language) : copy.notReturned}</dd></div>;
         })}</dl>
       </section>}
+      {report.planetaryCombustion?.facts?.length === 6 && <section className="rounded-xl border border-gold-500/20 bg-white/70 p-4" aria-label={copy.planetaryCombustionTitle}>
+        <h3 className="font-semibold text-maroon-900">{copy.planetaryCombustionTitle}</h3>
+        <p className="mt-1 text-xs leading-relaxed text-earth-700">{copy.planetaryCombustionDisclosure}</p>
+        <dl className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{report.planetaryCombustion.facts.map((fact) => <div key={fact.name} className="rounded-lg bg-ivory-100 p-3"><dt className="text-[11px] text-earth-600">{fact.name}</dt><dd className="mt-1 text-sm font-semibold text-earth-900">{fact.status === 'combust' ? copy.combust : copy.notCombust}</dd><dd className="mt-1 text-xs text-earth-700">{copy.combustionSeparation}: {fact.separationDegrees}° · {copy.combustionOrb}: {fact.orbDegrees}°</dd></div>)}</dl>
+      </section>}
       {report.ashtakavarga && <section className="rounded-xl border border-gold-500/20 bg-white/70 p-4">
         <h3 className="font-semibold text-maroon-900">{copy.ashtakavarga}</h3>
         <p className="mt-1 text-xs text-earth-700">{copy.bhinna} · {copy.sarva}. {localizeReportText(report.ashtakavarga.variantDisclosure, language)}</p>

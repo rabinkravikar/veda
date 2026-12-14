@@ -5,16 +5,20 @@ import { test } from 'node:test';
 const astrologyPage = new URL('../src/pages/AstrologyPage.jsx', import.meta.url);
 const pdfRenderer = new URL('../src/utils/jyotisha-pdf.js', import.meta.url);
 const explorer = new URL('../src/components/domain/JyotishaInteractiveExplorer.jsx', import.meta.url);
+const careerView = new URL('../src/components/domain/JyotishaCareerEvidence.jsx', import.meta.url);
+const careerBuilder = new URL('../src/utils/jyotisha-career-evidence.js', import.meta.url);
 const relationshipView = new URL('../src/components/domain/JyotishaRelationshipEvidence.jsx', import.meta.url);
 const relationshipBuilder = new URL('../src/utils/jyotisha-relationship-evidence.js', import.meta.url);
 const matchingView = new URL('../src/components/domain/JyotishaKundaliMatching.jsx', import.meta.url);
 const matchingBuilder = new URL('../src/utils/jyotisha-kundali-matching.js', import.meta.url);
 
 test('public Jyotisha summary and PDF are deterministic chart facts, not AI interpretation', async () => {
-  const [page, pdf, explorerSource] = await Promise.all([
+  const [page, pdf, explorerSource, careerViewSource, careerBuilderSource] = await Promise.all([
     readFile(astrologyPage, 'utf8'),
     readFile(pdfRenderer, 'utf8'),
     readFile(explorer, 'utf8'),
+    readFile(careerView, 'utf8'),
+    readFile(careerBuilder, 'utf8'),
   ]);
   assert.match(page, /Calculated chart facts · non-AI/);
   assert.match(page, /Server-returned chart labels only; no AI-generated interpretation, prediction, or advice/i);
@@ -22,6 +26,11 @@ test('public Jyotisha summary and PDF are deterministic chart facts, not AI inte
   assert.match(pdf, /Calculated chart facts · non-AI/);
   assert.match(pdf, /no AI-generated interpretation, prediction, or advice/i);
   assert.match(explorerSource, /Age-indexed Vimshottari timeline/);
+  assert.match(explorerSource, /limited, source-linked, non-AI Dasha theme/);
+  assert.match(careerViewSource, /Written career outlook · non-AI and conditional/);
+  assert.match(careerBuilderSource, /source-linked, non-AI conditional career reading/);
+  assert.match(careerBuilderSource, /planetary strength, aspects\/associations/);
+  assert.doesNotMatch(`${careerViewSource}\n${careerBuilderSource}`, /openai|gemini/i);
   assert.match(explorerSource, /No life-event, subject-specific outcome, or advice is inferred/);
   assert.match(explorerSource, /Select its lord to inspect only the chart placements returned by the server/);
   assert.match(explorerSource, /ageStartYears\.toFixed\(2\)/);

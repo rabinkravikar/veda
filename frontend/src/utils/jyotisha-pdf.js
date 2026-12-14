@@ -3,6 +3,7 @@ import { hasProfessionalEphemerisCertification } from './jyotisha-certification.
 import { buildValidatedCurrentTransitSnapshot } from './jyotisha-transit-snapshot.js';
 import { buildWholeSignTransitHouseProjection } from '../../../shared/jyotisha-transit-projection.js';
 import { classifyParashariSignDignity, PARASHARI_DIGNITY_CATEGORY_LABELS } from '../../../shared/jyotisha-planetary-dignity.js';
+import { buildParashariCombustionFacts, validateParashariCombustionFacts } from '../../../shared/jyotisha-combustion.js';
 import { buildCurrentSaturnMoonTransitClassification, formatSaturnMoonTransitClassification } from '../../../shared/jyotisha-saturn-moon-transit.js';
 import { validateAshtottariDashaFacts } from '../../../shared/ashtottari-dasha.js';
 import { buildAshtottariPratyantardashaBreakdown } from '../../../shared/ashtottari-pratyantardasha.js';
@@ -17,6 +18,7 @@ const LABELS = Object.freeze({
   planetaryNakshatra: 'Nakshatra', planetaryPada: 'Pada', planetaryMotionDirection: 'Motion estimate',
   planetaryDailyMotion: 'Daily motion estimate (°/day)',
   planetaryDignity: 'Limited BPHS sign / degree category',
+  planetaryCombustion: 'Combustion status · BPHS Chapter 92, verse 2',
 });
 
 const esc = (value) => String(value).replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
@@ -69,6 +71,13 @@ export const buildJyotishaPdfHtml = ({ featureData = {}, engine = {}, calculatio
 
   const positions = Array.isArray(featureData.planetaryPositions) ? featureData.planetaryPositions : [];
   const dignityRequested = pdfContent.planetaryDignity === true;
+  const combustionRequested = pdfContent.planetaryCombustion === true;
+  const combustionFacts = combustionRequested
+    ? validateParashariCombustionFacts(featureData.planetaryCombustion, positions.length ? positions : null)
+      || buildParashariCombustionFacts(positions)
+    : null;
+  const combustionByPlanet = new Map((combustionFacts?.facts || []).map((fact) => [fact.name, fact]));
+  const printablePositions = positions.length ? positions : (combustionFacts?.facts || []).map(({ name }) => ({ name }));
   const dignityByPlanet = new Map();
   if (dignityRequested) {
     for (const planet of positions) {
@@ -88,14 +97,22 @@ export const buildJyotishaPdfHtml = ({ featureData = {}, engine = {}, calculatio
     ['planetaryMotionDirection', 'motionDirection'], ['planetaryDailyMotion', 'dailyMotionDegPerDay'],
   ].filter(([key]) => enabled(pdfContent, key));
   if (dignityRequested) planetColumns.push(['planetaryDignity', 'dignity']);
+  if (combustionRequested) planetColumns.push(['planetaryCombustion', 'combustion']);
   const availablePlanetColumns = planetColumns.filter(([key, property]) => key === 'planetaryDignity'
     ? dignityByPlanet.size > 0
+    : key === 'planetaryCombustion'
+      ? combustionByPlanet.size > 0
     : positions.some((planet) => present(planet?.[property])));
-  const planetRows = positions.map((planet) => {
+  const planetRows = printablePositions.map((planet) => {
     const values = availablePlanetColumns.map(([key, property]) => {
       if (key === 'planetaryDignity') {
         const category = dignityByPlanet.get(fmt(planet?.name));
         return `<td>${esc(category ? PARASHARI_DIGNITY_CATEGORY_LABELS[category][0] : '')}</td>`;
+      }
+      if (key === 'planetaryCombustion') {
+        const fact = combustionByPlanet.get(fmt(planet?.name));
+        const status = fact?.status === 'combust' ? 'Combust' : fact ? 'Not combust' : '';
+        return `<td>${esc(fact ? `${status} · ${fmt(fact.separationDegrees)}° / ${fmt(fact.orbDegrees)}°` : '')}</td>`;
       }
       const value = planet[property];
       return `<td>${esc(key === 'planetaryDailyMotion' && present(value) ? `${fmt(value)}°/day` : fmt(value))}</td>`;
@@ -110,7 +127,12 @@ export const buildJyotishaPdfHtml = ({ featureData = {}, engine = {}, calculatio
       ? 'Limited seven-graha classification from BPHS Chapter 3, verses 49–54, applied to returned local positions. Positions are approximate; this is not an overall strength or affliction assessment. Rahu and Ketu are not classified by this table.'
       : 'The selected dignity field could not be classified because valid returned sign/degree positions were unavailable.')}</p>`
     : '';
-  const planetarySection = section('Returned natal planetary data · local approximation', `${planetTable}${dignityNote}`);
+  const combustionNote = combustionRequested
+    ? `<p class="caption">${esc(combustionByPlanet.size
+      ? 'BPHS Chapter 92, verse 2 single-orb convention; combust only when shortest circular Sun separation is strictly less than the listed orb. The same orb is used regardless of motion direction. Returned positions are approximate; this is not a strength, affliction, or prediction assessment.'
+      : 'The selected combustion field could not be classified because valid returned planetary longitudes were unavailable.')}</p>`
+    : '';
+  const planetarySection = section('Returned natal planetary data · local approximation', `${planetTable}${dignityNote}${combustionNote}`);
 
   const dasha = featureData.vimshottariDasha;
   const dashaRows = [];

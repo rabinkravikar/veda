@@ -8,6 +8,7 @@ import {
 import { buildValidatedCurrentTransitSnapshot } from '../../../shared/jyotisha-transit-snapshot.js';
 import { buildTransitNatalSameSignComparison, buildWholeSignTransitHouseProjection } from '../../../shared/jyotisha-transit-projection.js';
 import { buildParashariDignityFacts, classifyParashariSignDignity, PARASHARI_DIGNITY_CATEGORY_LABELS, validateParashariDignityFacts } from '../../../shared/jyotisha-planetary-dignity.js';
+import { buildParashariCombustionFacts, validateParashariCombustionFacts } from '../../../shared/jyotisha-combustion.js';
 import { buildCurrentSaturnMoonTransitClassification, formatSaturnMoonTransitClassification } from '../../../shared/jyotisha-saturn-moon-transit.js';
 import { validateYoginiDashaFacts } from '../../../shared/yogini-dasha.js';
 import { validateAshtottariDashaFacts } from '../../../shared/ashtottari-dasha.js';
@@ -48,6 +49,7 @@ const FIELD_LABELS = Object.freeze({
   planetaryMotionDirection: ['Motion estimate', 'गतिको अनुमान'],
   planetaryDailyMotion: ['Daily motion estimate (°/day)', 'दैनिक गति अनुमान (°/दिन)'],
   planetaryDignity: ['Limited BPHS sign / degree category', 'सीमित BPHS राशि / अंश वर्गीकरण'],
+  planetaryCombustion: ['Combustion status · BPHS Chapter 92, verse 2', 'अस्त स्थिति · BPHS अध्याय ९२, श्लोक २'],
   charaKarakas: ['Jaimini Chara Karakas · numeric role ranking', 'जैमिनी चर कारक · संख्यात्मक भूमिका क्रम'],
   charaDashaSequence: ['BPHS Chara Dasha · sign order only', 'BPHS चर दशा · राशि क्रम मात्र'],
   transitHouseFromLagna: ['Transit house from Lagna', 'लग्नबाट गोचर भाव'],
@@ -84,6 +86,16 @@ const SECTION_LABELS = Object.freeze({
     'The selected dignity field could not be classified because valid returned sign/degree positions were unavailable.',
     'मान्य प्राप्त राशि/अंश उपलब्ध नभएकाले चयन गरिएको गरिमा क्षेत्र वर्गीकृत गर्न सकिएन।',
   ],
+  planetaryCombustionDisclosure: [
+    'BPHS Chapter 92, verse 2 single-orb convention; combust only when shortest circular Sun separation is strictly less than the listed orb. The same orb is used regardless of motion direction. Returned positions are approximate; this is not a strength, affliction, or prediction assessment.',
+    'BPHS अध्याय ९२, श्लोक २ को एकल-सीमा परम्परा; सूर्यसँगको सबैभन्दा छोटो वृत्तीय दूरी दिइएको सीमाभन्दा कडाइका साथ कम हुँदा मात्र अस्त हुन्छ। गति दिशाले सीमा बदलिँदैन। प्राप्त स्थिति अनुमानित हुन्; यो ग्रहबल, पीडा वा भविष्यवाणीको मूल्याङ्कन होइन।',
+  ],
+  planetaryCombustionUnavailable: [
+    'The selected combustion field could not be classified because a complete, valid set of returned planetary longitudes was unavailable.',
+    'पूर्ण र मान्य प्राप्त ग्रह देशान्तर उपलब्ध नभएकाले चयन गरिएको अस्त क्षेत्र वर्गीकृत गर्न सकिएन।',
+  ],
+  combust: ['Combust', 'अस्त'],
+  notCombust: ['Not combust', 'अस्त नभएको'],
   dasha: ['Returned Vimshottari and numeric Yogini Dasha facts', 'प्राप्त विम्शोत्तरी र संख्यात्मक योगिनी दशा तथ्य'],
   dashaTimeline: ['Age-indexed Vimshottari timeline', 'उमेरअनुसार विम्शोत्तरी समयरेखा'],
   yogini: ['Yogini Dasha · numeric sequence and birth balance only', 'योगिनी दशा · संख्यात्मक क्रम र जन्ममा बाँकी अवधि मात्र'],
@@ -444,6 +456,13 @@ const addChartSections = (doc, { featureData, pdfContent, language, includedFiel
 const addPlanetSection = (doc, { featureData, pdfContent, language, includedFields }) => {
   const positions = Array.isArray(featureData?.planetaryPositions) ? featureData.planetaryPositions : [];
   const dignityRequested = pdfContent?.planetaryDignity === true;
+  const combustionRequested = pdfContent?.planetaryCombustion === true;
+  const combustionFacts = combustionRequested
+    ? validateParashariCombustionFacts(featureData?.planetaryCombustion, positions.length ? positions : null)
+      || buildParashariCombustionFacts(positions)
+    : null;
+  const combustionByPlanet = new Map((combustionFacts?.facts || []).map((fact) => [fact.name, fact]));
+  const printablePositions = positions.length ? positions : (combustionFacts?.facts || []).map(({ name }) => ({ name }));
   const dignityByPlanet = new Map();
   if (dignityRequested) {
     for (const planet of positions) {
@@ -463,14 +482,25 @@ const addPlanetSection = (doc, { featureData, pdfContent, language, includedFiel
     ['planetaryMotionDirection', 'motionDirection'], ['planetaryDailyMotion', 'dailyMotionDegPerDay'],
   ].filter(([key]) => isEnabled(pdfContent, key));
   if (dignityRequested) columns.push(['planetaryDignity', 'dignity']);
-  if (!positions.length) return;
+  if (combustionRequested) columns.push(['planetaryCombustion', 'combustion']);
+  if (!printablePositions.length) {
+    if (dignityRequested || combustionRequested) {
+      addSection(doc, localized(SECTION_LABELS.planets, language));
+      if (dignityRequested) addLine(doc, localized(SECTION_LABELS.planetaryDignityUnavailable, language), { size: 8, color: '#62564e' });
+      if (combustionRequested) addLine(doc, localized(SECTION_LABELS.planetaryCombustionUnavailable, language), { size: 8, color: '#62564e' });
+    }
+    return;
+  }
   const availableColumns = columns.filter(([key, property]) => key === 'planetaryDignity'
     ? dignityByPlanet.size > 0
-    : positions.some((planet) => hasText(planet?.[property])));
+    : key === 'planetaryCombustion'
+      ? combustionByPlanet.size > 0
+      : positions.some((planet) => hasText(planet?.[property])));
   if (!availableColumns.length) {
-    if (dignityRequested) {
+    if (dignityRequested || combustionRequested) {
       addSection(doc, localized(SECTION_LABELS.planets, language));
-      addLine(doc, localized(SECTION_LABELS.planetaryDignityUnavailable, language), { size: 8, color: '#62564e' });
+      if (dignityRequested) addLine(doc, localized(SECTION_LABELS.planetaryDignityUnavailable, language), { size: 8, color: '#62564e' });
+      if (combustionRequested) addLine(doc, localized(SECTION_LABELS.planetaryCombustionUnavailable, language), { size: 8, color: '#62564e' });
     }
     return;
   }
@@ -485,6 +515,13 @@ const addPlanetSection = (doc, { featureData, pdfContent, language, includedFiel
         const category = dignityByPlanet.get(name);
         return category ? `${localized(FIELD_LABELS[key], language)}: ${localized(PARASHARI_DIGNITY_CATEGORY_LABELS[category], language)}` : '';
       }
+      if (key === 'planetaryCombustion') {
+        const fact = combustionByPlanet.get(name);
+        if (!fact) return '';
+        const status = localized(fact.status === 'combust' ? SECTION_LABELS.combust : SECTION_LABELS.notCombust, language);
+        const separation = Number(fact.separationDegrees.toFixed(5));
+        return `${localized(FIELD_LABELS[key], language)}: ${status} · ${separation}° / ${fact.orbDegrees}°`;
+      }
       const raw = scalar(planet?.[property], 160);
       if (!raw) return '';
       if (key === 'planetaryDailyMotion') return `${localized(FIELD_LABELS[key], language)}: ${raw}°/day`;
@@ -497,6 +534,11 @@ const addPlanetSection = (doc, { featureData, pdfContent, language, includedFiel
     addLine(doc, localized(dignityByPlanet.size
       ? SECTION_LABELS.planetaryDignityDisclosure
       : SECTION_LABELS.planetaryDignityUnavailable, language), { size: 8, color: '#62564e' });
+  }
+  if (combustionRequested) {
+    addLine(doc, localized(combustionByPlanet.size
+      ? SECTION_LABELS.planetaryCombustionDisclosure
+      : SECTION_LABELS.planetaryCombustionUnavailable, language), { size: 8, color: '#62564e' });
   }
 };
 

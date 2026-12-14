@@ -13,6 +13,7 @@ import { validateAshtottariDashaFacts } from '../../../shared/ashtottari-dasha.j
 import { ASHTOTTARI_PRATYANTARDASHA_RULE_VERSION, buildAshtottariPratyantardashaBreakdown } from '../../../shared/ashtottari-pratyantardasha.js';
 import { buildCharaKarakas, validateCharaKarakas } from '../../../shared/jyotisha-chara-karaka.js';
 import { validateParashariDignityFacts } from '../../../shared/jyotisha-planetary-dignity.js';
+import { validateParashariCombustionFacts } from '../../../shared/jyotisha-combustion.js';
 import { attachParashariDignityToCharaKarakas } from '../../../shared/jyotisha-chara-dignity.js';
 import { validateParashariCharaDashaSignOrder } from '../../../shared/jyotisha-chara-dasha.js';
 import { isKundaliGenderValue } from '../../../shared/jyotisha-gender.js';
@@ -41,7 +42,7 @@ const copy = Object.freeze({
   dashaAntar: { en: 'Antardasha', ne: 'अन्तर्दशा' },
   dashaPratyantar: { en: 'Pratyantardasha', ne: 'प्रत्यन्तर्दशा' },
   dashaRange: { en: 'Period boundary', ne: 'अवधि सीमा' },
-  dashaDisclosure: { en: 'Vimshottari periods are server-returned timing values only. Exact date boundaries are shown only when the calculation manifest records professional-ephemeris certification. Yogini is limited to numeric sequence, birth balance, and Antardasha lengths; no date boundaries or life-event predictions are inferred.', ne: 'विम्शोत्तरी अवधि सर्भरबाट प्राप्त समय मान मात्र हुन्। गणना म्यानिफेस्टमा व्यावसायिक इफेमेरिस प्रमाणीकरण स्पष्ट रूपमा अभिलेख भएमा मात्र ठ्याक्कै मिति सीमा देखाइन्छ। योगिनी संख्यात्मक क्रम, जन्ममा बाँकी अवधि र अन्तर्दशा अवधिमा सीमित छ; मिति सीमा वा जीवन-घटना भविष्यवाणी निकालिँदैन।' },
+  dashaDisclosure: { en: 'Vimshottari periods are server-returned timing values. The interactive explorer may show a separate source-linked conditional career-theme reading only when validated D1 and current period-lord Rashi/Nakshatra facts are returned consistently; it is not an event or date forecast. D10 is context only, and Yogini remains numeric-only. Exact date boundaries are shown only when the calculation manifest records professional-ephemeris certification.', ne: 'विम्शोत्तरी अवधि सर्भरबाट प्राप्त समय मान हुन्। मान्य D1 र हालका अवधि स्वामीका राशि/नक्षत्र तथ्य सुसंगत रूपमा प्राप्त हुँदा मात्र अन्तरक्रियात्मक एक्सप्लोररमा छुट्टै स्रोत-सन्दर्भित सशर्त करियर-विषयक पठन देखिन सक्छ; यो घटना वा मिति भविष्यवाणी होइन। D10 सन्दर्भ मात्र हो र योगिनी संख्यात्मक विवरणमै सीमित छ। गणना म्यानिफेस्टमा व्यावसायिक इफेमेरिस प्रमाणीकरण स्पष्ट रूपमा अभिलेख भएमा मात्र ठ्याक्कै मिति सीमा देखाइन्छ।' },
   yoginiTitle: { en: 'Yogini Dasha · numeric facts only', ne: 'योगिनी दशा · संख्यात्मक तथ्य मात्र' },
   yoginiNakshatra: { en: 'Birth Moon Nakshatra', ne: 'जन्म चन्द्र नक्षत्र' },
   yoginiBirthLord: { en: 'Birth Mahadasha', ne: 'जन्म महादशा' },
@@ -84,6 +85,12 @@ const copy = Object.freeze({
   charaLimitation: { en: 'Seven-graha convention: Sun through Saturn are ranked by descending sidereal longitude within their signs; Rahu and Ketu are excluded. Positions inherit the local astronomical approximation. The limited BPHS sign/degree category appears per role only when the separate dignity field is also selected; it is not an overall strength assessment. Chara-specific strength and interpretation are not generated.', ne: 'सात-ग्रह परम्परा: सूर्यदेखि शनिसम्मलाई आ-आफ्नो राशिभित्रको घट्दो सायन देशान्तरअनुसार क्रमबद्ध गरिएको छ; राहु र केतु समावेश छैनन्। स्थिति स्थानीय खगोलीय अनुमानमै आधारित छन्। छुट्टै गरिमा क्षेत्र पनि चयन गर्दा मात्र प्रत्येक भूमिकासँग सीमित BPHS राशि/अंश वर्गीकरण देखाइन्छ; यो समग्र ग्रहबल मूल्याङ्कन होइन। चर-विशिष्ट बल र व्याख्या उत्पन्न गरिँदैन।' },
   planetaryDignityTitle: { en: 'Limited BPHS sign / degree categories · numeric facts only', ne: 'सीमित BPHS राशि / अंश वर्गीकरण · संख्यात्मक तथ्य मात्र' },
   planetaryDignityDisclosure: { en: 'These seven-graha categories use returned local positions, which are approximate. They are not an overall strength or affliction assessment; Rahu and Ketu are excluded.', ne: 'यी सात-ग्रह वर्गीकरणले प्राप्त स्थानीय ग्रहस्थिति प्रयोग गर्छन्, जुन अनुमानित छन्। यो समग्र ग्रहबल वा पीडा मूल्याङ्कन होइन; राहु र केतु समावेश छैनन्।' },
+  planetaryCombustionTitle: { en: 'Combustion · BPHS Chapter 92, verse 2 · numeric facts only', ne: 'अस्त स्थिति · BPHS अध्याय ९२, श्लोक २ · संख्यात्मक तथ्य मात्र' },
+  planetaryCombustionDisclosure: { en: 'Shortest circular separation from the Sun is compared with the single orb listed for each graha in BPHS Chapter 92, verse 2; status is combust only when separation is strictly less than the orb. The same orb is used regardless of motion direction. Returned positions are approximate; this is not a strength, affliction, or prediction assessment.', ne: 'सूर्यदेखि सबैभन्दा छोटो वृत्तीय दूरीलाई BPHS अध्याय ९२, श्लोक २ मा प्रत्येक ग्रहका लागि दिइएको एकल सीमासँग तुलना गरिन्छ; दूरी सीमा भन्दा कडाइका साथ कम हुँदा मात्र अस्त भनिन्छ। गति दिशाले सीमा बदलिँदैन। प्राप्त स्थिति अनुमानित हुन्; यो ग्रहबल, पीडा वा भविष्यवाणीको मूल्याङ्कन होइन।' },
+  combust: { en: 'Combust', ne: 'अस्त' },
+  notCombust: { en: 'Not combust', ne: 'अस्त नभएको' },
+  combustionSeparation: { en: 'Sun separation', ne: 'सूर्य दूरी' },
+  combustionOrb: { en: 'BPHS orb', ne: 'BPHS सीमा' },
   selectVarga: { en: 'Select a returned chart', ne: 'प्राप्त कुण्डली छनोट गर्नुहोस्' },
   vargaCount: { en: 'chart layouts returned', ne: 'कुण्डली विन्यास प्राप्त' },
   vargaLimitation: { en: 'These are numeric sign/house layouts only. They inherit the local astronomical approximation; no divisional interpretation, varga-based Karaka or strength analysis, Vargottama strength claim, prediction, or advice is generated. Charts absent from this report were not returned under its current server-side feature access.', ne: 'यी संख्यात्मक राशि/भाव विन्यास मात्र हुन्। यी स्थानीय खगोलीय अनुमानमा आधारित छन्; वर्ग व्याख्या, वर्गमा आधारित कारक वा बल विश्लेषण, वर्गोत्तम बलसम्बन्धी दाबी, भविष्यवाणी वा सल्लाह उत्पन्न गरिएको छैन। यस प्रतिवेदनमा नभएका कुण्डली हालको सर्भर सुविधा-पहुँचअनुसार प्राप्त भएका थिएनन्।' },
@@ -131,7 +138,7 @@ const copy = Object.freeze({
   notReturned: { en: 'Not included in this result', ne: 'यस नतिजामा समावेश छैन' },
   sectionUnavailable: { en: 'Not configured', ne: 'सेटअप गरिएको छैन' },
   noPositions: { en: 'Planetary positions are not present in this saved result or are not available under the current server feature-access assignment.', ne: 'यस सुरक्षित नतिजामा ग्रह स्थिति छैन वा हालको सर्भर सुविधा-पहुँच व्यवस्थाअन्तर्गत उपलब्ध छैन।' },
-  disclaimer: { en: 'This preview contains only values already returned by the server. The local planetary positions are approximate, not ephemeris-certified; numeric BAV/SAV is not a personalized prediction or advice. No PDF is generated.', ne: 'यो पूर्वावलोकनमा सर्भरबाट प्राप्त मानहरू मात्र छन्। स्थानीय ग्रहस्थिति अनुमानित छन्, प्रमाणित खगोलीय गणना होइनन्; संख्यात्मक BAV/SAV व्यक्तिगत भविष्यवाणी वा सल्लाह होइन। PDF बनाइएको छैन।' },
+  disclaimer: { en: 'This preview contains only values already returned by the server. The interactive explorer may show a conditional, source-linked non-AI career-theme reading when its validated inputs are present; it does not predict specific events or dates. Local planetary positions and Dasha timing are approximate, not ephemeris-certified; numeric BAV/SAV is not advice. No PDF is generated.', ne: 'यो पूर्वावलोकनमा सर्भरबाट प्राप्त मानहरू मात्र छन्। मान्य आवश्यक इनपुट उपलब्ध हुँदा अन्तरक्रियात्मक एक्सप्लोररमा सशर्त, स्रोतसँग जोडिएको AI-विहीन करियर-विषयक पठन देखिन सक्छ; यसले विशेष घटना वा मिति भविष्यवाणी गर्दैन। स्थानीय ग्रहस्थिति र दशा समय अनुमानित हुन्, इफेमेरिसबाट प्रमाणित छैनन्; संख्यात्मक BAV/SAV सल्लाह होइन। PDF बनाइएको छैन।' },
 });
 
 export const JYOTISHA_REPORT_UNAVAILABLE_SECTIONS = Object.freeze(
@@ -141,8 +148,8 @@ export const JYOTISHA_REPORT_UNAVAILABLE_SECTIONS = Object.freeze(
 );
 
 export const JYOTISHA_REPORT_UNAVAILABLE_FIELDS = Object.freeze({
-  en: 'A limited seven-graha BPHS sign/degree category is available only as an explicitly selected assigned-view or PDF field; it uses approximate returned local positions and is not an overall strength or affliction assessment. Section 7 may show a current Sade Sati/Dhaiya Moon-relative sign-count label only from validated D1 and transit signs; it is not a dosha assessment, prediction, or date window. Combustion, functional benefic/malefic status, validated strength, birth-chart yogas/doshas, and independently certified interpretation are not available. A Vargottama marker appears only when both validated D1 and D9 charts are returned; it only compares signs and is not a strength reading. Motion direction and daily speed are local 24-hour mean estimates, not ephemeris-certified statuses.',
-  ne: 'सीमित सात-ग्रह BPHS राशि/अंश वर्गीकरण स्पष्ट रूपमा चयन गरिएको नियुक्त दृश्य वा PDF क्षेत्रमा मात्र उपलब्ध छ; यसले प्राप्त अनुमानित स्थानीय ग्रहस्थिति प्रयोग गर्छ र समग्र ग्रहबल वा पीडा मूल्याङ्कन होइन। खण्ड ७ मा मान्य D1 र गोचर राशिबाट हालको साढेसाती/ढैय्या चन्द्र-आधारित राशि-गणना मात्र देखिन सक्छ; यो दोष मूल्याङ्कन, भविष्यवाणी वा मिति अवधि होइन। अस्त, कार्यात्मक शुभ/अशुभ स्थिति, प्रमाणित ग्रहबल, जन्मकुण्डलीका योग/दोष र स्वतन्त्र रूपमा प्रमाणित व्याख्या उपलब्ध छैन। प्रमाणित D1 र D9 दुवै कुण्डली प्राप्त हुँदा मात्र वर्गोत्तम सूचक देखाइन्छ; यसले राशि मात्र तुलना गर्छ, ग्रहबलको व्याख्या होइन। गतिको दिशा र दैनिक गति स्थानीय २४ घण्टाको औसत अनुमान मात्र हुन्, प्रमाणित खगोलीय स्थिति होइनन्।',
+  en: 'A limited seven-graha BPHS sign/degree category is available only as an explicitly selected assigned-view or PDF field; it uses approximate returned local positions and is not an overall strength or affliction assessment. The BPHS Chapter 92 verse 2 combustion field is available only when explicitly assigned for a recipient view or enabled for PDF; it reports numeric Sun-relative status from approximate returned positions, not strength or prediction. Section 7 may show a current Sade Sati/Dhaiya Moon-relative sign-count label only from validated D1 and transit signs; it is not a dosha assessment, prediction, or date window. A separate on-screen career-theme reading is available only when validated D1, current Vimshottari, and both period lords’ Rashi/Nakshatra facts are included consistently in the assigned view; D10 is context only, Yogini remains numeric-only, and no specific event or date is forecast. Functional benefic/malefic status, validated strength, birth-chart yogas/doshas, and independently certified interpretation are not available. A Vargottama marker appears only when both validated D1 and D9 charts are returned; it only compares signs and is not a strength reading. Motion direction and daily speed are local 24-hour mean estimates, not ephemeris-certified statuses.',
+  ne: 'सीमित सात-ग्रह BPHS राशि/अंश वर्गीकरण स्पष्ट रूपमा चयन गरिएको नियुक्त दृश्य वा PDF क्षेत्रमा मात्र उपलब्ध छ; यसले प्राप्त अनुमानित स्थानीय ग्रहस्थिति प्रयोग गर्छ र समग्र ग्रहबल वा पीडा मूल्याङ्कन होइन। BPHS अध्याय ९२ श्लोक २ को अस्त क्षेत्र प्राप्तकर्ताको दृश्यमा स्पष्ट रूपमा तोकिएमा वा PDF का लागि सक्षम भएमा मात्र उपलब्ध हुन्छ; यसले अनुमानित स्थानीय स्थितिबाट सूर्यसँगको संख्यात्मक अवस्था देखाउँछ, ग्रहबल वा भविष्यवाणी होइन। खण्ड ७ मा मान्य D1 र गोचर राशिबाट हालको साढेसाती/ढैय्या चन्द्र-आधारित राशि-गणना मात्र देखिन सक्छ; यो दोष मूल्याङ्कन, भविष्यवाणी वा मिति अवधि होइन। मान्य D1, हालको विम्शोत्तरी र दुवै अवधि स्वामीका राशि/नक्षत्र तथ्य नियुक्त दृश्यमा सुसंगत रूपमा समावेश हुँदा मात्र छुट्टै पर्दामा करियर-विषयक पठन उपलब्ध हुन्छ; D10 सन्दर्भ मात्र, योगिनी संख्यात्मक विवरण मात्र रहन्छ, र विशेष घटना वा मिति भविष्यवाणी गरिँदैन। कार्यात्मक शुभ/अशुभ स्थिति, प्रमाणित ग्रहबल, जन्मकुण्डलीका योग/दोष र स्वतन्त्र रूपमा प्रमाणित व्याख्या उपलब्ध छैन। प्रमाणित D1 र D9 दुवै कुण्डली प्राप्त हुँदा मात्र वर्गोत्तम सूचक देखाइन्छ; यसले राशि मात्र तुलना गर्छ, ग्रहबलको व्याख्या होइन। गतिको दिशा र दैनिक गति स्थानीय २४ घण्टाको औसत अनुमान मात्र हुन्, प्रमाणित खगोलीय स्थिति होइनन्।',
 });
 
 const BAV_PLANETS = Object.freeze(['Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn']);
@@ -422,6 +429,10 @@ export const buildJyotishaReportPreview = (featureData, engine, generatedAt = ne
   const charaKarakas = planetaryDignity
     ? attachParashariDignityToCharaKarakas(baseCharaKarakas, planetaryDignity) || baseCharaKarakas
     : baseCharaKarakas;
+  const planetaryCombustion = validateParashariCombustionFacts(
+    featureData?.planetaryCombustion,
+    featureData?.planetaryPositions,
+  );
   const vimshottariDasha = buildVimshottariPreview(featureData?.vimshottariDasha);
   const yoginiDasha = buildYoginiDashaPreview(featureData?.yoginiDasha, featureData?.planetaryPositions);
   const validatedAshtottariDasha = validateAshtottariDashaFacts(featureData?.ashtottariDasha);
@@ -498,6 +509,7 @@ export const buildJyotishaReportPreview = (featureData, engine, generatedAt = ne
     divisionalChartAvailability: { count: divisionalCharts.length, total: VARGA_ORDER.length, complete: divisionalCharts.length === VARGA_ORDER.length },
     planetaryPositions,
     planetaryDignity,
+    planetaryCombustion,
     vimshottariDasha,
     yoginiDasha,
     ashtottariDasha,

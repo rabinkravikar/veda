@@ -41,6 +41,7 @@ export const JYOTISHA_PDF_CONTENT_DEFAULTS = Object.freeze({
   planetaryLongitude: true, planetarySign: true, planetaryDegree: true, planetaryHouse: true, planetaryNakshatra: true,
   planetaryPada: true, planetaryMotionDirection: true, planetaryDailyMotion: true,
   planetaryDignity: false,
+  planetaryCombustion: false,
   charaKarakas: false,
   vimshottariDasha: true, charaDashaSequence: true, ashtottariDasha: false, ashtakavarga: true, currentTransits: true, transitNatalSameSign: true, introductoryInterpretation: true,
 });
@@ -58,6 +59,7 @@ export const JYOTISHA_PDF_CONTENT_LABELS = Object.freeze({
   planetaryHouse: 'Whole-sign house (when returned)', planetaryNakshatra: 'Nakshatra', planetaryPada: 'Pada',
   planetaryMotionDirection: 'Motion direction estimate', planetaryDailyMotion: 'Daily motion estimate (°/day) · natal and transits',
   planetaryDignity: 'Limited seven-graha sign / degree category · BPHS Chapter 3, verses 49–54',
+  planetaryCombustion: 'Sun-relative status only · BPHS Chapter 92, verse 2; no strength or prediction interpretation',
   charaKarakas: 'Jaimini Chara Karakas · numeric role, sign, degree, and available house; optional BPHS dignity category when selected',
   charaDashaSequence: 'BPHS Chara Dasha · 12-sign order only; no period years, dates, or predictions',
   vimshottariDasha: 'Returned Vimshottari timeline and Yogini/Ashtottari numeric sequence, balance, and Antardasha lengths',
