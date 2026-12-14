@@ -9,7 +9,7 @@ import { buildJyotishaRelationshipEvidence } from '../src/utils/jyotisha-relatio
 import { buildJyotishaTopicOutlooks } from '../src/utils/jyotisha-topic-evidence.js';
 import { buildCurrentPratyantardashaContext } from '../src/utils/jyotisha-pratyantardasha-context.js';
 import { buildJyotishaReportPreview } from '../src/utils/jyotisha-report-preview.js';
-import { getAvailableJyotishaQuestionChartFactors } from '../src/utils/jyotisha-question-routing.js';
+import { getAvailableJyotishaQuestionChartFactors, getJyotishaQuestionFactTargets, routeJyotishaQuestion } from '../src/utils/jyotisha-question-routing.js';
 import { canViewPremiumPredictionOutlooks, hasVerifiedPremiumPredictionAccess } from '../src/utils/jyotisha-report-access.js';
 import { projectAssignedJyotishaReportView } from '../../backend/src/services/jyotisha-report-projection.service.js';
 import { calculateYoginiDashaFacts } from '../../shared/yogini-dasha.js';
@@ -146,6 +146,8 @@ test('career evidence maps the requested D1 houses to returned signs, house lord
   assert.equal(evidence.d9Available, true);
   assert.equal(evidence.d10Available, true);
   assert.deepEqual(evidence.otherCharts, ['D2']);
+  assert.equal(evidence.validatedPlanetaryPositions.length, PLANETS.length);
+  assert.deepEqual(evidence.validatedPlanetaryPositions.map(({ name }) => name), PLANETS);
   assert.deepEqual(evidence.planets.find((item) => item.planet === 'Saturn').placements.map(({ division }) => division), ['D1', 'D2', 'D9', 'D10']);
 });
 
@@ -214,6 +216,55 @@ test('question-factor availability follows validated current snapshot, Yogini fa
   delete noDashaSection.vimshottariDasha;
   const noDashaEvidence = buildJyotishaCareerEvidence(noDashaSection);
   assert.equal(getAvailableJyotishaQuestionChartFactors({ careerEvidence: noDashaEvidence }).includes('yogini_birth_facts'), false, 'Yogini facts are not routed to a view hidden with the absent report Dasha section');
+});
+
+test('chart-fact routes expose only report-validated planetary values and exact returned chart cells', () => {
+  const evidence = buildJyotishaCareerEvidence(validData());
+  const targets = getJyotishaQuestionFactTargets(evidence);
+  const factors = getAvailableJyotishaQuestionChartFactors({
+    careerEvidence: evidence,
+    returnedDivisions: evidence.charts.map(({ division }) => division),
+  });
+  for (const key of ['planet_facts', 'rashi_facts', 'house_facts', 'nakshatra_facts', 'pada_facts', 'planet_mars', 'planet_mars_rashi', 'planet_mars_house', 'planet_mars_nakshatra', 'planet_mars_pada', 'planet_mars_d9', 'rashi_mesha', 'house_5', 'pada_1', 'pada_4']) {
+    assert.ok(factors.includes(key), `valid returned data should expose ${key}`);
+  }
+  assert.ok(targets.some((target) => target.key === 'planet_mars_pada' && target.type === 'planet_field' && target.division === 'D1'));
+  assert.ok(targets.some((target) => target.key === 'planet_mars_d9' && target.type === 'planet' && target.division === 'D9'));
+  assert.equal(factors.includes('planet_mars_d60'), false, 'unreturned divisions do not create planet targets');
+
+  const english = routeJyotishaQuestion('What is Mars Pada?', { availableChartFactors: factors });
+  const nepali = routeJyotishaQuestion('मङ्गलको पाद के हो?', { availableChartFactors: factors });
+  assert.equal(english.status, 'supported');
+  assert.deepEqual(english.chartFactorKeys, ['planet_mars_pada']);
+  assert.equal(nepali.status, 'supported');
+  assert.deepEqual(nepali.chartFactorKeys, ['planet_mars_pada']);
+});
+
+test('missing, malformed, and conflicting planetary values stay unavailable to fact routing', () => {
+  const missingPada = validData();
+  delete missingPada.planetaryPositions.find(({ name }) => name === 'Mars').pada;
+  const missingEvidence = buildJyotishaCareerEvidence(missingPada);
+  const missingFactors = getAvailableJyotishaQuestionChartFactors({ careerEvidence: missingEvidence });
+  assert.deepEqual(missingEvidence.validatedPlanetaryPositions, []);
+  assert.equal(missingFactors.includes('planet_facts'), false);
+  assert.equal(missingFactors.includes('nakshatra_facts'), false);
+  assert.equal(missingFactors.includes('pada_facts'), false);
+  assert.equal(routeJyotishaQuestion('What is Mars Pada?', { availableChartFactors: missingFactors }).reason, 'chart_factor_unavailable');
+  assert.equal(missingFactors.includes('house_facts'), true, 'independently validated chart cells can still support house facts');
+
+  const malformedPada = validData();
+  malformedPada.planetaryPositions.find(({ name }) => name === 'Mars').pada = 5;
+  const malformedEvidence = buildJyotishaCareerEvidence(malformedPada);
+  assert.deepEqual(malformedEvidence.validatedPlanetaryPositions, []);
+  assert.equal(getAvailableJyotishaQuestionChartFactors({ careerEvidence: malformedEvidence }).includes('planet_mars_pada'), false);
+
+  const conflictingD1House = validData();
+  conflictingD1House.planetaryPositions.find(({ name }) => name === 'Mars').house = 12;
+  const conflictingEvidence = buildJyotishaCareerEvidence(conflictingD1House);
+  assert.deepEqual(conflictingEvidence.validatedPlanetaryPositions, []);
+  const conflictingFactors = getAvailableJyotishaQuestionChartFactors({ careerEvidence: conflictingEvidence });
+  assert.equal(conflictingFactors.includes('planet_mars'), false);
+  assert.equal(conflictingFactors.includes('planet_mars_house'), false);
 });
 
 test('career Dasha outlook names returned lords, Rashi/Nakshatra, D1 links, and contextual D10 in both languages', () => {

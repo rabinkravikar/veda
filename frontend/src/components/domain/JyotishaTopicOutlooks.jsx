@@ -1,7 +1,7 @@
 import React from 'react';
 import { localizeReportText } from '../../utils/jyotisha-report-preview.js';
 import JyotishaPremiumPredictionNotice from './JyotishaPremiumPredictionNotice.jsx';
-import { JYOTISHA_QUESTION_CHART_FACTOR_KEYS, JYOTISHA_QUESTION_DIVISIONS, JYOTISHA_QUESTION_TOPIC_KEYS, getAvailableJyotishaQuestionChartFactors, getVisibleJyotishaTopicCardKeys, routeJyotishaQuestion } from '../../utils/jyotisha-question-routing.js';
+import { JYOTISHA_QUESTION_CHART_FACTOR_KEYS, JYOTISHA_QUESTION_DIVISIONS, JYOTISHA_QUESTION_TOPIC_KEYS, getAvailableJyotishaQuestionChartFactors, getJyotishaQuestionFactTargets, getVisibleJyotishaTopicCardKeys, routeJyotishaQuestion } from '../../utils/jyotisha-question-routing.js';
 
 const COPY = Object.freeze({
   title: { en: 'Family, travel, dharma/spiritual practice, relationships, education, and wealth · premium-only conditional outlooks', ne: 'परिवार, यात्रा, धर्म/आध्यात्मिक अभ्यास, सम्बन्ध, शिक्षा र धन · प्रिमियम-मात्र सशर्त पठन' },
@@ -32,6 +32,21 @@ const COPY = Object.freeze({
   yoginiBirthFacts: { en: 'Yogini numeric birth-period facts', ne: 'योगिनीका जन्म-अवधिका संख्यात्मक तथ्य' },
   divisionalPlacements: { en: 'Returned divisional-chart placements', ne: 'प्राप्त वर्ग कुण्डली स्थिति' },
   returnedVarga: { en: 'Returned chart', ne: 'प्राप्त कुण्डली' },
+  planetFacts: { en: 'Returned planet facts', ne: 'प्राप्त ग्रह तथ्य' },
+  rashiFacts: { en: 'Returned Rashi/sign facts', ne: 'प्राप्त राशि तथ्य' },
+  houseFacts: { en: 'Returned house/Bhava facts', ne: 'प्राप्त भाव तथ्य' },
+  nakshatraFacts: { en: 'Returned Nakshatra facts', ne: 'प्राप्त नक्षत्र तथ्य' },
+  padaFacts: { en: 'Returned Pada facts', ne: 'प्राप्त पाद तथ्य' },
+  chartFactAccuracy: {
+    en: 'These links use only the report’s strictly validated returned positions and chart cells. They show numeric/placement facts only; local astronomical calculations remain approximate and not ephemeris-certified. No traits, outcomes, advice, or timing are inferred.',
+    ne: 'यी लिङ्कले प्रतिवेदनका कडा जाँचबाट मान्य प्राप्त ग्रहस्थिति र कुण्डली कोष मात्र प्रयोग गर्छन्। संख्यात्मक/स्थिति तथ्य मात्र देखाइन्छ; स्थानीय खगोलीय गणना अनुमानित र इफेमेरिसबाट प्रमाणित छैन। कुनै गुण, परिणाम, सल्लाह वा समय अनुमान गरिँदैन।',
+  },
+  chooseReturnedFact: { en: 'Choose a returned fact to open in the explorer:', ne: 'एक्सप्लोररमा खोल्न प्राप्त तथ्य छान्नुहोस्:' },
+  planetLabel: { en: 'planet', ne: 'ग्रह' },
+  rashiLabel: { en: 'Rashi', ne: 'राशि' },
+  houseLabel: { en: 'House', ne: 'भाव' },
+  nakshatraLabel: { en: 'Nakshatra', ne: 'नक्षत्र' },
+  padaLabel: { en: 'Pada', ne: 'पाद' },
   openCurrentVimshottari: { en: 'Open current Vimshottari facts in the report', ne: 'प्रतिवेदनमा हालको विम्शोत्तरी तथ्य खोल्नुहोस्' },
   openYoginiBirthFacts: { en: 'Open numeric Yogini birth facts in the report', ne: 'प्रतिवेदनमा योगिनीका संख्यात्मक जन्म तथ्य खोल्नुहोस्' },
   openReturnedDivision: { en: 'Open this returned chart in the explorer', ne: 'एक्सप्लोररमा यो प्राप्त कुण्डली खोल्नुहोस्' },
@@ -61,6 +76,7 @@ const COPY = Object.freeze({
   routeAmbiguous: { en: 'This question matches more than one supported topic or evidence target. Choose what to focus on; none is selected automatically.', ne: 'यो प्रश्न एकभन्दा बढी समर्थित विषय वा प्रमाण लक्ष्यसँग मिल्छ। कुनमा केन्द्रित हुने छान्नुहोस्; कुनै पनि आफैँ चयन हुँदैन।' },
   routeUnsupportedScope: { en: 'This asks for a specific event, outcome, advice, or timing that these outlooks do not calculate. No such prediction is produced. If a broad topic also matched, it can be opened below, but it will not answer that specific request.', ne: 'यो पठनले गणना नगर्ने विशेष घटना, परिणाम, सल्लाह वा समय सोधिएको छ। यस्तो भविष्यवाणी बनाइँदैन। व्यापक विषय पनि मिलेमा तल खोल्न सकिन्छ, तर त्यसले सो विशेष प्रश्नको उत्तर दिँदैन।' },
   routeFactorUnavailable: { en: 'The requested chart-factor reference is unavailable in this report view, so nothing was routed. No value was inferred.', ne: 'अनुरोधित कुण्डली-तत्त्व सन्दर्भ यस प्रतिवेदन दृश्यमा उपलब्ध छैन, त्यसैले कुनै मार्ग निर्धारण भएन। कुनै मान अनुमान गरिएको छैन।' },
+  routeChartInterpretationUnsupported: { en: 'This asks for a trait, meaning, cause, effect, or interpretation rather than a returned chart fact. The router can open placements only; no interpretation is generated.', ne: 'यो प्राप्त कुण्डली तथ्यभन्दा गुण, अर्थ, कारण, प्रभाव वा व्याख्या सोध्छ। राउटरले स्थिति मात्र खोल्न सक्छ; कुनै व्याख्या बनाइँदैन।' },
   routeCurrentYoginiUnavailable: { en: 'A current Yogini period is not calculated or returned in this report. Only birth-anchored numeric Yogini facts may be available; they do not identify the current period.', ne: 'यस प्रतिवेदनमा हालको योगिनी अवधि गणना वा प्राप्त गरिएको छैन। जन्ममा आधारित संख्यात्मक योगिनी तथ्य मात्र उपलब्ध हुन सक्छन्; तिनले हालको अवधि पहिचान गर्दैनन्।' },
   routeUnsupported: { en: 'No existing supported topic matched this question. No interpretation was routed; choose a supported topic or browse the available themes.', ne: 'यो प्रश्न कुनै विद्यमान समर्थित विषयसँग मिलेन। कुनै व्याख्या मार्गित गरिएको छैन; समर्थित विषय छान्नुहोस् वा उपलब्ध विषयहरू हेर्नुहोस्।' },
   routeTooLong: { en: 'Keep the question to 500 characters or fewer so it can be checked locally.', ne: 'स्थानीय रूपमा जाँच्न प्रश्न ५०० अक्षर वा कम राख्नुहोस्।' },
@@ -93,6 +109,7 @@ const routeMessageKey = (route) => {
   if (route.status === 'supported') return 'routeSupported';
   if (route.status === 'ambiguous') return 'routeAmbiguous';
   if (route.reason === 'specific_outcome_or_timing') return 'routeUnsupportedScope';
+  if (route.reason === 'chart_fact_interpretation_unsupported') return 'routeChartInterpretationUnsupported';
   if (route.reason === 'current_yogini_unavailable') return 'routeCurrentYoginiUnavailable';
   if (route.reason === 'chart_factor_unavailable') return 'routeFactorUnavailable';
   if (route.reason === 'question_too_long') return 'routeTooLong';
@@ -104,10 +121,39 @@ const CHART_FACTOR_LABEL_KEYS = Object.freeze({
   vimshottari_current: 'vimshottariCurrent',
   yogini_birth_facts: 'yoginiBirthFacts',
   divisional_placements: 'divisionalPlacements',
+  planet_facts: 'planetFacts',
+  rashi_facts: 'rashiFacts',
+  house_facts: 'houseFacts',
+  nakshatra_facts: 'nakshatraFacts',
+  pada_facts: 'padaFacts',
 });
-const chartFactorLabel = (key, language) => CHART_FACTOR_LABEL_KEYS[key]
-  ? text(COPY[CHART_FACTOR_LABEL_KEYS[key]], language)
-  : key?.startsWith('varga_') ? `${text(COPY.returnedVarga, language)} ${key.slice(6).toUpperCase()}` : String(key || '');
+const factTargetLabel = (target, language) => {
+  if (target.type === 'planet') return `${target.planet} · ${target.division}`;
+  if (target.type === 'planet_field') {
+    const fieldKey = target.field === 'rashi' ? 'rashiLabel' : target.field === 'house' ? 'houseLabel' : target.field === 'nakshatra' ? 'nakshatraLabel' : 'padaLabel';
+    return `${target.planet} · ${text(COPY[fieldKey], language)} · ${target.division}`;
+  }
+  if (target.type === 'sign') return `${target.value} · ${target.division}`;
+  if (target.type === 'house') return `${text(COPY.houseLabel, language)} ${target.value} · ${target.division}`;
+  if (target.type === 'nakshatra') return `${target.value} · ${text(COPY.nakshatraLabel, language)}`;
+  if (target.type === 'pada') return `${target.planet} · ${text(COPY.padaLabel, language)} ${target.value}`;
+  return String(target.value || target.key || '');
+};
+const chartFactorLabel = (key, language, factTargets = []) => {
+  if (CHART_FACTOR_LABEL_KEYS[key]) return text(COPY[CHART_FACTOR_LABEL_KEYS[key]], language);
+  const target = factTargets.find((item) => item.key === key);
+  if (target) return factTargetLabel(target, language);
+  if (key?.startsWith('varga_')) return `${text(COPY.returnedVarga, language)} ${key.slice(6).toUpperCase()}`;
+  return String(key || '');
+};
+const FACT_CATEGORY_TYPES = Object.freeze({
+  planet_facts: 'planet', rashi_facts: 'sign', house_facts: 'house', nakshatra_facts: 'nakshatra', pada_facts: 'pada',
+});
+const getFactTargetsForFactor = (key, factTargets) => {
+  const type = FACT_CATEGORY_TYPES[key];
+  if (type) return factTargets.filter((target) => target.type === type && (type !== 'planet' || target.scope === 'profile'));
+  return factTargets.filter((target) => target.key === key);
+};
 const GRAHA_SHANTI_REFERENCES = Object.freeze([
   { graha: { en: 'Sun', ne: 'सूर्य' }, opening: 'ākṛṣṇena', count: '7,000' },
   { graha: { en: 'Moon', ne: 'चन्द्र' }, opening: 'imaṃ devā', count: '11,000' },
@@ -139,15 +185,18 @@ function TopicCard({ outlook, title, language }) {
   </article>;
 }
 
-export default function JyotishaTopicOutlooks({ outlooks, language = 'en_ne', premiumPredictionsAvailable = false, premiumPredictionAccessChecked = false, careerEvidence = null, currentMoonNakshatra = null, returnedDivisions = [], onOpenNakshatra = null, onOpenDivision = null }) {
+export default function JyotishaTopicOutlooks({ outlooks, language = 'en_ne', premiumPredictionsAvailable = false, premiumPredictionAccessChecked = false, careerEvidence = null, currentMoonNakshatra = null, returnedDivisions = [], onOpenNakshatra = null, onOpenPlanet = null, onOpenSign = null, onOpenHouse = null, onOpenDivision = null }) {
   const [question, setQuestion] = React.useState('');
   const [questionRoute, setQuestionRoute] = React.useState(null);
   const [focusedTopicKey, setFocusedTopicKey] = React.useState(null);
   const [focusedChartFactorKey, setFocusedChartFactorKey] = React.useState(null);
-  const availableChartFactors = getAvailableJyotishaQuestionChartFactors({ careerEvidence, currentMoonNakshatra: typeof onOpenNakshatra === 'function' ? currentMoonNakshatra : null, returnedDivisions });
+  const chartFactNavigationAvailable = [onOpenPlanet, onOpenSign, onOpenHouse, onOpenNakshatra].every((callback) => typeof callback === 'function');
+  const chartFactTargets = chartFactNavigationAvailable ? getJyotishaQuestionFactTargets(careerEvidence) : [];
+  const availableChartFactors = getAvailableJyotishaQuestionChartFactors({ careerEvidence, currentMoonNakshatra: typeof onOpenNakshatra === 'function' ? currentMoonNakshatra : null, returnedDivisions, chartFactNavigationAvailable });
   const pratyantardashaContext = Object.values(outlooks || {}).find((outlook) => outlook?.status === 'available')?.pratyantardashaContext;
   const candidateKeys = (questionRoute?.topicKeys || []).filter((key) => JYOTISHA_QUESTION_TOPIC_KEYS.includes(key));
   const candidateChartFactorKeys = (questionRoute?.chartFactorKeys || []).filter((key) => JYOTISHA_QUESTION_CHART_FACTOR_KEYS.includes(key));
+  const activeFactTargets = focusedChartFactorKey ? getFactTargetsForFactor(focusedChartFactorKey, chartFactTargets) : [];
   const candidateTargets = questionRoute?.status === 'ambiguous'
     ? [...candidateKeys.map((key) => ({ type: 'topic', key })), ...candidateChartFactorKeys.map((key) => ({ type: 'chart_factor', key }))]
     : questionRoute?.reason === 'specific_outcome_or_timing' ? candidateKeys.map((key) => ({ type: 'topic', key })) : [];
@@ -177,6 +226,12 @@ export default function JyotishaTopicOutlooks({ outlooks, language = 'en_ne', pr
     setFocusedTopicKey(null);
     setFocusedChartFactorKey(null);
   };
+  const openFactTarget = (target) => {
+    if (target.type === 'planet' || target.type === 'planet_field' || target.type === 'pada') onOpenPlanet?.(target.planet || target.value, target.division);
+    else if (target.type === 'sign') onOpenSign?.(target.value, target.division);
+    else if (target.type === 'house') onOpenHouse?.(target.value, target.division);
+    else if (target.type === 'nakshatra') onOpenNakshatra?.(target.value);
+  };
 
   if (!premiumPredictionsAvailable) return <section id="jyotisha-topic-outlooks" className="rounded-xl border border-maroon-800/20 bg-ivory-50/80 p-4 sm:p-5" aria-label={text(COPY.title, language)}>
     <div className="mb-4"><h3 className="font-sacred text-xl font-bold text-maroon-900">{text(COPY.title, language)}</h3></div>
@@ -197,19 +252,21 @@ export default function JyotishaTopicOutlooks({ outlooks, language = 'en_ne', pr
       </div>
       <p className="mt-2 text-[10px] leading-relaxed text-earth-600">{text(COPY.routingDisclosure, language)}</p>
       {questionRoute && <div role="status" aria-live="polite" className="mt-3 rounded-lg bg-ivory-100 p-3 text-xs leading-relaxed text-earth-800">
-        <p>{text(COPY[routeMessageKey(questionRoute)], language)} {questionRoute.status === 'supported' && <strong>{questionRoute.topicKeys[0] ? text(COPY[questionRoute.topicKeys[0]], language) : chartFactorLabel(questionRoute.chartFactorKeys?.[0], language)}</strong>}</p>
+        <p>{text(COPY[routeMessageKey(questionRoute)], language)} {questionRoute.status === 'supported' && <strong>{questionRoute.topicKeys[0] ? text(COPY[questionRoute.topicKeys[0]], language) : chartFactorLabel(questionRoute.chartFactorKeys?.[0], language, chartFactTargets)}</strong>}</p>
         {questionRoute.status === 'supported' && questionRoute.topicKeys.length > 0 && <p className="mt-1">{text(COPY.routeSupportedLimit, language)}</p>}
         {questionRoute.status === 'supported' && questionRoute.chartFactorKeys?.length > 0 && <p className="mt-1">{text(COPY.factorDisclosure, language)}</p>}
+        {questionRoute.status === 'supported' && activeFactTargets.length > 0 && <p className="mt-1">{text(COPY.chartFactAccuracy, language)}</p>}
         {questionRoute.reason === 'current_yogini_unavailable' && availableChartFactors.includes('yogini_birth_facts') && <p className="mt-2"><a href="#jyotisha-report-yogini" className="font-semibold text-maroon-800 underline decoration-dotted underline-offset-2">{text(COPY.openYoginiBirthFacts, language)}</a></p>}
         {questionRoute.status === 'unsupported' && questionRoute.reason === 'specific_outcome_or_timing' && <p className="mt-1">{text(COPY.chooseBroadTheme, language)}</p>}
         {questionRoute.status === 'ambiguous' && <p className="mt-1">{text(COPY.chooseSupportedTarget, language)}</p>}
         {needsTargetChoice && <div className="mt-2 flex flex-wrap gap-2">{candidateTargets.map((target) => {
           const selected = target.type === 'topic' ? focusedTopicKey === target.key : focusedChartFactorKey === target.key;
-          const label = target.type === 'topic' ? text(COPY[target.key], language) : chartFactorLabel(target.key, language);
+          const label = target.type === 'topic' ? text(COPY[target.key], language) : chartFactorLabel(target.key, language, chartFactTargets);
           return <button key={`${target.type}:${target.key}`} type="button" aria-pressed={selected} onClick={() => selectTarget(target)} className={`min-h-[44px] rounded-lg border border-gold-500/40 px-3 py-2 text-xs font-semibold text-maroon-800 hover:bg-gold-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-maroon-700 ${selected ? 'bg-gold-100' : 'bg-white'}`}>{label}</button>;
         })}</div>}
         {focusedTopicKey && questionRoute.status !== 'supported' && <p className="mt-2"><strong>{text(COPY.selectedTheme, language)}</strong> {text(COPY[focusedTopicKey], language)}</p>}
-        {focusedChartFactorKey && questionRoute.status !== 'supported' && <p className="mt-2"><strong>{text(COPY.selectedEvidenceTarget, language)}</strong> {chartFactorLabel(focusedChartFactorKey, language)}</p>}
+        {focusedChartFactorKey && questionRoute.status !== 'supported' && <p className="mt-2"><strong>{text(COPY.selectedEvidenceTarget, language)}</strong> {chartFactorLabel(focusedChartFactorKey, language, chartFactTargets)}</p>}
+        {activeFactTargets.length > 0 && <div className="mt-2"><p>{text(COPY.chooseReturnedFact, language)}</p><div className="mt-2 flex flex-wrap gap-2">{activeFactTargets.map((target, index) => <a key={`${target.key}-${target.division}-${target.planet || target.value}-${index}`} href="#jyotisha-interactive-explorer" onClick={() => openFactTarget(target)} className="inline-flex min-h-[44px] items-center rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-xs font-semibold text-maroon-800 underline decoration-dotted underline-offset-2">{factTargetLabel(target, language)}</a>)}</div></div>}
         {focusedTopicKey === 'career' && <p className="mt-2"><a href="#jyotisha-career-evidence" className="font-semibold text-maroon-800 underline decoration-dotted underline-offset-2">{text(COPY.openCareer, language)}</a></p>}
         {focusedChartFactorKey === 'career_karakas' && <p className="mt-2"><a href="#career-evidence-karakas" className="font-semibold text-maroon-800 underline decoration-dotted underline-offset-2">{text(COPY.openCareerKarakas, language)}</a></p>}
         {focusedChartFactorKey === 'moon_nakshatra' && currentMoonNakshatra && typeof onOpenNakshatra === 'function' && <p className="mt-2"><a href="#jyotisha-interactive-explorer" onClick={() => onOpenNakshatra(currentMoonNakshatra)} className="font-semibold text-maroon-800 underline decoration-dotted underline-offset-2">{text(COPY.openMoonNakshatra, language)} · {currentMoonNakshatra}</a></p>}

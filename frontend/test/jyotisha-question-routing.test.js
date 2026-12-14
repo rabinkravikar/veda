@@ -6,6 +6,7 @@ import {
   JYOTISHA_QUESTION_DIVISIONS,
   JYOTISHA_QUESTION_TOPIC_KEYS,
   getAvailableJyotishaQuestionChartFactors,
+  getJyotishaQuestionFactTargets,
   getVisibleJyotishaTopicCardKeys,
   routeJyotishaQuestion,
 } from '../src/utils/jyotisha-question-routing.js';
@@ -45,24 +46,32 @@ test('question routing supports only the existing topic categories in English an
   assert.deepEqual(JYOTISHA_QUESTION_TOPIC_KEYS, [
     'career', 'education', 'wealth', 'family', 'travel', 'spirituality', 'relationship',
   ]);
-  assert.deepEqual(JYOTISHA_QUESTION_CHART_FACTOR_KEYS, [
-    'career_karakas', 'moon_nakshatra', 'vimshottari_current', 'yogini_birth_facts', 'divisional_placements',
-    ...JYOTISHA_QUESTION_DIVISIONS.map((division) => `varga_${division.toLowerCase()}`),
-  ]);
+  for (const key of ['career_karakas', 'moon_nakshatra', 'vimshottari_current', 'yogini_birth_facts', 'divisional_placements', 'planet_facts', 'rashi_facts', 'house_facts', 'nakshatra_facts', 'pada_facts']) {
+    assert.ok(JYOTISHA_QUESTION_CHART_FACTOR_KEYS.includes(key), `expected allowed router key: ${key}`);
+  }
+  assert.ok(JYOTISHA_QUESTION_DIVISIONS.every((division) => JYOTISHA_QUESTION_CHART_FACTOR_KEYS.includes(`varga_${division.toLowerCase()}`)));
+  assert.ok(JYOTISHA_QUESTION_CHART_FACTOR_KEYS.includes('planet_mars_pada'));
+  assert.ok(JYOTISHA_QUESTION_CHART_FACTOR_KEYS.includes('planet_mars_d9'));
+  assert.equal(new Set(JYOTISHA_QUESTION_CHART_FACTOR_KEYS).size, JYOTISHA_QUESTION_CHART_FACTOR_KEYS.length);
 });
 
-test('Atmakaraka and Nakshatra questions route only to available existing evidence surfaces', () => {
-  const availableChartFactors = ['career_karakas', 'moon_nakshatra'];
+test('Atmakaraka and birth/Moon Nakshatra questions route only to available existing evidence surfaces', () => {
+  const availableChartFactors = ['career_karakas', 'moon_nakshatra', 'planet_moon_nakshatra'];
   for (const question of ['What is my Atmakaraka?', 'My Amatyakaraka', 'मेरो आत्मकारक', 'मेरो अमात्य कारक']) {
     const result = routeJyotishaQuestion(question, { availableChartFactors });
     assert.equal(result.status, 'supported', question);
     assert.deepEqual(result.topicKeys, []);
     assert.deepEqual(result.chartFactorKeys, ['career_karakas']);
   }
-  for (const question of ['What does my birth star reference say?', 'My Moon Nakshatra', 'मेरो जन्म नक्षत्र', 'मेरो चन्द्र नक्षत्र']) {
+  for (const question of ['What does my birth star reference say?', 'मेरो जन्म नक्षत्र']) {
     const result = routeJyotishaQuestion(question, { availableChartFactors });
     assert.equal(result.status, 'supported', question);
     assert.deepEqual(result.chartFactorKeys, ['moon_nakshatra']);
+  }
+  for (const question of ['My Moon Nakshatra', 'मेरो चन्द्र नक्षत्र']) {
+    const result = routeJyotishaQuestion(question, { availableChartFactors });
+    assert.equal(result.status, 'supported', question);
+    assert.deepEqual(result.chartFactorKeys, ['planet_moon_nakshatra']);
   }
 
   const missingMoonNakshatra = routeJyotishaQuestion('What is my birth star?', { availableChartFactors: ['career_karakas'] });
@@ -70,6 +79,68 @@ test('Atmakaraka and Nakshatra questions route only to available existing eviden
   assert.equal(missingMoonNakshatra.reason, 'chart_factor_unavailable');
   assert.deepEqual(missingMoonNakshatra.unavailableChartFactorKeys, ['moon_nakshatra']);
   assert.equal(routeJyotishaQuestion('What is my Atmakaraka?').reason, 'chart_factor_unavailable');
+});
+
+test('planet, Rashi, house, Nakshatra, and Pada fact questions route narrowly in English and Nepali', () => {
+  const availableChartFactors = [
+    'planet_facts', 'rashi_facts', 'house_facts', 'nakshatra_facts', 'pada_facts',
+    'planet_mars', 'planet_mars_rashi', 'planet_mars_house', 'planet_mars_nakshatra', 'planet_mars_pada',
+    'planet_jupiter_house', 'planet_moon_nakshatra', 'planet_venus_pada',
+    'rashi_mesha', 'rashi_kumbha', 'house_5', 'house_7', 'nakshatra_rohini', 'pada_2',
+  ];
+  const examples = [
+    ['planet_mars', 'Where is Mars in my returned chart?', 'मेरो कुण्डलीमा मङ्गल कहाँ छ?'],
+    ['planet_mars_rashi', 'What Rashi is Mars in?', 'मङ्गल कुन राशि हो?'],
+    ['planet_mars_house', 'Which house is Mars in?', 'मङ्गल कुन भावमा छ?'],
+    ['planet_mars_nakshatra', 'What Nakshatra is Mars in?', 'मङ्गल कुन नक्षत्रमा छ?'],
+    ['planet_mars_pada', 'What is Mars Pada?', 'मङ्गलको पाद के हो?'],
+    ['planet_jupiter_house', 'Show Jupiter house placement', 'बृहस्पति कुन भावमा छ?'],
+    ['planet_moon_nakshatra', 'What is the Moon Nakshatra?', 'चन्द्रको नक्षत्र के हो?'],
+    ['planet_venus_pada', 'Which Pada is Venus in?', 'शुक्रको पाद कुन हो?'],
+    ['rashi_facts', 'Show returned Rashi facts', 'प्राप्त राशि तथ्य देखाउनुहोस्'],
+    ['house_facts', 'Show returned house placements', 'प्राप्त भाव स्थिति देखाउनुहोस्'],
+    ['nakshatra_facts', 'Show returned Nakshatra positions', 'प्राप्त नक्षत्र स्थिति देखाउनुहोस्'],
+    ['pada_facts', 'List returned Pada values', 'प्राप्त पादहरू देखाउनुहोस्'],
+    ['rashi_mesha', 'Where is Mesha Rashi returned?', 'मेष राशि कहाँ प्राप्त भएको छ?'],
+    ['rashi_kumbha', 'Show Aquarius placements', 'कुम्भ राशि देखाउनुहोस्'],
+    ['house_5', 'Which planets are in the fifth house?', 'पाँचौँ भावमा कुन ग्रह छन्?'],
+    ['house_7', 'Show house ७', 'भाव ७ देखाउनुहोस्'],
+    ['nakshatra_rohini', 'Show Rohini Nakshatra placements', 'रोहिणी नक्षत्र स्थिति देखाउनुहोस्'],
+    ['pada_2', 'Show Pada 2', 'पाद २ देखाउनुहोस्'],
+  ];
+  for (const [expectedKey, english, nepali] of examples) {
+    for (const question of [english, nepali]) {
+      const result = routeJyotishaQuestion(question, { availableChartFactors });
+      assert.equal(result.status, 'supported', `${question} -> ${JSON.stringify(result)}`);
+      assert.deepEqual(result.topicKeys, []);
+      assert.deepEqual(result.chartFactorKeys, [expectedKey], question);
+    }
+  }
+
+  const missingPada = routeJyotishaQuestion('What is Mars Pada?', { availableChartFactors: ['planet_mars'] });
+  assert.equal(missingPada.status, 'unsupported');
+  assert.deepEqual(missingPada.unavailableChartFactorKeys, ['planet_mars_pada']);
+  const missingNakshatra = routeJyotishaQuestion('Show Rohini Nakshatra', { availableChartFactors: ['nakshatra_facts'] });
+  assert.equal(missingNakshatra.status, 'unsupported');
+  assert.deepEqual(missingNakshatra.unavailableChartFactorKeys, ['nakshatra_rohini']);
+  assert.equal(routeJyotishaQuestion('What is my Rashi?').reason, 'chart_factor_unavailable');
+  assert.equal(routeJyotishaQuestion('What is my Pada?').reason, 'chart_factor_unavailable');
+});
+
+test('fact routing rejects interpretation requests and Nakshatra/Pada values for unsupported Vargas', () => {
+  const availableChartFactors = ['planet_mars', 'planet_mars_d9', 'planet_mars_nakshatra', 'rashi_facts', 'nakshatra_facts', 'pada_facts', 'varga_d9'];
+  const interpretation = routeJyotishaQuestion('What does Mars mean for my marriage?', { availableChartFactors });
+  assert.equal(interpretation.status, 'unsupported');
+  assert.equal(interpretation.reason, 'chart_fact_interpretation_unsupported');
+  assert.deepEqual(interpretation.topicKeys, ['relationship']);
+
+  const vargaNakshatra = routeJyotishaQuestion('What Nakshatra is Mars in D9?', { availableChartFactors });
+  assert.equal(vargaNakshatra.status, 'unsupported');
+  assert.equal(vargaNakshatra.reason, 'chart_factor_unavailable');
+  assert.deepEqual(vargaNakshatra.unavailableChartFactorKeys, ['nakshatra_in_divisional_chart']);
+  const vargaPada = routeJyotishaQuestion('What is Mars Pada in D9?', { availableChartFactors });
+  assert.equal(vargaPada.status, 'unsupported');
+  assert.deepEqual(vargaPada.unavailableChartFactorKeys, ['pada_in_divisional_chart']);
 });
 
 test('current Vimshottari, numeric Yogini birth facts, and returned Varga questions route only to matching facts', () => {

@@ -12,9 +12,65 @@ export const JYOTISHA_QUESTION_DIVISIONS = Object.freeze([
   'D1', 'D2', 'D3', 'D4', 'D7', 'D9', 'D10', 'D12', 'D16', 'D20', 'D24', 'D27', 'D30', 'D40', 'D45', 'D60',
 ]);
 
-const CHART_FACTOR_RULES = Object.freeze([
+const RASHIS = Object.freeze(['Mesha', 'Vrishabha', 'Mithuna', 'Karka', 'Simha', 'Kanya', 'Tula', 'Vrischika', 'Dhanu', 'Makara', 'Kumbha', 'Meena']);
+const RASHI_LORDS = Object.freeze(['Mars', 'Venus', 'Mercury', 'Moon', 'Sun', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Saturn', 'Jupiter']);
+const PLANET_RULES = Object.freeze([
+  { name: 'Sun', aliases: ['sun', 'surya', 'सूर्य'] },
+  { name: 'Moon', aliases: ['moon', 'chandra', 'chand', 'चन्द्र', 'चंद्र'] },
+  { name: 'Mars', aliases: ['mars', 'mangal', 'मङ्गल', 'मंगल'] },
+  { name: 'Mercury', aliases: ['mercury', 'budha', 'बुध'] },
+  { name: 'Jupiter', aliases: ['jupiter', 'guru', 'brihaspati', 'बृहस्पति', 'गुरु'] },
+  { name: 'Venus', aliases: ['venus', 'shukra', 'शुक्र'] },
+  { name: 'Saturn', aliases: ['saturn', 'shani', 'शनि'] },
+  { name: 'Rahu', aliases: ['rahu', 'राहु'] },
+  { name: 'Ketu', aliases: ['ketu', 'केतु'] },
+]);
+const RASHI_RULES = Object.freeze([
+  { name: 'Mesha', aliases: ['mesha', 'aries', 'मेष'] },
+  { name: 'Vrishabha', aliases: ['vrishabha', 'vrishabh', 'taurus', 'वृषभ'] },
+  { name: 'Mithuna', aliases: ['mithuna', 'gemini', 'मिथुन'] },
+  { name: 'Karka', aliases: ['karka', 'cancer', 'कर्क', 'कर्कट'] },
+  { name: 'Simha', aliases: ['simha', 'leo', 'सिंह'] },
+  { name: 'Kanya', aliases: ['kanya', 'virgo', 'कन्या'] },
+  { name: 'Tula', aliases: ['tula', 'libra', 'तुला'] },
+  { name: 'Vrischika', aliases: ['vrischika', 'vrishchika', 'scorpio', 'वृश्चिक'] },
+  { name: 'Dhanu', aliases: ['dhanu', 'sagittarius', 'धनु'] },
+  { name: 'Makara', aliases: ['makara', 'makar', 'capricorn', 'मकर'] },
+  { name: 'Kumbha', aliases: ['kumbha', 'kumbh', 'aquarius', 'कुम्भ', 'कुंभ'] },
+  { name: 'Meena', aliases: ['meena', 'meen', 'pisces', 'मीन'] },
+]);
+const NAKSHATRAS = Object.freeze([
+  'Ashwini', 'Bharani', 'Krittika', 'Rohini', 'Mrigashira', 'Ardra', 'Punarvasu', 'Pushya', 'Ashlesha',
+  'Magha', 'Purva Phalguni', 'Uttara Phalguni', 'Hasta', 'Chitra', 'Swati', 'Vishakha', 'Anuradha',
+  'Jyeshtha', 'Mula', 'Purva Ashadha', 'Uttara Ashadha', 'Shravana', 'Dhanishtha', 'Shatabhisha',
+  'Purva Bhadrapada', 'Uttara Bhadrapada', 'Revati',
+]);
+const NAKSHATRA_ALIASES = Object.freeze({
+  Ashwini: ['अश्विनी'], Bharani: ['भरणी'], Krittika: ['कृत्तिका'], Rohini: ['रोहिणी'],
+  Mrigashira: ['मृगशिरा'], Ardra: ['आर्द्रा'], Punarvasu: ['पुनर्वसु'], Pushya: ['पुष्य'],
+  Ashlesha: ['आश्लेषा'], Magha: ['मघा'], 'Purva Phalguni': ['पूर्वाफाल्गुनी'],
+  'Uttara Phalguni': ['उत्तराफाल्गुनी'], Hasta: ['हस्त'], Chitra: ['चित्रा'], Swati: ['स्वाती'],
+  Vishakha: ['विशाखा'], Anuradha: ['अनुराधा'], Jyeshtha: ['ज्येष्ठा'], Mula: ['मूल'],
+  'Purva Ashadha': ['पूर्वाषाढा'], 'Uttara Ashadha': ['उत्तराषाढा'], Shravana: ['श्रवण'],
+  Dhanishtha: ['धनिष्ठा'], Shatabhisha: ['शतभिषा'], 'Purva Bhadrapada': ['पूर्वाभाद्रपदा'],
+  'Uttara Bhadrapada': ['उत्तराभाद्रपदा'], Revati: ['रेवती'],
+});
+const FACT_FIELD_RULES = Object.freeze([
+  { key: 'rashi', terms: ['rashi', 'sign', 'zodiac sign', 'zodiac', 'राशि', 'राशी'] },
+  { key: 'house', terms: ['house', 'houses', 'bhava', 'bhavas', 'भाव', 'भावहरू'] },
+  { key: 'nakshatra', terms: ['nakshatra', 'nakṣatra', 'star', 'नक्षत्र'] },
+  { key: 'pada', terms: ['pada', 'padas', 'pāda', 'quarter', 'पाद'] },
+]);
+const FACT_CATEGORY_RULES = Object.freeze([
+  { key: 'planet_facts', type: 'planet', terms: ['planet', 'planets', 'graha', 'grahas', 'planetary position', 'planetary positions', 'graha sthiti', 'ग्रह', 'ग्रहहरू', 'ग्रहस्थिति', 'ग्रह स्थिति'] },
+  { key: 'rashi_facts', type: 'sign', terms: ['rashi', 'rashis', 'sign', 'signs', 'zodiac', 'राशि', 'राशी'] },
+  { key: 'house_facts', type: 'house', terms: ['house', 'houses', 'bhava', 'bhavas', 'भाव', 'भावहरू'] },
+  { key: 'nakshatra_facts', type: 'nakshatra', terms: ['nakshatra', 'nakshatras', 'nakṣatra', 'nakṣatras', 'नक्षत्र'] },
+  { key: 'pada_facts', type: 'pada', terms: ['pada', 'padas', 'pāda', 'पाद'] },
+]);
+const LEGACY_CHART_FACTOR_RULES = Object.freeze([
   { key: 'career_karakas', terms: ['atmakaraka', 'atma karaka', 'atmakāraka', 'ātmakāraka', 'amatyakaraka', 'amatya karaka', 'amātyakāraka', 'āmātyakāraka', 'आत्मकारक', 'आत्म कारक', 'अमात्यकारक', 'अमात्य कारक'] },
-  { key: 'moon_nakshatra', terms: ['nakshatra', 'nakshatras', 'nakṣatra', 'nakṣatras', 'moon nakshatra', 'birth nakshatra', 'birth star', 'moon star', 'नक्षत्र', 'चन्द्र नक्षत्र', 'चंद्र नक्षत्र', 'जन्म नक्षत्र'] },
+  { key: 'moon_nakshatra', terms: ['moon nakshatra', 'nakshatra of moon', 'birth nakshatra', 'birth star', 'moon star', 'my nakshatra', 'my birth star', 'मेरो नक्षत्र', 'मेरो जन्म नक्षत्र', 'जन्म नक्षत्र', 'चन्द्र नक्षत्र', 'चंद्र नक्षत्र'] },
   { key: 'vimshottari_current', terms: ['current mahadasha', 'current maha dasha', 'current antardasha', 'current antar dasha', 'current vimshottari', 'current dasha', 'present mahadasha', 'present antardasha', 'present vimshottari', 'vimshottari dasha', 'my vimshottari', 'हालको महादशा', 'हालको अन्तर्दशा', 'हालको विम्शोत्तरी', 'वर्तमान महादशा', 'वर्तमान अन्तर्दशा', 'वर्तमान विम्शोत्तरी', 'मेरो हालको दशा', 'मेरो विम्शोत्तरी'] },
   { key: 'yogini_birth_facts', terms: ['yogini dasha', 'yoginī dasha', 'yogini facts', 'yogini sequence', 'yogini balance', 'yogini mahadasha', 'yogini antardasha', 'योगिनी दशा', 'योगिनी महादशा', 'योगिनी अन्तर्दशा', 'योगिनी क्रम', 'योगिनी जन्म'] },
   { key: 'divisional_placements', terms: ['divisional chart', 'divisional charts', 'divisional placement', 'divisional placements', 'varga chart', 'varga charts', 'varga placement', 'varga placements', 'वर्ग कुण्डली', 'वर्ग कुन्डली', 'वर्ग चार्ट', 'वर्ग कुण्डलीका स्थिति', 'वर्ग कुण्डलीमा ग्रह', 'वर्गका ग्रह स्थिति'] },
@@ -27,13 +83,163 @@ const CHART_FACTOR_RULES = Object.freeze([
   })),
 ]);
 
+function slug(value) {
+  return String(value || '').toLocaleLowerCase('en').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+}
+
+const FACT_TARGET_KEYS = Object.freeze([
+  ...PLANET_RULES.flatMap(({ name }) => {
+    const planetKey = slug(name);
+    return [
+      `planet_${planetKey}`,
+      ...FACT_FIELD_RULES.map(({ key }) => `planet_${planetKey}_${key}`),
+      ...JYOTISHA_QUESTION_DIVISIONS.map((division) => `planet_${planetKey}_${division.toLowerCase()}`),
+    ];
+  }),
+  ...RASHI_RULES.map(({ name }) => `rashi_${slug(name)}`),
+  ...Array.from({ length: 12 }, (_, index) => `house_${index + 1}`),
+  ...NAKSHATRAS.map((name) => `nakshatra_${slug(name)}`),
+  ...Array.from({ length: 4 }, (_, index) => `pada_${index + 1}`),
+]);
+const FACT_CATEGORY_KEYS = Object.freeze(FACT_CATEGORY_RULES.map(({ key }) => key));
+
 export const JYOTISHA_QUESTION_TOPIC_KEYS = Object.freeze(TOPIC_RULES.map(({ key }) => key));
-export const JYOTISHA_QUESTION_CHART_FACTOR_KEYS = Object.freeze(CHART_FACTOR_RULES.map(({ key }) => key));
+export const JYOTISHA_QUESTION_CHART_FACTOR_KEYS = Object.freeze([
+  ...LEGACY_CHART_FACTOR_RULES.map(({ key }) => key),
+  ...FACT_CATEGORY_KEYS,
+  ...FACT_TARGET_KEYS,
+]);
 const DIVISION_FACTOR_KEYS = new Set(JYOTISHA_QUESTION_DIVISIONS.map((division) => `varga_${division.toLowerCase()}`));
 const TOPIC_CARD_KEYS = Object.freeze(['family', 'travel', 'spirituality', 'relationship', 'education', 'wealth']);
+const PLANETS = Object.freeze(PLANET_RULES.map(({ name }) => name));
+const RASHI_INDEX = new Map(RASHIS.map((name, index) => [name, index]));
+const PLANET_ALIASES_BY_NAME = new Map(PLANET_RULES.map((item) => [item.name, item.aliases]));
+const NAKSHATRA_INDEX = new Map(NAKSHATRAS.map((name, index) => [name, index]));
+const HOUSE_ORDINALS = Object.freeze([
+  ['first', '1st', 'पहिलो'], ['second', '2nd', 'दोस्रो'], ['third', '3rd', 'तेस्रो'], ['fourth', '4th', 'चौथो'],
+  ['fifth', '5th', 'पाँचौँ', 'पाँचौं'], ['sixth', '6th', 'छैटौँ', 'छैटौं'], ['seventh', '7th', 'सातौँ', 'सातौं'], ['eighth', '8th', 'आठौँ', 'आठौं'],
+  ['ninth', '9th', 'नवौँ', 'नवौं'], ['tenth', '10th', 'दशौँ', 'दशौं'], ['eleventh', '11th', 'एघारौँ', 'एघारौं'], ['twelfth', '12th', 'बाह्रौँ', 'बाह्रौं'],
+]);
+const NEPALI_SUFFIXES = Object.freeze(['को', 'का', 'की', 'लाई', 'ले', 'मा', 'बाट', 'सँग', 'हरू', 'हरूलाई']);
 const DASHA_LORDS = new Set(['Ketu', 'Venus', 'Sun', 'Moon', 'Mars', 'Rahu', 'Jupiter', 'Saturn', 'Mercury']);
 
-export const getAvailableJyotishaQuestionChartFactors = ({ careerEvidence, currentMoonNakshatra = null, returnedDivisions = [] } = {}) => {
+const chartFactorKeyForPlanet = (planet) => `planet_${slug(planet)}`;
+const chartFactorKeyForPlanetField = (planet, field) => `planet_${slug(planet)}_${field}`;
+const chartFactorKeyForPlanetDivision = (planet, division) => `planet_${slug(planet)}_${division.toLocaleLowerCase('en')}`;
+const chartFactorKeyForRashi = (rashi) => `rashi_${slug(rashi)}`;
+const chartFactorKeyForNakshatra = (nakshatra) => `nakshatra_${slug(nakshatra)}`;
+
+const hasUniqueHouseForPlanet = (chart, planet) => {
+  const matches = chart?.houses?.filter((house) => Array.isArray(house.planets) && house.planets.includes(planet)) || [];
+  return matches.length === 1 ? matches[0] : null;
+};
+
+const validatedCharts = (careerEvidence) => {
+  if (!Array.isArray(careerEvidence?.charts)) return [];
+  return careerEvidence.charts.filter((chart) => {
+    if (!JYOTISHA_QUESTION_DIVISIONS.includes(chart?.division) || !Array.isArray(chart.houses) || chart.houses.length !== 12) return false;
+    const houseNumbers = new Set();
+    const signIndexes = new Set();
+    const seenPlanets = new Set();
+    for (const house of chart.houses) {
+      if (!Number.isInteger(house?.house) || house.house < 1 || house.house > 12 || houseNumbers.has(house.house)) return false;
+      if (!Number.isInteger(house.signIndex) || house.signIndex < 0 || house.signIndex > 11 || house.sign !== RASHIS[house.signIndex] || signIndexes.has(house.signIndex)) return false;
+      if (!Array.isArray(house.planets) || house.planets.some((planet) => !PLANETS.includes(planet) || seenPlanets.has(planet))) return false;
+      houseNumbers.add(house.house);
+      signIndexes.add(house.signIndex);
+      house.planets.forEach((planet) => seenPlanets.add(planet));
+    }
+    return houseNumbers.size === 12 && signIndexes.size === 12;
+  });
+};
+
+const validatedPlanetaryPositions = (careerEvidence, charts) => {
+  const source = careerEvidence?.validatedPlanetaryPositions;
+  if (!Array.isArray(source) || source.length !== PLANETS.length) return [];
+  const positionsByName = new Map();
+  const nakshatraSpan = 360 / 27;
+  for (const position of source) {
+    if (!position || !PLANETS.includes(position.name) || positionsByName.has(position.name)) return [];
+    if (!Number.isFinite(position.longitude) || position.longitude < 0 || position.longitude >= 360) return [];
+    const signIndex = Math.floor(position.longitude / 30);
+    const expectedDegree = position.longitude - signIndex * 30;
+    const nakshatraIndex = Math.min(26, Math.floor(position.longitude / nakshatraSpan));
+    const expectedPada = Math.floor((position.longitude - nakshatraIndex * nakshatraSpan) / (nakshatraSpan / 4)) + 1;
+    if (position.signIndex !== signIndex || position.sign !== RASHIS[signIndex]) return [];
+    if (!Number.isFinite(position.degreeInSign) || position.degreeInSign < 0 || position.degreeInSign >= 30 || Math.abs(position.degreeInSign - expectedDegree) > 0.00051) return [];
+    if (position.signLord !== RASHI_LORDS[signIndex]) return [];
+    if (position.nakshatra !== NAKSHATRAS[nakshatraIndex] || position.pada !== expectedPada) return [];
+    if (position.house != null && (!Number.isInteger(position.house) || position.house < 1 || position.house > 12)) return [];
+    positionsByName.set(position.name, position);
+  }
+  if (PLANETS.some((planet) => !positionsByName.has(planet))) return [];
+
+  const d1 = charts.find((chart) => chart.division === 'D1');
+  if (d1) {
+    for (const [planet, position] of positionsByName) {
+      const house = hasUniqueHouseForPlanet(d1, planet);
+      if (!house || house.signIndex !== position.signIndex || (position.house != null && position.house !== house.house)) return [];
+    }
+  }
+  return [...positionsByName.values()];
+};
+
+/**
+ * Create navigation targets only from the strict all-planet report projection and the
+ * report builder's validated returned chart cells. No raw selector data is an input.
+ */
+export const getJyotishaQuestionFactTargets = (careerEvidence) => {
+  const charts = validatedCharts(careerEvidence);
+  const positions = validatedPlanetaryPositions(careerEvidence, charts);
+  const targets = [];
+  const d1 = charts.find((chart) => chart.division === 'D1') || null;
+  const positionByName = new Map(positions.map((position) => [position.name, position]));
+
+  for (const planet of PLANETS) {
+    const position = positionByName.get(planet);
+    const planetCharts = charts.filter((chart) => hasUniqueHouseForPlanet(chart, planet));
+    if (!position || !planetCharts.length) continue;
+    const preferred = planetCharts.find((chart) => chart.division === 'D1') || planetCharts[0];
+    targets.push({ key: chartFactorKeyForPlanet(planet), type: 'planet', scope: 'profile', value: planet, planet, division: preferred.division });
+    for (const chart of planetCharts) {
+      targets.push({ key: chartFactorKeyForPlanetDivision(planet, chart.division), type: 'planet', scope: 'division', value: planet, planet, division: chart.division });
+    }
+
+    const natalHouse = d1 ? hasUniqueHouseForPlanet(d1, planet) : null;
+    if (!natalHouse) continue;
+    for (const field of FACT_FIELD_RULES.map(({ key }) => key)) {
+      const present = field === 'rashi' ? typeof position.sign === 'string' && RASHI_INDEX.has(position.sign)
+        : field === 'house' ? Number.isInteger(natalHouse.house)
+          : field === 'nakshatra' ? NAKSHATRA_INDEX.has(position.nakshatra)
+            : Number.isInteger(position.pada) && position.pada >= 1 && position.pada <= 4;
+      if (present) targets.push({ key: chartFactorKeyForPlanetField(planet, field), type: 'planet_field', field, value: planet, planet, division: 'D1' });
+    }
+  }
+
+  for (const chart of charts) {
+    for (const house of chart.houses) {
+      targets.push({ key: chartFactorKeyForRashi(house.sign), type: 'sign', value: house.sign, division: chart.division });
+      targets.push({ key: `house_${house.house}`, type: 'house', value: house.house, division: chart.division });
+    }
+  }
+
+  if (d1) {
+    const d1Planets = positions.filter((position) => hasUniqueHouseForPlanet(d1, position.name));
+    for (const position of d1Planets) {
+      targets.push({ key: chartFactorKeyForNakshatra(position.nakshatra), type: 'nakshatra', value: position.nakshatra, division: 'D1' });
+      targets.push({ key: `pada_${position.pada}`, type: 'pada', value: position.pada, planet: position.name, division: 'D1' });
+    }
+  }
+  const uniqueTargets = new Map();
+  for (const target of targets) {
+    const subject = target.type === 'nakshatra' ? target.value : target.planet || target.value;
+    const identity = `${target.key}|${target.type}|${target.division}|${subject}`;
+    if (!uniqueTargets.has(identity)) uniqueTargets.set(identity, target);
+  }
+  return [...uniqueTargets.values()];
+};
+
+export const getAvailableJyotishaQuestionChartFactors = ({ careerEvidence, currentMoonNakshatra = null, returnedDivisions = [], chartFactNavigationAvailable = true } = {}) => {
   const available = [];
   const karakas = careerEvidence?.charaKarakas;
   const karakaRoles = Array.isArray(karakas) ? karakas.map((item) => item?.role) : [];
@@ -67,7 +273,15 @@ export const getAvailableJyotishaQuestionChartFactors = ({ careerEvidence, curre
       if (divisions.includes(division)) available.push(`varga_${division.toLowerCase()}`);
     }
   }
-  return available;
+
+  if (chartFactNavigationAvailable) {
+    const targets = getJyotishaQuestionFactTargets(careerEvidence);
+    for (const { key, type } of FACT_CATEGORY_RULES) {
+      if (targets.some((target) => target.type === type || (type === 'planet' && target.type === 'planet_field'))) available.push(key);
+    }
+    available.push(...targets.map((target) => target.key));
+  }
+  return [...new Set(available.filter((key) => JYOTISHA_QUESTION_CHART_FACTOR_KEYS.includes(key)))];
 };
 
 export const getVisibleJyotishaTopicCardKeys = (route, focusedTopicKey = null) => {
@@ -85,12 +299,109 @@ const SPECIFIC_OUTCOME_OR_TIMING = /(?:\b(?:when|date|timing|future\s+(?:events?
 const FUTURE_DASHA_PERIOD = /(?:\b(?:next|upcoming|future|later)\s+(?:(?:vimshottari|yogini)\s+)?(?:mahadasha|antardasha|pratyantardasha|dasha)\b|\b(?:mahadasha|antardasha|pratyantardasha|dasha)\b.{0,36}\b(?:next|upcoming|future|later)\b|(?:अर्को|आगामी|भावी|भविष्यको)\s*(?:विम्शोत्तरी|योगिनी)?\s*(?:महादशा|अन्तर्दशा|प्रत्यन्तर्दशा|दशा))/iu;
 const DASHA_BOUNDARY_TIMING_REQUEST = /(?:\b(?:mahadasha|antardasha|pratyantardasha|dasha|period)\b.{0,40}\b(?:start|starts|starting|begin|begins|beginning|end|ends|ending|finish|finishes|expire|expires|expiry|soon|date|timing|duration|lasts?)\b|\b(?:when|what\s+date|how\s+long|how\s+soon|duration)\b.{0,40}\b(?:mahadasha|antardasha|pratyantardasha|dasha|period)\b|(?:महादशा|अन्तर्दशा|प्रत्यन्तर्दशा|दशा).{0,28}(?:सुरु|समाप्त|सकिन|कति\s*समय|मिति|अन्त्य|कहिले))/iu;
 const CURRENT_YOGINI_REQUEST = /(?:\b(?:current|present|ongoing|now)\b.{0,40}\b(?:yogini|yoginī)\b|\b(?:yogini|yoginī)\b.{0,40}\b(?:current|present|ongoing|now)\b|(?:हालको|वर्तमान|अहिलेको)\s*(?:योगिनी|योगिनि)|(?:योगिनी|योगिनि)\s*(?:हालको|वर्तमान|अहिलेको))/iu;
+const CHART_FACT_INTERPRETATION_REQUEST = /(?:\b(?:mean(?:ing)?|interpret(?:ation)?|indicat(?:e|es|ion|ions)|effect|impact|cause|causes|result|results|outcome|outcomes|trait|personality|benefic|malefic|auspicious|inauspicious|beneficial|harmful|strength|weakness|good|bad|yoga|dosha|forecast|predict(?:ion)?)\b|अर्थ|व्याख्या|संकेत|प्रभाव|परिणाम|फलादेश|गुण|शुभ|अशुभ|दोष|बल|कमजोर)/iu;
 
 const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const matchesTerm = (question, term) => {
   const escaped = term.split(/\s+/).map(escapeRegExp).join('\\s+');
   return new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}(?=$|[^\\p{L}\\p{N}])`, 'u').test(question);
+};
+const matchesEntityTerm = (question, term) => matchesTerm(question, term) || NEPALI_SUFFIXES.some((suffix) => matchesTerm(question, `${term}${suffix}`));
+const matchesAny = (question, terms) => terms.some((term) => matchesEntityTerm(question, term));
+const normalizeQuestion = (value) => value.normalize('NFKC')
+  .replace(/[०-९]/g, (digit) => String(digit.charCodeAt(0) - 0x0966))
+  .replace(/[’']/g, ' ')
+  .trim()
+  .toLocaleLowerCase('en');
+
+const houseTerms = (houseNumber) => {
+  const ordinals = HOUSE_ORDINALS[houseNumber - 1] || [];
+  return [
+    `house ${houseNumber}`, `house no ${houseNumber}`, `house number ${houseNumber}`,
+    `bhava ${houseNumber}`, `bhava number ${houseNumber}`, `भाव ${houseNumber}`,
+    ...ordinals.flatMap((ordinal) => [`${ordinal} house`, `${ordinal} bhava`, `${ordinal} भाव`, `house ${ordinal}`]),
+  ];
+};
+const padaTerms = (pada) => {
+  const ordinal = HOUSE_ORDINALS[pada - 1]?.slice(0, 2) || [];
+  return [`pada ${pada}`, `pada number ${pada}`, `${pada} pada`, `pāda ${pada}`, `पाद ${pada}`, ...ordinal.map((word) => `${word} pada`)];
+};
+const FACT_INTERPRETATION_CATEGORY_KEYS = new Set(FACT_CATEGORY_KEYS);
+const isFactTargetKey = (key) => FACT_TARGET_KEYS.includes(key);
+
+const matchChartFactKeys = (question) => {
+  const legacyMatches = LEGACY_CHART_FACTOR_RULES
+    .filter(({ terms }) => terms.some((term) => matchesEntityTerm(question, term)))
+    .map(({ key }) => key);
+  const fields = FACT_FIELD_RULES.filter(({ terms }) => terms.some((term) => matchesEntityTerm(question, term))).map(({ key }) => key);
+  const matchedPlanets = PLANET_RULES.filter(({ aliases }) => matchesAny(question, aliases));
+  const matchedRashis = RASHI_RULES.filter(({ aliases }) => matchesAny(question, aliases));
+  const matchedNakshatras = NAKSHATRAS.filter((name) => [name.toLocaleLowerCase('en'), ...(NAKSHATRA_ALIASES[name] || [])]
+    .some((alias) => matchesEntityTerm(question, alias)));
+  const matchedHouses = Array.from({ length: 12 }, (_, index) => index + 1).filter((number) => houseTerms(number).some((term) => matchesEntityTerm(question, term)));
+  const matchedPadas = Array.from({ length: 4 }, (_, index) => index + 1).filter((number) => padaTerms(number).some((term) => matchesEntityTerm(question, term)));
+  const categoryMatches = FACT_CATEGORY_RULES
+    .filter(({ terms }) => terms.some((term) => matchesEntityTerm(question, term)))
+    .map(({ key }) => key);
+
+  if (matchedPlanets.length) {
+    const divisions = legacyMatches.filter((key) => DIVISION_FACTOR_KEYS.has(key));
+    const targetKeys = [];
+    for (const { name } of matchedPlanets) {
+      if (divisions.length) {
+        for (const divisionKey of divisions) {
+          const division = divisionKey.slice('varga_'.length).toUpperCase();
+          const divisionOnlyFields = fields.filter((field) => field === 'rashi' || field === 'house');
+          if (fields.includes('nakshatra') && division !== 'D1') targetKeys.push('nakshatra_in_divisional_chart');
+          else if (fields.includes('pada') && division !== 'D1') targetKeys.push('pada_in_divisional_chart');
+          else if (divisionOnlyFields.length || !fields.length) targetKeys.push(chartFactorKeyForPlanetDivision(name, division));
+          else for (const field of fields) targetKeys.push(chartFactorKeyForPlanetField(name, field));
+        }
+      } else if (fields.length) {
+        for (const field of fields) targetKeys.push(chartFactorKeyForPlanetField(name, field));
+      } else {
+        targetKeys.push(chartFactorKeyForPlanet(name));
+      }
+    }
+    const nonFactLegacy = legacyMatches.filter((key) => key !== 'moon_nakshatra' && !DIVISION_FACTOR_KEYS.has(key) && key !== 'divisional_placements');
+    return [...nonFactLegacy, ...targetKeys];
+  }
+
+  const specificKeys = [
+    ...matchedRashis.map(({ name }) => chartFactorKeyForRashi(name)),
+    ...matchedHouses.map((house) => `house_${house}`),
+    ...matchedNakshatras.map((name) => chartFactorKeyForNakshatra(name)),
+    ...matchedPadas.map((pada) => `pada_${pada}`),
+  ];
+  const divisionMatches = legacyMatches.filter((key) => DIVISION_FACTOR_KEYS.has(key));
+  const nonD1DivisionNakshatraOrPada = divisionMatches.some((key) => key !== 'varga_d1')
+    && fields.some((field) => field === 'nakshatra' || field === 'pada');
+  if (nonD1DivisionNakshatraOrPada) {
+    return [fields.includes('nakshatra') ? 'nakshatra_in_divisional_chart' : 'pada_in_divisional_chart'];
+  }
+  if (divisionMatches.length && fields.some((field) => field === 'nakshatra' || field === 'pada')) {
+    const d1Facts = [];
+    if (fields.includes('nakshatra')) d1Facts.push('nakshatra_facts');
+    if (fields.includes('pada')) d1Facts.push('pada_facts');
+    return d1Facts;
+  }
+  const generalDivisionalRequest = legacyMatches.includes('divisional_placements');
+  const requestedLegacy = divisionMatches.length
+    ? legacyMatches.filter((key) => key !== 'divisional_placements' && key !== 'moon_nakshatra')
+    : legacyMatches;
+  const filteredCategories = categoryMatches.filter((key) => {
+    if (divisionMatches.length || generalDivisionalRequest) return false;
+    const type = FACT_CATEGORY_RULES.find((item) => item.key === key)?.type;
+    if (type === 'sign' && matchedRashis.length) return false;
+    if (type === 'house' && matchedHouses.length) return false;
+    if (type === 'nakshatra' && (matchedNakshatras.length || requestedLegacy.includes('moon_nakshatra'))) return false;
+    if (type === 'pada' && matchedPadas.length) return false;
+    if (type === 'planet' && matchedHouses.length) return false;
+    return true;
+  });
+  const requestedSpecificKeys = divisionMatches.length || generalDivisionalRequest ? [] : specificKeys;
+  return [...requestedLegacy, ...filteredCategories, ...requestedSpecificKeys];
 };
 
 /**
@@ -100,16 +411,14 @@ const matchesTerm = (question, term) => {
  */
 export const routeJyotishaQuestion = (value, { availableChartFactors = [] } = {}) => {
   const raw = typeof value === 'string' ? value : '';
-  const question = raw.normalize('NFKC').trim().toLocaleLowerCase('en');
+  const question = normalizeQuestion(raw);
   if (!question) return { status: 'empty', reason: 'empty', topicKeys: [] };
   if ([...question].length > 500) return { status: 'unsupported', reason: 'question_too_long', topicKeys: [] };
 
   const topicKeys = TOPIC_RULES
-    .filter(({ terms }) => terms.some((term) => matchesTerm(question, term)))
+    .filter(({ terms }) => terms.some((term) => matchesEntityTerm(question, term)))
     .map(({ key }) => key);
-  const matchedChartFactorKeys = CHART_FACTOR_RULES
-    .filter(({ terms }) => terms.some((term) => matchesTerm(question, term)))
-    .map(({ key }) => key);
+  const matchedChartFactorKeys = matchChartFactKeys(question);
   const matchedDivisionKeys = matchedChartFactorKeys.filter((key) => DIVISION_FACTOR_KEYS.has(key));
   const requestedChartFactorKeys = matchedDivisionKeys.length
     ? matchedChartFactorKeys.filter((key) => key !== 'divisional_placements')
@@ -120,6 +429,10 @@ export const routeJyotishaQuestion = (value, { availableChartFactors = [] } = {}
   }
   if (CURRENT_YOGINI_REQUEST.test(question)) {
     return { status: 'unsupported', reason: 'current_yogini_unavailable', topicKeys };
+  }
+  if (requestedChartFactorKeys.some((key) => isFactTargetKey(key) || FACT_INTERPRETATION_CATEGORY_KEYS.has(key))
+    && CHART_FACT_INTERPRETATION_REQUEST.test(question)) {
+    return { status: 'unsupported', reason: 'chart_fact_interpretation_unsupported', topicKeys };
   }
 
   const availableFactors = new Set(Array.isArray(availableChartFactors)

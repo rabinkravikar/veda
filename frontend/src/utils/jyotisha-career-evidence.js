@@ -294,6 +294,7 @@ export const buildJyotishaCareerEvidence = (featureData, { includeDashaOutlook =
     d10Available: charts.some((chart) => chart.division === 'D10'),
     otherCharts: charts.filter((chart) => !['D1', 'D9', 'D10'].includes(chart.division)).map((chart) => chart.division),
     planetaryPositionsAvailable: Boolean(planetaryPositions),
+    validatedPlanetaryPositions: planetaryPositions ? [...planetaryPositions.values()] : [],
     planets: planetEvidence,
     charaKarakas,
     yoginiDasha: report.yoginiDasha,
