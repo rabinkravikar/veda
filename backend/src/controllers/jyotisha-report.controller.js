@@ -34,9 +34,9 @@ const requireMongoOwnerId = (id, ownerLabel = 'owner') => {
 };
 const requireMongoUserId = (id) => requireMongoOwnerId(id, 'account');
 
-const recordUserReportActivity = async (user, { action, resourceType, resourceId = '' } = {}) => {
+const recordUserReportActivity = async (user, { method = 'GET', action, resourceType, resourceId = '' } = {}) => {
   const activity = {
-    method: 'GET', routeGroup: 'users', actorRole: user?.role,
+    method, routeGroup: 'users', actorRole: user?.role,
     actorId: String(user?.id ?? user?._id ?? ''), actorName: user?.fullName,
     action, resourceType, resourceId, statusCode: 200,
   };
@@ -434,6 +434,38 @@ export const getGuestJyotishaReport = asyncHandler(async (req, res) => {
   return res.json(new ApiResponse(200, item));
 });
 
+export const updateGuestJyotishaReportLayout = asyncHandler(async (req, res) => withGuestWriteLock(req.guestSession, async () => {
+  const { available } = await getAvailableFeatures(null);
+  const { chartLayout } = req.body;
+  if (isMongoConnected()) {
+    if (!validObjectId(req.params.id)) throw new ApiError(404, 'Saved Kundali not found.');
+    requireMongoOwnerId(req.guestSession._id, 'guest session');
+    const updated = await JyotishaReport.findOneAndUpdate(
+      { _id: req.params.id, guestSession: req.guestSession._id },
+      { $set: { chartLayout, 'input.chartLayout': chartLayout } },
+      { new: true, runValidators: true },
+    );
+    if (!updated) throw new ApiError(404, 'Saved Kundali not found.');
+    await recordGuestActivity(req.guestSession, {
+      method: 'PATCH', action: 'kundali_layout_updated', resourceType: 'jyotisha_report', resourceId: String(updated._id), statusCode: 200,
+    });
+    return res.json(new ApiResponse(200, reportView(updated, available), 'Saved Kundali display layout updated.'));
+  }
+
+  const record = memoryStore.jyotishaReports.find((item) =>
+    String(item._id) === String(req.params.id) && String(item.guestSession) === String(req.guestSession._id)
+  );
+  if (!record) throw new ApiError(404, 'Saved Kundali not found.');
+  record.chartLayout = chartLayout;
+  record.input = { ...(record.input || {}), chartLayout };
+  record.updatedAt = new Date().toISOString();
+  persistLocalStore();
+  await recordGuestActivity(req.guestSession, {
+    method: 'PATCH', action: 'kundali_layout_updated', resourceType: 'jyotisha_report', resourceId: String(record._id), statusCode: 200,
+  });
+  return res.json(new ApiResponse(200, reportView(record, available), 'Saved Kundali display layout updated.'));
+}));
+
 export const deleteGuestJyotishaReport = asyncHandler(async (req, res) => withGuestWriteLock(req.guestSession, async () => {
   if (isMongoConnected()) {
     if (!validObjectId(req.params.id)) throw new ApiError(404, 'Saved Kundali not found.');
@@ -476,6 +508,38 @@ export const getMyJyotishaReport = asyncHandler(async (req, res) => {
   const item = await getAssignedReportView(record, available, recipientType, req.user.id);
   await recordUserReportActivity(req.user, { action: 'kundali_opened', resourceType: 'jyotisha_report', resourceId: String(record._id) });
   return res.json(new ApiResponse(200, item));
+});
+
+export const updateMyJyotishaReportLayout = asyncHandler(async (req, res) => {
+  const { available } = await getAvailableFeatures(req.user);
+  const { chartLayout } = req.body;
+  if (isMongoConnected()) {
+    if (!validObjectId(req.params.id)) throw new ApiError(404, 'Saved Kundali not found.');
+    requireMongoUserId(req.user.id);
+    const updated = await JyotishaReport.findOneAndUpdate(
+      { _id: req.params.id, user: req.user.id },
+      { $set: { chartLayout, 'input.chartLayout': chartLayout } },
+      { new: true, runValidators: true },
+    );
+    if (!updated) throw new ApiError(404, 'Saved Kundali not found.');
+    await recordUserReportActivity(req.user, {
+      method: 'PATCH', action: 'kundali_layout_updated', resourceType: 'jyotisha_report', resourceId: String(updated._id),
+    });
+    return res.json(new ApiResponse(200, reportView(updated, available), 'Saved Kundali display layout updated.'));
+  }
+
+  const record = memoryStore.jyotishaReports.find((item) =>
+    String(item._id) === String(req.params.id) && String(item.user) === String(req.user.id)
+  );
+  if (!record) throw new ApiError(404, 'Saved Kundali not found.');
+  record.chartLayout = chartLayout;
+  record.input = { ...(record.input || {}), chartLayout };
+  record.updatedAt = new Date().toISOString();
+  persistLocalStore();
+  await recordUserReportActivity(req.user, {
+    method: 'PATCH', action: 'kundali_layout_updated', resourceType: 'jyotisha_report', resourceId: String(record._id),
+  });
+  return res.json(new ApiResponse(200, reportView(record, available), 'Saved Kundali display layout updated.'));
 });
 
 export const deleteMyJyotishaReport = asyncHandler(async (req, res) => {

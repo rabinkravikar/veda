@@ -268,6 +268,12 @@ test('versioned templates enforce immutable publications and recipient-specific 
     });
     assert.equal(userGrantResponse.status, 201);
     const userGrant = (await userGrantResponse.json()).data;
+    const sourceChartLayout = memoryStore.jyotishaReports.find((item) => String(item._id) === String(report._id)).chartLayout;
+    const assignedLayoutUpdate = await send(`/users/jyotisha-reports/${report._id}/layout`, {
+      token: viewerToken, method: 'PATCH', body: { chartLayout: sourceChartLayout === 'south_indian' ? 'north_indian' : 'south_indian' },
+    });
+    assert.equal(assignedLayoutUpdate.status, 404, 'assigned recipients cannot mutate the source report layout');
+    assert.equal(memoryStore.jyotishaReports.find((item) => String(item._id) === String(report._id)).chartLayout, sourceChartLayout);
 
     const userListResponse = await send('/users/jyotisha-reports', { token: viewerToken });
     assert.equal(userListResponse.status, 200);

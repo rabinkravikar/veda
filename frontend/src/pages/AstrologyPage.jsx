@@ -285,6 +285,7 @@ export default function AstrologyPage() {
   const userId = user?._id || user?.id || '';
   const requestedReportId = new URLSearchParams(location.search).get('report') || '';
   const requestedReportHandled = useRef('');
+  const layoutUpdateQueue = useRef(Promise.resolve());
   const [birth, setBirth] = useState(EMPTY_BIRTH);
   const [countries, setCountries] = useState([]);
   const [countryListVersion, setCountryListVersion] = useState('');
@@ -583,6 +584,39 @@ export default function AstrologyPage() {
     } finally {
       setSavingChart(false);
     }
+  };
+
+  const handleChartLayoutChange = (nextLayout) => {
+    if (!['north_indian', 'south_indian'].includes(nextLayout)) return;
+    setLayout(nextLayout);
+    if (!savedReport?._id) return;
+    if (isAssignedReport(savedReport)) {
+      setSaveMessage('Assigned report layout changed for this view only; the assigned report remains read-only.');
+      return;
+    }
+    const reportId = String(savedReport._id);
+    const guestCredential = guestSession?.credential || getStoredGuestSession()?.credential;
+    if (!user && !guestCredential) {
+      setSaveMessage('An active guest credential is required to save this layout change.');
+      return;
+    }
+    setSaveMessage('Saving the chart display layout…');
+    const update = async () => {
+      if (user) await authService.updateMyJyotishaReportLayout(reportId, nextLayout);
+      else await authService.updateMyGuestJyotishaReportLayout(guestCredential, reportId, nextLayout);
+      setSavedReport((current) => current && String(current._id) === reportId
+        ? { ...current, chartLayout: nextLayout, input: { ...(current.input || {}), chartLayout: nextLayout } }
+        : current);
+      setSavedKundalis((current) => current.map((item) => String(item._id) === reportId
+        ? { ...item, chartLayout: nextLayout, input: { ...(item.input || {}), chartLayout: nextLayout } }
+        : item));
+      setSaveMessage(`Saved ${nextLayout === 'south_indian' ? 'South Indian' : 'North Indian'} layout with this Kundali.`);
+    };
+    const queuedUpdate = layoutUpdateQueue.current.catch(() => undefined).then(update);
+    layoutUpdateQueue.current = queuedUpdate;
+    void queuedUpdate.catch((requestError) => {
+      setSaveMessage(`The layout changed for this view but could not be saved. ${requestError.message || ''}`.trim());
+    });
   };
 
   const openSavedKundali = async (id) => {
@@ -918,7 +952,7 @@ export default function AstrologyPage() {
             {isAssignedReport(savedReport) && <section className="sacred-manuscript-card rounded-2xl border border-saffron-300 p-4" aria-label="Assigned report access"><h2 className="font-semibold text-maroon-900">Assigned report access</h2><p className="mt-1 text-xs text-earth-700">Template: {savedReport.access.templateName || 'Unnamed'} · version {savedReport.access.templateVersion ?? '—'}</p><p className="mt-1 text-xs text-earth-700">Granted fields: {savedReport.access.viewFields?.length ? savedReport.access.viewFields.join(', ') : 'No additional fields listed'} · languages: {reportLanguages(savedReport).map((option) => option.value).join(', ') || 'none'}</p><p className="mt-2 text-[11px] text-earth-600">Only fields projected by this assignment are shown. Optional gender is user-provided metadata; it appears only when explicitly granted and does not affect chart calculations or matching.</p></section>}
 
             {shouldShowJyotishaReportView(savedReport, settings?.publicVisibility?.interactiveExplorer !== false) && <>
-              <JyotishaInteractiveExplorer featureData={reportData} engine={savedReport?.engine || result.engine} calculationManifest={calculationManifest} chartLayout={layout} onChartLayoutChange={setLayout} savedSnapshot={Boolean(savedReport)} language={reportLanguage} premiumPredictionsAvailable={premiumPredictionsAvailable} premiumPredictionAccessChecked={premiumPredictionAccessChecked} />
+              <JyotishaInteractiveExplorer featureData={reportData} engine={savedReport?.engine || result.engine} calculationManifest={calculationManifest} chartLayout={layout} onChartLayoutChange={handleChartLayoutChange} savedSnapshot={Boolean(savedReport)} language={reportLanguage} premiumPredictionsAvailable={premiumPredictionsAvailable} premiumPredictionAccessChecked={premiumPredictionAccessChecked} />
               {settings?.publicVisibility?.interactiveExplorer !== false && <JyotishaKundaliMatching primaryFeatureData={reportData} primaryGender={birth.gender} language={reportLanguage} />}
             </>}
 

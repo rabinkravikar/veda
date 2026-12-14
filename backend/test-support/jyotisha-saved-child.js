@@ -58,6 +58,16 @@ const main = async () => {
       });
       requireStatus(savedResponse, 201, 'saved Kundali creation');
       const saved = (await savedResponse.json()).data;
+      const layoutUpdateResponse = await sendJson(baseUrl, `/users/jyotisha-reports/${encodeURIComponent(saved._id)}/layout`, {
+        token: account.accessToken,
+        method: 'PATCH',
+        body: { chartLayout: 'south_indian' },
+      });
+      requireStatus(layoutUpdateResponse, 200, 'saved Kundali layout update before restart');
+      const updated = (await layoutUpdateResponse.json()).data;
+      if (updated.chartLayout !== 'south_indian' || updated.input?.chartLayout !== 'south_indian') {
+        throw new Error('layout update did not return the stored South Indian layout');
+      }
       result = { token: account.accessToken, reportId: saved._id, title: saved.title };
     } else if (process.argv[2] === 'reopen') {
       const input = await new Promise((resolve) => process.once('message', resolve));
@@ -65,6 +75,7 @@ const main = async () => {
       const listResponse = await sendJson(baseUrl, '/users/jyotisha-reports', { token: input.token });
       requireStatus(listResponse, 200, 'owner saved Kundali list after restart');
       const list = (await listResponse.json()).data;
+      const listed = list.find((item) => String(item._id) === String(input.reportId));
       const openResponse = await sendJson(baseUrl, `/users/jyotisha-reports/${encodeURIComponent(input.reportId)}`, { token: input.token });
       requireStatus(openResponse, 200, 'owner open saved Kundali after restart');
       const opened = (await openResponse.json()).data;
@@ -82,6 +93,9 @@ const main = async () => {
         restoredId: opened._id,
         restoredTitle: opened.title,
         restoredBirthCity: opened.input?.birthCity,
+        listedChartLayout: listed?.chartLayout,
+        restoredChartLayout: opened.chartLayout,
+        restoredInputChartLayout: opened.input?.chartLayout,
         d1Restored: Boolean(opened.featureData?.d1Chart),
         otherListCount: (await otherListResponse.json()).data.length,
         otherReadStatus: otherRead.status,

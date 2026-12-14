@@ -38,8 +38,10 @@ import {
   getMyJyotishaReport,
   getMyJyotishaReports,
   printMyJyotishaReportPdf,
+  updateMyJyotishaReportLayout,
 } from '../controllers/jyotisha-report.controller.js';
 import { associatedPersonCreateSchema, associatedPersonUpdateSchema } from '../validators/associated-person.validator.js';
+import { jyotishaReportLayoutUpdateSchema } from '../validators/jyotisha-report-layout.validator.js';
 
 const router = Router();
 
@@ -68,6 +70,7 @@ router.post('/jyotisha-reports', validateRequest(jyotishaCalculateSchema), creat
 router.get('/jyotisha-reports', getMyJyotishaReports);
 router.get('/jyotisha-reports/:id/pdf', downloadMyJyotishaReportPdf);
 router.get('/jyotisha-reports/:id/print', printMyJyotishaReportPdf);
+router.patch('/jyotisha-reports/:id/layout', validateRequest(jyotishaReportLayoutUpdateSchema), updateMyJyotishaReportLayout);
 router.get('/jyotisha-reports/:id', getMyJyotishaReport);
 router.delete('/jyotisha-reports/:id', deleteMyJyotishaReport);
 

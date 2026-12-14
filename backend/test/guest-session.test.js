@@ -94,10 +94,26 @@ test('guest Kundalis are private, persist by guest credential, expire closed, an
     assert.equal(savedResponse.status, 201, (await savedResponse.clone().text()).slice(0, 500));
     const saved = (await savedResponse.json()).data;
     assert.equal(saved.input.name, birthInput.name);
+    assert.equal(saved.chartLayout, 'north_indian');
     assert.equal(saved.featureData.d1Chart.division, 'D1');
     assert.equal(Object.hasOwn(saved, 'user'), false, 'guest APIs do not expose account ownership identifiers');
     assert.equal(Object.hasOwn(saved, 'guestSession'), false, 'guest APIs do not expose internal session identifiers');
+    assert.equal((await send(`/guest/sessions/reports/${saved._id}/layout`, {
+      method: 'PATCH', body: { chartLayout: 'invalid' }, credential: issuedA.credential,
+    })).status, 400, 'guest layout updates accept only supported display layouts');
+    const layoutUpdateResponse = await send(`/guest/sessions/reports/${saved._id}/layout`, {
+      method: 'PATCH', body: { chartLayout: 'south_indian' }, credential: issuedA.credential,
+    });
+    assert.equal(layoutUpdateResponse.status, 200);
+    const layoutUpdated = (await layoutUpdateResponse.json()).data;
+    assert.equal(layoutUpdated.chartLayout, 'south_indian');
+    assert.equal(layoutUpdated.input.chartLayout, 'south_indian');
+    assert.deepEqual(layoutUpdated.featureData.d1Chart, saved.featureData.d1Chart, 'layout updates preserve the calculated chart');
+    const reopenedAfterLayout = await send(`/guest/sessions/reports/${saved._id}`, { credential: issuedA.credential });
+    assert.equal((await reopenedAfterLayout.json()).data.chartLayout, 'south_indian');
     const persistedGuestReport = memoryStore.jyotishaReports.find((item) => item._id === saved._id);
+    assert.equal(persistedGuestReport.chartLayout, 'south_indian');
+    assert.equal(persistedGuestReport.input.chartLayout, 'south_indian');
     assert.equal(persistedGuestReport.guestSession, guestA._id);
     assert.equal(persistedGuestReport.originGuestId, issuedA.guestId);
     assert.equal(persistedGuestReport.user, undefined);
@@ -113,6 +129,9 @@ test('guest Kundalis are private, persist by guest credential, expire closed, an
     assert.equal(guestBList.status, 200);
     assert.deepEqual((await guestBList.json()).data, [], 'another guest session cannot see saved charts');
     assert.equal((await send(`/guest/sessions/reports/${saved._id}`, { credential: issuedB.credential })).status, 404);
+    assert.equal((await send(`/guest/sessions/reports/${saved._id}/layout`, {
+      method: 'PATCH', body: { chartLayout: 'north_indian' }, credential: issuedB.credential,
+    })).status, 404, 'another guest session cannot change the saved chart layout');
     assert.equal((await send(`/guest/sessions/reports/${saved._id}`, { credential: issuedA.credential })).status, 200);
     const guestAActivityResponse = await send('/guest/sessions/activity', { credential: issuedA.credential });
     assert.equal(guestAActivityResponse.status, 200);
@@ -120,6 +139,7 @@ test('guest Kundalis are private, persist by guest credential, expire closed, an
     assert.ok(guestAActivity.some((item) => item.action === 'session_created'));
     assert.ok(guestAActivity.filter((item) => item.action === 'kundali_saved').length >= 2);
     assert.ok(guestAActivity.some((item) => item.action === 'kundali_opened' && item.resourceId === saved._id));
+    assert.ok(guestAActivity.some((item) => item.action === 'kundali_layout_updated' && item.resourceId === saved._id));
     assert.doesNotMatch(JSON.stringify(guestAActivity), /Guest Kundali|1996-04-14|07:30|credential|password/i);
     const guestBActivity = (await (await send('/guest/sessions/activity', { credential: issuedB.credential })).json()).data.items;
     assert.ok(guestBActivity.some((item) => item.action === 'kundali_list_viewed'));
@@ -189,10 +209,14 @@ test('guest Kundalis are private, persist by guest credential, expire closed, an
     assert.deepEqual(new Set(accountReports.map((report) => String(report._id))), new Set([String(saved._id), String(secondSaved._id)]), 'both original report IDs remain stable through conversion');
     assert.ok(accountReports.every((report) => !Object.hasOwn(report, 'quotaSlot')), 'internal quota slots are not exposed by the account API');
     assert.equal(accountReports.find((report) => String(report._id) === String(saved._id)).input.name, birthInput.name);
+    assert.equal(accountReports.find((report) => String(report._id) === String(saved._id)).chartLayout, 'south_indian');
+    assert.equal(accountReports.find((report) => String(report._id) === String(saved._id)).input.chartLayout, 'south_indian');
 
     const transferred = memoryStore.jyotishaReports.find((item) => String(item._id) === String(saved._id));
     const transferredSecond = memoryStore.jyotishaReports.find((item) => String(item._id) === String(secondSaved._id));
     assert.equal(transferred.user, accountId);
+    assert.equal(transferred.chartLayout, 'south_indian');
+    assert.equal(transferred.input.chartLayout, 'south_indian');
     assert.ok([0, 1].includes(transferred.quotaSlot));
     assert.equal(transferred.originGuestId, issuedA.guestId);
     assert.equal(Object.hasOwn(transferred, 'guestSession'), false);

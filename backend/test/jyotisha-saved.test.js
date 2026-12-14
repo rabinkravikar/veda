@@ -92,13 +92,28 @@ const send = (path, { token, method = 'GET', body } = {}) => fetch(`${apiRoot}${
     assert.equal(bsCreated.featureData.birthSummary.birthDateBikramSambat, '2083-08-22');
     assert.match(bsCreated.featureData.birthSummary.birthDateConversionSource, /nepali-date-converter/);
 
+    const layoutUpdateResponse = await send(`/users/jyotisha-reports/${created._id}/layout`, {
+      token: tokenFor(owner), method: 'PATCH', body: { chartLayout: 'south_indian' },
+    });
+    assert.equal(layoutUpdateResponse.status, 200);
+    const layoutUpdated = (await layoutUpdateResponse.json()).data;
+    assert.equal(layoutUpdated.chartLayout, 'south_indian');
+    assert.equal(layoutUpdated.input.chartLayout, 'south_indian');
+    assert.deepEqual(layoutUpdated.featureData.d1Chart, created.featureData.d1Chart, 'layout updates do not recalculate or alter chart data');
+    assert.equal((await send(`/users/jyotisha-reports/${created._id}/layout`, {
+      token: tokenFor(owner), method: 'PATCH', body: { chartLayout: 'unsupported' },
+    })).status, 400, 'layout updates accept only the two supported display layouts');
     const ownerList = await send('/users/jyotisha-reports', { token: tokenFor(owner) });
-    assert.deepEqual((await ownerList.json()).data.map((item) => item._id), [bsCreated._id, created._id]);
+    const ownerListItems = (await ownerList.json()).data;
+    assert.deepEqual(ownerListItems.map((item) => item._id), [bsCreated._id, created._id]);
+    assert.equal(ownerListItems.find((item) => item._id === created._id).chartLayout, 'south_indian');
     assert.ok(memoryStore.activityLogs.some((event) => event.actorId === owner._id && event.action === 'kundali_list_viewed' && event.outcome === 'success'), 'successful account report-list reads are recorded');
     const openedResponse = await send(`/users/jyotisha-reports/${created._id}`, { token: tokenFor(owner) });
     assert.equal(openedResponse.status, 200);
     const opened = (await openedResponse.json()).data;
     assert.equal(opened._id, created._id);
+    assert.equal(opened.chartLayout, 'south_indian');
+    assert.equal(opened.input.chartLayout, 'south_indian');
     assert.deepEqual(opened.calculationManifest, JYOTISHA_CALCULATION_MANIFEST);
     assert.deepEqual(opened.reportCapabilitySnapshot, created.reportCapabilitySnapshot);
     assert.equal(opened.input.dateOfBirth, '1996-04-14');
@@ -119,9 +134,13 @@ const send = (path, { token, method = 'GET', body } = {}) => fetch(`${apiRoot}${
     const otherList = await send('/users/jyotisha-reports', { token: tokenFor(other) });
     assert.deepEqual((await otherList.json()).data, []);
     assert.equal((await send(`/users/jyotisha-reports/${created._id}`, { token: tokenFor(other) })).status, 404);
+    assert.equal((await send(`/users/jyotisha-reports/${created._id}/layout`, {
+      token: tokenFor(other), method: 'PATCH', body: { chartLayout: 'north_indian' },
+    })).status, 404, 'a different account cannot change the saved chart layout');
     assert.equal(memoryStore.activityLogs.filter((event) => event.actorId === other._id && event.action === 'kundali_opened').length, 0, 'denied owner access creates no report-open event');
     assert.equal((await send(`/users/jyotisha-reports/${created._id}`)).status, 401);
     assert.equal((await send(`/users/jyotisha-reports/${created._id}`, { token: tokenFor(other), method: 'DELETE' })).status, 404);
+    assert.ok(memoryStore.activityLogs.some((event) => event.actorId === owner._id && event.action === 'kundali_layout_updated' && event.method === 'PATCH'));
     assert.equal((await send(`/users/jyotisha-reports/${created._id}`, { token: tokenFor(owner), method: 'DELETE' })).status, 200);
     assert.equal((await send(`/users/jyotisha-reports/${bsCreated._id}`, { token: tokenFor(owner), method: 'DELETE' })).status, 200);
     assert.deepEqual((await (await send('/users/jyotisha-reports', { token: tokenFor(owner) })).json()).data, []);

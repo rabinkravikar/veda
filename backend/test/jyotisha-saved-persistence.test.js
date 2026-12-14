@@ -44,6 +44,9 @@ test('saved Kundali remains openable after an application restart and stays priv
     assert.equal(reopened.restoredId, saved.reportId);
     assert.equal(reopened.restoredTitle, saved.title);
     assert.equal(reopened.restoredBirthCity, 'Kathmandu');
+    assert.equal(reopened.listedChartLayout, 'south_indian');
+    assert.equal(reopened.restoredChartLayout, 'south_indian');
+    assert.equal(reopened.restoredInputChartLayout, 'south_indian');
     assert.equal(reopened.d1Restored, true);
     assert.equal(reopened.otherListCount, 0);
     assert.equal(reopened.otherReadStatus, 404);

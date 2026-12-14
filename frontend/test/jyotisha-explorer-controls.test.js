@@ -133,9 +133,22 @@ test('Dasha timeline lord links open a returned placement and stay non-clickable
 test('saved chart layout initializes shared state and live changes reach both chart previews', async () => {
   const source = await readFile(astrologyPage, 'utf8');
   assert.match(source, /setLayout\(saved\.chartLayout \|\| savedInput\.chartLayout \|\| 'north_indian'\);/);
-  assert.match(source, /<JyotishaInteractiveExplorer[^>]*chartLayout=\{layout\} onChartLayoutChange=\{setLayout\}/);
+  assert.match(source, /<JyotishaInteractiveExplorer[^>]*chartLayout=\{layout\} onChartLayoutChange=\{handleChartLayoutChange\}/);
   assert.match(source, /<JyotishaReportPreview[^>]*layout=\{layout\}/);
   assert.doesNotMatch(source, /<JyotishaReportPreview[^>]*layout=\{savedReport\?\.chartLayout \|\| layout\}/);
+});
+
+test('saved layout changes persist for owners and remain view-only for assigned reports', async () => {
+  const [page, service] = await Promise.all([
+    readFile(astrologyPage, 'utf8'),
+    readFile(new URL('../src/services/authService.js', import.meta.url), 'utf8'),
+  ]);
+  assert.match(page, /if \(isAssignedReport\(savedReport\)\)\s*\{\s*setSaveMessage\('Assigned report layout changed for this view only/);
+  assert.match(page, /authService\.updateMyJyotishaReportLayout\(reportId, nextLayout\)/);
+  assert.match(page, /authService\.updateMyGuestJyotishaReportLayout\(guestCredential, reportId, nextLayout\)/);
+  assert.match(page, /chartLayout: nextLayout, input: \{ \...\(current\.input \|\| \{\}\), chartLayout: nextLayout \}/);
+  assert.match(service, /updateMyJyotishaReportLayout: \(id, chartLayout\) => apiClient\.patch/);
+  assert.match(service, /updateMyGuestJyotishaReportLayout: \(credential, id, chartLayout\) => apiClient\.patch/);
 });
 
 test('report Dasha section links to the full timeline only when the validated timeline and explorer are available', async () => {
