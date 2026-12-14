@@ -7,6 +7,8 @@ const EXPLORER_PLANET_ORDER = Object.freeze(['Sun', 'Moon', 'Mercury', 'Venus', 
 const DASHA_ORDER = Object.freeze(['Ketu', 'Venus', 'Sun', 'Moon', 'Mars', 'Rahu', 'Jupiter', 'Saturn', 'Mercury']);
 const DASHA_YEAR_MS = 365.2425 * 86400000;
 const DASHA_TIMELINE_HORIZON_YEARS = 120;
+// Birth balance is rounded to 4 decimals; age-indexed boundaries are rounded to 6.
+const DASHA_BALANCE_ROUNDING_TOLERANCE_YEARS = 0.000051;
 
 const canonicalTimestamp = (value) => {
   if (typeof value !== 'string') return null;
@@ -309,8 +311,18 @@ export const getAgeIndexedDashaTimeline = (featureData) => {
     if (!followsDashaOrder(antardashas) || !hasCompleteAgeCoverage(antardashas, period)) return null;
     periods.push({ ...period, antardashas });
   }
-  if (periods[0].lord !== featureData.vimshottariDasha.birthMahadashaLord
+  const dasha = featureData.vimshottariDasha;
+  if (periods[0].lord !== dasha.birthMahadashaLord
     || periods.at(-1).ageEndYears !== DASHA_TIMELINE_HORIZON_YEARS) return null;
+  const birthBalanceYears = dasha.birthMahadashaBalanceYears;
+  if (birthBalanceYears !== undefined && birthBalanceYears !== null
+    && (!Number.isFinite(birthBalanceYears) || birthBalanceYears < 0 || birthBalanceYears > 20
+      || Math.abs(periods[0].ageEndYears - birthBalanceYears) > DASHA_BALANCE_ROUNDING_TOLERANCE_YEARS)) return null;
+  const birthMahadasha = dasha.atBirth?.mahadasha;
+  if (birthMahadasha !== undefined && birthMahadasha !== null
+    && (birthMahadasha.lord !== periods[0].lord
+      || birthMahadasha.start !== periods[0].start
+      || birthMahadasha.end !== periods[0].end)) return null;
 
   return {
     birthInstant: source.birthInstant,

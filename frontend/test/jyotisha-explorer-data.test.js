@@ -126,7 +126,13 @@ const fullAgeTimelineFixture = (elapsedBeforeBirthYears = 2) => {
     if (Math.min(mahaEnd, horizonEndMs) > Math.max(mahaStart, birthMs)) periods.push(agePeriod(mahaLord, mahaStart, mahaEnd, birthMs, horizonEndMs, { antardashas }));
     mahaStart = mahaEnd;
   }
-  return { vimshottariDasha: { birthMahadashaLord: dashaOrder[0], ageIndexedTimeline: { birthInstant, horizonAgeYears: 120, ageBasis: 'elapsed_mean_solar_years_from_exact_birth_instant', periods } } };
+  const birthMahadasha = periods[0];
+  return { vimshottariDasha: {
+    birthMahadashaLord: dashaOrder[0],
+    birthMahadashaBalanceYears: Number((dashaYears[dashaOrder[0]] - elapsedBeforeBirthYears).toFixed(4)),
+    atBirth: { mahadasha: { lord: birthMahadasha.lord, start: birthMahadasha.start, end: birthMahadasha.end } },
+    ageIndexedTimeline: { birthInstant, horizonAgeYears: 120, ageBasis: 'elapsed_mean_solar_years_from_exact_birth_instant', periods },
+  } };
 };
 
 test('explorer returns only server-provided divisional charts in standard order and ignores duplicates or unknown divisions', () => {
@@ -446,6 +452,26 @@ test('age-indexed timeline rejects a returned Moon Nakshatra lord conflict and p
   const legacy = fullAgeTimelineFixture();
   legacy.birthSummary = { moonNakshatra: { name: 'Ashwini' } };
   assert.ok(getAgeIndexedDashaTimeline(legacy));
+});
+
+test('age-indexed timeline cross-checks returned birth balance and at-birth Mahadasha boundaries', () => {
+  const matching = fullAgeTimelineFixture(1.234567);
+  assert.ok(getAgeIndexedDashaTimeline(matching));
+
+  const wrongBalance = structuredClone(matching);
+  wrongBalance.vimshottariDasha.birthMahadashaBalanceYears = 4.9;
+  assert.equal(getAgeIndexedDashaTimeline(wrongBalance), null);
+
+  const wrongBirthBoundary = structuredClone(matching);
+  wrongBirthBoundary.vimshottariDasha.atBirth.mahadasha.end = new Date(
+    Date.parse(wrongBirthBoundary.vimshottariDasha.atBirth.mahadasha.end) + 1000,
+  ).toISOString();
+  assert.equal(getAgeIndexedDashaTimeline(wrongBirthBoundary), null);
+
+  const legacy = structuredClone(matching);
+  delete legacy.vimshottariDasha.birthMahadashaBalanceYears;
+  delete legacy.vimshottariDasha.atBirth;
+  assert.ok(getAgeIndexedDashaTimeline(legacy), 'missing legacy birth metadata does not invalidate the returned timeline');
 });
 
 test('age-indexed Vimshottari projection accepts a complete 9-period cycle ending exactly at age 120', () => {
