@@ -9,6 +9,7 @@ import { buildJyotishaRelationshipEvidence } from '../src/utils/jyotisha-relatio
 import { buildJyotishaTopicOutlooks } from '../src/utils/jyotisha-topic-evidence.js';
 import { buildCurrentPratyantardashaContext } from '../src/utils/jyotisha-pratyantardasha-context.js';
 import { buildJyotishaReportPreview } from '../src/utils/jyotisha-report-preview.js';
+import { getAvailableJyotishaQuestionChartFactors } from '../src/utils/jyotisha-question-routing.js';
 import { canViewPremiumPredictionOutlooks, hasVerifiedPremiumPredictionAccess } from '../src/utils/jyotisha-report-access.js';
 import { projectAssignedJyotishaReportView } from '../../backend/src/services/jyotisha-report-projection.service.js';
 import { calculateYoginiDashaFacts } from '../../shared/yogini-dasha.js';
@@ -160,6 +161,59 @@ test('career evidence uses the validated seven-graha roles and exposes only retu
   assert.equal(evidence.currentTransitSnapshot.calculatedAt, '2026-12-08T12:00:00.000Z');
   assert.ok(evidence.currentTransitSnapshot.positions.some((item) => item.name === 'Saturn'));
   assert.equal(evidence.yogaStatus, 'Not calculated: classical yoga rules and exceptions have not been independently validated.');
+});
+
+test('question-factor availability follows validated current snapshot, Yogini facts, and returned divisional charts', () => {
+  const data = validData();
+  const moon = data.planetaryPositions.find(({ name }) => name === 'Moon');
+  const nakshatraSpan = 360 / 27;
+  data.yoginiDasha = calculateYoginiDashaFacts(
+    Math.floor(moon.longitude / nakshatraSpan) + 1,
+    (moon.longitude % nakshatraSpan) / nakshatraSpan,
+  );
+  const evidence = buildJyotishaCareerEvidence(data);
+  const factors = getAvailableJyotishaQuestionChartFactors({
+    careerEvidence: evidence,
+    currentMoonNakshatra: 'Rohini',
+    returnedDivisions: evidence.charts.map(({ division }) => division),
+  });
+  assert.ok(factors.includes('career_karakas'));
+  assert.ok(factors.includes('vimshottari_current'));
+  assert.ok(factors.includes('yogini_birth_facts'));
+  assert.ok(factors.includes('divisional_placements'));
+  assert.ok(factors.includes('varga_d9'));
+  assert.ok(factors.includes('varga_d10'));
+
+  const noCurrent = validData();
+  noCurrent.yoginiDasha = data.yoginiDasha;
+  noCurrent.vimshottariDasha.current = null;
+  const noCurrentEvidence = buildJyotishaCareerEvidence(noCurrent);
+  const noCurrentFactors = getAvailableJyotishaQuestionChartFactors({
+    careerEvidence: noCurrentEvidence,
+    returnedDivisions: noCurrentEvidence.charts.map(({ division }) => division),
+  });
+  assert.equal(noCurrentFactors.includes('vimshottari_current'), false);
+  assert.equal(noCurrentFactors.includes('yogini_birth_facts'), true, 'numeric birth facts remain separately available when the report section exists');
+
+  const noYogini = validData();
+  const noYoginiEvidence = buildJyotishaCareerEvidence(noYogini);
+  assert.equal(getAvailableJyotishaQuestionChartFactors({ careerEvidence: noYoginiEvidence }).includes('yogini_birth_facts'), false);
+
+  const missingD9 = validData();
+  delete missingD9.d9Chart;
+  const missingD9Evidence = buildJyotishaCareerEvidence(missingD9);
+  const missingD9Factors = getAvailableJyotishaQuestionChartFactors({
+    careerEvidence: missingD9Evidence,
+    returnedDivisions: missingD9Evidence.charts.map(({ division }) => division),
+  });
+  assert.equal(missingD9Factors.includes('varga_d9'), false);
+  assert.equal(missingD9Factors.includes('divisional_placements'), true, 'other returned divisions remain available');
+
+  const noDashaSection = validData();
+  noDashaSection.yoginiDasha = data.yoginiDasha;
+  delete noDashaSection.vimshottariDasha;
+  const noDashaEvidence = buildJyotishaCareerEvidence(noDashaSection);
+  assert.equal(getAvailableJyotishaQuestionChartFactors({ careerEvidence: noDashaEvidence }).includes('yogini_birth_facts'), false, 'Yogini facts are not routed to a view hidden with the absent report Dasha section');
 });
 
 test('career Dasha outlook names returned lords, Rashi/Nakshatra, D1 links, and contextual D10 in both languages', () => {

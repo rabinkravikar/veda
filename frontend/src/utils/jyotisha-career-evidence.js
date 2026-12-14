@@ -296,7 +296,10 @@ export const buildJyotishaCareerEvidence = (featureData, { includeDashaOutlook =
     planetaryPositionsAvailable: Boolean(planetaryPositions),
     planets: planetEvidence,
     charaKarakas,
+    yoginiDasha: report.yoginiDasha,
     dasha: dasha ? {
+      asOf: dasha.asOf,
+      currentSnapshotStatus: dasha.currentSnapshotStatus,
       current: dasha.current,
       upcomingMahadashas,
       ageIndexedTimelineAvailable: Boolean(dashaTimeline),
