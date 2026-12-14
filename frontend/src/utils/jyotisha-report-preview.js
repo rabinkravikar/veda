@@ -9,6 +9,7 @@ import { buildValidatedCurrentTransitSnapshot, RASHI_NAMES } from './jyotisha-tr
 import { buildWholeSignTransitHouseProjection, projectReturnedDivisionalChart } from '../../../shared/jyotisha-transit-projection.js';
 import { buildCurrentSaturnMoonTransitClassification, formatSaturnMoonTransitClassification } from '../../../shared/jyotisha-saturn-moon-transit.js';
 import { validateYoginiDashaFacts } from '../../../shared/yogini-dasha.js';
+import { buildCharaKarakas, validateCharaKarakas } from '../../../shared/jyotisha-chara-karaka.js';
 
 export const JYOTISHA_REPORT_LANGUAGES = Object.freeze([
   { value: 'en_ne', label: 'English + नेपाली' },
@@ -59,7 +60,7 @@ const copy = Object.freeze({
   section10: { en: 'Section 10 · Jaimini Chara Karakas', ne: 'खण्ड १० · जैमिनी चर कारक' },
   charaKarakasTitle: { en: 'Seven Chara Karakas · numeric ranking only', ne: 'सात चर कारक · संख्यात्मक क्रम मात्र' },
   charaRole: { en: 'Karaka role', ne: 'कारक भूमिका' },
-  charaLimitation: { en: 'Seven-graha convention: Sun through Saturn are ranked by descending sidereal longitude within their signs; Rahu and Ketu are excluded. Positions inherit the local astronomical approximation. This is a numeric role assignment only; no Chara-karaka-specific dignity, strength, or interpretation is generated. A limited BPHS sign/degree category is available only as an opt-in PDF field.', ne: 'सात-ग्रह परम्परा: सूर्यदेखि शनिसम्मलाई आ-आफ्नो राशिभित्रको घट्दो सायन देशान्तरअनुसार क्रमबद्ध गरिएको छ; राहु र केतु समावेश छैनन्। स्थिति स्थानीय खगोलीय अनुमानमै आधारित छन्। यो संख्यात्मक भूमिका निर्धारण मात्र हो; चर-कारक-विशिष्ट गरिमा, बल वा व्याख्या उत्पन्न गरिएको छैन। सीमित BPHS राशि/अंश वर्गीकरण वैकल्पिक PDF क्षेत्रमा मात्र उपलब्ध छ।' },
+  charaLimitation: { en: 'Seven-graha convention: Sun through Saturn are ranked by descending sidereal longitude within their signs; Rahu and Ketu are excluded. Positions inherit the local astronomical approximation. This is a numeric role assignment only; no Chara-karaka-specific dignity, strength, or interpretation is generated. The ranking can be included in an assigned view or PDF only when explicitly selected; a limited BPHS sign/degree category remains an opt-in PDF field.', ne: 'सात-ग्रह परम्परा: सूर्यदेखि शनिसम्मलाई आ-आफ्नो राशिभित्रको घट्दो सायन देशान्तरअनुसार क्रमबद्ध गरिएको छ; राहु र केतु समावेश छैनन्। स्थिति स्थानीय खगोलीय अनुमानमै आधारित छन्। यो संख्यात्मक भूमिका निर्धारण मात्र हो; चर-कारक-विशिष्ट गरिमा, बल वा व्याख्या उत्पन्न गरिएको छैन। स्पष्ट रूपमा चयन गर्दा मात्र क्रम नियुक्त दृश्य वा PDF मा समावेश हुन्छ; सीमित BPHS राशि/अंश वर्गीकरण भने वैकल्पिक PDF क्षेत्रमा मात्र उपलब्ध छ।' },
   selectVarga: { en: 'Select a returned chart', ne: 'प्राप्त कुण्डली छनोट गर्नुहोस्' },
   vargaCount: { en: 'chart layouts returned', ne: 'कुण्डली विन्यास प्राप्त' },
   vargaLimitation: { en: 'These are numeric sign/house layouts only. They inherit the local astronomical approximation; no divisional interpretation, varga-based Karaka or strength analysis, Vargottama strength claim, prediction, or advice is generated. Charts absent from this report were not returned under its current server-side feature access.', ne: 'यी संख्यात्मक राशि/भाव विन्यास मात्र हुन्। यी स्थानीय खगोलीय अनुमानमा आधारित छन्; वर्ग व्याख्या, वर्गमा आधारित कारक वा बल विश्लेषण, वर्गोत्तम बलसम्बन्धी दाबी, भविष्यवाणी वा सल्लाह उत्पन्न गरिएको छैन। यस प्रतिवेदनमा नभएका कुण्डली हालको सर्भर सुविधा-पहुँचअनुसार प्राप्त भएका थिएनन्।' },
@@ -131,16 +132,6 @@ const NAKSHATRA_NAMES = Object.freeze(['Ashwini', 'Bharani', 'Krittika', 'Rohini
 const PLANETARY_POSITION_FIELDS = Object.freeze(['longitude', 'sign', 'degreeInSign', 'nakshatra', 'pada', 'house', 'motionDirection', 'dailyMotionDegPerDay']);
 const INDEX_ROUNDING_TOLERANCE = 0.000006;
 const POSITION_ROUNDING_TOLERANCE = 0.00051;
-const CHARA_KARAKA_PLANETS = Object.freeze(['Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn']);
-const CHARA_KARAKA_ROLES = Object.freeze([
-  { key: 'Atmakaraka', en: 'Atmakaraka (AK)', ne: 'आत्मकारक (AK)' },
-  { key: 'Amatyakaraka', en: 'Amatyakaraka (AmK)', ne: 'अमात्यकारक (AmK)' },
-  { key: 'Bhratrikaraka', en: 'Bhratrikaraka (BK)', ne: 'भ्रातृकारक (BK)' },
-  { key: 'Matrikaraka', en: 'Matrikaraka (MK)', ne: 'मातृकारक (MK)' },
-  { key: 'Putrakaraka', en: 'Putrakaraka (PuK)', ne: 'पुत्रकारक (PuK)' },
-  { key: 'Gnatikaraka', en: 'Gnatikaraka (GK)', ne: 'ज्ञातिकारक (GK)' },
-  { key: 'Darakaraka', en: 'Darakaraka (DK)', ne: 'दारकारक (DK)' },
-]);
 const DASHA_LORDS = new Set(['Ketu', 'Venus', 'Sun', 'Moon', 'Mars', 'Rahu', 'Jupiter', 'Saturn', 'Mercury']);
 
 const buildCurrentTransitSnapshot = buildValidatedCurrentTransitSnapshot;
@@ -268,40 +259,6 @@ const buildPlanetaryPositionPreviews = (source) => {
 const planetSignsInChart = (chart) => new Map(
   chart.houses.flatMap((house) => house.planets.map((planet) => [planet, house.signIndex])),
 );
-
-const planetHousesInChart = (chart) => new Map(
-  chart.houses.flatMap((house) => house.planets.map((planet) => [planet, house.house])),
-);
-
-const buildCharaKarakasPreview = (source, d1Chart) => {
-  if (!Array.isArray(source)) return null;
-  const byPlanet = new Map();
-  const d1Signs = d1Chart ? planetSignsInChart(d1Chart) : null;
-  for (const item of source) {
-    if (!CHARA_KARAKA_PLANETS.includes(item?.name)) continue;
-    if (byPlanet.has(item.name) || !Number.isFinite(item.longitude) || item.longitude < 0 || item.longitude >= 360) return null;
-    const signIndex = Math.floor(item.longitude / 30);
-    if (item.sign !== RASHI_NAMES[signIndex]) return null;
-    if (d1Signs && d1Signs.get(item.name) !== signIndex) return null;
-    byPlanet.set(item.name, {
-      planet: item.name,
-      longitude: item.longitude,
-      sign: RASHI_NAMES[signIndex],
-      degreeInSign: Math.round((item.longitude - signIndex * 30) * 100000) / 100000,
-      house: Number.isInteger(item.house) && item.house >= 1 && item.house <= 12 ? item.house : null,
-    });
-  }
-  if (CHARA_KARAKA_PLANETS.some((planet) => !byPlanet.has(planet))) return null;
-
-  const ordered = [...byPlanet.values()].sort((left, right) => right.degreeInSign - left.degreeInSign);
-  if (ordered.some((item, index) => index > 0 && item.degreeInSign === ordered[index - 1].degreeInSign)) return null;
-  const houses = d1Chart ? planetHousesInChart(d1Chart) : null;
-  return ordered.map((item, index) => ({
-    ...item,
-    house: houses?.has(item.planet) ? houses.get(item.planet) : item.house,
-    role: CHARA_KARAKA_ROLES[index],
-  }));
-};
 
 const projectDashaPeriod = (source) => {
   if (!source || !DASHA_LORDS.has(source.lord) || typeof source.start !== 'string' || typeof source.end !== 'string') return null;
@@ -434,7 +391,9 @@ export const buildJyotishaReportPreview = (featureData, engine, generatedAt = ne
   const vargottamaByPlanet = d1PlanetSigns && d9PlanetSigns
     ? new Map(PLANET_NAMES.map((planet) => [planet, d1PlanetSigns.get(planet) === d9PlanetSigns.get(planet)]))
     : null;
-  const charaKarakas = buildCharaKarakasPreview(featureData?.planetaryPositions, d1);
+  const charaKarakas = featureData?.charaKarakas === undefined
+    ? buildCharaKarakas(featureData?.planetaryPositions, featureData?.d1Chart ?? d1)
+    : validateCharaKarakas(featureData.charaKarakas);
   const vimshottariDasha = buildVimshottariPreview(featureData?.vimshottariDasha);
   const yoginiDasha = buildYoginiDashaPreview(featureData?.yoginiDasha, featureData?.planetaryPositions);
   const dashaDatesAvailable = hasProfessionalEphemerisCertification(calculationManifest);

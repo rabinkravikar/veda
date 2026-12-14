@@ -1,3 +1,5 @@
+import { buildCharaKarakas } from '../../../shared/jyotisha-chara-karaka.js';
+
 const BIRTH_FIELD_PATHS = Object.freeze({
   birthName: ['name'],
   birthDateAd: ['birthDateGregorian', 'birthDate'],
@@ -26,7 +28,7 @@ export const JYOTISHA_REPORT_VIEW_FIELDS = Object.freeze(new Set([
   ...Object.keys(BIRTH_FIELD_PATHS), 'latitude', 'longitude',
   ...Object.keys(PLANET_FIELD_PROPERTIES),
   ...['D1', 'D2', 'D3', 'D4', 'D7', 'D9', 'D10', 'D12', 'D16', 'D20', 'D24', 'D27', 'D30', 'D40', 'D45', 'D60'].map((division) => `chart${division}`),
-  'vimshottariDasha', 'ashtakavarga', 'currentTransits', 'introductoryInterpretation', 'calculationMethod',
+  'charaKarakas', 'vimshottariDasha', 'ashtakavarga', 'currentTransits', 'introductoryInterpretation', 'calculationMethod',
 ]));
 export const isJyotishaReportViewField = (field) => JYOTISHA_REPORT_VIEW_FIELDS.has(field);
 const getNested = (source, path) => path.split('.').reduce((value, key) => value && typeof value === 'object' ? value[key] : undefined, source);
@@ -82,6 +84,10 @@ export const projectAssignedJyotishaReportView = (source, assignment, template) 
       for (const property of planetaryProperties) if (planet?.[property] !== undefined) projected[property] = planet[property];
       return projected;
     });
+  }
+  if (viewFields.has('charaKarakas')) {
+    const charaKarakas = buildCharaKarakas(originalData.planetaryPositions, originalData.d1Chart);
+    if (charaKarakas) featureData.charaKarakas = charaKarakas;
   }
   for (const [field, dataKey] of [
     ['vimshottariDasha', 'vimshottariDasha'],

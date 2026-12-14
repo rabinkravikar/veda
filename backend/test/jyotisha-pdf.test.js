@@ -9,6 +9,7 @@ import { memoryStore } from '../src/utils/seedData.js';
 import { JYOTISHA_PDF_CONTENT_DEFAULTS, normalizeJyotishaConfig } from '../src/services/jyotisha-config.service.js';
 import { renderJyotishaReportPdf } from '../src/services/jyotisha-pdf.service.js';
 import { calculateYoginiDashaFacts } from '../../shared/yogini-dasha.js';
+import { buildCharaKarakas } from '../../shared/jyotisha-chara-karaka.js';
 
 let server;
 let apiRoot;
@@ -50,9 +51,96 @@ const isolatedPdfContent = (enabledKeys = []) => Object.fromEntries(
 
 test('the limited dignity PDF field defaults off and accepts only an explicit boolean opt-in', () => {
   assert.equal(JYOTISHA_PDF_CONTENT_DEFAULTS.planetaryDignity, false);
+  assert.equal(JYOTISHA_PDF_CONTENT_DEFAULTS.charaKarakas, false, 'the Chara PDF field is opt-in by default');
   assert.equal(normalizeJyotishaConfig({}).pdfContent.planetaryDignity, false, 'legacy and partial configuration falls back to off');
   assert.equal(normalizeJyotishaConfig({ pdfContent: { planetaryDignity: true } }).pdfContent.planetaryDignity, true);
   assert.equal(normalizeJyotishaConfig({ pdfContent: { planetaryDignity: 'true' } }).pdfContent.planetaryDignity, false);
+});
+
+test('server PDF renders only a validated numeric Chara ranking when its field is selected', async () => {
+  const positions = [
+    { name: 'Sun', longitude: 29.125, sign: 'Mesha', house: 1 },
+    { name: 'Moon', longitude: 12.5, sign: 'Mesha', house: 2 },
+    { name: 'Mars', longitude: 8.75, sign: 'Mesha', house: 3 },
+    { name: 'Mercury', longitude: 17.25, sign: 'Mesha', house: 4 },
+    { name: 'Jupiter', longitude: 2.5, sign: 'Mesha', house: 5 },
+    { name: 'Venus', longitude: 21.125, sign: 'Mesha', house: 6 },
+    { name: 'Saturn', longitude: 4.75, sign: 'Mesha', house: 7 },
+  ];
+  const selected = await renderJyotishaReportPdf({
+    reportView: { featureData: { planetaryPositions: positions } },
+    pdfContent: isolatedPdfContent(['charaKarakas']), language: 'en', strictFieldsOnly: true,
+  });
+  assert.deepEqual(selected.includedFields, ['charaKarakas']);
+  const selectedText = spawnSync('pdftotext', ['-', '-'], { input: selected.buffer, encoding: 'utf8' });
+  if (!selectedText.error) {
+    assert.equal(selectedText.status, 0, selectedText.stderr);
+    assert.match(selectedText.stdout, /Seven Chara Karakas · numeric ranking only/);
+    assert.match(selectedText.stdout, /Atmakaraka \(AK\): Sun/);
+    assert.match(selectedText.stdout, /Atmakaraka \(AK\): Sun · Mesha · 29\.125° · Whole-sign house 1/);
+    assert.match(selectedText.stdout, /Darakaraka \(DK\): Jupiter/);
+    assert.match(selectedText.stdout, /Mesha · 29\.125°/);
+    assert.match(selectedText.stdout, /Whole-sign house 1/);
+    assert.match(selectedText.stdout, /numeric role assignment only/);
+    assert.match(selectedText.stdout, /not dignity, strength, interpretation, or prediction/i);
+  }
+
+  const projectedRanking = buildCharaKarakas(positions);
+  assert.ok(projectedRanking);
+  const assignedViewPdf = await renderJyotishaReportPdf({
+    reportView: { featureData: { charaKarakas: projectedRanking } },
+    pdfContent: isolatedPdfContent(['charaKarakas']), language: 'en', strictFieldsOnly: true,
+  });
+  assert.deepEqual(assignedViewPdf.includedFields, ['charaKarakas'], 'a validated assigned field renders without raw planetary positions');
+  const assignedViewText = spawnSync('pdftotext', ['-', '-'], { input: assignedViewPdf.buffer, encoding: 'utf8' });
+  if (!assignedViewText.error) {
+    assert.equal(assignedViewText.status, 0, assignedViewText.stderr);
+    assert.match(assignedViewText.stdout, /Atmakaraka \(AK\): Sun · Mesha · 29\.125° · Whole-sign house 1/);
+  }
+
+  const malformedRanking = structuredClone(projectedRanking);
+  malformedRanking[0].role.key = 'Darakaraka';
+  const malformedProjectedPdf = await renderJyotishaReportPdf({
+    reportView: { featureData: { charaKarakas: malformedRanking } },
+    pdfContent: isolatedPdfContent(['charaKarakas']), language: 'en', strictFieldsOnly: true,
+  });
+  assert.deepEqual(malformedProjectedPdf.includedFields, [], 'malformed assigned data does not enter the PDF field audit');
+
+  const absentOption = await renderJyotishaReportPdf({
+    reportView: { featureData: { planetaryPositions: positions } },
+    pdfContent: {}, language: 'en', strictFieldsOnly: true,
+  });
+  assert.equal(absentOption.includedFields.includes('charaKarakas'), false, 'missing config cannot silently turn the field on');
+  const absentOptionText = spawnSync('pdftotext', ['-', '-'], { input: absentOption.buffer, encoding: 'utf8' });
+  if (!absentOptionText.error) assert.doesNotMatch(absentOptionText.stdout, /Atmakaraka \(AK\):/);
+
+  const omitted = await renderJyotishaReportPdf({
+    reportView: { featureData: { planetaryPositions: positions } },
+    pdfContent: isolatedPdfContent(), language: 'en', strictFieldsOnly: true,
+  });
+  assert.deepEqual(omitted.includedFields, [], 'unselected Chara data does not enter the field audit');
+  const omittedText = spawnSync('pdftotext', ['-', '-'], { input: omitted.buffer, encoding: 'utf8' });
+  if (!omittedText.error) assert.doesNotMatch(omittedText.stdout, /Atmakaraka \(AK\)|Seven Chara Karakas/);
+
+  const incomplete = await renderJyotishaReportPdf({
+    reportView: { featureData: { planetaryPositions: positions.slice(0, 6) } },
+    pdfContent: isolatedPdfContent(['charaKarakas']), language: 'en', strictFieldsOnly: true,
+  });
+  assert.deepEqual(incomplete.includedFields, [], 'incomplete input is never audited as a rendered Chara field');
+  const incompleteText = spawnSync('pdftotext', ['-', '-'], { input: incomplete.buffer, encoding: 'utf8' });
+  if (!incompleteText.error) {
+    assert.equal(incompleteText.status, 0, incompleteText.stderr);
+    assert.match(incompleteText.stdout, /seven consistent returned classical-graha positions were\s+unavailable/);
+    assert.doesNotMatch(incompleteText.stdout, /Atmakaraka \(AK\):/);
+  }
+
+  const tied = positions.map((item) => ({ ...item }));
+  tied[1].longitude = 29.125;
+  const tiedResult = await renderJyotishaReportPdf({
+    reportView: { featureData: { planetaryPositions: tied } },
+    pdfContent: isolatedPdfContent(['charaKarakas']), language: 'en', strictFieldsOnly: true,
+  });
+  assert.deepEqual(tiedResult.includedFields, [], 'tied within-sign degrees do not receive an invented role ranking');
 });
 
 test('PDF download audit schema supports exactly one account or guest owner and new guest access defaults off', async () => {

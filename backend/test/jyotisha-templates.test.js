@@ -50,8 +50,8 @@ const templateBody = {
   description: 'Recipient-specific report template test.',
   classification: 'paid',
   detailLevel: 'detailed',
-  viewFields: ['birthName', 'birthDateAd', 'chartD1', 'vimshottariDasha'],
-  pdfFields: ['birthName', 'birthDateAd', 'chartD1', 'planetarySign', 'planetaryDignity', 'vimshottariDasha', 'transitNatalSameSign'],
+  viewFields: ['birthName', 'birthDateAd', 'chartD1', 'charaKarakas', 'vimshottariDasha'],
+  pdfFields: ['birthName', 'birthDateAd', 'chartD1', 'planetarySign', 'planetaryDignity', 'charaKarakas', 'vimshottariDasha', 'transitNatalSameSign'],
   languages: ['en', 'ne'],
   permissions: { canView: true, canDownload: true, canPrint: true },
 };
@@ -140,6 +140,8 @@ test('versioned templates enforce immutable publications and recipient-specific 
     assert.equal(createdTemplate.version, 1);
     assert.ok(createdTemplate.pdfFields.includes('transitNatalSameSign'), 'the comparison is independently selectable in versioned templates');
     assert.ok(createdTemplate.pdfFields.includes('planetaryDignity'), 'the limited classifier is accepted as a selectable PDF field');
+    assert.ok(createdTemplate.viewFields.includes('charaKarakas'), 'the numeric Chara ranking is an independently selectable recipient-view field');
+    assert.ok(createdTemplate.pdfFields.includes('charaKarakas'), 'the numeric Chara ranking is an independently selectable PDF field');
     const interactiveDignity = await send('/admin/jyotisha-templates', {
       token: adminToken, method: 'POST',
       body: { ...templateBody, name: 'Interactive Dignity Rejected', viewFields: ['birthName', 'planetaryDignity'] },
@@ -213,7 +215,7 @@ test('versioned templates enforce immutable publications and recipient-specific 
 
     const userGrantResponse = await send('/admin/jyotisha-report-assignments', {
       token: adminToken, method: 'POST',
-      body: assignmentBody({ reportId: report._id, recipientType: 'user', recipientId: viewer._id, templateId, canView: true, canDownload: false, viewFields: ['birthName', 'chartD1', 'vimshottariDasha'], languages: ['en'] }),
+      body: assignmentBody({ reportId: report._id, recipientType: 'user', recipientId: viewer._id, templateId, canView: true, canDownload: false, viewFields: ['birthName', 'chartD1', 'charaKarakas', 'vimshottariDasha'], languages: ['en'] }),
     });
     assert.equal(userGrantResponse.status, 201);
     const userGrant = (await userGrantResponse.json()).data;
@@ -222,11 +224,19 @@ test('versioned templates enforce immutable publications and recipient-specific 
     assert.equal(userListResponse.status, 200);
     const userList = (await userListResponse.json()).data;
     assert.equal(userList.length, 1);
-    assert.deepEqual(userList[0].access.viewFields, ['birthName', 'chartD1', 'vimshottariDasha']);
+    assert.deepEqual(userList[0].access.viewFields, ['birthName', 'chartD1', 'charaKarakas', 'vimshottariDasha']);
     assert.deepEqual(Object.keys(userList[0].featureData.birthSummary), ['name'], 'only assigned birth fields are projected');
     assert.ok(userList[0].featureData.d1Chart, 'an explicitly assigned chart remains viewable when global legacy feature access is disabled');
     assert.ok(userList[0].featureData.vimshottariDasha, 'the assigned Dasha access exposes the selected Dasha snapshot');
     assert.equal(userList[0].featureData.yoginiDasha.birthMahadashaLord, report.featureData.yoginiDasha.birthMahadashaLord, 'the same selected Dasha field exposes validated Yogini facts');
+    assert.equal(userList[0].featureData.charaKarakas.length, 7, 'the selected field projects the validated seven-graha ranking');
+    assert.deepEqual(userList[0].featureData.charaKarakas.map(({ role }) => role.key), [
+      'Atmakaraka', 'Amatyakaraka', 'Bhratrikaraka', 'Matrikaraka', 'Putrakaraka', 'Gnatikaraka', 'Darakaraka',
+    ]);
+    assert.equal(new Set(userList[0].featureData.charaKarakas.map(({ planet }) => planet)).size, 7, 'each role names a distinct classical graha');
+    assert.ok(userList[0].featureData.charaKarakas.every((item) => Number.isFinite(item.degreeInSign) && item.degreeInSign >= 0 && item.degreeInSign < 30));
+    assert.equal(userList[0].featureData.charaKarakas[0].longitude, undefined, 'the derived field exposes sign-degree facts, not raw longitudes');
+    assert.equal(userList[0].featureData.planetaryPositions, undefined, 'unselected raw planetary positions remain withheld');
     assert.equal(userList[0].featureData.birthSummary.birthDateGregorian, undefined, 'unselected birth details are not exposed');
     assert.equal(userList[0].input, undefined, 'the private birth input is never exposed to assigned recipients');
     assert.equal((await send(`/users/jyotisha-reports/${report._id}`, { token: viewerToken })).status, 200);
@@ -247,7 +257,7 @@ test('versioned templates enforce immutable publications and recipient-specific 
 
     const astrologerGrantResponse = await send('/admin/jyotisha-report-assignments', {
       token: adminToken, method: 'POST',
-      body: assignmentBody({ reportId: report._id, recipientType: 'astrologer', recipientId: astrologer._id, templateId, templateVersion: 2, canView: false, canDownload: true, downloadFields: ['birthName', 'chartD1', 'planetaryDignity', 'vimshottariDasha'], languages: ['ne'], downloadLimit: 1 }),
+      body: assignmentBody({ reportId: report._id, recipientType: 'astrologer', recipientId: astrologer._id, templateId, templateVersion: 2, canView: false, canDownload: true, downloadFields: ['birthName', 'chartD1', 'planetaryDignity', 'charaKarakas', 'vimshottariDasha'], languages: ['ne'], downloadLimit: 1 }),
     });
     assert.equal(astrologerGrantResponse.status, 201);
     const astrologerList = (await (await send('/users/jyotisha-reports', { token: astrologerToken })).json()).data;
@@ -271,11 +281,22 @@ test('versioned templates enforce immutable publications and recipient-specific 
     originalPdfPositionsPresent = Object.hasOwn(storedReport.featureData, 'planetaryPositions');
     originalPdfPositions = structuredClone(storedReport.featureData.planetaryPositions);
     storedReport.engine = { ...(storedReport.engine || {}), validation: 'RESTRICTED_ENGINE_VALIDATION_SENTINEL' };
+    const d1HouseByPlanet = new Map(storedReport.featureData.d1Chart.houses.flatMap((house) =>
+      house.planets.map((planet) => [planet, house])));
     storedReport.featureData.planetaryPositions = [
-      { name: 'Sun', longitude: 10, sign: 'Mesha', degreeInSign: 10 },
-      { name: 'Moon', longitude: 33, sign: 'Vrishabha', degreeInSign: 3 },
-      { name: 'Rahu', longitude: 30, sign: 'Vrishabha', degreeInSign: 0 },
-    ];
+      ['Sun', 29.125], ['Moon', 12.5], ['Mars', 8.75], ['Mercury', 17.25],
+      ['Jupiter', 2.5], ['Venus', 21.125], ['Saturn', 4.75],
+    ].map(([name, degreeInSign]) => {
+      const house = d1HouseByPlanet.get(name);
+      assert.ok(house, `the D1 chart returns ${name}`);
+      return {
+        name,
+        longitude: house.signIndex * 30 + degreeInSign,
+        sign: house.sign,
+        degreeInSign,
+        house: house.house,
+      };
+    });
     storedReport.featureData.vimshottariDasha = {
       birthMahadashaLord: 'Saturn',
       atBirth: { mahadasha: { lord: 'Saturn', start: '1996-04-14T01:45:00.000Z', end: '2012-04-14T01:45:00.000Z' } },
@@ -294,6 +315,10 @@ test('versioned templates enforce immutable publications and recipient-specific 
       assert.doesNotMatch(extracted.stdout, /1996-04-14|birthDateAd|Saved report ID/, 'PDF output excludes fields outside the assignment');
       assert.doesNotMatch(extracted.stdout, /अनुरोधित प्रतिवेदन खण्डका क्षमताहरू|RESTRICTED_ENGINE_VALIDATION_SENTINEL/, 'assigned PDFs omit report capability inventories and engine-validation details');
       assert.match(extracted.stdout, /Saturn/);
+      assert.match(extracted.stdout, /आत्मकारक/);
+      assert.match(extracted.stdout, /ज्ञा.*कारक/);
+      const sunHouse = d1HouseByPlanet.get('Sun');
+      assert.match(extracted.stdout, new RegExp(`आत्मकारक.*Sun.*${sunHouse.sign}.*29\\.125°.*समर.*भाव ${sunHouse.house}`));
       assert.match(extracted.stdout, /0\.00–16\.00 years/, 'assigned PDFs retain permitted age-indexed facts');
       assert.match(extracted.stdout, /पेशेवर/);
       assert.match(extracted.stdout, /दशाका ठ्याक्कै/, 'the localized date-omission explanation remains present');
@@ -312,7 +337,7 @@ test('versioned templates enforce immutable publications and recipient-specific 
     assert.equal(downloadAudit.recipientCategory, 'astrologer');
     assert.equal(downloadAudit.assignedTemplateId, templateId);
     assert.equal(downloadAudit.assignedTemplateVersion, 2);
-    assert.deepEqual(downloadAudit.includedFields, ['birthName', 'chartD1', 'planetaryDignity', 'vimshottariDasha']);
+    assert.deepEqual(downloadAudit.includedFields, ['birthName', 'charaKarakas', 'chartD1', 'planetaryDignity', 'vimshottariDasha']);
     assert.equal((await send(`/users/jyotisha-reports/${report._id}/pdf?language=ne`, { token: astrologerToken })).status, 403, 'the assigned download quota is enforced after one successful PDF');
 
     const guestViewerIssued = (await (await send('/guest/sessions', { method: 'POST', body: {} })).json()).data;
@@ -322,7 +347,7 @@ test('versioned templates enforce immutable publications and recipient-specific 
 
     const guestViewerGrant = await send('/admin/jyotisha-report-assignments', {
       token: adminToken, method: 'POST',
-      body: assignmentBody({ reportId: report._id, recipientType: 'guest', recipientId: guestViewerIssued.guestId, templateId, canView: true, canDownload: false, viewFields: ['birthName'], languages: ['en'] }),
+      body: assignmentBody({ reportId: report._id, recipientType: 'guest', recipientId: guestViewerIssued.guestId, templateId, canView: true, canDownload: false, viewFields: ['birthName', 'charaKarakas'], languages: ['en'] }),
     });
     assert.equal(guestViewerGrant.status, 201);
     const guestViewList = (await (await send('/guest/sessions/reports', { credential: guestViewerIssued.credential })).json()).data;
@@ -332,11 +357,13 @@ test('versioned templates enforce immutable publications and recipient-specific 
     assert.equal(guestViewedResponse.status, 200);
     const guestViewedReport = (await guestViewedResponse.json()).data;
     assert.equal(guestViewedReport.featureData.yoginiDasha, undefined, 'Yogini facts are withheld when the Dasha field is not selected');
+    assert.equal(guestViewedReport.featureData.charaKarakas.length, 7, 'guest views receive the selected numeric Chara field');
+    assert.equal(guestViewedReport.featureData.planetaryPositions, undefined, 'guest views do not receive unselected raw planetary positions');
     assert.equal((await send(`/guest/sessions/reports/${report._id}/pdf`, { credential: guestViewerIssued.credential })).status, 403);
 
     const guestDownloadGrantResponse = await send('/admin/jyotisha-report-assignments', {
       token: adminToken, method: 'POST',
-      body: assignmentBody({ reportId: report._id, recipientType: 'guest', recipientId: guestDownloaderIssued.guestId, templateId, templateVersion: 2, canView: false, canDownload: true, downloadFields: ['birthName'], languages: ['ne'], downloadLimit: 1 }),
+      body: assignmentBody({ reportId: report._id, recipientType: 'guest', recipientId: guestDownloaderIssued.guestId, templateId, templateVersion: 2, canView: false, canDownload: true, downloadFields: ['birthName', 'charaKarakas'], languages: ['ne'], downloadLimit: 1 }),
     });
     assert.equal(guestDownloadGrantResponse.status, 201);
     const guestDownloadList = (await (await send('/guest/sessions/reports', { credential: guestDownloaderIssued.credential })).json()).data;
@@ -355,13 +382,22 @@ test('versioned templates enforce immutable publications and recipient-specific 
     const concurrentStatuses = concurrentDownloads.map((response) => response.status);
     assert.equal(concurrentStatuses.filter((status) => status === 200).length, 1, 'concurrent guest requests cannot exceed a one-download assignment quota');
     assert.ok(concurrentStatuses.every((status) => status === 200 || status === 403 || status === 409));
-    for (const response of concurrentDownloads) if (response.status === 200) await response.arrayBuffer();
+    for (const response of concurrentDownloads) {
+      if (response.status !== 200) continue;
+      const guestPdf = Buffer.from(await response.arrayBuffer());
+      const guestPdfText = spawnSync('pdftotext', ['-', '-'], { input: guestPdf, encoding: 'utf8' });
+      if (!guestPdfText.error) {
+        assert.equal(guestPdfText.status, 0, guestPdfText.stderr);
+        assert.match(guestPdfText.stdout, /सात चर कारक/);
+        assert.match(guestPdfText.stdout, /आत्मकारक/);
+      }
+    }
     assert.equal((await send(`/guest/sessions/reports/${report._id}/pdf?language=ne`, { credential: guestDownloaderIssued.credential })).status, 403, 'a retry after the concurrent request is denied at the quota');
     const guestDownloadAudit = memoryStore.jyotishaReportDownloads.find((item) => item.ownerType === 'guest' && item.guestPublicId === guestDownloaderIssued.guestId);
     assert.equal(guestDownloadAudit.recipientCategory, 'guest');
     assert.equal(guestDownloadAudit.assignedTemplateId, templateId);
     assert.equal(guestDownloadAudit.assignedTemplateVersion, 2);
-    assert.deepEqual(guestDownloadAudit.includedFields, ['birthName']);
+    assert.deepEqual(guestDownloadAudit.includedFields, ['birthName', 'charaKarakas']);
 
     const revokeResponse = await send(`/admin/jyotisha-report-assignments/${userGrant.id}`, { token: adminToken, method: 'DELETE' });
     assert.equal(revokeResponse.status, 200);

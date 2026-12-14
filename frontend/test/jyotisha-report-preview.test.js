@@ -314,6 +314,27 @@ test('Section 10 ranks the seven classical grahas from returned within-sign long
   assert.ok(getJyotishaReportCopy('ne').charaLimitation.includes('राहु र केतु'));
 });
 
+test('Section 10 validates a selected numeric Chara field when raw planetary positions are withheld', () => {
+  const positions = [
+    ['Sun', 29.125], ['Moon', 12.5], ['Mars', 8.75], ['Mercury', 17.25],
+    ['Jupiter', 2.5], ['Venus', 21.125], ['Saturn', 4.75],
+  ].map(([name, longitude]) => ({ name, longitude, sign: 'Mesha', house: 1 }));
+  const selectedRanking = buildJyotishaReportPreview({ planetaryPositions: positions }, {}).charaKarakas;
+  const assigned = buildJyotishaReportPreview({ charaKarakas: selectedRanking }, {});
+  assert.equal(assigned.charaKarakas.length, 7);
+  assert.equal(assigned.planetaryPositions.length, 0, 'the ranking does not require or expose raw planetary-position rows');
+  assert.deepEqual(assigned.charaKarakas[0], {
+    planet: 'Sun', sign: 'Mesha', degreeInSign: 29.125, house: 1,
+    role: { key: 'Atmakaraka', en: 'Atmakaraka (AK)', ne: 'आत्मकारक (AK)' },
+  });
+
+  const malformed = structuredClone(selectedRanking);
+  malformed[0].role.key = 'Darakaraka';
+  const rejected = buildJyotishaReportPreview({ charaKarakas: malformed }, {});
+  assert.equal(rejected.charaKarakas, null, 'malformed role order fails closed');
+  assert.ok(rejected.unavailableSections.some((section) => section.number === 10));
+});
+
 test('Section 10 uses validated D1 placements for houses and rejects longitude-sign conflicts', () => {
   const positions = [29.1, 45.1, 68.2, 107.3, 122.4, 171.5, 184.6].map((longitude, index) => ({
     name: chartPlanetOrder[index],
@@ -333,6 +354,13 @@ test('Section 10 uses validated D1 placements for houses and rejects longitude-s
   const rejected = buildJyotishaReportPreview({ d1Chart: conflictingD1, planetaryPositions: positions }, {});
   assert.equal(rejected.charaKarakas, null);
   assert.ok(rejected.unavailableSections.some((section) => section.number === 10));
+
+  const incompleteD1 = chartFor('D1');
+  incompleteD1.houses.pop();
+  const positionsWithoutHouses = positions.map(({ house, ...position }) => position);
+  const incompleteChart = buildJyotishaReportPreview({ d1Chart: incompleteD1, planetaryPositions: positionsWithoutHouses }, {});
+  assert.equal(incompleteChart.charaKarakas.length, 7, 'numeric roles remain available without a validated D1 layout');
+  assert.ok(incompleteChart.charaKarakas.every(({ house }) => house === null), 'an incomplete D1 chart cannot supply house numbers');
 });
 
 test('Section 10 fails closed unless seven distinct, consistent graha longitudes are available', () => {
