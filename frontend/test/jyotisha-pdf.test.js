@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { buildJyotishaPdfHtml } from '../src/utils/jyotisha-pdf.js';
-import { calculateAshtottariDashaFacts } from '../../shared/ashtottari-dasha.js';
+import { calculateAshtottariDashaFacts, LEGACY_ASHTOTTARI_DASHA_RULE_VERSION } from '../../shared/ashtottari-dasha.js';
 
 const fixture = {
   birthSummary: {
@@ -129,7 +129,17 @@ test('browser PDF includes only explicitly selected, validated numeric Ashtottar
   assert.match(selected, /<th>Birth Moon Nakshatra<\/th><td>Ardra<\/td>/);
   assert.match(selected, /<th>Birth-Mahadasha Antardasha<\/th>/);
   assert.match(selected, /major-period years × subperiod-lord years ÷ 108/);
+  assert.doesNotMatch(selected, /Legacy v1 snapshot/);
   assert.doesNotMatch(selected, /\b(?:18|19|20)\d\d-\d\d-\d\d\b|\b\d{2} [A-Z][a-z]{2} \d{4}\b|Prediction:/);
+
+  const legacyFacts = {
+    ...facts,
+    ruleVersion: LEGACY_ASHTOTTARI_DASHA_RULE_VERSION,
+    birthMahadashaElapsedYears: facts.birthNakshatraPortionYears * facts.birthNakshatraElapsedFraction,
+    birthMahadashaBalanceYears: facts.birthNakshatraPortionYears * (1 - facts.birthNakshatraElapsedFraction),
+  };
+  const legacyPdf = buildJyotishaPdfHtml({ featureData: { ashtottariDasha: legacyFacts }, pdfContent: { ashtottariDasha: true } });
+  assert.match(legacyPdf, /Legacy v1 snapshot: elapsed and balance values cover only the share of the birth Nakshatra/);
 
   const malformed = structuredClone(facts);
   malformed.mahadashaSequence[0].years += 1;

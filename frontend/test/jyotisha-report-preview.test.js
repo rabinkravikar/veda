@@ -10,7 +10,7 @@ import {
 import { calculateVedicKundali } from '../../backend/src/services/jyotisha.service.js';
 import { createJyotishaReportCapabilitySnapshot, JYOTISHA_REPORT_CAPABILITY_VERSION } from '../../shared/jyotisha-report-capabilities.js';
 import { calculateYoginiDashaFacts } from '../../shared/yogini-dasha.js';
-import { calculateAshtottariDashaFacts } from '../../shared/ashtottari-dasha.js';
+import { calculateAshtottariDashaFacts, LEGACY_ASHTOTTARI_DASHA_RULE_VERSION } from '../../shared/ashtottari-dasha.js';
 import { buildParashariDignityFacts } from '../../shared/jyotisha-planetary-dignity.js';
 
 const chartSignOrder = ['Mesha', 'Vrishabha', 'Mithuna', 'Karka', 'Simha', 'Kanya', 'Tula', 'Vrischika', 'Dhanu', 'Makara', 'Kumbha', 'Meena'];
@@ -493,6 +493,8 @@ test('Section 8 exposes only validated numeric Ashtottari facts in a partial bil
   assert.equal(report.ashtottariDasha.status, 'available');
   assert.equal(report.ashtottariDasha.birthNakshatraName, 'Ardra');
   assert.equal(report.ashtottariDasha.birthMahadashaLord, 'Sun');
+  assert.equal(report.ashtottariDasha.birthMahadashaElapsedYears + report.ashtottariDasha.birthMahadashaBalanceYears, report.ashtottariDasha.birthMahadashaYears);
+  assert.equal(report.ashtottariDasha.legacyBalanceScope, undefined);
   assert.deepEqual(report.ashtottariDasha.mahadashaSequence.map(({ lord }) => lord), ['Sun', 'Moon', 'Mars', 'Mercury', 'Saturn', 'Jupiter', 'Rahu', 'Venus']);
   assert.equal(report.ashtottariDasha.birthMahadashaAntardashas.length, 8);
   assert.equal(Object.keys(report.ashtottariDasha).some((key) => /start|end|date|prediction|result/i.test(key)), false);
@@ -500,6 +502,16 @@ test('Section 8 exposes only validated numeric Ashtottari facts in a partial bil
   assert.equal(report.unavailableSections.some((section) => section.number === 8), false);
   assert.ok(getJyotishaReportCopy('en').ashtottariDisclosure.includes('Verse 23'));
   assert.ok(getJyotishaReportCopy('ne').ashtottariDisclosure.includes('श्लोक २३'));
+  const legacyFacts = {
+    ...facts,
+    ruleVersion: LEGACY_ASHTOTTARI_DASHA_RULE_VERSION,
+    birthMahadashaElapsedYears: facts.birthNakshatraPortionYears * facts.birthNakshatraElapsedFraction,
+    birthMahadashaBalanceYears: facts.birthNakshatraPortionYears * (1 - facts.birthNakshatraElapsedFraction),
+  };
+  const legacyReport = buildJyotishaReportPreview({ ashtottariDasha: legacyFacts }, {});
+  assert.equal(legacyReport.ashtottariDasha.legacyBalanceScope, 'birth_nakshatra_share_only');
+  assert.ok(getJyotishaReportCopy('en').ashtottariLegacyBalanceDisclosure.includes('Legacy v1 snapshot'));
+  assert.ok(getJyotishaReportCopy('ne').ashtottariLegacyBalanceDisclosure.includes('पुरानो v1 स्न्यापसट'));
   assert.equal(report.predictions, undefined);
 
   const tampered = structuredClone(facts);

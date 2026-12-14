@@ -9,7 +9,7 @@ import { memoryStore } from '../src/utils/seedData.js';
 import { JYOTISHA_PDF_CONTENT_DEFAULTS, normalizeJyotishaConfig } from '../src/services/jyotisha-config.service.js';
 import { renderJyotishaReportPdf } from '../src/services/jyotisha-pdf.service.js';
 import { calculateYoginiDashaFacts } from '../../shared/yogini-dasha.js';
-import { calculateAshtottariDashaFacts } from '../../shared/ashtottari-dasha.js';
+import { calculateAshtottariDashaFacts, LEGACY_ASHTOTTARI_DASHA_RULE_VERSION } from '../../shared/ashtottari-dasha.js';
 import { buildCharaKarakas } from '../../shared/jyotisha-chara-karaka.js';
 
 let server;
@@ -171,6 +171,17 @@ test('server PDF includes only selected, validated numeric Ashtottari facts and 
     assert.match(selectedText, /major-period years × subperiod-lord years ÷ 108/);
     assert.doesNotMatch(selectedText, /\b(?:18|19|20)\d\d-\d\d-\d\d\b|\b\d{2} [A-Z][a-z]{2} \d{4}\b|Period at birth|Period at calculation time|Prediction:/);
   }
+
+  const legacyFacts = {
+    ...facts,
+    ruleVersion: LEGACY_ASHTOTTARI_DASHA_RULE_VERSION,
+    birthMahadashaElapsedYears: facts.birthNakshatraPortionYears * facts.birthNakshatraElapsedFraction,
+    birthMahadashaBalanceYears: facts.birthNakshatraPortionYears * (1 - facts.birthNakshatraElapsedFraction),
+  };
+  const legacy = await render(legacyFacts);
+  assert.deepEqual(legacy.includedFields, ['ashtottariDasha']);
+  const legacyText = textFrom(legacy.buffer);
+  if (legacyText !== null) assert.match(legacyText, /Legacy v1 snapshot: elapsed and balance values cover only the share of the birth Nakshatra/);
 
   const absentConfig = await render(facts, []);
   assert.deepEqual(absentConfig.includedFields, [], 'an omitted PDF field does not become enabled');

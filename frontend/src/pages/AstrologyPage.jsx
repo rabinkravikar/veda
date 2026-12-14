@@ -201,6 +201,7 @@ function JyotishaReportPreview({ report, language, languageOptions = JYOTISHA_RE
       {report.ashtottariDasha && <section className="rounded-xl border border-gold-500/20 bg-white/70 p-4" aria-label={copy.ashtottariTitle}>
         <h3 className="font-semibold text-maroon-900">{copy.ashtottariTitle}</h3>
         <p className="mt-1 text-xs leading-relaxed text-earth-700">{report.ashtottariDasha.status === 'available' ? copy.ashtottariDisclosure : copy.ashtottariEligibilityUnavailable}</p>
+        {report.ashtottariDasha.legacyBalanceScope === 'birth_nakshatra_share_only' && <p className="mt-2 text-xs leading-relaxed text-earth-700">{copy.ashtottariLegacyBalanceDisclosure}</p>}
         {report.ashtottariDasha.status === 'available' && <>
           <dl className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
             <div className="rounded-lg bg-ivory-100 p-3"><dt className="text-[11px] text-earth-600">{copy.ashtottariNakshatra}</dt><dd className="mt-1 text-sm font-semibold text-earth-900">{report.ashtottariDasha.birthNakshatraName}</dd></div>

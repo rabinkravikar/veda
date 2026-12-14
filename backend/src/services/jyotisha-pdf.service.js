@@ -15,7 +15,7 @@ import { buildCharaKarakas, validateCharaKarakas } from '../../../shared/jyotish
 
 const FONT_PATH = fileURLToPath(new URL('../../assets/fonts/NotoSansDevanagari-Regular.ttf', import.meta.url));
 const LATIN_FONT_PATH = fileURLToPath(new URL('../../assets/fonts/NotoSans-Regular.ttf', import.meta.url));
-export const JYOTISHA_PDF_TEMPLATE_VERSION = 'kundali-facts-v1';
+export const JYOTISHA_PDF_TEMPLATE_VERSION = 'kundali-facts-v2';
 
 const FIELD_LABELS = Object.freeze({
   birthName: ['Name', 'नाम'],
@@ -85,6 +85,7 @@ const SECTION_LABELS = Object.freeze({
   yoginiFormula: ['Antardasha duration = major-period years × subperiod-lord years ÷ 36.', 'अन्तर्दशा अवधि = महादशाका वर्ष × अन्तर्दशा स्वामीका वर्ष ÷ ३६।'],
   ashtottari: ['Ashtottari Dasha · numeric facts only', 'अष्टोत्तरी दशा · संख्यात्मक तथ्य मात्र'],
   ashtottariDisclosure: ['BPHS Chapter 46 numeric sequence and birth balance only. The local Moon longitude uses a longitude-fraction model for the special Uttara Ashadha/Abhijit/Shravana spans. Verse 23 day/night-paksha and chart-conditional Moon/Mercury classifications are not evaluated. No exact dates, period results, or predictions are included.', 'BPHS अध्याय ४६ को संख्यात्मक क्रम र जन्ममा बाँकी अवधि मात्र। स्थानीय चन्द्र देशान्तरले उत्तराषाढा/अभिजित/श्रवणका विशेष खण्डका लागि देशान्तर-अंश मोडेल प्रयोग गर्छ। श्लोक २३ को पक्ष/दिन-रात र कुण्डलीअनुसार बदलिने चन्द्र/बुध वर्गीकरण मूल्याङ्कन गरिएको छैन। ठ्याक्कै मिति, अवधिफल वा भविष्यवाणी समावेश छैन।'],
+  ashtottariLegacyBalanceDisclosure: ['Legacy v1 snapshot: elapsed and balance values cover only the share of the birth Nakshatra, not the full birth Mahadasha. The saved values are preserved as recorded.', 'पुरानो v1 स्न्यापसट: बितेको र बाँकी मान जन्म नक्षत्रको हिस्सामा मात्र लागू हुन्छन्, पूर्ण जन्म महादशामा होइन। सुरक्षित मानहरू अभिलेखअनुसार जस्ताको तस्तै राखिएका छन्।'],
   ashtottariEligibilityUnavailable: ['Not applicable: the BPHS Chapter 46 verse 17 Rahu condition is not met.', 'लागू हुँदैन: BPHS अध्याय ४६ श्लोक १७ को राहु सर्त पूरा भएको छैन।'],
   ashtottariNakshatra: ['Birth Moon Nakshatra', 'जन्म चन्द्र नक्षत्र'],
   ashtottariBirthLord: ['Birth Mahadasha', 'जन्म महादशा'],
@@ -573,6 +574,9 @@ const addAshtottariSection = (doc, { featureData, pdfContent, language, included
   }
   const years = (value) => Number(value).toFixed(9).replace(/0+$/, '').replace(/\.$/, '');
   addLine(doc, localized(SECTION_LABELS.ashtottariDisclosure, language), { size: 8, color: '#62564e' });
+  if (facts.legacyBalanceScope === 'birth_nakshatra_share_only') {
+    addLine(doc, localized(SECTION_LABELS.ashtottariLegacyBalanceDisclosure, language), { size: 8, color: '#62564e' });
+  }
   addLine(doc, `${localized(SECTION_LABELS.ashtottariNakshatra, language)}: ${facts.birthNakshatraName}`, { indent: 4 });
   addLine(doc, `${localized(SECTION_LABELS.ashtottariBirthLord, language)}: ${facts.birthMahadashaLord} · ${facts.birthMahadashaYears} ${localized(['years', 'वर्ष'], language)}`, { indent: 4 });
   addLine(doc, `${localized(SECTION_LABELS.ashtottariElapsed, language)}: ${years(facts.birthMahadashaElapsedYears)} · ${localized(SECTION_LABELS.ashtottariBalance, language)}: ${years(facts.birthMahadashaBalanceYears)}`, { indent: 4 });

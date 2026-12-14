@@ -1,4 +1,5 @@
-export const ASHTOTTARI_DASHA_RULE_VERSION = 'bphs-ashtottari-numeric-v1';
+export const ASHTOTTARI_DASHA_RULE_VERSION = 'bphs-ashtottari-numeric-v2';
+export const LEGACY_ASHTOTTARI_DASHA_RULE_VERSION = 'bphs-ashtottari-numeric-v1';
 export const ASHTOTTARI_ELIGIBILITY_RULE = 'bphs-ch46-v17';
 
 export const ASHTOTTARI_DASHA_ORDER = Object.freeze([
@@ -76,6 +77,11 @@ const buildAvailableFacts = (nakshatraName, elapsedFraction) => {
   const lordYears = ASHTOTTARI_DASHA_YEARS[lord];
   const nakshatraCount = DASHA_NAKSHATRA_COUNTS[lord];
   const nakshatraPortionYears = lordYears / nakshatraCount;
+  const lordSequence = ASHTOTTARI_SEQUENCE.filter((item) => item.lord === lord);
+  const birthNakshatraIndex = lordSequence.findIndex((item) => item.name === nakshatraName);
+  if (birthNakshatraIndex < 0) return null;
+  // BPHS Ch. 46 note 2 examples count earlier shares into elapsed years and later shares into balance.
+  const elapsedYears = nakshatraPortionYears * (birthNakshatraIndex + elapsedFraction);
   const antardashaOrder = rotateOrder(lord);
   return {
     ruleVersion: ASHTOTTARI_DASHA_RULE_VERSION,
@@ -86,14 +92,27 @@ const buildAvailableFacts = (nakshatraName, elapsedFraction) => {
     birthMahadashaLord: lord,
     birthMahadashaYears: lordYears,
     birthNakshatraPortionYears: round(nakshatraPortionYears),
-    birthMahadashaElapsedYears: round(nakshatraPortionYears * elapsedFraction),
-    birthMahadashaBalanceYears: round(nakshatraPortionYears * (1 - elapsedFraction)),
+    birthMahadashaElapsedYears: round(elapsedYears),
+    birthMahadashaBalanceYears: round(lordYears - elapsedYears),
     cycleYears: 108,
     mahadashaSequence: antardashaOrder.map((sequenceLord) => ({ lord: sequenceLord, years: ASHTOTTARI_DASHA_YEARS[sequenceLord] })),
     birthMahadashaAntardashas: antardashaOrder.map((subperiodLord) => ({
       lord: subperiodLord,
       durationYears: round(lordYears * ASHTOTTARI_DASHA_YEARS[subperiodLord] / 108),
     })),
+  };
+};
+
+const buildLegacyAvailableFacts = (nakshatraName, elapsedFraction) => {
+  const facts = buildAvailableFacts(nakshatraName, elapsedFraction);
+  if (!facts) return null;
+  // Keep v1 snapshots readable without presenting their local-share values as a full Mahadasha balance.
+  return {
+    ...facts,
+    ruleVersion: LEGACY_ASHTOTTARI_DASHA_RULE_VERSION,
+    birthMahadashaElapsedYears: round(facts.birthNakshatraPortionYears * elapsedFraction),
+    birthMahadashaBalanceYears: round(facts.birthNakshatraPortionYears * (1 - elapsedFraction)),
+    legacyBalanceScope: 'birth_nakshatra_share_only',
   };
 };
 
@@ -126,16 +145,18 @@ export const calculateAshtottariDashaFacts = ({ moonLongitude, lagnaSignIndex, l
 
 export const validateAshtottariDashaFacts = (source) => {
   if (!source || typeof source !== 'object' || Array.isArray(source)
-    || source.ruleVersion !== ASHTOTTARI_DASHA_RULE_VERSION
+    || ![ASHTOTTARI_DASHA_RULE_VERSION, LEGACY_ASHTOTTARI_DASHA_RULE_VERSION].includes(source.ruleVersion)
     || source.eligibilityRule !== ASHTOTTARI_ELIGIBILITY_RULE) return null;
   if (source.status === 'not_applicable') {
     return source.reasonCode === 'bphs_46_17_condition_not_met'
-      ? { ruleVersion: ASHTOTTARI_DASHA_RULE_VERSION, eligibilityRule: ASHTOTTARI_ELIGIBILITY_RULE, status: 'not_applicable', reasonCode: 'bphs_46_17_condition_not_met' }
+      ? { ruleVersion: source.ruleVersion, eligibilityRule: ASHTOTTARI_ELIGIBILITY_RULE, status: 'not_applicable', reasonCode: 'bphs_46_17_condition_not_met' }
       : null;
   }
   if (source.status !== 'available') return null;
 
-  const expected = buildAvailableFacts(source.birthNakshatraName, source.birthNakshatraElapsedFraction);
+  const expected = source.ruleVersion === LEGACY_ASHTOTTARI_DASHA_RULE_VERSION
+    ? buildLegacyAvailableFacts(source.birthNakshatraName, source.birthNakshatraElapsedFraction)
+    : buildAvailableFacts(source.birthNakshatraName, source.birthNakshatraElapsedFraction);
   if (!expected
     || source.birthMahadashaLord !== expected.birthMahadashaLord
     || source.cycleYears !== 108

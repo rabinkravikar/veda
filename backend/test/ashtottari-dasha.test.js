@@ -5,12 +5,31 @@ import {
   ASHTOTTARI_DASHA_ORDER,
   ASHTOTTARI_DASHA_RULE_VERSION,
   ASHTOTTARI_DASHA_YEARS,
+  LEGACY_ASHTOTTARI_DASHA_RULE_VERSION,
   calculateAshtottariDashaFacts,
   getAshtottariNakshatraSequence,
   validateAshtottariDashaFacts,
 } from '../../shared/ashtottari-dasha.js';
 
 const span = 360 / 27;
+const zodiacNakshatras = [
+  'Ashwini', 'Bharani', 'Krittika', 'Rohini', 'Mrigashira', 'Ardra', 'Punarvasu', 'Pushya', 'Ashlesha',
+  'Magha', 'Purva Phalguni', 'Uttara Phalguni', 'Hasta', 'Chitra', 'Swati', 'Vishakha', 'Anuradha',
+  'Jyeshtha', 'Mula', 'Purva Ashadha', 'Uttara Ashadha', 'Shravana', 'Dhanishtha', 'Shatabhisha',
+  'Purva Bhadrapada', 'Uttara Bhadrapada', 'Revati',
+];
+const longitudeBounds = (name) => {
+  if (name === 'Uttara Ashadha') return [20 * span, (20 + 3 / 4) * span];
+  if (name === 'Abhijit') return [(20 + 3 / 4) * span, (21 + 1 / 15) * span];
+  if (name === 'Shravana') return [(21 + 1 / 15) * span, 22 * span];
+  const index = zodiacNakshatras.indexOf(name);
+  if (index < 0) throw new Error(`No isolated longitude fixture for ${name}`);
+  return [index * span, (index + 1) * span];
+};
+const midpointLongitude = (name) => {
+  const [start, end] = longitudeBounds(name);
+  return (start + end) / 2;
+};
 const eligibleInput = (moonLongitude, overrides = {}) => ({
   moonLongitude,
   lagnaSignIndex: 0,
@@ -54,8 +73,8 @@ test('birth Mahadasha, elapsed portion, balance, cycle order, and Antardashas va
   assert.equal(facts.birthMahadashaLord, 'Rahu');
   assert.equal(facts.birthMahadashaYears, 12);
   assert.equal(facts.birthNakshatraPortionYears, 3);
-  assert.equal(facts.birthMahadashaElapsedYears, 1.5);
-  assert.equal(facts.birthMahadashaBalanceYears, 1.5);
+  assert.equal(facts.birthMahadashaElapsedYears, 7.5);
+  assert.equal(facts.birthMahadashaBalanceYears, 4.5);
   assert.equal(facts.cycleYears, 108);
   assert.equal(facts.mahadashaSequence.length, 8);
   assert.equal(facts.mahadashaSequence[0].lord, 'Rahu');
@@ -71,6 +90,86 @@ test('birth Mahadasha, elapsed portion, balance, cycle order, and Antardashas va
   const tampered = structuredClone(facts);
   tampered.birthMahadashaAntardashas[0].durationYears += 1;
   assert.equal(validateAshtottariDashaFacts(tampered), null);
+  const tamperedElapsed = structuredClone(facts);
+  tamperedElapsed.birthMahadashaElapsedYears += 1;
+  assert.equal(validateAshtottariDashaFacts(tamperedElapsed), null);
+  const tamperedBalance = structuredClone(facts);
+  tamperedBalance.birthMahadashaBalanceYears -= 1;
+  assert.equal(validateAshtottariDashaFacts(tamperedBalance), null);
+});
+
+test('birth-Mahadasha elapsed and balance accumulate prior and remaining Nakshatra shares', () => {
+  const groupEdges = [
+    ['Sun', 'Ardra', 'Ashlesha'],
+    ['Moon', 'Magha', 'Uttara Phalguni'],
+    ['Mars', 'Hasta', 'Vishakha'],
+    ['Mercury', 'Anuradha', 'Mula'],
+    ['Saturn', 'Purva Ashadha', 'Shravana'],
+    ['Jupiter', 'Dhanishtha', 'Purva Bhadrapada'],
+    ['Rahu', 'Uttara Bhadrapada', 'Bharani'],
+    ['Venus', 'Krittika', 'Mrigashira'],
+  ];
+  for (const [lord, firstNakshatra, lastNakshatra] of groupEdges) {
+    const group = getAshtottariNakshatraSequence().filter((item) => item.lord === lord);
+    assert.equal(group[0].name, firstNakshatra);
+    assert.equal(group.at(-1).name, lastNakshatra);
+    for (const [index, { name: nakshatraName }] of group.entries()) {
+      const [start, end] = longitudeBounds(nakshatraName);
+      const facts = calculateAshtottariDashaFacts(eligibleInput(midpointLongitude(nakshatraName)));
+      const portion = ASHTOTTARI_DASHA_YEARS[lord] / group.length;
+      const elapsed = portion * (index + 0.5);
+      assert.equal(facts.birthNakshatraName, nakshatraName);
+      assert.equal(facts.birthMahadashaLord, lord);
+      assert.ok(Math.abs(facts.birthNakshatraElapsedFraction - 0.5) < 1e-8, nakshatraName);
+      assert.ok(Math.abs(facts.birthMahadashaElapsedYears - elapsed) < 1e-8, `${nakshatraName} cumulative elapsed`);
+      assert.ok(Math.abs(facts.birthMahadashaBalanceYears - (ASHTOTTARI_DASHA_YEARS[lord] - elapsed)) < 1e-8, `${nakshatraName} cumulative balance`);
+      assert.ok(Math.abs(facts.birthMahadashaElapsedYears + facts.birthMahadashaBalanceYears - ASHTOTTARI_DASHA_YEARS[lord]) < 1e-8);
+
+      const atStart = calculateAshtottariDashaFacts(eligibleInput(start));
+      assert.equal(atStart.birthNakshatraName, nakshatraName, `${nakshatraName} start boundary`);
+      assert.ok(Math.abs(atStart.birthNakshatraElapsedFraction) < 1e-8, `${nakshatraName} elapsed fraction starts at zero`);
+      assert.ok(Math.abs(atStart.birthMahadashaElapsedYears - portion * index) < 1e-8, `${nakshatraName} prior-share boundary`);
+      assert.ok(Math.abs(atStart.birthMahadashaBalanceYears - (ASHTOTTARI_DASHA_YEARS[lord] - portion * index)) < 1e-8);
+
+      const beforeEnd = calculateAshtottariDashaFacts(eligibleInput(end - 1e-7));
+      assert.equal(beforeEnd.birthNakshatraName, nakshatraName, `${nakshatraName} end boundary`);
+      assert.ok(beforeEnd.birthNakshatraElapsedFraction > 0.99999, `${nakshatraName} fraction approaches one before the next segment`);
+      const elapsedBeforeEnd = portion * (index + beforeEnd.birthNakshatraElapsedFraction);
+      assert.ok(Math.abs(beforeEnd.birthMahadashaElapsedYears - elapsedBeforeEnd) < 1e-8, `${nakshatraName} cumulative elapsed before boundary`);
+      assert.ok(Math.abs(beforeEnd.birthMahadashaBalanceYears - (ASHTOTTARI_DASHA_YEARS[lord] - elapsedBeforeEnd)) < 1e-8, `${nakshatraName} cumulative balance before boundary`);
+    }
+  }
+
+  const mrigashiraMidpoint = calculateAshtottariDashaFacts(eligibleInput(midpointLongitude('Mrigashira')));
+  assert.equal(mrigashiraMidpoint.birthMahadashaElapsedYears, 17.5, 'Venus elapsed includes Krittika and Rohini shares before Mrigashira');
+  assert.equal(mrigashiraMidpoint.birthMahadashaBalanceYears, 3.5);
+  const uttaraAshadhaMidpoint = calculateAshtottariDashaFacts(eligibleInput(20 * span + 3 * span / 8));
+  assert.equal(uttaraAshadhaMidpoint.birthMahadashaElapsedYears, 3.75, 'Saturn elapsed includes Purva Ashadha before Uttara Ashadha');
+  assert.equal(uttaraAshadhaMidpoint.birthMahadashaBalanceYears, 6.25, 'Saturn balance includes later Abhijit and Shravana shares');
+  const rahuAtAshwiniStart = calculateAshtottariDashaFacts(eligibleInput(0));
+  assert.equal(rahuAtAshwiniStart.birthMahadashaElapsedYears, 6, 'Ashwini starts after the Uttara Bhadrapada and Revati shares');
+  assert.equal(rahuAtAshwiniStart.birthMahadashaBalanceYears, 6);
+});
+
+test('version 1 saved Ashtottari facts remain validated with an explicit local-share scope', () => {
+  const current = calculateAshtottariDashaFacts(eligibleInput(span / 2));
+  const legacy = {
+    ...current,
+    ruleVersion: LEGACY_ASHTOTTARI_DASHA_RULE_VERSION,
+    birthMahadashaElapsedYears: 1.5,
+    birthMahadashaBalanceYears: 1.5,
+  };
+  const validated = validateAshtottariDashaFacts({ ...legacy, untrustedPrediction: 'ignored' });
+  assert.equal(validated.ruleVersion, LEGACY_ASHTOTTARI_DASHA_RULE_VERSION);
+  assert.equal(validated.birthMahadashaElapsedYears, 1.5);
+  assert.equal(validated.birthMahadashaBalanceYears, 1.5);
+  assert.equal(validated.legacyBalanceScope, 'birth_nakshatra_share_only');
+  assert.equal('untrustedPrediction' in validated, false);
+  assert.equal(validateAshtottariDashaFacts({ ...legacy, birthMahadashaElapsedYears: 7.5 }), null);
+
+  const unavailable = calculateAshtottariDashaFacts(eligibleInput(0, { rahuSignIndex: 2 }));
+  const legacyUnavailable = { ...unavailable, ruleVersion: LEGACY_ASHTOTTARI_DASHA_RULE_VERSION };
+  assert.equal(validateAshtottariDashaFacts(legacyUnavailable).ruleVersion, LEGACY_ASHTOTTARI_DASHA_RULE_VERSION);
 });
 
 test('Rahu eligibility follows BPHS Chapter 46 verse 17 and excludes Rahu in Lagna', () => {
