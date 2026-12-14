@@ -32,6 +32,10 @@ const withAuditServer = async (middleware, callback) => {
   app.delete('/api/v1/admin/jyotisha-report-assignments/:assignmentId', (req, res) => res.status(200).json({ data: { id: req.params.assignmentId } }));
   app.patch('/api/v1/admin/taxonomy/reorder', (_req, res) => res.status(200).json({ data: [{ _id: 'taxonomy-section-first' }, { _id: 'taxonomy-section-second' }] }));
   app.delete('/api/v1/admin/sacred/bhajans/:id', (req, res) => res.status(200).json({ data: { _id: req.params.id } }));
+  app.get('/api/v1/health', (_req, res) => res.status(200).json({ status: 'ok' }));
+  app.get('/api/v1/rate-limited/read', (_req, res) => res.status(429).json({ error: 'rate limited' }));
+  app.post('/api/v1/rate-limited/write', (_req, res) => res.status(429).json({ error: 'rate limited' }));
+  app.post('/api/v1/partial-write-failure', (_req, res) => res.status(500).json({ error: 'write outcome uncertain' }));
   app.post('/api/v1/:routeGroup/:resource?/:action?', (req, res) => {
     if (req.path === '/api/v1/admin/articles') return res.status(201).json({ data: { _id: 'created-article-1' } });
     if (req.path === '/api/v1/auth/login') return res.status(200).json({ data: { user: { _id: 'login-user-1' } } });
@@ -61,6 +65,49 @@ const mutate = (method, url, payload, actor = true) => fetch(url, {
   method,
   headers: { 'content-type': 'application/json', ...(actor ? { 'x-test-actor': 'yes' } : {}) },
   body: JSON.stringify(payload || {}),
+});
+
+test('local snapshots skip reads and rejected unaudited writes while preserving mutation and audit persistence', async () => {
+  let persistenceCount = 0;
+  const localEvents = [];
+  const middleware = createActivityAuditMiddleware({
+    nodeEnv: 'production',
+    isMongoConnected: () => false,
+    isLocalStoreEnabled: () => true,
+    persistLocalStore: () => { persistenceCount += 1; },
+    recordLocalMutationActivity: (event) => { localEvents.push(event); },
+    recordMongoMutationActivity: async () => assert.fail('Mongo audit should not be used in this local fixture'),
+    logger: { error: () => {} },
+  });
+
+  await withAuditServer(middleware, async (base) => {
+    assert.equal((await fetch(`${base}/api/v1/health`)).status, 200);
+    assert.equal((await fetch(`${base}/api/v1/rate-limited/read`)).status, 429);
+    assert.equal(persistenceCount, 0, 'GET responses, including 429s, do not persist local state');
+
+    assert.equal((await mutate('POST', `${base}/api/v1/rate-limited/write`, {}, false)).status, 429);
+    assert.equal(persistenceCount, 0, 'a rejected unaudited write does not persist');
+
+    assert.equal((await post(`${base}/api/v1/admin/articles`, false)).status, 201);
+    assert.equal(persistenceCount, 1, 'a successful mutation persists even without an audit actor');
+
+    assert.equal((await mutate('POST', `${base}/api/v1/rate-limited/write`, {}, true)).status, 429);
+    assert.equal(persistenceCount, 2, 'a local audit event for a denied mutation is persisted');
+    assert.equal((await patch(`${base}/api/v1/admin/articles/article-review-1/review`, { status: 'published' })).status, 409);
+    assert.equal(persistenceCount, 3, 'a rejected local audit event remains durable');
+
+    assert.equal((await mutate('PUT', `${base}/api/v1/admin/access-control/templates/role-template-updated`, { name: 'News publisher' })).status, 200);
+    assert.equal((await patch(`${base}/api/v1/admin/articles/article-publish-1/publish`, {})).status, 200);
+    assert.equal((await mutate('DELETE', `${base}/api/v1/admin/access-control/templates/role-template-deleted`, {})).status, 200);
+    assert.equal(persistenceCount, 6, 'PUT, PATCH, and DELETE mutations persist independently');
+
+    assert.equal((await post(`${base}/api/v1/partial-write-failure`, false)).status, 500);
+    assert.equal(persistenceCount, 7, 'a server error after a write attempt is persisted in case state changed before failure');
+  });
+
+  assert.deepEqual(localEvents.map(({ method, statusCode }) => [method, statusCode]), [
+    ['POST', 429], ['PATCH', 409], ['PUT', 200], ['PATCH', 200], ['DELETE', 200],
+  ], 'existing local audit behavior is retained for denied and successful mutations');
 });
 
 test('application audit middleware records authenticated mutations but excludes auth, guests, and non-persistent operations', async () => {

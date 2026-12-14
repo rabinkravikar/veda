@@ -134,6 +134,7 @@ export const createActivityAuditMiddleware = ({
   recordMongoMutationActivity: recordMongo = recordMongoMutationActivity,
   logger = console,
 } = {}) => (req, res, next) => {
+  let localAuditWriteAttempted = false;
   const originalJson = res.json;
   res.json = function captureAuditResourceId(body) {
     const responseId = getResponseResourceId(body);
@@ -199,6 +200,7 @@ export const createActivityAuditMiddleware = ({
           }
         } else if (localStoreEnabled()) {
           try {
+            localAuditWriteAttempted = true;
             recordLocal(activity);
           } catch {
             report(logger, '[Audit] Local activity write failed; this event may be missing.');
@@ -206,10 +208,15 @@ export const createActivityAuditMiddleware = ({
         }
       }
 
-      try {
-        persistLocal();
-      } catch {
-        report(logger, '[DB] Local state persistence failed.');
+      const writeMethod = MUTATION_METHODS.has(method);
+      const successfulWrite = writeMethod && res.statusCode < 400;
+      const possiblyPartialWrite = writeMethod && res.statusCode >= 500;
+      if ((successfulWrite || possiblyPartialWrite || localAuditWriteAttempted) && localStoreEnabled()) {
+        try {
+          persistLocal();
+        } catch {
+          report(logger, '[DB] Local state persistence failed.');
+        }
       }
     })().catch(() => report(logger, '[Audit] Activity capture failed unexpectedly.'));
   });
