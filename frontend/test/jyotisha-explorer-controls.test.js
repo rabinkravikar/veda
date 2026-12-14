@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 
 const explorer = new URL('../src/components/domain/JyotishaInteractiveExplorer.jsx', import.meta.url);
+const astrologyPage = new URL('../src/pages/AstrologyPage.jsx', import.meta.url);
 
 test('interactive explorer exposes touch-sized selectors and direct links to returned chart details', async () => {
   const source = await readFile(explorer, 'utf8');
@@ -21,4 +22,11 @@ test('interactive explorer exposes touch-sized selectors and direct links to ret
   assert.match(source, /href="#jyotisha-career-evidence"/);
   assert.match(source, /href="#age-indexed-vimshottari"/);
   assert.match(source, /href="#jyotisha-relationship-evidence"/);
+});
+
+test('report Dasha section links to the full timeline only when the validated timeline and explorer are available', async () => {
+  const source = await readFile(astrologyPage, 'utf8');
+  assert.match(source, /report\.vimshottariDasha\.ageIndexedTimelineAvailable && showDashaTimelineLink/);
+  assert.match(source, /href="#age-indexed-vimshottari"/);
+  assert.match(source, /showDashaTimelineLink=\{shouldShowJyotishaReportView\(savedReport, settings\?\.publicVisibility\?\.interactiveExplorer !== false\)\}/);
 });

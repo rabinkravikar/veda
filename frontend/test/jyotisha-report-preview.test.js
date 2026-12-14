@@ -7,6 +7,7 @@ import {
   JYOTISHA_REPORT_UNAVAILABLE_SECTIONS,
   localizeReportText,
 } from '../src/utils/jyotisha-report-preview.js';
+import { calculateVedicKundali } from '../../backend/src/services/jyotisha.service.js';
 import { createJyotishaReportCapabilitySnapshot, JYOTISHA_REPORT_CAPABILITY_VERSION } from '../../shared/jyotisha-report-capabilities.js';
 
 const chartSignOrder = ['Mesha', 'Vrishabha', 'Mithuna', 'Karka', 'Simha', 'Kanya', 'Tula', 'Vrischika', 'Dhanu', 'Makara', 'Kumbha', 'Meena'];
@@ -281,6 +282,23 @@ test('Section 4 shows only canonical, nested server-returned Vimshottari periods
   const malformedDate = structuredClone(dasha);
   malformedDate.atBirth.mahadasha.start = '1996-01-01';
   assert.equal(buildJyotishaReportPreview({ vimshottariDasha: malformedDate }, {}).vimshottariDasha, null);
+});
+
+test('report preview exposes navigation eligibility only for a complete validated age-indexed timeline', () => {
+  const generatedDasha = calculateVedicKundali({
+    dateOfBirth: '1996-04-14', exactBirthTime: '07:30', birthCountry: 'Nepal', birthCity: 'Kathmandu',
+    latitude: 27.7172, longitude: 85.324, elevationMeters: 1400, timeZone: 'Asia/Kathmandu',
+  }, new Date('2026-12-08T00:00:00.000Z')).featureData.vimshottariDasha;
+  const report = buildJyotishaReportPreview({ vimshottariDasha: generatedDasha }, {});
+  assert.equal(report.vimshottariDasha.ageIndexedTimelineAvailable, true);
+  assert.equal('ageIndexedTimeline' in report.vimshottariDasha, false, 'the preview exposes only eligibility, not a duplicate timeline copy');
+
+  const incompleteDasha = structuredClone(generatedDasha);
+  incompleteDasha.ageIndexedTimeline.periods[0].antardashas[0].pratyantardashas.pop();
+  const incompleteReport = buildJyotishaReportPreview({ vimshottariDasha: incompleteDasha }, {});
+  assert.equal(incompleteReport.vimshottariDasha.ageIndexedTimelineAvailable, false);
+  assert.ok(getJyotishaReportCopy('en').dashaTimelineLink.includes('birth-to-age-120'));
+  assert.ok(getJyotishaReportCopy('ne').dashaTimelineLink.includes('जन्मदेखि १२० वर्षसम्म'));
 });
 
 test('unrecognized motion claims and non-finite daily speeds are omitted', () => {

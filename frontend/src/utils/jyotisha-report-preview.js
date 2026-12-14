@@ -3,6 +3,7 @@ import {
   JYOTISHA_REPORT_SECTION_CAPABILITIES,
   normalizeJyotishaReportCapabilitySnapshot,
 } from '../../../shared/jyotisha-report-capabilities.js';
+import { getAgeIndexedDashaTimeline } from './jyotisha-explorer-data.js';
 
 export const JYOTISHA_REPORT_LANGUAGES = Object.freeze([
   { value: 'en_ne', label: 'English + नेपाली' },
@@ -23,6 +24,7 @@ const copy = Object.freeze({
   dashaAtBirth: { en: 'Period at birth', ne: 'जन्मको समयको अवधि' },
   dashaCurrent: { en: 'Period at calculation time', ne: 'गणना समयको अवधि' },
   dashaUpcoming: { en: 'Returned Mahadasha sequence', ne: 'प्राप्त महादशा क्रम' },
+  dashaTimelineLink: { en: 'Open the complete birth-to-age-120 nested timeline', ne: 'जन्मदेखि १२० वर्षसम्मको पूर्ण तहगत समयरेखा खोल्नुहोस्' },
   dashaMaha: { en: 'Mahadasha', ne: 'महादशा' },
   dashaAntar: { en: 'Antardasha', ne: 'अन्तर्दशा' },
   dashaPratyantar: { en: 'Pratyantardasha', ne: 'प्रत्यन्तर्दशा' },
@@ -254,6 +256,7 @@ const buildVimshottariPreview = (source) => {
     atBirth,
     current,
     upcomingMahadashas: upcomingMahadashas.map(({ lord, start, end }) => ({ lord, start, end })),
+    ageIndexedTimelineAvailable: Boolean(getAgeIndexedDashaTimeline({ vimshottariDasha: source })),
   };
 };
 
