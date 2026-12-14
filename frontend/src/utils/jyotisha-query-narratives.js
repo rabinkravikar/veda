@@ -1,7 +1,7 @@
 import { YOGINI_NAKSHATRA_NAMES } from '../../../shared/yogini-dasha.js';
 import { projectReturnedDivisionalChart } from '../../../shared/jyotisha-transit-projection.js';
 import { buildValidatedCurrentTransitSnapshot, RASHI_NAMES } from './jyotisha-transit-snapshot.js';
-import { getExplorerSelectorData, getReturnedVargaCharts } from './jyotisha-explorer-data.js';
+import { getExplorerSelectorData, getReturnedPlanetDivision, getReturnedVargaCharts } from './jyotisha-explorer-data.js';
 
 const PLANETS = Object.freeze(['Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn', 'Rahu', 'Ketu']);
 const VIMSHOTTARI_LORD_ORDER = Object.freeze(['Ketu', 'Venus', 'Sun', 'Moon', 'Mars', 'Rahu', 'Jupiter', 'Saturn', 'Mercury']);
@@ -52,7 +52,7 @@ const VIMSHOTTARI_NAKSHATRA_LORD = new Map(YOGINI_NAKSHATRA_NAMES.map((nakshatra
 ]));
 
 const hasReturnedPlanet = (featureData, planet) => {
-  const selectedFromChart = getExplorerSelectorData(featureData).planets.some((item) => item.name === planet);
+  const selectedFromChart = Boolean(getReturnedPlanetDivision(featureData, planet));
   if (selectedFromChart) return true;
   const transit = buildValidatedCurrentTransitSnapshot(featureData?.currentTransits);
   return Boolean(transit?.positions.some((item) => item.name === planet));

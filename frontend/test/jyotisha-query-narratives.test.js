@@ -43,6 +43,13 @@ test('planet references use only a returned graha and provide bilingual generic 
   assert.match(reference.summary.en, /not an individual trait or outcome/);
   assert.equal(reference.sources[0].url, 'https://vedicpupil.in/library/books/brihat-parashara-hora-shastra/chapter-3');
   assert.equal(buildJyotishaQueryReference(fixture(), { type: 'planet', planet: 'Pluto' }, access), null);
+  assert.equal(buildJyotishaQueryReference({ planetaryPositions: [{ name: 'Mars' }] }, { type: 'planet', planet: 'Mars' }, access), null,
+    'a raw position name without a validated chart cell cannot ground chart-linked evidence');
+  assert.equal(buildJyotishaQueryReference({
+    planetaryPositions: [{ name: 'Mars' }],
+    d1Chart: { division: 'D1', houses: [{ house: 1, sign: 'Mesha', signIndex: 0, planets: ['Mars'] }] },
+  }, { type: 'planet', planet: 'Mars' }, access), null,
+  'an incomplete chart cannot ground the reference through its raw position list');
   assert.equal(buildJyotishaQueryReference({ d1Chart: { division: 'D1', houses: [] } }, { type: 'planet', planet: 'Mars' }, access), null);
 });
 

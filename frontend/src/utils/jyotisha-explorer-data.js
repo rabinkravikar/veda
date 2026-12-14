@@ -124,6 +124,15 @@ export const getReturnedVargaCharts = (featureData) => {
   return DIVISION_ORDER.flatMap((division) => byDivision.has(division) ? [byDivision.get(division)] : []);
 };
 
+const projectValidatedChart = (source) => source && DIVISION_ORDER.includes(source.division)
+  ? projectReturnedDivisionalChart(source, source.division)
+  : null;
+
+const getValidatedReturnedVargaCharts = (featureData) => getReturnedVargaCharts(featureData).flatMap((source) => {
+  const projected = projectValidatedChart(source);
+  return projected ? [{ ...source, ...projected }] : [];
+});
+
 export const getReturnedPlanetDivision = (featureData, planetName) => {
   if (typeof planetName !== 'string' || !planetName.trim()) return null;
   const matchingCharts = getReturnedVargaCharts(featureData).filter((chart) =>
@@ -133,7 +142,8 @@ export const getReturnedPlanetDivision = (featureData, planetName) => {
 
 export const getReturnedPlanetChartCell = (featureData, planetName, division) => {
   if (typeof planetName !== 'string' || !planetName.trim() || typeof division !== 'string') return null;
-  const chart = getReturnedVargaCharts(featureData).find((item) => item.division === division);
+  const source = getReturnedVargaCharts(featureData).find((item) => item.division === division);
+  const chart = projectValidatedChart(source);
   if (!chart) return null;
   const matchingHouses = chart.houses.filter((house) => Array.isArray(house?.planets) && house.planets.includes(planetName));
   if (matchingHouses.length !== 1) return null;
@@ -142,8 +152,8 @@ export const getReturnedPlanetChartCell = (featureData, planetName, division) =>
     || typeof cell.sign !== 'string' || !cell.sign.trim()) return null;
   if (chart.houses.filter((house) => house?.house === cell.house).length !== 1
     || chart.houses.filter((house) => house?.sign === cell.sign).length !== 1) return null;
-  const matchingPlacements = Array.isArray(chart.placements)
-    ? chart.placements.filter((placement) => placement?.planet === planetName)
+  const matchingPlacements = Array.isArray(source.placements)
+    ? source.placements.filter((placement) => placement?.planet === planetName)
     : [];
   if (matchingPlacements.length > 1) return null;
   const placement = matchingPlacements[0];
@@ -166,7 +176,7 @@ export const getReturnedNatalPlanetCell = (featureData, planetName) => {
 };
 
 export const getExplorerSelectorData = (featureData) => {
-  const charts = getReturnedVargaCharts(featureData);
+  const charts = getValidatedReturnedVargaCharts(featureData);
   const positions = Array.isArray(featureData?.planetaryPositions) ? featureData.planetaryPositions : [];
   const names = new Set([
     ...positions.map((item) => item?.name),
@@ -218,24 +228,27 @@ export const getExplorerSelectorData = (featureData) => {
 };
 
 export const getReturnedChartSelection = (chart) => {
-  if (!chart || !Array.isArray(chart.houses)) return null;
-  const firstReturnedHouse = chart.houses.find((house) => Number.isInteger(house?.house));
+  const projected = projectValidatedChart(chart);
+  if (!projected) return null;
+  const firstReturnedHouse = projected.houses.find((house) => Number.isInteger(house?.house));
   return firstReturnedHouse ? { type: 'house', house: firstReturnedHouse.house, division: chart.division } : null;
 };
 
 export const getReturnedSignSelection = (chart, sign) => {
-  if (!chart || !Array.isArray(chart.houses) || typeof sign !== 'string' || !sign.trim()) return null;
-  const matchingCells = chart.houses.filter((house) => house?.sign === sign);
+  const projected = projectValidatedChart(chart);
+  if (!projected || typeof sign !== 'string' || !sign.trim()) return null;
+  const matchingCells = projected.houses.filter((house) => house?.sign === sign);
   if (matchingCells.length !== 1) return null;
   const target = matchingCells[0];
   if (!Number.isInteger(target.house) || target.house < 1 || target.house > 12
-    || chart.houses.filter((house) => house?.house === target.house).length !== 1) return null;
+    || projected.houses.filter((house) => house?.house === target.house).length !== 1) return null;
   return { type: 'sign', sign, division: chart.division };
 };
 
 export const getReturnedHouseSelection = (chart, houseNumber) => {
-  if (!chart || !Array.isArray(chart.houses) || !Number.isInteger(houseNumber) || houseNumber < 1 || houseNumber > 12) return null;
-  const matchingCells = chart.houses.filter((house) => house?.house === houseNumber);
+  const projected = projectValidatedChart(chart);
+  if (!projected || !Number.isInteger(houseNumber) || houseNumber < 1 || houseNumber > 12) return null;
+  const matchingCells = projected.houses.filter((house) => house?.house === houseNumber);
   if (matchingCells.length !== 1) return null;
   return { type: 'house', house: houseNumber, division: chart.division };
 };
@@ -249,10 +262,12 @@ export const getTransitNatalSameSignComparison = (featureData) => {
 
 export const getLinkedPlanetData = (featureData, planetName) => {
   if (!planetName) return null;
-  const natal = Array.isArray(featureData?.planetaryPositions)
+  const natalCandidate = Array.isArray(featureData?.planetaryPositions)
     ? featureData.planetaryPositions.find((planet) => planet?.name === planetName) || null
     : null;
-  const chartPlacements = getReturnedVargaCharts(featureData).flatMap((chart) => {
+  const natal = getReturnedNatalPlanetCell(featureData, planetName) ? natalCandidate : null;
+  const chartPlacements = getValidatedReturnedVargaCharts(featureData).flatMap((chart) => {
+    if (!getReturnedPlanetChartCell(featureData, planetName, chart.division)) return [];
     const placement = Array.isArray(chart.placements)
       ? chart.placements.find((item) => item?.planet === planetName) || null
       : null;
@@ -277,7 +292,8 @@ export const getLinkedPlanetData = (featureData, planetName) => {
     ? Object.entries(currentDasha).flatMap(([level, period]) => period?.lord === planetName ? [{ level, period }] : [])
     : [];
   const planetsInSameNakshatra = natal?.nakshatra && Array.isArray(featureData?.planetaryPositions)
-    ? featureData.planetaryPositions.filter((planet) => planet?.nakshatra === natal.nakshatra)
+    ? featureData.planetaryPositions.filter((planet) => planet?.nakshatra === natal.nakshatra
+      && Boolean(getReturnedNatalPlanetCell(featureData, planet?.name)))
     : [];
   if (!natal && !chartPlacements.length && !transit && !currentDashaRoles.length) return null;
 
@@ -296,14 +312,14 @@ export const getLinkedPlanetData = (featureData, planetName) => {
   };
 };
 
-export const getLinkedHouseData = (featureData, houseNumber) => getReturnedVargaCharts(featureData).flatMap((chart) => {
+export const getLinkedHouseData = (featureData, houseNumber) => getValidatedReturnedVargaCharts(featureData).flatMap((chart) => {
   const house = Array.isArray(chart.houses)
     ? chart.houses.find((item) => item?.house === houseNumber) || null
     : null;
   return house ? [{ division: chart.division, house }] : [];
 });
 
-export const getLinkedSignData = (featureData, sign) => getReturnedVargaCharts(featureData).flatMap((chart) => {
+export const getLinkedSignData = (featureData, sign) => getValidatedReturnedVargaCharts(featureData).flatMap((chart) => {
   const house = Array.isArray(chart.houses)
     ? chart.houses.find((item) => item?.sign === sign) || null
     : null;

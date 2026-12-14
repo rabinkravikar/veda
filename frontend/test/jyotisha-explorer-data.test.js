@@ -48,6 +48,23 @@ const validD1Chart = () => ({
   })),
 });
 
+const returnedChart = (division, ascendantSignIndex, planetsByHouse, placements = []) => ({
+  division,
+  ascendantSignIndex,
+  ascendantSign: RASHI_NAMES[ascendantSignIndex],
+  houses: RASHI_NAMES.map((_, index) => {
+    const signIndex = (ascendantSignIndex + index) % 12;
+    return {
+      house: index + 1,
+      signIndex,
+      sign: RASHI_NAMES[signIndex],
+      isLagna: index === 0,
+      planets: planetsByHouse[index + 1] || [],
+    };
+  }),
+  placements,
+});
+
 const dashaAsOf = new Date(Date.now() - 60_000).toISOString();
 const fixture = {
   birthSummary: {
@@ -58,21 +75,22 @@ const fixture = {
     { name: 'Mars', longitude: 11, sign: 'Mesha', degreeInSign: 11, signLord: 'Mars', nakshatra: 'Ashwini', nakshatraLord: 'Ketu', pada: 2, house: 1 },
     { name: 'Moon', longitude: 25, sign: 'Mesha', degreeInSign: 25, signLord: 'Mars', nakshatra: 'Bharani', nakshatraLord: 'Venus', pada: 4, house: 1 },
   ],
-  d1Chart: {
-    division: 'D1',
-    houses: [{ house: 1, sign: 'Mesha', isLagna: true, planets: ['Mars', 'Moon'] }],
-    placements: [
-      { planet: 'Mars', sign: 'Mesha', degreeInVarga: 11, vargaSegment: { number: 1, startDegree: 0, endDegree: 30 } },
-      { planet: 'Moon', sign: 'Mesha', degreeInVarga: 25 },
-    ],
-  },
-  d9Chart: {
-    division: 'D9',
-    houses: [{ house: 7, sign: 'Tula', isLagna: false, planets: ['Mars'] }],
-    placements: [{ planet: 'Mars', sign: 'Tula', degreeInVarga: 9, vargaSegment: { number: 4, startDegree: 10, endDegree: 13.333 } }],
-  },
+  d1Chart: returnedChart('D1', 0, {
+    1: ['Mars', 'Moon'], 2: ['Sun'], 3: ['Mercury'], 4: ['Venus'], 5: ['Jupiter'],
+    6: ['Saturn'], 7: ['Rahu'], 8: ['Ketu'],
+  }, [
+    { planet: 'Mars', sign: 'Mesha', house: 1, degreeInVarga: 11, vargaSegment: { number: 1, startDegree: 0, endDegree: 30 } },
+    { planet: 'Moon', sign: 'Mesha', house: 1, degreeInVarga: 25 },
+  ]),
+  d9Chart: returnedChart('D9', 0, {
+    1: ['Sun'], 2: ['Moon'], 3: ['Mercury'], 4: ['Venus'], 5: ['Jupiter'],
+    6: ['Saturn'], 7: ['Mars'], 8: ['Rahu'], 9: ['Ketu'],
+  }, [{ planet: 'Mars', sign: 'Tula', house: 7, degreeInVarga: 9, vargaSegment: { number: 4, startDegree: 10, endDegree: 13.333 } }]),
   extendedDivisionalCharts: [
-    { division: 'D2', houses: [{ house: 1, sign: 'Karka', isLagna: true, planets: ['Mars'] }], placements: [{ planet: 'Mars', sign: 'Karka', degreeInVarga: 22 }] },
+    returnedChart('D2', 3, {
+      1: ['Mars'], 2: ['Moon'], 3: ['Sun'], 4: ['Mercury'], 5: ['Venus'],
+      6: ['Jupiter'], 7: ['Saturn'], 8: ['Rahu'], 9: ['Ketu'],
+    }, [{ planet: 'Mars', sign: 'Karka', house: 1, degreeInVarga: 22 }]),
     { division: 'D2', houses: [], placements: [] },
     { division: 'D99', houses: [], placements: [] },
   ],
@@ -211,22 +229,45 @@ test('Varga sign/house link target requires one matching returned cell and no co
   assert.equal(getReturnedPlanetChartCell(duplicateSign, 'Mars', 'D9'), null);
 });
 
+test('explorer chart facts and planet-detail rows require a validated chart and matching cell', () => {
+  const incomplete = {
+    d1Chart: {
+      division: 'D1',
+      houses: [{ house: 1, sign: 'Mesha', signIndex: 0, isLagna: true, planets: ['Mars'] }],
+      placements: [{ planet: 'Mars', sign: 'Mesha', house: 1, degreeInVarga: 11 }],
+    },
+  };
+  assert.deepEqual(getExplorerSelectorData(incomplete).charts, []);
+  assert.deepEqual(getLinkedHouseData(incomplete, 1), []);
+  assert.deepEqual(getLinkedSignData(incomplete, 'Mesha'), []);
+  assert.equal(getReturnedPlanetChartCell(incomplete, 'Mars', 'D1'), null);
+  assert.equal(getLinkedPlanetData(incomplete, 'Mars'), null);
+
+  const conflicting = { d1Chart: validD1Chart() };
+  conflicting.d1Chart.placements = [{ planet: 'Mars', sign: 'Tula', house: 3, degreeInVarga: 9 }];
+  assert.equal(getReturnedPlanetChartCell(conflicting, 'Mars', 'D1'), null);
+  assert.equal(getLinkedPlanetData(conflicting, 'Mars'), null,
+    'a conflicting returned placement cannot remain visible after its chart-cell target is rejected');
+});
+
 test('direct selector options contain only returned items and link each item to an actual returned chart', () => {
   const selectors = getExplorerSelectorData(fixture);
   assert.deepEqual(selectors.charts.map((chart) => chart.division), ['D1', 'D2', 'D9']);
   assert.deepEqual(selectors.planets, [
+    { name: 'Sun', division: 'D1' },
     { name: 'Moon', division: 'D1' },
+    { name: 'Mercury', division: 'D1' },
+    { name: 'Venus', division: 'D1' },
     { name: 'Mars', division: 'D1' },
+    { name: 'Jupiter', division: 'D1' },
+    { name: 'Saturn', division: 'D1' },
+    { name: 'Rahu', division: 'D1' },
+    { name: 'Ketu', division: 'D1' },
   ]);
-  assert.deepEqual(selectors.signs, [
-    { division: 'D1', sign: 'Mesha', house: 1 },
-    { division: 'D2', sign: 'Karka', house: 1 },
-    { division: 'D9', sign: 'Tula', house: 7 },
-  ]);
-  assert.deepEqual(selectors.houses, [
-    { division: 'D1', house: 1, sign: 'Mesha' },
-    { division: 'D9', house: 7, sign: 'Tula' },
-  ]);
+  assert.deepEqual(selectors.signs.map(({ division, sign, house }) => [division, sign, house]),
+    RASHI_NAMES.map((sign, index) => ['D1', sign, index + 1]));
+  assert.deepEqual(selectors.houses.map(({ division, house, sign }) => [division, house, sign]),
+    RASHI_NAMES.map((sign, index) => ['D1', index + 1, sign]));
   assert.deepEqual(selectors.nakshatras, [
     { name: 'Ashwini', planets: ['Mars'], moon: false, lagna: true },
     { name: 'Bharani', planets: ['Moon'], moon: true, lagna: false },
@@ -240,14 +281,15 @@ test('direct selector options contain only returned items and link each item to 
 });
 
 test('chart-switch selection resets to an item returned in that chart and clears when no house is returned', () => {
-  assert.deepEqual(getReturnedChartSelection(fixture.d9Chart), { type: 'house', house: 7, division: 'D9' });
+  assert.deepEqual(getReturnedChartSelection(fixture.d9Chart), { type: 'house', house: 1, division: 'D9' });
   assert.equal(getReturnedChartSelection({ division: 'D20', houses: [] }), null);
   assert.equal(getReturnedChartSelection(null), null);
 });
 
 test('sign selection opens only an exact sign returned in the target divisional chart', () => {
   assert.deepEqual(getReturnedSignSelection(fixture.d9Chart, 'Tula'), { type: 'sign', sign: 'Tula', division: 'D9' });
-  assert.equal(getReturnedSignSelection(fixture.d9Chart, 'Mesha'), null);
+  assert.deepEqual(getReturnedSignSelection(fixture.d9Chart, 'Mesha'), { type: 'sign', sign: 'Mesha', division: 'D9' });
+  assert.equal(getReturnedSignSelection(fixture.d9Chart, 'Aries'), null);
   assert.equal(getReturnedSignSelection({ division: 'D9', houses: [] }, 'Tula'), null);
   assert.equal(getReturnedSignSelection(fixture.d9Chart, ''), null);
   assert.equal(getReturnedSignSelection(null, 'Tula'), null);
@@ -260,8 +302,8 @@ test('sign selection opens only an exact sign returned in the target divisional 
 });
 
 test('house selection requires one returned target cell and a valid house number', () => {
+  assert.deepEqual(getReturnedHouseSelection(fixture.d9Chart, 1), { type: 'house', house: 1, division: 'D9' });
   assert.deepEqual(getReturnedHouseSelection(fixture.d9Chart, 7), { type: 'house', house: 7, division: 'D9' });
-  assert.equal(getReturnedHouseSelection(fixture.d9Chart, 1), null);
   assert.equal(getReturnedHouseSelection(fixture.d9Chart, 0), null);
   assert.equal(getReturnedHouseSelection(fixture.d9Chart, 13), null);
   assert.equal(getReturnedHouseSelection(fixture.d9Chart, 7.5), null);
@@ -395,8 +437,9 @@ test('house and sign lookups connect matching returned cells across charts', () 
   assert.deepEqual(getLinkedHouseData(fixture, 1).map(({ division, house }) => [division, house.sign]), [
     ['D1', 'Mesha'],
     ['D2', 'Karka'],
+    ['D9', 'Mesha'],
   ]);
-  assert.deepEqual(getLinkedSignData(fixture, 'Tula').map(({ division, house }) => [division, house.house]), [['D9', 7]]);
+  assert.deepEqual(getLinkedSignData(fixture, 'Tula').map(({ division, house }) => [division, house.house]), [['D1', 7], ['D2', 4], ['D9', 7]]);
   assert.deepEqual(getLinkedHouseData({}, 1), []);
 });
 
