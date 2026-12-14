@@ -10,6 +10,20 @@ import {
   getReturnedChartSelection,
   getReturnedVargaCharts,
 } from '../src/utils/jyotisha-explorer-data.js';
+import { RASHI_NAMES } from '../src/utils/jyotisha-transit-snapshot.js';
+
+const transitPlanets = ['Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn', 'Rahu', 'Ketu'];
+const validCurrentTransits = () => ({
+  calculatedAt: '2026-12-08T00:00:00.000Z',
+  positions: transitPlanets.map((name, index) => {
+    const longitude = name === 'Mars' ? 200 : 2.25 + index * 37.125;
+    const signIndex = Math.floor(longitude / 30);
+    return {
+      name, longitude, signIndex, sign: RASHI_NAMES[signIndex],
+      degreeInSign: longitude - signIndex * 30, motionDirection: name === 'Mars' ? 'retrograde' : 'direct', interpretation: 'untrusted detail',
+    };
+  }),
+});
 
 const fixture = {
   birthSummary: {
@@ -38,10 +52,7 @@ const fixture = {
     { division: 'D2', houses: [], placements: [] },
     { division: 'D99', houses: [], placements: [] },
   ],
-  currentTransits: {
-    calculatedAt: '2026-12-08T00:00:00.000Z',
-    positions: [{ name: 'Mars', longitude: 200, sign: 'Tula', degreeInSign: 20, motionDirection: 'direct' }],
-  },
+  currentTransits: validCurrentTransits(),
   vimshottariDasha: { current: {
     mahadasha: { lord: 'Jupiter', start: '2026-01-01T00:00:00.000Z', end: '2027-01-01T00:00:00.000Z' },
     antardasha: { lord: 'Mars', start: '2026-06-01T00:00:00.000Z', end: '2026-12-15T00:00:00.000Z' },
@@ -138,10 +149,34 @@ test('planet lookups connect natal data, all returned vargas, current transit, c
     ['D9', 'Tula', 7],
   ]);
   assert.equal(linked.transit.sign, 'Tula');
+  assert.equal(linked.transit.longitude, 200);
+  assert.equal(linked.transit.motionDirection, 'retrograde');
+  assert.equal('interpretation' in linked.transit, false);
   assert.deepEqual(linked.currentDashaRoles.map(({ level }) => level), ['antardasha']);
   assert.deepEqual(linked.planetsInSameNakshatra.map((planet) => planet.name), ['Mars']);
-  assert.equal(getLinkedPlanetData(fixture, 'Saturn'), null);
+  const saturn = getLinkedPlanetData(fixture, 'Saturn');
+  assert.equal(saturn.natal, null);
+  assert.equal(saturn.transit.name, 'Saturn');
   assert.equal(getLinkedPlanetData(fixture, ''), null);
+});
+
+test('linked planet transit details fail closed unless the full timestamped snapshot is valid', () => {
+  const cases = [
+    ['partial planets', (snapshot) => snapshot.positions.pop()],
+    ['duplicate planet', (snapshot) => { snapshot.positions[1].name = snapshot.positions[0].name; }],
+    ['malformed timestamp', (snapshot) => { snapshot.calculatedAt = '2026-12-08'; }],
+    ['invalid longitude', (snapshot) => { snapshot.positions[0].longitude = 360; }],
+    ['mismatched sign', (snapshot) => { snapshot.positions[0].sign = 'Kumbha'; }],
+    ['mismatched degree', (snapshot) => { snapshot.positions[0].degreeInSign = 29; }],
+  ];
+
+  for (const [label, mutate] of cases) {
+    const currentTransits = JSON.parse(JSON.stringify(fixture.currentTransits));
+    mutate(currentTransits);
+    const linked = getLinkedPlanetData({ ...fixture, currentTransits }, 'Mars');
+    assert.ok(linked, `${label}: natal and chart details remain available`);
+    assert.equal(linked.transit, null, `${label}: no raw transit value is exposed`);
+  }
 });
 
 test('house and sign lookups connect matching returned cells across charts without synthesizing transit houses', () => {

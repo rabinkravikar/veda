@@ -1,3 +1,5 @@
+import { buildValidatedCurrentTransitSnapshot } from './jyotisha-transit-snapshot.js';
+
 const DIVISION_ORDER = Object.freeze(['D1', 'D2', 'D3', 'D4', 'D7', 'D9', 'D10', 'D12', 'D16', 'D20', 'D24', 'D27', 'D30', 'D40', 'D45', 'D60']);
 const EXPLORER_PLANET_ORDER = Object.freeze(['Sun', 'Moon', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Rahu', 'Ketu']);
 const DASHA_ORDER = Object.freeze(['Ketu', 'Venus', 'Sun', 'Moon', 'Mars', 'Rahu', 'Jupiter', 'Saturn', 'Mercury']);
@@ -135,9 +137,8 @@ export const getLinkedPlanetData = (featureData, planetName) => {
     if (!placement && !house) return [];
     return [{ division: chart.division, placement, house }];
   });
-  const transit = Array.isArray(featureData?.currentTransits?.positions)
-    ? featureData.currentTransits.positions.find((position) => position?.name === planetName) || null
-    : null;
+  const transitSnapshot = buildValidatedCurrentTransitSnapshot(featureData?.currentTransits, { includeMotion: true });
+  const transit = transitSnapshot?.positions.find((position) => position.name === planetName) || null;
   const currentDasha = featureData?.vimshottariDasha?.current || null;
   const currentDashaRoles = currentDasha
     ? Object.entries(currentDasha).flatMap(([level, period]) => period?.lord === planetName ? [{ level, period }] : [])

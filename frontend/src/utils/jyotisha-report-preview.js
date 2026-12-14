@@ -5,6 +5,7 @@ import {
 } from '../../../shared/jyotisha-report-capabilities.js';
 import { getAgeIndexedDashaTimeline } from './jyotisha-explorer-data.js';
 import { hasProfessionalEphemerisCertification } from './jyotisha-certification.js';
+import { buildValidatedCurrentTransitSnapshot, RASHI_NAMES } from './jyotisha-transit-snapshot.js';
 
 export const JYOTISHA_REPORT_LANGUAGES = Object.freeze([
   { value: 'en_ne', label: 'English + नेपाली' },
@@ -106,7 +107,6 @@ const SARVA_TOTAL = 337;
 const EXPECTED_RULE_VERSION = 'parashari-sign-based-bav-v1-house4-variant';
 const VARGA_ORDER = Object.freeze(['D1', 'D2', 'D3', 'D4', 'D7', 'D9', 'D10', 'D12', 'D16', 'D20', 'D24', 'D27', 'D30', 'D40', 'D45', 'D60']);
 const EXTENDED_VARGA_ORDER = Object.freeze(VARGA_ORDER.filter((division) => !['D1', 'D9', 'D10'].includes(division)));
-const RASHI_NAMES = Object.freeze(['Mesha', 'Vrishabha', 'Mithuna', 'Karka', 'Simha', 'Kanya', 'Tula', 'Vrischika', 'Dhanu', 'Makara', 'Kumbha', 'Meena']);
 const PLANET_NAMES = Object.freeze(['Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn', 'Rahu', 'Ketu']);
 const NAKSHATRA_NAMES = Object.freeze(['Ashwini', 'Bharani', 'Krittika', 'Rohini', 'Mrigashira', 'Ardra', 'Punarvasu', 'Pushya', 'Ashlesha', 'Magha', 'Purva Phalguni', 'Uttara Phalguni', 'Hasta', 'Chitra', 'Swati', 'Vishakha', 'Anuradha', 'Jyeshtha', 'Mula', 'Purva Ashadha', 'Uttara Ashadha', 'Shravana', 'Dhanishtha', 'Shatabhisha', 'Purva Bhadrapada', 'Uttara Bhadrapada', 'Revati']);
 const PLANETARY_POSITION_FIELDS = Object.freeze(['longitude', 'sign', 'degreeInSign', 'nakshatra', 'pada', 'house', 'motionDirection', 'dailyMotionDegPerDay']);
@@ -124,29 +124,7 @@ const CHARA_KARAKA_ROLES = Object.freeze([
 ]);
 const DASHA_LORDS = new Set(['Ketu', 'Venus', 'Sun', 'Moon', 'Mars', 'Rahu', 'Jupiter', 'Saturn', 'Mercury']);
 
-const TRANSIT_PLANETS = Object.freeze(['Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn', 'Rahu', 'Ketu']);
-
-const buildCurrentTransitSnapshot = (source) => {
-  if (!source || typeof source.calculatedAt !== 'string' || !Array.isArray(source.positions) || source.positions.length !== TRANSIT_PLANETS.length) return null;
-  const timestamp = Date.parse(source.calculatedAt);
-  if (!Number.isFinite(timestamp) || new Date(timestamp).toISOString() !== source.calculatedAt) return null;
-
-  const byPlanet = new Map();
-  for (const item of source.positions) {
-    if (!item || !TRANSIT_PLANETS.includes(item.name) || byPlanet.has(item.name) || !Number.isFinite(item.longitude) || item.longitude < 0 || item.longitude >= 360) return null;
-    const signIndex = Math.floor(item.longitude / 30);
-    const expectedDegree = item.longitude - signIndex * 30;
-    if (item.signIndex !== signIndex || item.sign !== RASHI_NAMES[signIndex] || !Number.isFinite(item.degreeInSign) || item.degreeInSign < 0 || item.degreeInSign >= 30 || Math.abs(item.degreeInSign - expectedDegree) > 0.00051) return null;
-    byPlanet.set(item.name, {
-      name: item.name,
-      longitude: item.longitude,
-      sign: RASHI_NAMES[signIndex],
-      degreeInSign: item.degreeInSign,
-    });
-  }
-  if (TRANSIT_PLANETS.some((name) => !byPlanet.has(name))) return null;
-  return { calculatedAt: source.calculatedAt, positions: TRANSIT_PLANETS.map((name) => byPlanet.get(name)) };
-};
+const buildCurrentTransitSnapshot = buildValidatedCurrentTransitSnapshot;
 
 const projectDivisionalChart = (source, expectedDivision) => {
   if (!source || source.division !== expectedDivision || !Array.isArray(source.houses) || source.houses.length !== 12) return null;

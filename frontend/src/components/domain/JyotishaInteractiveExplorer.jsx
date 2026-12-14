@@ -7,6 +7,7 @@ import JyotishaCareerEvidence from './JyotishaCareerEvidence.jsx';
 import JyotishaRelationshipEvidence from './JyotishaRelationshipEvidence.jsx';
 import { buildJyotishaCareerEvidence } from '../../utils/jyotisha-career-evidence.js';
 import { buildJyotishaRelationshipEvidence } from '../../utils/jyotisha-relationship-evidence.js';
+import { buildValidatedCurrentTransitSnapshot } from '../../utils/jyotisha-transit-snapshot.js';
 import {
   getLinkedHouseData,
   getLinkedPlanetData,
@@ -67,7 +68,7 @@ function PlanetDetails({ featureData, selection, onSelect, savedSnapshot, exactD
   const details = getLinkedPlanetData(featureData, selection.planet);
   if (!details) return <p className="text-xs text-earth-700">Select a planet from the returned chart to inspect its connected values.</p>;
   const natal = details.natal;
-  const transitTimestamp = featureData?.currentTransits?.calculatedAt;
+  const transitTimestamp = details.transit ? featureData?.currentTransits?.calculatedAt : null;
   return <div className="space-y-4">
     <div><h4 className="text-sm font-bold text-maroon-900">Natal / D1 values · {details.planetName}</h4>
       {natal ? <dl className="mt-2 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
@@ -84,7 +85,7 @@ function PlanetDetails({ featureData, selection, onSelect, savedSnapshot, exactD
     </div>
 
     <div><h4 className="text-sm font-bold text-maroon-900">{savedSnapshot ? 'Saved transit snapshot' : 'Current transit'} · same planet</h4>
-      {details.transit ? <div className="mt-2 rounded-lg bg-ivory-100 p-3 text-xs"><p><strong>{details.planetName}:</strong> {degrees(details.transit.longitude)} · {displayValue(details.transit.sign)} · {degrees(details.transit.degreeInSign, 3)} · {displayValue(details.transit.motionDirection)}</p><p className="mt-1 text-[10px] text-earth-600">{savedSnapshot ? 'Saved calculation time' : 'Server snapshot time'}: {displayValue(transitTimestamp)}. {savedSnapshot ? 'This is the saved chart’s transit snapshot and may not reflect current positions.' : 'This is a current sky position only.'} No transit house, timing window, or personal outcome is inferred.</p></div> : <p className="mt-2 rounded-lg bg-amber-50 p-3 text-xs text-amber-950">A current transit position for this planet was not returned under the current access settings.</p>}
+      {details.transit ? <div className="mt-2 rounded-lg bg-ivory-100 p-3 text-xs"><p><strong>{details.planetName}:</strong> {degrees(details.transit.longitude)} · {displayValue(details.transit.sign)} · {degrees(details.transit.degreeInSign, 3)} · {displayValue(details.transit.motionDirection)}</p><p className="mt-1 text-[10px] text-earth-600">{savedSnapshot ? 'Saved calculation time' : 'Server snapshot time'}: {displayValue(transitTimestamp)}. {savedSnapshot ? 'This is the saved chart’s transit snapshot and may not reflect current positions.' : 'This is a current sky position only.'} No transit house, timing window, or personal outcome is inferred.</p></div> : <p className="mt-2 rounded-lg bg-amber-50 p-3 text-xs text-amber-950">A validated current transit position for this planet is unavailable because the snapshot is missing or failed validation.</p>}
     </div>
 
     {details.currentDashaRoles.length > 0 && <div><h4 className="text-sm font-bold text-maroon-900">{savedSnapshot ? 'Vimshottari periods returned at calculation time' : 'Current returned Vimshottari periods'} featuring {details.planetName}</h4>{!exactDashaDatesAvailable && <p className="mt-1 text-[10px] leading-relaxed text-amber-900">{dashaText('datesWithheld', language)}</p>}<div className="mt-2 flex flex-wrap gap-2">{details.currentDashaRoles.map(({ level, period }) => <span key={level} className="rounded-lg bg-ivory-100 px-3 py-2 text-xs"><strong>{level}:</strong> {period.lord}{exactDashaDatesAvailable ? ` · ${displayValue(period.start)} – ${displayValue(period.end)}` : ''}</span>)}</div></div>}
@@ -278,7 +279,7 @@ export default function JyotishaInteractiveExplorer({ featureData, engine, calcu
   const selectPlanet = (planet, source = {}) => setSelection({ type: 'planet', planet, ...source });
   const selectLayout = (value) => onChartLayoutChange ? onChartLayoutChange(value) : setInternalLayout(value);
   const currentNakshatra = featureData?.birthSummary?.moonNakshatra?.name;
-  const transit = featureData?.currentTransits;
+  const transit = buildValidatedCurrentTransitSnapshot(featureData?.currentTransits, { includeMotion: true });
   const exactDashaDatesAvailable = hasProfessionalEphemerisCertification(calculationManifest);
   const dashaTimeline = useMemo(() => getAgeIndexedDashaTimeline(featureData), [featureData]);
   const careerEvidence = useMemo(() => buildJyotishaCareerEvidence(featureData), [featureData]);

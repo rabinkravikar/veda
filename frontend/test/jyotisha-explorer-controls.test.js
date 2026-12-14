@@ -24,6 +24,14 @@ test('interactive explorer exposes touch-sized selectors and direct links to ret
   assert.match(source, /href="#jyotisha-relationship-evidence"/);
 });
 
+test('interactive explorer validates the complete transit snapshot before rendering or linking positions', async () => {
+  const source = await readFile(explorer, 'utf8');
+  assert.match(source, /buildValidatedCurrentTransitSnapshot\(featureData\?\.currentTransits, \{ includeMotion: true \}\)/);
+  assert.match(source, /const transitTimestamp = details\.transit \?/);
+  assert.match(source, /failed validation/);
+  assert.doesNotMatch(source, /const transit = featureData\?\.currentTransits;/);
+});
+
 test('report Dasha section links to the full timeline only when the validated timeline and explorer are available', async () => {
   const source = await readFile(astrologyPage, 'utf8');
   assert.match(source, /report\.vimshottariDasha\.ageIndexedTimelineAvailable && showDashaTimelineLink/);
