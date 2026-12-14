@@ -516,7 +516,10 @@ test('Section 4 shows only canonical, nested server-returned Vimshottari periods
   assert.equal(report.unavailableSections.some((section) => section.number === 4), false);
   assert.ok(getJyotishaReportCopy('en').dashaDisclosure.includes('professional-ephemeris certification'));
   assert.ok(getJyotishaReportCopy('en').dashaDisclosure.includes('server confirms existing premium access'));
-  assert.ok(getJyotishaReportCopy('ne').dashaDisclosure.includes('सशर्त करियर, शिक्षा/अध्ययन वा धन/स्रोत विषय'));
+  assert.ok(getJyotishaReportCopy('ne').dashaDisclosure.includes('करियर, शिक्षा/अध्ययन, धन/स्रोत वा सम्बन्ध विषय'));
+  assert.ok(getJyotishaReportCopy('en').dashaDisclosure.includes('both current lords’ Rashi/Nakshatra/Pada facts'));
+  assert.ok(getJyotishaReportCopy('en').dashaDisclosure.includes('D9 is context only'));
+  assert.ok(getJyotishaReportCopy('en').dashaDisclosure.includes('No relationship status, marriage timing, event, result, or date is forecast'));
   assert.ok(getJyotishaReportCopy('en').dashaDisclosure.includes('Yogini remains numeric-only'));
 
   const overlapping = structuredClone(dasha);
@@ -530,17 +533,20 @@ test('Section 4 shows only canonical, nested server-returned Vimshottari periods
   assert.equal(buildJyotishaReportPreview({ vimshottariDasha: malformedDate }, {}).vimshottariDasha, null);
 });
 
-test('report capability v8 scopes premium-only Dasha narratives without enabling full event forecasts', () => {
+test('report capability v9 scopes premium-only relationship Dasha themes without enabling event forecasts', () => {
   const snapshot = createJyotishaReportCapabilitySnapshot();
-  assert.equal(JYOTISHA_REPORT_CAPABILITY_VERSION, 'jyotisha-report-capability-v8');
+  assert.equal(JYOTISHA_REPORT_CAPABILITY_VERSION, 'jyotisha-report-capability-v9');
   assert.equal(snapshot.version, JYOTISHA_REPORT_CAPABILITY_VERSION);
   const dashaSection = snapshot.sections.find((section) => section.number === 4);
-  assert.match(dashaSection.reason.en, /source-linked career, education\/learning, and wealth\/resource Dasha narratives require existing server-confirmed premium access/);
+  assert.match(dashaSection.reason.en, /source-linked career, education\/learning, wealth\/resource, and relationship Dasha themes require existing server-confirmed premium access/);
+  assert.match(dashaSection.reason.en, /Both relationship period lords must also have returned Rashi\/Nakshatra\/Pada facts/);
+  assert.match(dashaSection.reason.en, /D9 is context only/);
+  assert.match(dashaSection.reason.en, /No relationship status, marriage timing, event, result, or date is forecast/);
   assert.match(dashaSection.reason.en, /D10 is context only/);
   assert.match(dashaSection.reason.en, /Yogini remains numeric-only/);
   const predictionsSection = snapshot.sections.find((section) => section.number === 6);
   assert.match(predictionsSection.reason.en, /Full event-level career/);
-  assert.match(predictionsSection.reason.en, /do not forecast a specific job, promotion, income result, event, or date/);
+  assert.match(predictionsSection.reason.en, /do not forecast a specific job, promotion, income result, relationship status, marriage timing, event, or date/);
   assert.match(predictionsSection.reason.ne, /विशेष जागिर, बढुवा/);
 });
 

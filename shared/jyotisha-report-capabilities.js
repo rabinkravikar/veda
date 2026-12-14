@@ -1,4 +1,4 @@
-export const JYOTISHA_REPORT_CAPABILITY_VERSION = 'jyotisha-report-capability-v8';
+export const JYOTISHA_REPORT_CAPABILITY_VERSION = 'jyotisha-report-capability-v9';
 
 const sectionDefinitions = [
   {
@@ -37,8 +37,8 @@ const sectionDefinitions = [
     capability: 'partial',
     title: { en: 'Dasha timeline', ne: 'दशा समयरेखा' },
     reason: {
-      en: 'A validated local Vimshottari timeline and numeric Yogini birth sequence/balance/Antardasha lengths are shown only when returned under Dasha access. In the interactive explorer, limited source-linked career, education/learning, and wealth/resource Dasha narratives require existing server-confirmed premium access plus a consistent current Vimshottari stack, validated D1, and both period lords’ Rashi/Nakshatra facts. D10 is context only; D2/D24 are optional context only for wealth/learning; Yogini remains numeric-only. Moon-based values inherit the local approximation; exact Yogini dates and specific event, result, or date forecasts are unavailable.',
-      ne: 'दशा पहुँचअन्तर्गत प्राप्त भएमा मात्र मान्य स्थानीय विम्शोत्तरी समयरेखा र संख्यात्मक योगिनी जन्मक्रम/शेष/अन्तर्दशा अवधि देखाइन्छ। अन्तरक्रियात्मक एक्सप्लोररमा सीमित स्रोत-सन्दर्भित करियर, शिक्षा/अध्ययन र धन/स्रोत दशा पठनका लागि विद्यमान सर्भर-पुष्टि प्रिमियम पहुँचसँगै सुसंगत हालको विम्शोत्तरी क्रम, मान्य D1 र दुवै अवधि स्वामीका राशि/नक्षत्र तथ्य आवश्यक छन्। D10 सन्दर्भ मात्र; धन/अध्ययनका लागि D2/D24 वैकल्पिक सन्दर्भ मात्र; योगिनी संख्यात्मक विवरणमै सीमित छ। चन्द्रमा-आधारित मान स्थानीय अनुमानमै आधारित छन्; योगिनीका ठ्याक्कै मिति तथा विशेष घटना, नतिजा वा मिति भविष्यवाणी उपलब्ध छैनन्।',
+      en: 'A validated local Vimshottari timeline and numeric Yogini birth sequence/balance/Antardasha lengths are shown only when returned under Dasha access. In the interactive explorer, limited source-linked career, education/learning, wealth/resource, and relationship Dasha themes require existing server-confirmed premium access plus a consistent current Vimshottari stack and validated D1. Both relationship period lords must also have returned Rashi/Nakshatra/Pada facts; only D1 House 7 and the D1 seventh-from-Venus lordship/occupation links activate that theme. D9 is context only; D10 is context only for career; D2/D24 are optional context only for wealth/learning; Yogini remains numeric-only. No relationship status, marriage timing, event, result, or date is forecast; exact Yogini dates are unavailable.',
+      ne: 'दशा पहुँचअन्तर्गत प्राप्त भएमा मात्र मान्य स्थानीय विम्शोत्तरी समयरेखा र संख्यात्मक योगिनी जन्मक्रम/शेष/अन्तर्दशा अवधि देखाइन्छ। अन्तरक्रियात्मक एक्सप्लोररमा सीमित स्रोत-सन्दर्भित करियर, शिक्षा/अध्ययन, धन/स्रोत र सम्बन्ध दशा विषयका लागि विद्यमान सर्भर-पुष्टि प्रिमियम पहुँच, सुसंगत हालको विम्शोत्तरी क्रम र मान्य D1 आवश्यक छन्। सम्बन्धका दुवै अवधि स्वामीका राशि/नक्षत्र/पाद तथ्य पनि प्राप्त हुनुपर्छ; D1 भाव ७ र शुक्रबाट सातौँ D1 भावको स्वामित्व/स्थिति सम्बन्धले मात्र त्यो विषय सक्रिय गर्छन्। D9 सन्दर्भ मात्र; करियरका लागि D10 सन्दर्भ मात्र; धन/अध्ययनका लागि D2/D24 वैकल्पिक सन्दर्भ मात्र; योगिनी संख्यात्मक विवरणमै सीमित छ। सम्बन्धको अवस्था, विवाह समय, घटना, नतिजा वा मिति भविष्यवाणी गरिँदैन; योगिनीका ठ्याक्कै मिति उपलब्ध छैनन्।',
     },
   },
   {
@@ -57,8 +57,8 @@ const sectionDefinitions = [
     capability: 'not_configured',
     title: { en: 'Future predictions', ne: 'भविष्यवाणी' },
     reason: {
-      en: 'Full event-level career, health, relationship, finance, or annual forecasts are not generated. Separate limited, conditional, source-linked career, education/learning, and wealth/resource Dasha narratives may appear in the interactive explorer only with existing server-confirmed premium access and validated returned facts; they do not forecast a specific job, promotion, income result, event, or date.',
-      ne: 'घटना-स्तरका पूर्ण करियर, स्वास्थ्य, सम्बन्ध, आर्थिक वा वार्षिक भविष्यवाणी उत्पन्न गरिँदैनन्। अन्तरक्रियात्मक एक्सप्लोररमा छुट्टै सीमित, सशर्त, स्रोत-सन्दर्भित करियर, शिक्षा/अध्ययन र धन/स्रोत दशा पठन विद्यमान सर्भर-पुष्टि प्रिमियम पहुँच र मान्य प्राप्त तथ्य भएमा मात्र देखिन सक्छन्; तिनले विशेष जागिर, बढुवा, आय परिणाम, घटना वा मिति भविष्यवाणी गर्दैनन्।',
+      en: 'Full event-level career, health, relationship, finance, or annual forecasts are not generated. Separate limited, conditional, source-linked career, education/learning, wealth/resource, and relationship Dasha themes may appear in the interactive explorer only with existing server-confirmed premium access and validated returned facts; they do not forecast a specific job, promotion, income result, relationship status, marriage timing, event, or date.',
+      ne: 'घटना-स्तरका पूर्ण करियर, स्वास्थ्य, सम्बन्ध, आर्थिक वा वार्षिक भविष्यवाणी उत्पन्न गरिँदैनन्। अन्तरक्रियात्मक एक्सप्लोररमा छुट्टै सीमित, सशर्त, स्रोत-सन्दर्भित करियर, शिक्षा/अध्ययन, धन/स्रोत र सम्बन्ध दशा विषय विद्यमान सर्भर-पुष्टि प्रिमियम पहुँच र मान्य प्राप्त तथ्य भएमा मात्र देखिन सक्छन्; तिनले विशेष जागिर, बढुवा, आय परिणाम, सम्बन्धको अवस्था, विवाह समय, घटना वा मिति भविष्यवाणी गर्दैनन्।',
     },
   },
   {

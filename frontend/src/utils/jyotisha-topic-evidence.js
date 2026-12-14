@@ -11,6 +11,13 @@ const SHARED_SOURCES = Object.freeze([
   { label: { en: 'BPHS Chapter 51 · Antardasha framework', ne: 'BPHS अध्याय ५१ · अन्तर्दशा ढाँचा' }, url: 'https://vedicpupil.in/library/books/brihat-parashara-hora-shastra/chapter-51' },
 ]);
 
+const RELATIONSHIP_SOURCES = Object.freeze([
+  { label: { en: 'BPHS Chapter 7, verses 3 and 37 · Navamsha and spouse-related house', ne: 'BPHS अध्याय ७, श्लोक ३ र ३७ · नवांश र जीवनसाथीसम्बन्धी भाव' }, url: 'https://enjoylearningsanskrit.com/scriptures/parashara/chapter-7/' },
+  { label: { en: 'BPHS Chapter 7, verse 42 · seventh from Venus', ne: 'BPHS अध्याय ७, श्लोक ४२ · शुक्रबाट सातौँ' }, url: 'https://enjoylearningsanskrit.com/scriptures/parashara/chapter-7/verse-42/' },
+  { label: { en: 'BPHS Chapter 7, verse 43 · assess a house and its lord', ne: 'BPHS अध्याय ७, श्लोक ४३ · भाव र त्यसका स्वामीको मूल्याङ्कन' }, url: 'https://enjoylearningsanskrit.com/scriptures/parashara/chapter-7/verse-43/' },
+  ...SHARED_SOURCES.slice(0, 2),
+]);
+
 const TOPICS = Object.freeze({
   education: Object.freeze({
     title: { en: 'Education and learning', ne: 'शिक्षा र अध्ययन' },
@@ -53,6 +60,20 @@ const TOPICS = Object.freeze({
     limitationEn: 'D2 Hora is associated with wealth in BPHS Chapter 7, verse 1; its returned placements are context only and never activate this Dasha theme on their own. Classical wealth judgment also considers additional factors, including strength, which this view does not assess.',
     limitationNe: 'BPHS अध्याय ७ श्लोक १ मा D2 होरालाई धनसँग जोडिएको छ; यसको प्राप्त स्थिति सन्दर्भ मात्र हुन् र आफैँले दशा विषय सक्रिय गर्दैनन्। शास्त्रीय धन मूल्याङ्कनले बलसहित थप कारकहरू पनि विचार गर्छ, जसको यो दृश्यले मूल्याङ्कन गर्दैन।',
   }),
+  relationship: Object.freeze({
+    title: { en: 'Relationships and partnership', ne: 'सम्बन्ध र साझेदारी' },
+    links: RELATIONSHIP_SOURCES,
+    subjectEn: 'relationships and partnership',
+    subjectNe: 'सम्बन्ध र साझेदारी',
+    linkIntroEn: 'the returned D1 links touch the seventh-house or seventh-from-Venus factors',
+    linkIntroNe: 'प्राप्त D1 सम्बन्धले सातौँ भाव वा शुक्रबाट सातौँ भावका कारकलाई छुन्छन्',
+    noLinkEn: 'Neither current period lord occupies or rules the D1 seventh house or the D1 seventh-from-Venus house used here, so no relationship-specific emphasis is stated.',
+    noLinkNe: 'कुनै पनि हालको अवधि स्वामीले यहाँ प्रयोग गरिएको D1 सातौँ भाव वा शुक्रबाट सातौँ D1 भावमा स्थिति वा स्वामित्व राख्दैन; त्यसैले सम्बन्ध-विशेष जोड बताइएको छैन।',
+    dashaContextEn: 'Only current-period-lord occupation or sign-based lordship of D1 House 7 and the whole-sign seventh house from returned D1 Venus can activate this conditional theme.',
+    dashaContextNe: 'हालका अवधि स्वामीको D1 भाव ७ र प्राप्त D1 शुक्रबाट समराशि गणनाको सातौँ भावमा स्थिति वा राशि-आधारित स्वामित्वले मात्र यो सशर्त विषय सक्रिय गर्न सक्छ।',
+    limitationEn: 'BPHS Chapter 7 identifies Navamsha for spouse matters and the seventh from Venus as a factor; the returned D9 placements are context only and never activate this Dasha theme. This view does not determine relationship status, marriage timing, or any event or outcome.',
+    limitationNe: 'BPHS अध्याय ७ ले जीवनसाथीका विषयमा नवांश र शुक्रबाट सातौँ भावलाई कारक मान्छ; प्राप्त D9 स्थिति सन्दर्भ मात्र हुन् र आफैँले यो दशा विषय सक्रिय गर्दैनन्। यो दृश्यले सम्बन्धको अवस्था, विवाहको समय वा कुनै घटना/परिणाम निर्धारण गर्दैन।',
+  }),
 });
 
 const uniqueHouseForPlanet = (chart, planet) => {
@@ -62,11 +83,11 @@ const uniqueHouseForPlanet = (chart, planet) => {
 
 const unavailable = (status, reason) => ({ status, reason });
 
-const resolveDashaEvidence = (report) => {
+const resolveDashaEvidence = (report, { requirePada = false } = {}) => {
   const d1 = report.divisionalCharts.find((chart) => chart.division === 'D1');
   if (!d1) return { error: unavailable('insufficient_data', {
-    en: 'A validated D1 chart was not returned in this report view; no education or wealth theme is inferred.',
-    ne: 'यस प्रतिवेदन दृश्यमा मान्य D1 कुण्डली प्राप्त भएन; शिक्षा वा धनको विषय अनुमान गरिँदैन।',
+    en: 'A validated D1 chart was not returned in this report view; no topic theme is inferred.',
+    ne: 'यस प्रतिवेदन दृश्यमा मान्य D1 कुण्डली प्राप्त भएन; कुनै विषय अनुमान गरिँदैन।',
   }) };
 
   const current = report.vimshottariDasha?.current;
@@ -84,9 +105,9 @@ const resolveDashaEvidence = (report) => {
     }) };
     const position = positionsByPlanet.get(period.lord);
     const placement = uniqueHouseForPlanet(d1, period.lord);
-    if (!position?.sign || !position?.nakshatra || !placement) return { error: unavailable('insufficient_data', {
-      en: `A returned Rashi, Nakshatra, or unique D1 placement is missing for ${period.lord}; no topic link is inferred.`,
-      ne: `${period.lord} का लागि प्राप्त राशि, नक्षत्र वा अद्वितीय D1 स्थिति उपलब्ध छैन; विषयगत सम्बन्ध अनुमान गरिँदैन।`,
+    if (!position?.sign || !position?.nakshatra || (requirePada && (!Number.isInteger(position.pada) || position.pada < 1 || position.pada > 4)) || !placement) return { error: unavailable('insufficient_data', {
+      en: `A returned Rashi, Nakshatra${requirePada ? ', Pada,' : ''} or unique D1 placement is missing for ${period.lord}; no topic link is inferred.`,
+      ne: `${period.lord} का लागि प्राप्त राशि, नक्षत्र${requirePada ? ', पाद,' : ''} वा अद्वितीय D1 स्थिति उपलब्ध छैन; विषयगत सम्बन्ध अनुमान गरिँदैन।`,
     }) };
     if (position.sign !== placement.sign || (position.house != null && position.house !== placement.house)) return { error: unavailable('contradictory_data', {
       en: `The returned D1 placement and planetary position disagree for ${period.lord}; no topic reading is shown.`,
@@ -105,8 +126,8 @@ const periodLordFact = ({ period, position, placement, ownedHouses }) => {
   const ownershipEn = ownedHouses.length ? `rules D1 House${ownedHouses.length === 1 ? '' : 's'} ${ownedHouses.join(', ')}` : 'has no D1 sign-based house ownership assigned in this model';
   const ownershipNe = ownedHouses.length ? `D1 भाव ${ownedHouses.join(', ')} को स्वामी हो` : 'यो मोडेलमा D1 राशिमा आधारित भाव स्वामित्व दिइएको छैन';
   return {
-    en: `${period.lord} is in ${position.sign} / ${position.nakshatra}, D1 House ${placement.house}, and ${ownershipEn}`,
-    ne: `${period.lord} ${position.sign} राशि / ${position.nakshatra} नक्षत्रमा, D1 भाव ${placement.house} मा छ र ${ownershipNe}`,
+    en: `${period.lord} is in ${position.sign} / ${position.nakshatra}${Number.isInteger(position.pada) ? ` Pada ${position.pada}` : ''}, D1 House ${placement.house}, and ${ownershipEn}`,
+    ne: `${period.lord} ${position.sign} राशि / ${position.nakshatra} नक्षत्र${Number.isInteger(position.pada) ? ` पाद ${position.pada}` : ''} मा, D1 भाव ${placement.house} मा छ र ${ownershipNe}`,
   };
 };
 
@@ -137,6 +158,26 @@ const buildVargaContext = (report, division, periodEvidence) => {
   } : {
     en: `Returned D2 resource context only: ${facts.join('; ')}. This chart is not an independent Dasha trigger.`,
     ne: `प्राप्त D2 स्रोत सन्दर्भ मात्र: ${facts.join('; ')}। यो कुण्डली स्वतन्त्र दशा सक्रियकर्ता होइन।`,
+  };
+};
+
+const buildD9RelationshipContext = (report, periodEvidence) => {
+  const chart = report.divisionalCharts.find((item) => item.division === 'D9');
+  if (!chart) return {
+    en: 'No validated D9 Navamsha chart was returned; no D9 relationship context is shown.',
+    ne: 'मान्य D9 नवांश कुण्डली प्राप्त भएन; D9 सम्बन्ध-सन्दर्भ देखाइएको छैन।',
+  };
+  const facts = periodEvidence.map(({ period }) => {
+    const placement = uniqueHouseForPlanet(chart, period.lord);
+    return placement ? `${period.lord} · House ${placement.house} · ${placement.sign}` : null;
+  });
+  if (facts.some((fact) => !fact)) return {
+    en: 'A validated D9 Navamsha chart was returned, but a unique placement for each current period lord is unavailable; no D9 placement is inferred.',
+    ne: 'मान्य D9 नवांश कुण्डली प्राप्त भए पनि प्रत्येक हालका अवधि स्वामीको अद्वितीय स्थिति उपलब्ध छैन; D9 स्थिति अनुमान गरिँदैन।',
+  };
+  return {
+    en: `Returned D9 Navamsha spouse-chart placements are context only: ${facts.join('; ')}. D9 does not activate this Dasha theme or establish a relationship outcome.`,
+    ne: `प्राप्त D9 नवांश जीवनसाथी-कुण्डली स्थिति सन्दर्भ मात्र हुन्: ${facts.join('; ')}। D9 ले यो दशा विषय सक्रिय गर्दैन वा सम्बन्धको परिणाम स्थापित गर्दैन।`,
   };
 };
 
@@ -175,15 +216,93 @@ const buildTopicOutlook = (report, topic, evidence) => {
   };
 };
 
+const buildRelationshipOutlook = (report, topic, evidence) => {
+  if (evidence.error) return { ...evidence.error, sources: topic.links };
+  const { d1, current, periodEvidence } = evidence;
+  const seventhHouse = d1.houses.find((house) => house.house === 7);
+  const venusPlacement = uniqueHouseForPlanet(d1, 'Venus');
+  if (!seventhHouse || !venusPlacement) return {
+    ...unavailable('insufficient_data', {
+      en: 'A validated D1 seventh house and a unique returned Venus placement are required to identify the seventh-from-Venus house; no relationship theme is inferred.',
+      ne: 'शुक्रबाट सातौँ भाव पहिचान गर्न मान्य D1 सातौँ भाव र शुक्रको अद्वितीय प्राप्त स्थिति आवश्यक छन्; सम्बन्ध विषय अनुमान गरिँदैन।',
+    }),
+    sources: topic.links,
+  };
+
+  const venusPosition = report.planetaryPositions.find((position) => position.name === 'Venus');
+  if (!venusPosition?.sign) return {
+    ...unavailable('insufficient_data', {
+      en: 'A returned Venus Rashi is required to confirm the D1 seventh-from-Venus reference; no relationship theme is inferred.',
+      ne: 'D1 शुक्रबाट सातौँ भावको सन्दर्भ पुष्टि गर्न प्राप्त शुक्र राशि आवश्यक छ; सम्बन्ध विषय अनुमान गरिँदैन।',
+    }),
+    sources: topic.links,
+  };
+  if (venusPosition.sign !== venusPlacement.sign || (venusPosition.house != null && venusPosition.house !== venusPlacement.house)) return {
+    ...unavailable('contradictory_data', {
+      en: 'The returned D1 Venus placement and planetary position disagree; no relationship reading is shown.',
+      ne: 'प्राप्त D1 शुक्र स्थिति र ग्रहस्थितिबीच मेल छैन; सम्बन्ध पठन देखाइँदैन।',
+    }),
+    sources: topic.links,
+  };
+
+  const seventhFromVenusNumber = ((venusPlacement.house - 1 + 6) % 12) + 1;
+  const seventhFromVenus = d1.houses.find((house) => house.house === seventhFromVenusNumber);
+  if (!seventhFromVenus) return {
+    ...unavailable('insufficient_data', {
+      en: 'The validated D1 chart does not contain the whole-sign house needed for the seventh-from-Venus link; no relationship theme is inferred.',
+      ne: 'मान्य D1 कुण्डलीमा शुक्रबाट सातौँ सम्बन्धका लागि चाहिने समराशि भाव छैन; सम्बन्ध विषय अनुमान गरिँदैन।',
+    }),
+    sources: topic.links,
+  };
+
+  const factors = [
+    { house: seventhHouse, labelEn: 'seventh house' },
+    { house: seventhFromVenus, labelEn: 'seventh from Venus' },
+  ];
+  const d1Links = [...new Set(periodEvidence.flatMap(({ period, placement }) => factors.flatMap(({ house, labelEn }) => [
+    ...(placement.house === house.house ? [`${period.lord} occupies D1 House ${house.house} (${labelEn})`] : []),
+    ...(RASHI_LORDS[house.signIndex] === period.lord ? [`${period.lord} rules D1 House ${house.house} (${labelEn})`] : []),
+  ])))];
+  const factsEn = periodEvidence.map(periodLordFact).map((item) => item.en);
+  const factsNe = periodEvidence.map(periodLordFact).map((item) => item.ne);
+  const stack = `${current.mahadasha.lord} / ${current.antardasha.lord}`;
+  const summary = d1Links.length
+    ? {
+      en: `At this report’s calculation snapshot, the current Vimshottari Mahadasha / Antardasha is ${stack}. ${factsEn.join('; ')}. ${topic.linkIntroEn} (${d1Links.join('; ')}), so the period may be read as a conditional emphasis on ${topic.subjectEn}. This does not state relationship status or a particular event or outcome.`,
+      ne: `यस प्रतिवेदनको गणना स्न्यापसटमा हालको विम्शोत्तरी महादशा / अन्तर्दशा ${stack} हो। ${factsNe.join('; ')}। ${topic.linkIntroNe} (${d1Links.join('; ')}), त्यसैले यस अवधिलाई ${topic.subjectNe} मा सशर्त जोडका रूपमा पढ्न सकिन्छ। यसले सम्बन्धको अवस्था वा कुनै विशेष घटना/परिणाम बताउँदैन।`,
+    }
+    : {
+      en: `At this report’s calculation snapshot, the current Vimshottari Mahadasha / Antardasha is ${stack}. ${factsEn.join('; ')}. ${topic.noLinkEn}`,
+      ne: `यस प्रतिवेदनको गणना स्न्यापसटमा हालको विम्शोत्तरी महादशा / अन्तर्दशा ${stack} हो। ${factsNe.join('; ')}। ${topic.noLinkNe}`,
+    };
+  const houseContextEn = `D1 House 7 (${seventhHouse.sign}; lord ${RASHI_LORDS[seventhHouse.signIndex]}) and D1 House ${seventhFromVenus.house} (${seventhFromVenus.sign}; lord ${RASHI_LORDS[seventhFromVenus.signIndex]}), counted as the whole-sign seventh from returned Venus in House ${venusPlacement.house}, are the only D1 topic links used.`;
+  const houseContextNe = `D1 भाव ७ (${seventhHouse.sign}; स्वामी ${RASHI_LORDS[seventhHouse.signIndex]}) र D1 भाव ${seventhFromVenus.house} (${seventhFromVenus.sign}; स्वामी ${RASHI_LORDS[seventhFromVenus.signIndex]}), प्राप्त शुक्रको भाव ${venusPlacement.house} बाट समराशि गणनाको सातौँ, मात्र D1 विषयगत सम्बन्ध हुन्।`;
+
+  return {
+    status: 'available',
+    stack,
+    summary,
+    d1Context: { en: houseContextEn, ne: houseContextNe },
+    divisionalContext: buildD9RelationshipContext(report, periodEvidence),
+    disclosure: {
+      en: `Deterministic, source-linked, non-AI conditional relationship theme; not a relationship-status, marriage-timing, event, or outcome forecast. Classical judgment considers additional factors, including strength, aspects, and associations, which this view does not assess. ${topic.limitationEn} Local positions and Dasha timing are approximate and not ephemeris-certified.`,
+      ne: `नियममा आधारित, स्रोत-सन्दर्भित, AI-विहीन सशर्त सम्बन्ध विषय हो; सम्बन्धको अवस्था, विवाह समय, घटना वा परिणामको भविष्यवाणी होइन। शास्त्रीय मूल्याङ्कनले ग्रहबल, दृष्टि र सम्बन्धसहित थप कारक विचार गर्छ, जसको यो दृश्यले मूल्याङ्कन गर्दैन। ${topic.limitationNe} स्थानीय ग्रहस्थिति र दशा समय अनुमानित हुन्, इफेमेरिसबाट प्रमाणित छैनन्।`,
+    },
+    sources: topic.links,
+  };
+};
+
 /**
- * Build bounded learning and wealth/resource themes from validated assigned report facts.
- * D1 current-period lord links are the only Dasha topic trigger; D24 and D2 are context only.
+ * Build bounded education, wealth/resource, and relationship themes from validated assigned report facts.
+ * D1 current-period lord links are the only Dasha topic trigger; D24, D2, and D9 are context only.
  */
 export const buildJyotishaTopicOutlooks = (featureData) => {
   const report = buildJyotishaReportPreview(featureData, {});
   const evidence = resolveDashaEvidence(report);
+  const relationshipEvidence = resolveDashaEvidence(report, { requirePada: true });
   return {
     education: buildTopicOutlook(report, TOPICS.education, evidence),
     wealth: buildTopicOutlook(report, TOPICS.wealth, evidence),
+    relationship: buildRelationshipOutlook(report, TOPICS.relationship, relationshipEvidence),
   };
 };

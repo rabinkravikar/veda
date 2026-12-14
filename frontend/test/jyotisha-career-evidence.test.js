@@ -292,6 +292,102 @@ test('education and wealth outlooks use current Vimshottari lords with relevant 
   assert.doesNotMatch(JSON.stringify(outlooks), /guaranteed|will receive|financial advice is/);
 });
 
+test('relationship outlook uses returned D1 seventh-house and seventh-from-Venus links, including current-lord Pada', () => {
+  const data = validData();
+  const outlook = buildJyotishaTopicOutlooks(data).relationship;
+  assert.equal(outlook.status, 'available');
+  assert.equal(outlook.stack, 'Jupiter / Mars');
+  assert.match(outlook.summary.en, /Jupiter is in Simha \/ Magha Pada \d, D1 House 5/);
+  assert.match(outlook.summary.en, /Jupiter rules D1 House 12 \(seventh from Venus\)/);
+  assert.match(outlook.summary.ne, /पाद/);
+  assert.match(outlook.d1Context.en, /D1 House 7 \(Tula; lord Venus\)/);
+  assert.match(outlook.d1Context.en, /D1 House 12 \(Meena; lord Jupiter\).*whole-sign seventh from returned Venus in House 6/);
+  assert.match(outlook.divisionalContext.en, /D9 Navamsha spouse-chart placements are context only/);
+  assert.match(outlook.disclosure.en, /not a relationship-status, marriage-timing, event, or outcome forecast/);
+  assert.ok(outlook.sources.some(({ url }) => url.endsWith('/chapter-7/verse-42/')));
+  assert.ok(outlook.sources.some(({ url }) => url.endsWith('/chapter-7/verse-43/')));
+});
+
+test('relationship outlook activates from D1 House 7 occupation and seventh-from-Venus occupation only', () => {
+  const seventhHouseLordship = validData();
+  seventhHouseLordship.vimshottariDasha.current.antardasha.lord = 'Venus';
+  const seventhHouseLordOutlook = buildJyotishaTopicOutlooks(seventhHouseLordship).relationship;
+  assert.equal(seventhHouseLordOutlook.status, 'available');
+  assert.match(seventhHouseLordOutlook.summary.en, /Venus rules D1 House 7 \(seventh house\)/);
+
+  const seventhHouseOccupation = validData();
+  seventhHouseOccupation.vimshottariDasha.current.mahadasha.lord = 'Saturn';
+  const seventhHouseOutlook = buildJyotishaTopicOutlooks(seventhHouseOccupation).relationship;
+  assert.equal(seventhHouseOutlook.status, 'available');
+  assert.match(seventhHouseOutlook.summary.en, /Saturn occupies D1 House 7 \(seventh house\)/);
+
+  const seventhFromVenusOccupation = validData();
+  seventhFromVenusOccupation.planetaryPositions = seventhFromVenusOccupation.planetaryPositions
+    .map(({ name, sign, nakshatra, pada, house }) => ({ name, sign, nakshatra, pada, house }));
+  const oldVenusHouse = seventhFromVenusOccupation.d1Chart.houses.find((house) => house.planets.includes('Venus'));
+  oldVenusHouse.planets = oldVenusHouse.planets.filter((planet) => planet !== 'Venus');
+  seventhFromVenusOccupation.d1Chart.houses[1].planets.push('Venus');
+  const venusPosition = seventhFromVenusOccupation.planetaryPositions.find(({ name }) => name === 'Venus');
+  venusPosition.sign = 'Vrishabha';
+  venusPosition.house = 2;
+  seventhFromVenusOccupation.vimshottariDasha.current.mahadasha.lord = 'Rahu';
+  seventhFromVenusOccupation.vimshottariDasha.current.antardasha.lord = 'Ketu';
+  const seventhFromVenusOutlook = buildJyotishaTopicOutlooks(seventhFromVenusOccupation).relationship;
+  assert.equal(seventhFromVenusOutlook.status, 'available');
+  assert.match(seventhFromVenusOutlook.summary.en, /Rahu occupies D1 House 8 \(seventh from Venus\)/);
+  assert.match(seventhFromVenusOutlook.d1Context.en, /counted as the whole-sign seventh from returned Venus in House 2/);
+});
+
+test('relationship outlook fails closed for missing Pada, missing D1/Venus facts, and conflicting returned placements', () => {
+  const noD1 = validData();
+  delete noD1.d1Chart;
+  assert.equal(buildJyotishaTopicOutlooks(noD1).relationship.status, 'insufficient_data');
+
+  const noCurrent = validData();
+  noCurrent.vimshottariDasha.current = null;
+  assert.equal(buildJyotishaTopicOutlooks(noCurrent).relationship.status, 'insufficient_data');
+
+  const noPada = validData();
+  delete noPada.planetaryPositions.find(({ name }) => name === 'Jupiter').pada;
+  assert.equal(buildJyotishaTopicOutlooks(noPada).relationship.status, 'insufficient_data');
+
+  const noVenusRashi = validData();
+  noVenusRashi.planetaryPositions.find(({ name }) => name === 'Venus').sign = undefined;
+  assert.equal(buildJyotishaTopicOutlooks(noVenusRashi).relationship.status, 'insufficient_data');
+
+  const conflictingDashaLord = validData();
+  conflictingDashaLord.planetaryPositions.find(({ name }) => name === 'Jupiter').house = 4;
+  assert.equal(buildJyotishaTopicOutlooks(conflictingDashaLord).relationship.status, 'contradictory_data');
+
+  const conflictingVenus = validData();
+  conflictingVenus.planetaryPositions = conflictingVenus.planetaryPositions
+    .map(({ name, sign, nakshatra, pada, house }) => ({ name, sign, nakshatra, pada, house }));
+  conflictingVenus.planetaryPositions.find(({ name }) => name === 'Venus').sign = 'Vrishabha';
+  const venusConflict = buildJyotishaTopicOutlooks(conflictingVenus).relationship;
+  assert.equal(venusConflict.status, 'contradictory_data');
+  assert.match(venusConflict.reason.en, /D1 Venus placement and planetary position disagree/);
+});
+
+test('D9 placements are contextual only and cannot activate a relationship theme without a D1 link', () => {
+  const withD9 = validData();
+  withD9.vimshottariDasha.current.mahadasha.lord = 'Ketu';
+  withD9.vimshottariDasha.current.antardasha.lord = 'Rahu';
+  const contextual = buildJyotishaTopicOutlooks(withD9).relationship;
+  assert.equal(contextual.status, 'available');
+  assert.match(contextual.summary.en, /Neither current period lord occupies or rules the D1 seventh house/);
+  assert.doesNotMatch(contextual.summary.en, /conditional emphasis on relationships/);
+  assert.match(contextual.divisionalContext.en, /D9 Navamsha spouse-chart placements are context only/);
+
+  const withoutD9 = validData();
+  withoutD9.vimshottariDasha.current.mahadasha.lord = 'Ketu';
+  withoutD9.vimshottariDasha.current.antardasha.lord = 'Rahu';
+  delete withoutD9.d9Chart;
+  const noD9Context = buildJyotishaTopicOutlooks(withoutD9).relationship;
+  assert.equal(noD9Context.status, 'available');
+  assert.equal(noD9Context.summary.en, contextual.summary.en);
+  assert.match(noD9Context.divisionalContext.en, /No validated D9 Navamsha chart was returned/);
+});
+
 test('topic outlooks fail closed for missing D1, current Dasha, period-lord facts, and contradictory D1 placement', () => {
   const noD1 = validData();
   delete noD1.d1Chart;
@@ -328,11 +424,11 @@ test('optional D2/D24 placements cannot activate wealth or learning themes witho
   assert.doesNotMatch(outlooks.wealth.summary.en, /conditional emphasis on resources and gains/);
 });
 
-test('education/wealth outlooks respect assigned chart, planet-property, and Dasha field projection', () => {
+test('education, wealth, and relationship outlooks respect assigned chart, planet-property, Pada, and Dasha field projection', () => {
   const data = validData();
   data.extendedDivisionalCharts = [chartFor('D2', 2), chartFor('D24', 4)];
   data.unassignedNarrative = 'FILTERED_TOPIC_CANARY';
-  const viewFields = ['chartD1', 'chartD2', 'chartD24', 'planetarySign', 'planetaryNakshatra', 'vimshottariDasha'];
+  const viewFields = ['chartD1', 'chartD2', 'chartD9', 'chartD24', 'planetarySign', 'planetaryNakshatra', 'planetaryPada', 'vimshottariDasha'];
   const template = {
     templateId: 'topic-fixture', version: 1, name: 'Topic fixture', viewFields,
     printFields: [], permissions: { canDownload: false, canPrint: false },
@@ -344,7 +440,10 @@ test('education/wealth outlooks respect assigned chart, planet-property, and Das
 
   assert.equal(outlooks.education.status, 'available');
   assert.equal(outlooks.wealth.status, 'available');
+  assert.equal(outlooks.relationship.status, 'available');
   assert.deepEqual(assigned.featureData.extendedDivisionalCharts.map(({ division }) => division), ['D2', 'D24']);
+  assert.ok(assigned.featureData.d9Chart, 'the assigned D9 chart is projected only when selected');
+  assert.ok(assigned.featureData.planetaryPositions.every(({ pada }) => Number.isInteger(pada)));
   assert.equal(assigned.featureData.planetaryPositions[0].longitude, undefined);
   assert.equal(assigned.featureData.d10Chart, undefined);
   assert.doesNotMatch(JSON.stringify(outlooks), /FILTERED_TOPIC_CANARY/);
@@ -355,6 +454,12 @@ test('education/wealth outlooks respect assigned chart, planet-property, and Das
   }, template);
   assert.equal(buildJyotishaTopicOutlooks(withoutNakshatra.featureData).education.status, 'insufficient_data');
   assert.equal(buildJyotishaTopicOutlooks(withoutNakshatra.featureData).wealth.status, 'insufficient_data');
+
+  const withoutPada = projectAssignedJyotishaReportView(source, {
+    ...assignment,
+    viewFields: viewFields.filter((field) => field !== 'planetaryPada'),
+  }, template);
+  assert.equal(buildJyotishaTopicOutlooks(withoutPada.featureData).relationship.status, 'insufficient_data');
 });
 
 test('malformed D1 layout hides career houses and lords without fabricating replacement data', () => {
@@ -414,8 +519,11 @@ test('rendered career and topic narratives require confirmed premium access whil
 
     assert.match(authorizedCareer, /Jupiter is in Simha/);
     assert.match(authorizedTopics, /Jupiter occupies D1 House 5/);
+    assert.match(authorizedTopics, /Jupiter rules D1 House 12 \(seventh from Venus\)/);
+    assert.match(authorizedTopics, /for that theme, both current period lords must have returned Rashi, Nakshatra, and Pada/);
     assert.doesNotMatch(deniedCareer, /Jupiter is in Simha/);
     assert.doesNotMatch(deniedTopics, /Jupiter occupies D1 House 5/);
+    assert.doesNotMatch(deniedTopics, /Jupiter rules D1 House 12 \(seventh from Venus\)/);
     assert.match(deniedCareer, /An active, payment-verified premium membership is required/);
     assert.match(deniedTopics, /An active, payment-verified premium membership is required/);
     assert.match(unverifiedCareer, /Premium access has not been confirmed by the server/);

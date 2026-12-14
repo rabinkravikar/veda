@@ -3,11 +3,12 @@ import { localizeReportText } from '../../utils/jyotisha-report-preview.js';
 import JyotishaPremiumPredictionNotice from './JyotishaPremiumPredictionNotice.jsx';
 
 const COPY = Object.freeze({
-  title: { en: 'Education and wealth · premium-only conditional outlooks', ne: 'शिक्षा र धन · प्रिमियम-मात्र सशर्त पठन' },
+  title: { en: 'Relationships, education, and wealth · premium-only conditional outlooks', ne: 'सम्बन्ध, शिक्षा र धन · प्रिमियम-मात्र सशर्त पठन' },
   intro: {
-    en: 'These rule-based, non-AI themes appear only when the server confirms premium access and validated D1, current Vimshottari, and period-lord facts are returned. D24 and D2 placements are optional context, never independent Dasha triggers.',
-    ne: 'यी नियममा आधारित, AI-विहीन विषयहरू सर्भरले प्रिमियम पहुँच पुष्टि गरेपछि र मान्य D1, हालको विम्शोत्तरी तथा अवधि स्वामीका तथ्य प्राप्त हुँदा मात्र देखिन्छन्। D24 र D2 स्थिति वैकल्पिक सन्दर्भ हुन्, स्वतन्त्र दशा सक्रियकर्ता होइनन्।',
+    en: 'These rule-based, non-AI themes appear only when the server confirms existing premium access and validated D1, current Vimshottari, and period-lord facts are returned. Relationship emphasis uses only D1 seventh-house and seventh-from-Venus links; for that theme, both current period lords must have returned Rashi, Nakshatra, and Pada. D9 placements are context only; D24 and D2 are optional learning/resource context, never independent Dasha triggers.',
+    ne: 'यी नियममा आधारित, AI-विहीन विषयहरू सर्भरले विद्यमान प्रिमियम पहुँच पुष्टि गरेपछि र मान्य D1, हालको विम्शोत्तरी तथा अवधि स्वामीका तथ्य प्राप्त हुँदा मात्र देखिन्छन्। सम्बन्धको जोडमा D1 सातौँ भाव र शुक्रबाट सातौँ भावका सम्बन्ध मात्र प्रयोग हुन्छन्; यस विषयका दुवै हालका अवधि स्वामीका राशि, नक्षत्र र पाद प्राप्त हुनुपर्छ। D9 स्थिति सन्दर्भ मात्र हुन्; D24 र D2 वैकल्पिक अध्ययन/स्रोत सन्दर्भ हुन्, स्वतन्त्र दशा सक्रियकर्ता होइनन्।',
   },
+  relationship: { en: 'Relationships and partnership · D1 seventh-house links', ne: 'सम्बन्ध र साझेदारी · D1 सातौँ-भाव सम्बन्ध' },
   education: { en: 'Education and learning · D1 fifth-house link', ne: 'शिक्षा र अध्ययन · D1 पाँचौँ-भाव सम्बन्ध' },
   wealth: { en: 'Wealth and resources · D1 second/eleventh-house links', ne: 'धन र स्रोत · D1 दोस्रो/एघारौँ-भाव सम्बन्ध' },
   unavailable: { en: 'Unavailable for this report view', ne: 'यस प्रतिवेदन दृश्यमा उपलब्ध छैन' },
@@ -45,6 +46,7 @@ export default function JyotishaTopicOutlooks({ outlooks, language = 'en_ne', pr
   return <section id="jyotisha-topic-outlooks" className="rounded-xl border border-maroon-800/20 bg-ivory-50/80 p-4 sm:p-5" aria-label={text(COPY.title, language)}>
     <div className="mb-4"><h3 className="font-sacred text-xl font-bold text-maroon-900">{text(COPY.title, language)}</h3><p className="mt-1 text-xs leading-relaxed text-earth-700">{text(COPY.intro, language)}</p></div>
     <div className="grid gap-3 lg:grid-cols-2">
+      <TopicCard outlook={outlooks?.relationship} title={COPY.relationship} language={language} />
       <TopicCard outlook={outlooks?.education} title={COPY.education} language={language} />
       <TopicCard outlook={outlooks?.wealth} title={COPY.wealth} language={language} />
     </div>
