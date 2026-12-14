@@ -130,6 +130,14 @@ test('Dasha timeline lord links open a returned placement and stay non-clickable
   assert.match(source, /onSelectLord=\{\(lord, targetDivision\) => openPlanetInExplorer\(lord, targetDivision\)\}/);
 });
 
+test('saved chart layout initializes shared state and live changes reach both chart previews', async () => {
+  const source = await readFile(astrologyPage, 'utf8');
+  assert.match(source, /setLayout\(saved\.chartLayout \|\| savedInput\.chartLayout \|\| 'north_indian'\);/);
+  assert.match(source, /<JyotishaInteractiveExplorer[^>]*chartLayout=\{layout\} onChartLayoutChange=\{setLayout\}/);
+  assert.match(source, /<JyotishaReportPreview[^>]*layout=\{layout\}/);
+  assert.doesNotMatch(source, /<JyotishaReportPreview[^>]*layout=\{savedReport\?\.chartLayout \|\| layout\}/);
+});
+
 test('report Dasha section links to the full timeline only when the validated timeline and explorer are available', async () => {
   const source = await readFile(astrologyPage, 'utf8');
   assert.match(source, /report\.vimshottariDasha\.ageIndexedTimelineAvailable && showDashaTimelineLink/);
