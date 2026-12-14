@@ -8,6 +8,8 @@ import { getAgeIndexedDashaTimeline } from '../../frontend/src/utils/jyotisha-ex
 import { memoryStore } from '../src/utils/seedData.js';
 import { signAccessToken } from './helpers/auth.js';
 import { JYOTISHA_REPORT_CAPABILITY_VERSION } from '../../shared/jyotisha-report-capabilities.js';
+import { readFileSync } from 'node:fs';
+import { MakeTime, RotateVector, Rotation_EQJ_ECT } from 'astronomy-engine';
 
 let server;
 let apiRoot;
@@ -125,6 +127,7 @@ test('birth time conversion rejects daylight-saving gaps and duplicated local cl
 // https://ssd.jpl.nasa.gov/horizons/manual.html
 // This checks only the local tropical Moon longitude, not Lahiri ayanamsha,
 // the complete planetary ephemeris, or Dasha/outcome accuracy.
+// Observer-table Q31 values remain coarse apparent-position spot checks, not exact ECT references.
 test('tropical Moon longitude stays within 0.003 degrees of JPL Horizons DE441 reference epochs', () => {
   const references = [
     { instant: '1996-04-14T01:45:00.000Z', jdUt: 2450187.572916667, longitude: 335.1264146 },
@@ -142,6 +145,57 @@ test('tropical Moon longitude stays within 0.003 degrees of JPL Horizons DE441 r
       `JPL DE441 Moon longitude at JD(UT) ${reference.jdUt}: expected ${reference.longitude}°, got ${actual}° (difference ${difference}°)`,
     );
   }
+});
+
+test('tropical Moon matches annual JPL DE441 geometric vectors across 1800–2100 at exact TT epochs', () => {
+  const fixture = JSON.parse(readFileSync(new URL('./fixtures/de441-moon-annual-1800-2100.json', import.meta.url), 'utf8'));
+  const spotCheck = JYOTISHA_CALCULATION_MANIFEST.validation.componentReferenceSpotChecks.tropicalMoonDe441AnnualPointSamples;
+  assert.equal(fixture.references.length, 301);
+  assert.deepEqual(fixture.references.map((reference) => reference.year), Array.from({ length: 301 }, (_, index) => 1800 + index));
+  assert.equal(fixture.references[0].instantUtc, '1800-01-01T00:00:00.000Z');
+  assert.equal(fixture.references.at(-1).instantUtc, '2100-01-01T00:00:00.000Z');
+  assert.equal(spotCheck.epochs.sampleCount, fixture.references.length);
+  assert.equal(spotCheck.comparisonToleranceArcseconds, 10.8);
+  assert.equal(spotCheck.certifiedAcrossSupportedDateRange, false);
+  assert.equal(JYOTISHA_CALCULATION_MANIFEST.validation.independentlyComparedToProfessionalEphemeris, false);
+  assert.equal(JYOTISHA_CALCULATION_MANIFEST.validation.professionalEphemerisCertified, false);
+
+  // JPL Horizons: COMMAND=301 relative to geocenter 399, DE441, VEC_CORR=NONE,
+  // Ecliptic of J2000.0 / ICRF, with each app-derived TT epoch requested explicitly.
+  // The fixed 84381.448" Horizons obliquity maps ecliptic vectors to ICRF equatorial;
+  // the official SOFA 2023-10-11 BP06 RB matrix maps GCRS to mean J2000.0; Astronomy
+  // Engine 2.1.19 then maps EQJ to its ECT output convention. Docs: JPL Horizons manual
+  // (https://ssd.jpl.nasa.gov/horizons/manual.html), SOFA BP06 (https://www.iausofa.org/s/manual_c.pdf).
+  const epsilon = fixture.metadata.horizonsFixedObliquityArcseconds * Math.PI / (180 * 3600);
+  const cosEpsilon = Math.cos(epsilon);
+  const sinEpsilon = Math.sin(epsilon);
+  const rb = fixture.metadata.iau2006Bp06Rb;
+  let maximumDifferenceArcseconds = 0;
+
+  for (const reference of fixture.references) {
+    const date = new Date(reference.instantUtc);
+    const time = MakeTime(date);
+    const appJdTt = 2451545 + time.tt;
+    assert.ok(Math.abs(appJdTt - Number(reference.jdTtInput)) <= 1e-9, `fixture TT epoch matches Astronomy Engine at ${reference.year}`);
+
+    const [xEcl, yEcl, zEcl] = [reference.xAu, reference.yAu, reference.zAu].map(Number);
+    const icrf = [xEcl, cosEpsilon * yEcl - sinEpsilon * zEcl, sinEpsilon * yEcl + cosEpsilon * zEcl];
+    const eqj = rb.map((row) => row[0] * icrf[0] + row[1] * icrf[1] + row[2] * icrf[2]);
+    const ect = RotateVector(Rotation_EQJ_ECT(date), { x: eqj[0], y: eqj[1], z: eqj[2], t: time });
+    const referenceLongitude = (Math.atan2(ect.y, ect.x) * 180 / Math.PI + 360) % 360;
+    const actual = getTropicalLongitudes(date).Moon;
+    const differenceArcseconds = (((actual - referenceLongitude + 540) % 360) - 180) * 3600;
+
+    assert.ok(
+      Math.abs(differenceArcseconds) <= spotCheck.comparisonToleranceArcseconds,
+      `JPL DE441 geometric Moon at ${reference.year} Jan 1: expected ${referenceLongitude}°, got ${actual}° (difference ${differenceArcseconds} arcsec)`,
+    );
+    if (Math.abs(differenceArcseconds) > maximumDifferenceArcseconds) {
+      maximumDifferenceArcseconds = Math.abs(differenceArcseconds);
+    }
+  }
+
+  assert.ok(Math.abs(maximumDifferenceArcseconds - spotCheck.maxObservedDifferenceArcseconds) < 0.000001);
 });
 
 // The official Swiss Ephemeris manual's "Mean ayanamshas in IAE" section

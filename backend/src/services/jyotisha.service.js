@@ -105,6 +105,18 @@ export const JYOTISHA_CALCULATION_MANIFEST = Object.freeze({
         comparisonToleranceArcseconds: 0.05,
         certifiedAcrossSupportedDateRange: false,
       },
+      tropicalMoonDe441AnnualPointSamples: {
+        source: 'NASA/JPL Horizons DE441 geometric Moon-minus-Earth vectors',
+        sourceUrl: 'https://ssd-api.jpl.nasa.gov/api/horizons.api',
+        sourceDocumentationUrl: 'https://ssd.jpl.nasa.gov/horizons/manual.html',
+        epochs: { start: '1800-01-01', end: '2100-01-01', sampleCount: 301, cadence: 'annual Jan 1 at 00:00 UTC' },
+        timeScale: 'TT, derived from each UTC instant with Astronomy Engine 2.1.19 MakeTime',
+        frame: 'JPL Ecliptic of J2000.0 / ICRF geometric position transformed to the application true ecliptic/equinox of date using Horizons fixed obliquity and IAU 2006 SOFA BP06 frame bias',
+        comparisonToleranceArcseconds: 10.8,
+        maxObservedDifferenceArcseconds: 8.341412,
+        certifiedAcrossSupportedDateRange: false,
+        coverageNote: 'Annual point samples only; intervening instants, Lahiri, other bodies, and Dasha accuracy are not validated.',
+      },
     },
   },
 });
