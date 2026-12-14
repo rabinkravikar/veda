@@ -334,6 +334,102 @@ test('D2/D9 placements alone cannot activate the family/home theme without a D1 
   assert.equal(outlook.divisionalContext, null);
 });
 
+test('travel outlook activates from each BPHS-backed D1 House 3, 7, 9, or 10 link only', () => {
+  const cases = [
+    { lord: 'Mercury', link: /Mercury rules D1 House 3/, source: '/verse-4/' },
+    { lord: 'Venus', link: /Venus rules D1 House 7/, source: '/verse-8/' },
+    { lord: 'Jupiter', link: /Jupiter rules D1 House 9/, source: '/verse-10/' },
+    { lord: 'Saturn', link: /Saturn rules D1 House 10/, source: '/verse-11/' },
+  ];
+
+  for (const { lord, link, source } of cases) {
+    const data = validData();
+    data.vimshottariDasha.current.mahadasha.lord = 'Sun';
+    data.vimshottariDasha.current.antardasha.lord = lord;
+    const outlook = buildJyotishaTopicOutlooks(data).travel;
+    assert.equal(outlook.status, 'available', `${lord} should activate its sourced travel-house link`);
+    assert.match(outlook.summary.en, link);
+    assert.match(outlook.summary.en, /conditional emphasis on journey, pilgrimage, and foreign-residence themes/);
+    assert.equal(outlook.divisionalContext, null, 'travel has no divisional-chart trigger or context');
+    assert.ok(outlook.sources.some(({ url }) => url.endsWith(source)));
+    assert.match(outlook.disclosure.en, /no date, destination, visa, migration, or specific outcome is inferred/);
+  }
+});
+
+test('travel fails closed on missing or contradictory current D1/Dasha/Rashi/Nakshatra/Pada facts', () => {
+  const noD1 = validData();
+  delete noD1.d1Chart;
+  assert.equal(buildJyotishaTopicOutlooks(noD1).travel.status, 'insufficient_data');
+
+  const noCurrent = validData();
+  noCurrent.vimshottariDasha.current = null;
+  assert.equal(buildJyotishaTopicOutlooks(noCurrent).travel.status, 'insufficient_data');
+
+  const noRashi = validData();
+  noRashi.vimshottariDasha.current.mahadasha.lord = 'Sun';
+  noRashi.vimshottariDasha.current.antardasha.lord = 'Saturn';
+  delete noRashi.planetaryPositions.find(({ name }) => name === 'Sun').sign;
+  assert.equal(buildJyotishaTopicOutlooks(noRashi).travel.status, 'insufficient_data');
+
+  const noNakshatra = validData();
+  noNakshatra.vimshottariDasha.current.mahadasha.lord = 'Sun';
+  noNakshatra.vimshottariDasha.current.antardasha.lord = 'Saturn';
+  delete noNakshatra.planetaryPositions.find(({ name }) => name === 'Saturn').nakshatra;
+  assert.equal(buildJyotishaTopicOutlooks(noNakshatra).travel.status, 'insufficient_data');
+
+  const noPada = validData();
+  noPada.vimshottariDasha.current.mahadasha.lord = 'Sun';
+  noPada.vimshottariDasha.current.antardasha.lord = 'Saturn';
+  delete noPada.planetaryPositions.find(({ name }) => name === 'Saturn').pada;
+  assert.equal(buildJyotishaTopicOutlooks(noPada).travel.status, 'insufficient_data');
+
+  const contradictory = validData();
+  contradictory.vimshottariDasha.current.mahadasha.lord = 'Sun';
+  contradictory.vimshottariDasha.current.antardasha.lord = 'Saturn';
+  contradictory.planetaryPositions.find(({ name }) => name === 'Saturn').house = 4;
+  assert.equal(buildJyotishaTopicOutlooks(contradictory).travel.status, 'contradictory_data');
+});
+
+test('D9 placements and House 12 alone do not activate travel; only the specified D1 houses do', () => {
+  const data = validData();
+  const ascendantSignIndex = 2;
+  data.d1Chart = {
+    division: 'D1',
+    ascendantSignIndex,
+    ascendantSign: RASHIS[ascendantSignIndex],
+    houses: Array.from({ length: 12 }, (_, index) => {
+      const house = index + 1;
+      const signIndex = (ascendantSignIndex + index) % 12;
+      return {
+        house, signIndex, sign: RASHIS[signIndex], isLagna: house === 1,
+        planets: data.planetaryPositions.filter((position) => position.signIndex === signIndex).map(({ name }) => name),
+      };
+    }),
+    placements: data.planetaryPositions.map(({ name, sign }) => ({ planet: name, sign })),
+  };
+  for (const position of data.planetaryPositions) {
+    position.house = ((position.signIndex - ascendantSignIndex + 12) % 12) + 1;
+  }
+  const moveD9Planet = (planet, houseNumber) => {
+    for (const house of data.d9Chart.houses) house.planets = house.planets.filter((name) => name !== planet);
+    const house = data.d9Chart.houses.find((item) => item.house === houseNumber);
+    house.planets.push(planet);
+    data.d9Chart.placements.find((item) => item.planet === planet).sign = house.sign;
+  };
+  moveD9Planet('Moon', 3);
+  moveD9Planet('Venus', 9);
+  data.vimshottariDasha.current.mahadasha.lord = 'Moon';
+  data.vimshottariDasha.current.antardasha.lord = 'Venus';
+
+  const outlook = buildJyotishaTopicOutlooks(data).travel;
+  assert.equal(outlook.status, 'available');
+  assert.match(outlook.summary.en, /Moon is in Vrishabha \/ Rohini Pada \d, D1 House 12/);
+  assert.match(outlook.summary.en, /Venus is in Kanya .* and rules D1 Houses 5, 12/);
+  assert.match(outlook.summary.en, /Neither current period lord occupies or rules D1 Houses 3, 7, 9, or 10/);
+  assert.doesNotMatch(outlook.summary.en, /conditional emphasis on journey, pilgrimage, and foreign-residence themes/);
+  assert.equal(outlook.divisionalContext, null);
+});
+
 test('relationship outlook uses returned D1 seventh-house and seventh-from-Venus links, including current-lord Pada', () => {
   const data = validData();
   const outlook = buildJyotishaTopicOutlooks(data).relationship;
@@ -588,18 +684,22 @@ test('rendered career and topic narratives require confirmed premium access whil
 
     assert.match(authorizedCareer, /Jupiter is in Simha/);
     assert.match(authorizedTopics, /Jupiter occupies D1 House 5/);
+    assert.match(authorizedTopics, /Travel and distant residence · D1 third\/seventh\/ninth\/tenth-house links/);
+    assert.match(authorizedTopics, /conditional emphasis on journey, pilgrimage, and foreign-residence themes/);
     assert.match(authorizedTopics, /Family and home · D1 second\/fourth-house links/);
     assert.match(authorizedTopics, /Venus rules D1 House 2/);
     assert.match(authorizedTopics, /Jupiter rules D1 House 12 \(seventh from Venus\)/);
-    assert.match(authorizedTopics, /Family\/home emphasis uses only current-lord occupation or sign-based ownership of D1 Houses 2 and 4; both current lords must have returned Rashi, Nakshatra, and Pada/);
+    assert.match(authorizedTopics, /Family\/home uses current-lord D1 House 2\/4 links; travel uses House 3\/7\/9\/10 links, and both require returned Rashi, Nakshatra, and Pada/);
     assert.doesNotMatch(deniedCareer, /Jupiter is in Simha/);
     assert.doesNotMatch(deniedTopics, /Jupiter occupies D1 House 5/);
+    assert.doesNotMatch(deniedTopics, /Travel and distant residence|conditional emphasis on journey, pilgrimage, and foreign-residence themes/);
     assert.doesNotMatch(deniedTopics, /Venus rules D1 House 2/);
     assert.doesNotMatch(deniedTopics, /Jupiter rules D1 House 12 \(seventh from Venus\)/);
     assert.match(deniedCareer, /An active, payment-verified premium membership is required/);
     assert.match(deniedTopics, /An active, payment-verified premium membership is required/);
     assert.match(unverifiedCareer, /Premium access has not been confirmed by the server/);
     assert.match(unverifiedTopics, /Premium access has not been confirmed by the server/);
+    assert.doesNotMatch(unverifiedTopics, /Travel and distant residence|conditional emphasis on journey, pilgrimage, and foreign-residence themes/);
     assert.match(deniedCareer, /Mahadasha/);
     assert.match(deniedCareer, /Jupiter/);
   } finally {

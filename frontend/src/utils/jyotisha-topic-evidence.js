@@ -80,6 +80,28 @@ const TOPICS = Object.freeze({
     limitationEn: 'House associations are used only as topic factors. This does not determine family status, parent health, a property transaction, an event, or an outcome. No D9 or other divisional-chart placement is used.',
     limitationNe: 'भावका सम्बन्ध विषयगत कारकका रूपमा मात्र प्रयोग गरिएका छन्। यसले परिवारको अवस्था, अभिभावकको स्वास्थ्य, सम्पत्ति कारोबार, घटना वा परिणाम निर्धारण गर्दैन। D9 वा अन्य वर्ग कुण्डलीको स्थिति प्रयोग गरिएको छैन।',
   }),
+  travel: Object.freeze({
+    title: { en: 'Travel and distant residence', ne: 'यात्रा र टाढाको बसोबास' },
+    divisions: [],
+    d1Houses: [3, 7, 9, 10],
+    links: [
+      ...SHARED_SOURCES.slice(0, 2),
+      { label: { en: 'BPHS Chapter 11, verse 4 · third-house journeys', ne: 'BPHS अध्याय ११, श्लोक ४ · तेस्रो भावका यात्रा' }, url: 'https://enjoylearningsanskrit.com/scriptures/parashara/chapter-11/verse-4/' },
+      { label: { en: 'BPHS Chapter 11, verse 8 · seventh-house journeys and travel', ne: 'BPHS अध्याय ११, श्लोक ८ · सातौँ भावका यात्रा' }, url: 'https://enjoylearningsanskrit.com/scriptures/parashara/chapter-11/verse-8/' },
+      { label: { en: 'BPHS Chapter 11, verse 10 · ninth-house pilgrimage', ne: 'BPHS अध्याय ११, श्लोक १० · नवौँ भावको तीर्थयात्रा' }, url: 'https://enjoylearningsanskrit.com/scriptures/parashara/chapter-11/verse-10/' },
+      { label: { en: 'BPHS Chapter 11, verse 11 · tenth-house foreign residence', ne: 'BPHS अध्याय ११, श्लोक ११ · दशौँ भावको विदेश-बसोबास' }, url: 'https://enjoylearningsanskrit.com/scriptures/parashara/chapter-11/verse-11/' },
+    ],
+    subjectEn: 'journey, pilgrimage, and foreign-residence themes',
+    subjectNe: 'यात्रा, तीर्थयात्रा र विदेशमा बसोबासका विषय',
+    noLinkEn: 'Neither current period lord occupies or rules D1 Houses 3, 7, 9, or 10, so no travel-specific emphasis is stated.',
+    noLinkNe: 'कुनै पनि हालको अवधि स्वामीले D1 भाव ३, ७, ९ वा १० मा स्थिति वा स्वामित्व राख्दैन; त्यसैले यात्रा-विशेष जोड बताइएको छैन।',
+    linkIntroEn: 'The returned D1 links touch journey, travel, pilgrimage, or foreign-residence factors in Houses 3, 7, 9, and 10',
+    linkIntroNe: 'प्राप्त D1 सम्बन्धले भाव ३, ७, ९ र १० का यात्रा, तीर्थयात्रा वा विदेश-बसोबासका कारकलाई छुन्छन्',
+    dashaContextEn: 'Only current-period-lord occupation or sign-based ownership of D1 House 3 (journeys), House 7 (journeys/travel), House 9 (pilgrimage), or House 10 (foreign residence) can activate this conditional theme.',
+    dashaContextNe: 'D1 भाव ३ (यात्रा), भाव ७ (यात्रा), भाव ९ (तीर्थयात्रा) वा भाव १० (विदेशमा बसोबास) मा हालका अवधि स्वामीको स्थिति वा राशि-आधारित स्वामित्वले मात्र यो सशर्त विषय सक्रिय गर्न सक्छ।',
+    limitationEn: 'BPHS Chapter 11 lists these house-topic associations. They do not establish that a journey or move will occur; no date, destination, visa, migration, or specific outcome is inferred. No divisional chart or standalone 12th-house travel trigger is used.',
+    limitationNe: 'BPHS अध्याय ११ ले यी भाव-विषय सम्बन्धहरू दिएको छ। तिनले यात्रा वा बसाइँसराइ हुनेछ भन्ने स्थापित गर्दैनन्; मिति, गन्तव्य, भिसा, बसाइँसराइ वा विशेष परिणाम अनुमान गरिँदैन। कुनै वर्ग कुण्डली वा स्वतन्त्र बाह्रौँ-भाव यात्रा सक्रियकर्ता प्रयोग हुँदैन।',
+  }),
   relationship: Object.freeze({
     title: { en: 'Relationships and partnership', ne: 'सम्बन्ध र साझेदारी' },
     links: RELATIONSHIP_SOURCES,
@@ -313,18 +335,20 @@ const buildRelationshipOutlook = (report, topic, evidence) => {
 };
 
 /**
- * Build bounded education, wealth/resource, family/home, and relationship themes from validated assigned report facts.
+ * Build bounded education, wealth/resource, family/home, travel, and relationship themes from validated assigned report facts.
  * D1 current-period lord links are the only Dasha topic trigger; D24, D2, and D9 are contextual only where defined.
  */
 export const buildJyotishaTopicOutlooks = (featureData) => {
   const report = buildJyotishaReportPreview(featureData, {});
   const evidence = resolveDashaEvidence(report);
   const familyEvidence = resolveDashaEvidence(report, { requirePada: true });
+  const travelEvidence = resolveDashaEvidence(report, { requirePada: true });
   const relationshipEvidence = resolveDashaEvidence(report, { requirePada: true });
   return {
     education: buildTopicOutlook(report, TOPICS.education, evidence),
     wealth: buildTopicOutlook(report, TOPICS.wealth, evidence),
     family: buildTopicOutlook(report, TOPICS.family, familyEvidence),
+    travel: buildTopicOutlook(report, TOPICS.travel, travelEvidence),
     relationship: buildRelationshipOutlook(report, TOPICS.relationship, relationshipEvidence),
   };
 };

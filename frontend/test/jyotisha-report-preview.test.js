@@ -516,12 +516,13 @@ test('Section 4 shows only canonical, nested server-returned Vimshottari periods
   assert.equal(report.unavailableSections.some((section) => section.number === 4), false);
   assert.ok(getJyotishaReportCopy('en').dashaDisclosure.includes('professional-ephemeris certification'));
   assert.ok(getJyotishaReportCopy('en').dashaDisclosure.includes('server confirms existing premium access'));
-  assert.ok(getJyotishaReportCopy('en').dashaDisclosure.includes('Family/home additionally requires both current lords’ Rashi/Nakshatra/Pada facts and D1 House 2/4 links'));
+  assert.ok(getJyotishaReportCopy('en').dashaDisclosure.includes('Family/home requires both current lords’ Rashi/Nakshatra/Pada facts and D1 House 2/4 links'));
+  assert.ok(getJyotishaReportCopy('en').dashaDisclosure.includes('Travel/distant-residence requires those same facts and only D1 Houses 3/7/9/10 links'));
   assert.ok(getJyotishaReportCopy('en').dashaDisclosure.includes('No family status, parent health, property transaction'));
-  assert.ok(getJyotishaReportCopy('ne').dashaDisclosure.includes('परिवार/घर वा सम्बन्ध विषय'));
+  assert.ok(getJyotishaReportCopy('ne').dashaDisclosure.includes('परिवार/घर, यात्रा/विदेश-बसोबास वा सम्बन्ध विषय'));
   assert.ok(getJyotishaReportCopy('en').dashaDisclosure.includes('both current lords’ Rashi/Nakshatra/Pada facts'));
   assert.ok(getJyotishaReportCopy('en').dashaDisclosure.includes('D9 is context only'));
-  assert.ok(getJyotishaReportCopy('en').dashaDisclosure.includes('No family status, parent health, property transaction, relationship status, marriage timing, event, result, or date is forecast'));
+  assert.ok(getJyotishaReportCopy('en').dashaDisclosure.includes('No family status, parent health, property transaction, specific trip, destination, relocation'));
   assert.ok(getJyotishaReportCopy('en').dashaDisclosure.includes('Yogini remains numeric-only'));
 
   const overlapping = structuredClone(dasha);
@@ -535,23 +536,25 @@ test('Section 4 shows only canonical, nested server-returned Vimshottari periods
   assert.equal(buildJyotishaReportPreview({ vimshottariDasha: malformedDate }, {}).vimshottariDasha, null);
 });
 
-test('report capability v10 scopes premium-only family/home and relationship Dasha themes without event forecasts', () => {
+test('report capability v11 scopes premium-only travel, family/home, and relationship themes without event forecasts', () => {
   const snapshot = createJyotishaReportCapabilitySnapshot();
-  assert.equal(JYOTISHA_REPORT_CAPABILITY_VERSION, 'jyotisha-report-capability-v10');
+  assert.equal(JYOTISHA_REPORT_CAPABILITY_VERSION, 'jyotisha-report-capability-v11');
   assert.equal(snapshot.version, JYOTISHA_REPORT_CAPABILITY_VERSION);
   const dashaSection = snapshot.sections.find((section) => section.number === 4);
-  assert.match(dashaSection.reason.en, /source-linked career, education\/learning, wealth\/resource, family\/home, and relationship Dasha themes require existing server-confirmed premium access/);
-  assert.match(dashaSection.reason.en, /Both family\/home and relationship period lords must also have returned Rashi\/Nakshatra\/Pada facts/);
+  assert.match(dashaSection.reason.en, /source-linked career, education\/learning, wealth\/resource, family\/home, travel\/distant-residence, and relationship Dasha themes require existing server-confirmed premium access/);
+  assert.match(dashaSection.reason.en, /Both current lords for the family\/home, travel, and relationship themes must also have returned Rashi\/Nakshatra\/Pada facts/);
   assert.match(dashaSection.reason.en, /Only D1 Houses 2\/4 activate family\/home; no varga is used/);
+  assert.match(dashaSection.reason.en, /Only D1 Houses 3\/7\/9\/10 activate travel; no varga is used/);
   assert.match(dashaSection.reason.en, /Only D1 House 7 and the D1 seventh-from-Venus lordship\/occupation links activate relationship/);
   assert.match(dashaSection.reason.en, /D9 is context only/);
-  assert.match(dashaSection.reason.en, /No family status, parent health, property transaction, relationship status/);
+  assert.match(dashaSection.reason.en, /No family status, parent health, property transaction, specific trip, destination, relocation/);
   assert.match(dashaSection.reason.en, /D10 is context only/);
   assert.match(dashaSection.reason.en, /Yogini remains numeric-only/);
+  assert.ok(dashaSection.reason.ne.includes('यात्रा/विदेश-बसोबास'));
   const predictionsSection = snapshot.sections.find((section) => section.number === 6);
   assert.match(predictionsSection.reason.en, /Full event-level career, health, family/);
-  assert.match(predictionsSection.reason.en, /do not forecast a specific job, promotion, income result, family status, parent health, property transaction/);
-  assert.match(predictionsSection.reason.ne, /विशेष जागिर, बढुवा/);
+  assert.match(predictionsSection.reason.en, /do not forecast a specific job, promotion, income result, family status, parent health, property transaction, trip, destination, relocation/);
+  assert.ok(predictionsSection.reason.ne.includes('यात्रा, गन्तव्य, बसाइँसराइ'));
 });
 
 test('report preview exposes navigation eligibility only for a complete validated age-indexed timeline', () => {
