@@ -9,6 +9,7 @@ import { validateAshtottariDashaFacts } from '../../../shared/ashtottari-dasha.j
 import { buildAshtottariPratyantardashaBreakdown } from '../../../shared/ashtottari-pratyantardasha.js';
 import { getKundaliGenderLabel, isKundaliGenderValue } from '../../../shared/jyotisha-gender.js';
 import { inspectVimshottariDashaSnapshot } from '../../../shared/jyotisha-dasha-snapshot.js';
+import { JYOTISHA_PLANETARY_METHOD_ACCURACY, JYOTISHA_VIMSHOTTARI_TIMING_ACCURACY } from '../../../shared/jyotisha-disclosures.js';
 
 const LABELS = Object.freeze({
   birthName: 'Name', birthGender: 'Gender (user-provided metadata)', birthDateAd: 'Birth date · Gregorian / AD', birthDateBs: 'Birth date · Bikram Sambat / BS',
@@ -133,7 +134,10 @@ export const buildJyotishaPdfHtml = ({ featureData = {}, engine = {}, calculatio
       ? 'BPHS Chapter 92, verse 2 single-orb convention; combust only when shortest circular Sun separation is strictly less than the listed orb. The same orb is used regardless of motion direction. Returned positions are approximate; this is not a strength, affliction, or prediction assessment.'
       : 'The selected combustion field could not be classified because valid returned planetary longitudes were unavailable.')}</p>`
     : '';
-  const planetarySection = section('Returned natal planetary data · local approximation', `${planetTable}${dignityNote}${combustionNote}`);
+  const planetaryDisclosure = planetTable || dignityNote || combustionNote
+    ? `<p class="caption">${esc(JYOTISHA_PLANETARY_METHOD_ACCURACY.en)}</p>`
+    : '';
+  const planetarySection = section('Returned natal planetary data · local approximation', `${planetaryDisclosure}${planetTable}${dignityNote}${combustionNote}`);
 
   const dasha = featureData.vimshottariDasha;
   const currentSnapshot = inspectVimshottariDashaSnapshot(dasha);
@@ -143,7 +147,7 @@ export const buildJyotishaPdfHtml = ({ featureData = {}, engine = {}, calculatio
   let dashaDateDisclosure = '';
   let dashaSnapshotDisclosure = '';
   if (dasha && enabled(pdfContent, 'vimshottariDasha')) {
-    if (!exactDashaDatesAvailable) dashaDateDisclosure = '<p class="caption">Exact Dasha date boundaries are hidden because this calculation is not independently ephemeris-certified.</p>';
+    dashaDateDisclosure = `<p class="caption">${esc(JYOTISHA_VIMSHOTTARI_TIMING_ACCURACY.en)}</p>${!exactDashaDatesAvailable ? '<p class="caption">Exact Dasha date boundaries are hidden because this calculation is not independently ephemeris-certified.</p>' : ''}`;
     if (currentSnapshot.asOf) dashaSnapshotDisclosure += `<p class="caption">Dasha calculation timestamp (UTC): ${esc(currentSnapshot.asOf)}. This timestamp records when the local calculation selected the stack; it is not ephemeris validation or prediction eligibility.</p>`;
     if (currentSnapshot.status === 'stale') dashaSnapshotDisclosure += '<p class="caption">Current-period values are omitted because the returned boundaries no longer contain this report-generation time.</p>';
     if (currentSnapshot.status === 'unverifiable') dashaSnapshotDisclosure += '<p class="caption">Current-period values are omitted because timestamp or period-boundary checks are missing, invalid, or inconsistent.</p>';

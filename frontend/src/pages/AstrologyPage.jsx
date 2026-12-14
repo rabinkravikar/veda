@@ -165,6 +165,7 @@ function JyotishaReportPreview({ report, language, languageOptions = JYOTISHA_RE
       </div>}
       <div>
         <h3 className="font-semibold text-maroon-900">{copy.planetaryPositions}</h3>
+        <p className="mt-1 text-xs leading-relaxed text-earth-700">{copy.planetaryCalculationDisclosure}</p>
         {report.planetaryPositions.length ? <div className="mt-2 overflow-x-auto"><table className="w-full min-w-[35rem] text-left text-xs"><thead><tr className="border-b border-gold-500/30 text-maroon-900"><th className="py-2">{copy.graha}</th><th>{copy.longitude}</th><th>{copy.rashi}</th><th>{copy.degree}</th><th>{copy.nakshatra}</th><th>{copy.house}</th></tr></thead><tbody className="divide-y divide-gold-500/15">{[...report.planetaryPositions].sort((a, b) => planetaryOrder.indexOf(a.name) - planetaryOrder.indexOf(b.name)).map((planet, index) => <tr key={`${planet.name || 'graha'}-${index}`}><td className="py-2 font-semibold">{planet.name || copy.notReturned}</td><td>{planet.longitude == null ? copy.notReturned : `${planet.longitude}°`}</td><td>{planet.sign || copy.notReturned}</td><td>{planet.degreeInSign == null ? copy.notReturned : `${planet.degreeInSign}°`}</td><td>{planet.nakshatra || copy.notReturned}{planet.pada == null ? '' : ` · ${planet.pada}`}</td><td>{planet.house == null ? copy.notReturned : planet.house}</td></tr>)}</tbody></table></div> : <p className="mt-2 rounded-lg bg-amber-50 p-3 text-xs text-amber-950">{copy.noPositions}</p>}
         {report.planetaryPositions.some((planet) => planet.motionDirection || Number.isFinite(planet.dailyMotionDegPerDay)) && <div className="mt-3 rounded-lg bg-ivory-100 p-3"><p className="text-[11px] font-semibold text-earth-700">{copy.motionDirection} · {copy.dailyMotion}</p><div className="mt-2 flex flex-wrap gap-2">{report.planetaryPositions.filter((planet) => planet.motionDirection || Number.isFinite(planet.dailyMotionDegPerDay)).map((planet) => <span key={`motion-${planet.name}`} className="rounded-lg bg-white px-2.5 py-1 text-xs text-earth-800">{planet.name} · {planet.motionDirection ? copy[planet.motionDirection] : copy.notReturned} · {Number.isFinite(planet.dailyMotionDegPerDay) ? `${planet.dailyMotionDegPerDay}${copy.dailyMotionUnit}` : copy.notReturned}</span>)}</div></div>}
         {report.planetaryPositions.some((planet) => typeof planet.vargottama === 'boolean') && <div className="mt-3 rounded-lg bg-ivory-100 p-3"><p className="text-[11px] font-semibold text-earth-700">{copy.vargottama}</p><div className="mt-2 flex flex-wrap gap-2">{report.planetaryPositions.filter((planet) => typeof planet.vargottama === 'boolean').map((planet, index) => <span key={`vargottama-${planet.name}-${index}`} className="rounded-full bg-white px-2.5 py-1 text-xs text-earth-800">{planet.name} · {planet.vargottama ? copy.yes : copy.no}</span>)}</div></div>}
@@ -191,6 +192,7 @@ function JyotishaReportPreview({ report, language, languageOptions = JYOTISHA_RE
         <h3 className="font-semibold text-maroon-900">{copy.section4}</h3>
         <p className="mt-1 text-xs font-semibold text-earth-800">{copy.dashaTitle}</p>
         <p className="mt-1 text-xs leading-relaxed text-earth-700">{copy.dashaDisclosure} {copy.spiritualityDisclosure} {birth.timeZone || 'UTC'}</p>
+        <p className="mt-1 text-[10px] leading-relaxed text-amber-900">{copy.dashaAccuracyDisclosure}</p>
         {!report.dashaDatesAvailable && <p className="mt-1 text-[10px] leading-relaxed text-amber-900">{copy.dashaDatesWithheld}</p>}
         {report.vimshottariDasha.asOf && <p className="mt-1 text-[10px] leading-relaxed text-earth-600">{copy.dashaAsOf}: {report.vimshottariDasha.asOf}. {copy.dashaTimestampDisclosure}</p>}
         {report.vimshottariDasha.currentSnapshotStatus !== 'valid' && <p className="mt-1 text-[10px] leading-relaxed text-amber-900">{report.vimshottariDasha.currentSnapshotStatus === 'stale' ? copy.dashaSnapshotStale : report.vimshottariDasha.currentSnapshotStatus === 'unavailable' ? copy.dashaSnapshotUnavailable : copy.dashaSnapshotUnverifiable}</p>}
@@ -850,6 +852,7 @@ export default function AstrologyPage() {
   const premiumPredictionsAvailable = canViewPremiumPredictionOutlooks(access);
   const premiumPredictionAccessChecked = hasVerifiedPremiumPredictionAccess(access);
   const reportPreview = useMemo(() => result ? buildJyotishaReportPreview(reportData, savedReport?.engine || result.engine, savedReport?.createdAt || result.reportGeneratedAt, reportCapabilitySnapshot, calculationManifest) : null, [reportData, result, savedReport, reportCapabilitySnapshot, calculationManifest]);
+  const reportCopy = getJyotishaReportCopy(reportLanguage);
   const downloadServerPdf = async () => {
     const requestOwnerGeneration = ownerGenerationRef.current;
     const guestCredential = guestSession?.credential || getStoredGuestSession()?.credential;
@@ -945,7 +948,7 @@ export default function AstrologyPage() {
   };
   const d1 = data.d1Chart;
   const planetaryPositions = data.planetaryPositions || [];
-  const dasha = data.vimshottariDasha;
+  const dashaPreview = reportPreview?.vimshottariDasha;
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
@@ -1055,7 +1058,11 @@ export default function AstrologyPage() {
               {settings?.publicVisibility?.interactiveExplorer !== false && <JyotishaKundaliMatching primaryFeatureData={reportData} primaryGender={birth.gender} language={reportLanguage} />}
             </>}
 
-            {planetaryPositions.length > 0 && <section className="sacred-manuscript-card overflow-hidden rounded-2xl p-5 sm:p-6"><h2 className="font-sacred text-2xl font-bold text-maroon-900">Planetary positions</h2><div className="mt-3 overflow-x-auto"><table className="w-full min-w-[34rem] text-left text-xs"><thead><tr className="border-b border-gold-500/30 text-maroon-900"><th className="py-2">Graha</th><th>Sidereal longitude</th><th>Rashi</th><th>Degree</th><th>Nakshatra / Pada</th><th>House</th></tr></thead><tbody className="divide-y divide-gold-500/15">{[...planetaryPositions].sort((a, b) => planetaryOrder.indexOf(a.name) - planetaryOrder.indexOf(b.name)).map((planet) => <tr key={planet.name}><td className="py-2 font-semibold">{planet.name}</td><td>{planet.longitude}°</td><td>{planet.sign}</td><td>{planet.degreeInSign}°</td><td>{planet.nakshatra} · {planet.pada}</td><td>{planet.house}</td></tr>)}</tbody></table></div></section>}
+            {planetaryPositions.length > 0 && <section className="sacred-manuscript-card overflow-hidden rounded-2xl p-5 sm:p-6">
+              <h2 className="font-sacred text-2xl font-bold text-maroon-900">Planetary positions</h2>
+              <p className="mt-1 text-xs leading-relaxed text-earth-700">{reportCopy.planetaryCalculationDisclosure}</p>
+              <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[34rem] text-left text-xs"><thead><tr className="border-b border-gold-500/30 text-maroon-900"><th className="py-2">Graha</th><th>Sidereal longitude</th><th>Rashi</th><th>Degree</th><th>Nakshatra / Pada</th><th>House</th></tr></thead><tbody className="divide-y divide-gold-500/15">{[...planetaryPositions].sort((a, b) => planetaryOrder.indexOf(a.name) - planetaryOrder.indexOf(b.name)).map((planet) => <tr key={planet.name}><td className="py-2 font-semibold">{planet.name}</td><td>{planet.longitude}°</td><td>{planet.sign}</td><td>{planet.degreeInSign}°</td><td>{planet.nakshatra} · {planet.pada}</td><td>{planet.house}</td></tr>)}</tbody></table></div>
+            </section>}
 
             {shouldShowJyotishaReportView(savedReport, settings?.publicVisibility?.reportPreview !== false) && reportPreview && (reportData.birthSummary || savedReport) && <JyotishaReportPreview report={reportPreview} language={reportLanguage} languageOptions={reportLanguages(savedReport)} onLanguageChange={setReportLanguage} layout={layout} showDashaTimelineLink={shouldShowJyotishaReportView(savedReport, settings?.publicVisibility?.interactiveExplorer !== false)} />}
             {result && (shouldShowJyotishaReportDownload(savedReport, settings?.publicVisibility?.pdfDownload !== false) || shouldShowJyotishaReportPrint(savedReport, settings?.publicVisibility?.pdfDownload !== false)) && reportLanguages(savedReport).length > 0 && (
@@ -1082,7 +1089,14 @@ export default function AstrologyPage() {
               </section>
             )}
 
-            {dasha && <section className="sacred-manuscript-card rounded-2xl p-5"><h2 className="font-sacred text-2xl font-bold text-maroon-900">Vimshottari Dasha</h2><p className="mt-1 text-xs text-earth-700">Birth Mahadasha: {dasha.birthMahadashaLord} · balance {dasha.birthMahadashaBalanceYears} years</p>{!exactDashaDatesAvailable && <p className="mt-2 text-[10px] text-amber-900">Exact Dasha date boundaries are hidden until the calculation is independently ephemeris-certified.</p>}{dasha.current ? <div className="mt-3 grid gap-2 sm:grid-cols-3">{[['Maha', dasha.current.mahadasha], ['Antar', dasha.current.antardasha], ['Pratyantar', dasha.current.pratyantardasha]].map(([label, period]) => <div key={label} className="rounded-xl bg-ivory-200/50 p-3"><span className="text-xs text-earth-600">Current {label} Dasha</span><p className="font-semibold text-maroon-900">{period.lord}</p>{exactDashaDatesAvailable && <p className="text-[10px] text-earth-600">{formatDashaDateRange(period, birth.timeZone, reportLanguage)}</p>}</div>)}</div> : <p className="mt-2 text-sm text-earth-700">No current period fell in the calculator’s generated date range.</p>}<p className="mt-3 text-[11px] text-earth-600">{dasha.calculationConvention}</p></section>}
+            {dashaPreview && <section className="sacred-manuscript-card rounded-2xl p-5">
+              <h2 className="font-sacred text-2xl font-bold text-maroon-900">Vimshottari Dasha</h2>
+              <p className="mt-1 text-xs text-earth-700">Birth Mahadasha: {dashaPreview.birthMahadashaLord} · balance {dashaPreview.birthMahadashaBalanceYears} years</p>
+              <p className="mt-2 text-[10px] leading-relaxed text-amber-900">{reportCopy.dashaAccuracyDisclosure} {!exactDashaDatesAvailable && reportCopy.dashaDatesWithheld}</p>
+              {dashaPreview.asOf && <p className="mt-1 text-[10px] leading-relaxed text-earth-600">{reportCopy.dashaAsOf}: {dashaPreview.asOf}. {reportCopy.dashaTimestampDisclosure}</p>}
+              {dashaPreview.current ? <div className="mt-3 grid gap-2 sm:grid-cols-3">{[[reportCopy.dashaMaha, dashaPreview.current.mahadasha], [reportCopy.dashaAntar, dashaPreview.current.antardasha], [reportCopy.dashaPratyantar, dashaPreview.current.pratyantardasha]].map(([label, period]) => <div key={label} className="rounded-xl bg-ivory-200/50 p-3"><span className="text-xs text-earth-600">{reportCopy.dashaCurrent} · {label}</span><p className="font-semibold text-maroon-900">{period.lord}</p>{exactDashaDatesAvailable && <p className="text-[10px] text-earth-600">{formatDashaDateRange(period, birth.timeZone, reportLanguage)}</p>}</div>)}</div>
+                : <p className="mt-2 text-sm text-earth-700">{dashaPreview.currentSnapshotStatus === 'stale' ? reportCopy.dashaSnapshotStale : dashaPreview.currentSnapshotStatus === 'unavailable' ? reportCopy.dashaSnapshotUnavailable : reportCopy.dashaSnapshotUnverifiable}</p>}
+            </section>}
 
 
             {data.bhavaAndGrahaDrishti && <section className="sacred-manuscript-card rounded-2xl p-5"><h2 className="font-sacred text-2xl font-bold text-maroon-900">Bhava & Graha Drishti</h2><p className="mt-1 text-xs text-earth-600">{data.bhavaAndGrahaDrishti.houseSystem}</p><div className="mt-3 grid gap-2 sm:grid-cols-2">{data.bhavaAndGrahaDrishti.aspects.map((aspect, index) => <p key={`${aspect.planet}-${aspect.aspect}-${index}`} className="rounded-lg bg-ivory-50 p-2 text-xs text-earth-800">{aspect.planet} {aspect.aspect} aspect → {aspect.targetSign} · House {aspect.targetHouse}</p>)}</div></section>}

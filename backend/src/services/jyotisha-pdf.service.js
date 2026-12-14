@@ -18,6 +18,7 @@ import { attachParashariDignityToCharaKarakas } from '../../../shared/jyotisha-c
 import { validateParashariCharaDashaSignOrder } from '../../../shared/jyotisha-chara-dasha.js';
 import { getKundaliGenderLabel, isKundaliGenderValue } from '../../../shared/jyotisha-gender.js';
 import { inspectVimshottariDashaSnapshot } from '../../../shared/jyotisha-dasha-snapshot.js';
+import { JYOTISHA_PLANETARY_METHOD_ACCURACY, JYOTISHA_VIMSHOTTARI_TIMING_ACCURACY } from '../../../shared/jyotisha-disclosures.js';
 
 const FONT_PATH = fileURLToPath(new URL('../../assets/fonts/NotoSansDevanagari-Regular.ttf', import.meta.url));
 const LATIN_FONT_PATH = fileURLToPath(new URL('../../assets/fonts/NotoSans-Regular.ttf', import.meta.url));
@@ -97,6 +98,8 @@ const SECTION_LABELS = Object.freeze({
   ],
   combust: ['Combust', 'अस्त'],
   notCombust: ['Not combust', 'अस्त नभएको'],
+  planetaryMethodAccuracy: [JYOTISHA_PLANETARY_METHOD_ACCURACY.en, JYOTISHA_PLANETARY_METHOD_ACCURACY.ne],
+  dashaTimingAccuracy: [JYOTISHA_VIMSHOTTARI_TIMING_ACCURACY.en, JYOTISHA_VIMSHOTTARI_TIMING_ACCURACY.ne],
   dasha: ['Returned Vimshottari and numeric Yogini Dasha facts', 'प्राप्त विम्शोत्तरी र संख्यात्मक योगिनी दशा तथ्य'],
   dashaAsOf: ['Dasha calculation timestamp (UTC)', 'दशा गणना समय (UTC)'],
   dashaTimestampDisclosure: ['This timestamp records when the local calculation selected the period stack; it is not ephemeris validation or prediction eligibility.', 'यो समयले स्थानीय गणनाले अवधि क्रम छानेको क्षण अभिलेख गर्छ; यसले इफेमेरिस प्रमाणीकरण वा भविष्यवाणी योग्यता स्थापित गर्दैन।'],
@@ -510,6 +513,7 @@ const addPlanetSection = (doc, { featureData, pdfContent, language, includedFiel
     return;
   }
   addSection(doc, localized(SECTION_LABELS.planets, language));
+  addLine(doc, localized(SECTION_LABELS.planetaryMethodAccuracy, language), { size: 8, color: '#62564e' });
   for (const [key] of availableColumns) includedFields.add(key);
   const grahaLabel = localized(SECTION_LABELS.graha, language);
   for (const planet of positions) {
@@ -632,6 +636,7 @@ const addDashaSection = (doc, { featureData, pdfContent, language, includedField
   if (!rows.length && !Array.isArray(timeline?.periods) && !yogini) return;
   includedFields.add('vimshottariDasha');
   addSection(doc, localized(SECTION_LABELS.dasha, language));
+  if (dasha) addLine(doc, localized(SECTION_LABELS.dashaTimingAccuracy, language), { size: 8, color: '#62564e' });
   if (currentSnapshot.asOf) {
     addLine(doc, `${localized(SECTION_LABELS.dashaAsOf, language)}: ${currentSnapshot.asOf}`, { indent: 4, size: 8 });
     addLine(doc, localized(SECTION_LABELS.dashaTimestampDisclosure, language), { indent: 4, size: 8, color: '#62564e' });

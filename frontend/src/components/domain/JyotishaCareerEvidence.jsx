@@ -1,6 +1,7 @@
 import React from 'react';
 import { localizeReportText } from '../../utils/jyotisha-report-preview.js';
 import JyotishaPremiumPredictionNotice from './JyotishaPremiumPredictionNotice.jsx';
+import { JYOTISHA_VIMSHOTTARI_TIMING_ACCURACY } from '../../../../shared/jyotisha-disclosures.js';
 
 const copy = Object.freeze({
   title: { en: 'Career evidence · premium-only conditional Dasha outlook', ne: 'करियरसम्बन्धी प्रमाण · प्रिमियम-मात्र सशर्त दशा पठन' },
@@ -134,6 +135,7 @@ export default function JyotishaCareerEvidence({ evidence, selection, onOpenHous
       <h4 id="career-evidence-dasha" className="font-semibold text-maroon-900">{t('dasha', language)}</h4>
       <p className="mt-1 text-[10px] leading-relaxed text-earth-600">{t('timingLimit', language)}</p>
       {evidence.dasha ? <>
+        <p className="mt-1 text-[10px] leading-relaxed text-amber-900">{localizeReportText(JYOTISHA_VIMSHOTTARI_TIMING_ACCURACY, language)}</p>
         {currentPeriods.length > 0 ? <><p className="mt-2 text-xs font-semibold text-earth-800">{t('current', language)}</p><div className="mt-2 grid gap-2 sm:grid-cols-3">{currentPeriods.map(([label, period]) => <PeriodCard key={label} label={label} period={period} onOpenPlanet={onOpenPlanet} canNavigate={canNavigate} exactDashaDatesAvailable={exactDashaDatesAvailable} language={language} />)}</div></> : <p className="mt-2 text-xs text-earth-700">No current Vimshottari period was returned.</p>}
         {evidence.dasha.upcomingMahadashas.length > 0 && <><p className="mt-3 text-xs font-semibold text-earth-800">{t('next', language)}</p><div className="mt-2 grid gap-2 sm:grid-cols-2">{evidence.dasha.upcomingMahadashas.map((period) => <PeriodCard key={`${period.lord}-${period.start}`} label="Mahadasha" period={period} onOpenPlanet={onOpenPlanet} canNavigate={canNavigate} exactDashaDatesAvailable={exactDashaDatesAvailable} language={language} ageStartYears={period.ageStartYears} ageEndYears={period.ageEndYears} />)}</div></>}
         {evidence.dasha.ageIndexedTimelineAvailable && evidence.charts.length > 0 && <a href="#age-indexed-vimshottari" className="mt-3 inline-block text-xs font-semibold text-maroon-800 underline decoration-dotted underline-offset-2">{t('openTimeline', language)}</a>}

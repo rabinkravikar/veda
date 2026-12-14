@@ -13,6 +13,7 @@ import JyotishaClassicalQueryReference from './JyotishaClassicalQueryReference.j
 import { buildJyotishaQueryReference } from '../../utils/jyotisha-query-narratives.js';
 import { buildValidatedCurrentTransitSnapshot } from '../../utils/jyotisha-transit-snapshot.js';
 import { validateParashariCharaDashaSignOrder } from '../../../../shared/jyotisha-chara-dasha.js';
+import { JYOTISHA_VIMSHOTTARI_TIMING_ACCURACY } from '../../../../shared/jyotisha-disclosures.js';
 import {
   getLinkedHouseData,
   getLinkedPlanetData,
@@ -156,7 +157,18 @@ function PlanetDetails({ featureData, selection, onSelect, onOpenPlanet, onOpenS
       </div> : <p className="mt-2 rounded-lg bg-amber-50 p-3 text-xs text-amber-950">A validated current transit position for this planet is unavailable because the snapshot is missing or failed validation.</p>}
     </div>
 
-    {featureData?.vimshottariDasha && <div><h4 className="text-sm font-bold text-maroon-900">{dashaText('currentSnapshotTitle', language)}{details.currentDashaRoles.length ? ` · ${details.planetName}` : ''}</h4>{details.currentDashaSnapshotStatus === 'valid' && <p className="mt-1 text-[10px] leading-relaxed text-earth-600">{dashaText('currentSnapshotAsOf', language)}: {displayValue(details.currentDashaAsOf)}. {dashaText('currentSnapshotDisclosure', language)}</p>}{details.currentDashaSnapshotStatus === 'stale' && <p className="mt-1 text-[10px] leading-relaxed text-amber-900">{dashaText('currentSnapshotStale', language)}</p>}{details.currentDashaSnapshotStatus === 'unverifiable' && <p className="mt-1 text-[10px] leading-relaxed text-amber-900">{dashaText('currentSnapshotUnverifiable', language)}</p>}{details.currentDashaSnapshotStatus === 'unavailable' && <p className="mt-1 text-[10px] leading-relaxed text-amber-900">{dashaText('currentSnapshotUnavailable', language)}</p>}{details.currentDashaRoles.length > 0 && <>{!exactDashaDatesAvailable && <p className="mt-1 text-[10px] leading-relaxed text-amber-900">{dashaText('datesWithheld', language)}</p>}<div className="mt-2 flex flex-wrap gap-2">{details.currentDashaRoles.map(({ level, period }) => <span key={level} className="rounded-lg bg-ivory-100 px-3 py-2 text-xs"><strong>{level}:</strong> {period.lord}{exactDashaDatesAvailable ? ` · ${displayValue(period.start)} – ${displayValue(period.end)}` : ''}</span>)}</div></>}</div>}
+    {featureData?.vimshottariDasha && <div>
+      <h4 className="text-sm font-bold text-maroon-900">{dashaText('currentSnapshotTitle', language)}{details.currentDashaRoles.length ? ` · ${details.planetName}` : ''}</h4>
+      {details.currentDashaSnapshotStatus === 'valid' && <p className="mt-1 text-[10px] leading-relaxed text-earth-600">{dashaText('currentSnapshotAsOf', language)}: {displayValue(details.currentDashaAsOf)}. {dashaText('currentSnapshotDisclosure', language)}</p>}
+      {details.currentDashaSnapshotStatus === 'stale' && <p className="mt-1 text-[10px] leading-relaxed text-amber-900">{dashaText('currentSnapshotStale', language)}</p>}
+      {details.currentDashaSnapshotStatus === 'unverifiable' && <p className="mt-1 text-[10px] leading-relaxed text-amber-900">{dashaText('currentSnapshotUnverifiable', language)}</p>}
+      {details.currentDashaSnapshotStatus === 'unavailable' && <p className="mt-1 text-[10px] leading-relaxed text-amber-900">{dashaText('currentSnapshotUnavailable', language)}</p>}
+      {details.currentDashaRoles.length > 0 && <>
+        <p className="mt-1 text-[10px] leading-relaxed text-amber-900">{dashaText('accuracyUnverified', language)}</p>
+        {!exactDashaDatesAvailable && <p className="mt-1 text-[10px] leading-relaxed text-amber-900">{dashaText('datesWithheld', language)}</p>}
+        <div className="mt-2 flex flex-wrap gap-2">{details.currentDashaRoles.map(({ level, period }) => <span key={level} className="rounded-lg bg-ivory-100 px-3 py-2 text-xs"><strong>{level}:</strong> {period.lord}{exactDashaDatesAvailable ? ` · ${displayValue(period.start)} – ${displayValue(period.end)}` : ''}</span>)}</div>
+      </>}
+    </div>}
 
     {details.planetsInSameNakshatra.length > 0 && <div><h4 className="text-sm font-bold text-maroon-900">Planets returned in {natal?.nakshatra || 'the same Nakshatra'}</h4><div className="mt-2 flex flex-wrap gap-2">{details.planetsInSameNakshatra.map((planet) => <ReturnedPlanetChartLink key={planet.name} featureData={featureData} planet={planet} onOpenPlanet={onOpenPlanet} selected={planet.name === details.planetName}>{planet.name} · Pada {displayValue(planet.pada)}</ReturnedPlanetChartLink>)}</div><p className="mt-1 text-[10px] text-earth-600">This lists equal Nakshatra labels returned by the server; it does not infer a relationship or interpretation.</p></div>}
   </div>;
@@ -316,6 +328,7 @@ const DASHA_TIMELINE_COPY = Object.freeze({
   beyondHorizon: { en: 'continues beyond age 120', ne: '१२० वर्षपछि पनि जारी' },
   unavailable: { en: 'No complete age-indexed timeline was returned for this chart. Older saved snapshots may need a new calculation.', ne: 'यस कुण्डलीका लागि पूर्ण उमेरअनुसारको समयरेखा प्राप्त भएन। पुराना सुरक्षित स्न्यापसटमा नयाँ गणना आवश्यक पर्न सक्छ।' },
   boundary: { en: 'Calculated period boundary', ne: 'गणना गरिएको अवधि सीमा' },
+  accuracyUnverified: JYOTISHA_VIMSHOTTARI_TIMING_ACCURACY,
   datesWithheld: { en: 'Exact Dasha date boundaries are hidden because this calculation is not independently ephemeris-certified.', ne: 'यो गणना स्वतन्त्र रूपमा इफेमेरिस प्रमाणित नभएकाले दशाका ठ्याक्कै मिति सीमाहरू लुकाइएका छन्।' },
   notPrediction: { en: 'Timing values only. No life-event, subject-specific outcome, or advice is inferred.', ne: 'अवधिको समय मात्र। जीवन-घटना, विषयगत परिणाम वा सल्लाह अनुमान गरिएको छैन।' },
 });
@@ -354,6 +367,7 @@ function DashaTimeline({ featureData, timeline, language, selection, onSelectLor
   return <section id="age-indexed-vimshottari" className="rounded-xl border border-gold-500/25 bg-white/70 p-4" aria-label="Age-indexed Vimshottari timeline">
     <h3 className="font-semibold text-maroon-900">{dashaText('title', language)}</h3>
     <p className="mt-1 text-xs leading-relaxed text-earth-700">{dashaText('intro', language)}</p>
+    <p className="mt-1 text-[10px] leading-relaxed text-amber-900">{dashaText('accuracyUnverified', language)}</p>
     {!exactDashaDatesAvailable && <p className="mt-1 text-[10px] leading-relaxed text-amber-900">{dashaText('datesWithheld', language)}</p>}
     <p className="mt-1 text-[10px] leading-relaxed text-earth-600">{dashaText('ageBasis', language)}</p>
     <div className="mt-3 space-y-2">

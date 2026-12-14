@@ -94,6 +94,18 @@ test('optional gender PDF output requires an explicit field grant and a recogniz
   if (invalidText !== null) assert.doesNotMatch(invalidText, /untrusted-value/);
 });
 
+test('server PDF places the local planetary-method disclosure beside selected returned positions', async () => {
+  const rendered = await renderJyotishaReportPdf({
+    reportView: { featureData: { planetaryPositions: [{ name: 'Sun', longitude: 120.5 }] } },
+    pdfContent: isolatedPdfContent(['planetaryLongitude']),
+    language: 'en',
+    strictFieldsOnly: true,
+  });
+  assert.deepEqual(rendered.includedFields, ['planetaryLongitude']);
+  const text = pdfText(rendered.buffer);
+  if (text !== null) assert.match(text, /Method: local Drik-style astronomical calculations/);
+});
+
 test('server PDF renders only a validated numeric Chara ranking when its field is selected', async () => {
   const positions = [
     { name: 'Sun', longitude: 29.125, sign: 'Mesha', house: 1 },
@@ -497,6 +509,7 @@ test('PDF shows exact Dasha dates only when the calculation manifest explicitly 
   assert.equal(unverifiedText.status, 0, unverifiedText.stderr || 'pdftotext could not read the generated PDF');
   assert.match(unverifiedText.stdout, /Saturn/);
   assert.match(unverifiedText.stdout, /0\.00–16\.00 years/, 'age-indexed facts remain available');
+  assert.match(unverifiedText.stdout, /Vimshottari age ranges use 365\.2425-day calculation years/);
   assert.match(unverifiedText.stdout, /Exact Dasha dates are omitted/);
   assert.match(unverifiedText.stdout, /Yogini Dasha/);
   assert.match(unverifiedText.stdout, /Birth Moon Nakshatra: Ardra/);
@@ -520,6 +533,7 @@ test('PDF shows exact Dasha dates only when the calculation manifest explicitly 
   assert.equal(verifiedText.status, 0, verifiedText.stderr || 'pdftotext could not read the generated PDF');
   assert.match(verifiedText.stdout, /14 Apr 1996/);
   assert.match(verifiedText.stdout, /14 Apr 2012/);
+  assert.match(verifiedText.stdout, /Vimshottari age ranges use 365\.2425-day calculation years/, 'ephemeris date certification does not hide the separate Dasha-timing accuracy limit');
   assert.doesNotMatch(verifiedText.stdout, /Exact Dasha dates are omitted/);
 });
 

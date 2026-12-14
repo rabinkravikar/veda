@@ -1,5 +1,6 @@
 import React from 'react';
 import { localizeReportText } from '../../utils/jyotisha-report-preview.js';
+import { JYOTISHA_VIMSHOTTARI_TIMING_ACCURACY } from '../../../../shared/jyotisha-disclosures.js';
 
 const copy = Object.freeze({
   title: { en: 'Marriage & relationships · returned chart evidence only', ne: 'विवाह र सम्बन्ध · प्राप्त कुण्डली प्रमाण मात्र' },
@@ -110,8 +111,9 @@ export default function JyotishaRelationshipEvidence({ evidence, selection, onOp
     <section aria-labelledby="relationship-evidence-upapada" className="mt-4 border-t border-gold-500/20 pt-4"><h4 id="relationship-evidence-upapada" className="font-semibold text-maroon-900">{t('upapada', language)}</h4><p className="mt-2 rounded-lg bg-amber-50 p-3 text-xs text-amber-950">{t('unavailable', language)} — {t('upapadaReason', language)} {t('notReturned', language)}</p></section>
 
     <section aria-labelledby="relationship-evidence-dasha" className="mt-4 border-t border-gold-500/20 pt-4">
-      <h4 id="relationship-evidence-dasha" className="font-semibold text-maroon-900">{t('dasha', language)}</h4><p className="mt-1 text-[10px] leading-relaxed text-earth-600">{t('dashaLimit', language)}</p>
+      <h4 className="font-semibold text-maroon-900">{t('dasha', language)}</h4><p className="mt-1 text-[10px] leading-relaxed text-earth-600">{t('dashaLimit', language)}</p>
       {evidence.dasha ? <>
+        <p className="mt-1 text-[10px] leading-relaxed text-amber-900">{localizeReportText(JYOTISHA_VIMSHOTTARI_TIMING_ACCURACY, language)}</p>
         {currentPeriods.length ? <><p className="mt-2 text-xs font-semibold text-earth-800">{t('current', language)}</p><div className="mt-2 grid gap-2 sm:grid-cols-3">{currentPeriods.map(([label, period]) => <PeriodCard key={label} label={label} period={period} onOpenPlanet={onOpenPlanet} canNavigate={canNavigate} exactDashaDatesAvailable={exactDashaDatesAvailable} language={language} />)}</div></> : <p className="mt-2 text-xs text-earth-700">{t('noCurrentPeriod', language)}</p>}
         {evidence.dasha.upcomingMahadashas.length > 0 && <><p className="mt-3 text-xs font-semibold text-earth-800">{t('additional', language)}</p><div className="mt-2 grid gap-2 sm:grid-cols-2">{evidence.dasha.upcomingMahadashas.map((period) => <PeriodCard key={`${period.lord}-${period.start}`} label="Mahadasha" period={period} onOpenPlanet={onOpenPlanet} canNavigate={canNavigate} exactDashaDatesAvailable={exactDashaDatesAvailable} language={language} />)}</div></>}
       </> : <p className="mt-2 rounded-lg bg-amber-50 p-3 text-xs text-amber-950">{t('notReturned', language)}</p>}

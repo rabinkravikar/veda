@@ -19,6 +19,7 @@ import { validateParashariCharaDashaSignOrder } from '../../../shared/jyotisha-c
 import { isKundaliGenderValue } from '../../../shared/jyotisha-gender.js';
 import { canonicalDashaTimestampMs, inspectVimshottariDashaSnapshot } from '../../../shared/jyotisha-dasha-snapshot.js';
 import { VIMSHOTTARI_NAKSHATRA_NAMES } from '../../../shared/vimshottari-dasha.js';
+import { JYOTISHA_PLANETARY_METHOD_ACCURACY, JYOTISHA_VIMSHOTTARI_TIMING_ACCURACY } from '../../../shared/jyotisha-disclosures.js';
 
 export const JYOTISHA_REPORT_LANGUAGES = Object.freeze([
   { value: 'en_ne', label: 'English + नेपाली' },
@@ -40,6 +41,7 @@ const copy = Object.freeze({
   dashaCurrent: { en: 'Period at calculation time', ne: 'गणना समयको अवधि' },
   dashaAsOf: { en: 'Dasha calculation timestamp (UTC)', ne: 'दशा गणना समय (UTC)' },
   dashaTimestampDisclosure: { en: 'This timestamp records when the local calculation selected the period stack. It is not ephemeris validation and does not establish prediction eligibility.', ne: 'यो समयले स्थानीय गणनाले अवधि क्रम छानेको क्षण अभिलेख गर्छ। यसले इफेमेरिस प्रमाणीकरण गर्दैन र भविष्यवाणी योग्य बनाउँदैन।' },
+  dashaAccuracyDisclosure: JYOTISHA_VIMSHOTTARI_TIMING_ACCURACY,
   dashaSnapshotStale: { en: 'Current-period values are withheld because their returned boundaries no longer contain this preview time.', ne: 'प्राप्त अवधि सीमाभित्र यो पूर्वावलोकन समय नपरेकाले हालको अवधि मान लुकाइएको छ।' },
   dashaSnapshotUnverifiable: { en: 'Current-period values are withheld because the calculation timestamp or period-boundary checks are missing, invalid, or inconsistent. Birth-anchored facts remain available.', ne: 'गणना समय वा अवधि-सीमा जाँच नभएको, अमान्य वा असंगत भएकाले हालको अवधि मान लुकाइएको छ। जन्ममा आधारित तथ्य उपलब्ध छन्।' },
   dashaSnapshotUnavailable: { en: 'No current-period stack was returned for this snapshot.', ne: 'यस स्न्यापसटमा हालको अवधि क्रम प्राप्त भएन।' },
@@ -120,6 +122,7 @@ const copy = Object.freeze({
   moonSign: { en: 'Moon sign', ne: 'चन्द्र राशि' },
   nakshatra: { en: 'Nakshatra and Pada', ne: 'नक्षत्र र पाद' },
   planetaryPositions: { en: 'Planetary positions · local calculated values', ne: 'ग्रह स्थिति · स्थानीय गणना मान' },
+  planetaryCalculationDisclosure: JYOTISHA_PLANETARY_METHOD_ACCURACY,
   graha: { en: 'Graha', ne: 'ग्रह' },
   longitude: { en: 'Longitude', ne: 'देशान्तर' },
   rashi: { en: 'Rashi', ne: 'राशि' },

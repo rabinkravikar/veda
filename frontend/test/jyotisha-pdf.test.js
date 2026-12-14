@@ -90,6 +90,7 @@ test('PDF renderer includes only the Admin-selected, returned fields and charts'
   assert.match(html, /D9 · returned house and sign layout/);
   assert.doesNotMatch(html, /D1 · returned house and sign layout/);
   assert.match(html, /Sidereal longitude/);
+  assert.match(html, /Method: local Drik-style astronomical calculations/);
   assert.doesNotMatch(html, /Birth date · Gregorian/);
   assert.doesNotMatch(html, /12:34/);
   assert.doesNotMatch(html, /Saved transit snapshot|Current transit snapshot/);
@@ -229,6 +230,7 @@ test('PDF withholds every exact Dasha boundary unless the manifest is strictly c
   };
   const hidden = buildJyotishaPdfHtml({ featureData, pdfContent: { vimshottariDasha: true } });
   assert.match(hidden, /Exact Dasha date boundaries are hidden/);
+  assert.match(hidden, /Vimshottari age ranges use 365\.2425-day calculation years/);
   assert.match(hidden, /Venus/);
   assert.match(hidden, /Dasha calculation timestamp \(UTC\): 2026-12-08T00:00:00\.000Z/);
   assert.match(hidden, /not ephemeris validation or prediction eligibility/);
@@ -243,6 +245,7 @@ test('PDF withholds every exact Dasha boundary unless the manifest is strictly c
   });
   assert.match(certified, /2025-01-01T00:00:00\.000Z/);
   assert.match(certified, /Local period \(Asia\/Kathmandu\)/);
+  assert.match(certified, /Vimshottari age ranges use 365\.2425-day calculation years/);
   assert.doesNotMatch(certified, /Exact Dasha date boundaries are hidden/);
 
   const legacy = structuredClone(featureData);
