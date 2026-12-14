@@ -171,6 +171,54 @@ test('current Vimshottari, numeric Yogini birth facts, and returned Varga questi
   assert.deepEqual(ambiguous.chartFactorKeys, ['yogini_birth_facts', 'varga_d9']);
 });
 
+test('master-prompt English and Nepali examples route only to existing facts or supported themes', () => {
+  const availableChartFactors = [
+    'career_karakas', 'planet_saturn', 'planet_moon', 'planet_moon_nakshatra', 'planet_moon_pada',
+    'vimshottari_current', 'vimshottari_next', 'divisional_placements', 'varga_d9', 'planet_facts',
+  ];
+  const supportedExamples = [
+    { type: 'factor', key: 'career_karakas', en: 'What is my Atmakaraka?', ne: 'मेरो आत्मकारक के हो?' },
+    { type: 'factor', key: 'planet_saturn', en: 'Where is Saturn in my chart?', ne: 'मेरो कुण्डलीमा शनि कहाँ छ?' },
+    { type: 'factor', key: 'planet_moon', en: 'What are my Moon Nakshatra and Pada?', ne: 'मेरो चन्द्रको नक्षत्र र पाद के हुन्?' },
+    { type: 'topic', key: 'career', en: 'What are my career prospects?', ne: 'मेरो करियर सम्भावना' },
+    { type: 'topic', key: 'relationship', en: 'How are my marriage and relationships represented?', ne: 'मेरो विवाह र सम्बन्ध' },
+    { type: 'topic', key: 'wealth', en: 'What about financial stability?', ne: 'मेरो आर्थिक स्थिरता' },
+    { type: 'factor', key: 'vimshottari_current', en: 'What is my current Mahadasha?', ne: 'मेरो हालको महादशा कुन हो?' },
+    { type: 'factor', key: 'vimshottari_next', en: 'What is my next Mahadasha lord?', ne: 'मेरो अर्को महादशाको स्वामी कुन हो?' },
+    { type: 'topic', key: 'travel', en: 'Tell me about foreign residence themes.', ne: 'विदेश बसोबासको विषय' },
+    { type: 'topic', key: 'spirituality', en: 'What about my spiritual path?', ne: 'मेरो आध्यात्मिक मार्ग' },
+    { type: 'factor', key: 'divisional_placements', en: 'Show my divisional chart placements.', ne: 'मेरो वर्ग कुण्डलीका स्थिति देखाउनुहोस्' },
+    { type: 'factor', key: 'varga_d9', en: 'Show my D9 placements.', ne: 'मेरो नवांश स्थिति देखाउनुहोस्' },
+  ];
+
+  for (const example of supportedExamples) {
+    for (const [language, question] of [['en', example.en], ['ne', example.ne]]) {
+      const result = routeJyotishaQuestion(question, { availableChartFactors });
+      assert.equal(result.status, 'supported', `${language} ${question}: ${JSON.stringify(result)}`);
+      if (example.type === 'factor') assert.deepEqual(result.chartFactorKeys, [example.key], `${language} ${question}`);
+      else assert.deepEqual(result.topicKeys, [example.key], `${language} ${question}`);
+    }
+  }
+
+  const unsupportedExamples = [
+    { reason: 'chart_fact_interpretation_unsupported', en: 'What does my Atmakaraka mean?', ne: 'मेरो आत्मकारकको अर्थ के हो?' },
+    { reason: 'chart_fact_interpretation_unsupported', en: 'Which planets are strongest?', ne: 'कुन ग्रह सबैभन्दा बलियो छ?' },
+    { reason: 'no_supported_topic', en: 'What yogas are in my chart?', ne: 'मेरो कुण्डलीमा योगहरू के छन्?' },
+    { reason: 'specific_outcome_or_timing', topic: 'travel', en: 'Can I settle abroad?', ne: 'के म विदेशमा बसोबास गर्न सक्छु?' },
+    { reason: 'specific_outcome_or_timing', topic: 'relationship', en: 'When will I get married?', ne: 'मेरो विवाह कहिले हुन्छ?' },
+    { reason: 'specific_outcome_or_timing', en: 'When does my next Mahadasha start?', ne: 'मेरो अर्को महादशा कहिले सुरु हुन्छ?' },
+    { reason: 'specific_outcome_or_timing', en: 'What will my next Mahadasha bring?', ne: 'अर्को महादशाले के परिणाम दिन्छ?' },
+  ];
+  for (const example of unsupportedExamples) {
+    for (const [language, question] of [['en', example.en], ['ne', example.ne]]) {
+      const result = routeJyotishaQuestion(question, { availableChartFactors });
+      assert.equal(result.status, 'unsupported', `${language} ${question}: ${JSON.stringify(result)}`);
+      assert.equal(result.reason, example.reason, `${language} ${question}`);
+      if (example.topic) assert.deepEqual(result.topicKeys, [example.topic], `${language} ${question}`);
+    }
+  }
+});
+
 test('missing returned facts remain unavailable; current Yogini and future Dasha requests never route as current facts', () => {
   const noCurrentVimshottari = routeJyotishaQuestion('What is my current Mahadasha?', { availableChartFactors: ['yogini_birth_facts'] });
   assert.equal(noCurrentVimshottari.reason, 'chart_factor_unavailable');
@@ -229,6 +277,42 @@ test('validated report evidence determines available factor choices and filters 
     'career_karakas', 'moon_nakshatra', 'vimshottari_current', 'yogini_birth_facts',
     'divisional_placements', 'varga_d1', 'varga_d9', 'varga_d10',
   ]);
+
+  const validNextDashaEvidence = {
+    ...careerEvidence,
+    dasha: {
+      ...careerEvidence.dasha,
+      current: {
+        ...careerEvidence.dasha.current,
+        mahadasha: { lord: 'Jupiter', start: '2024-01-01T00:00:00.000Z', end: '2040-01-01T00:00:00.000Z' },
+      },
+      upcomingMahadashas: [{ lord: 'Saturn', start: '2040-01-01T00:00:00.000Z', end: '2059-01-01T00:00:00.000Z' }],
+    },
+  };
+  const withNextDasha = getAvailableJyotishaQuestionChartFactors({ careerEvidence: validNextDashaEvidence });
+  assert.ok(withNextDasha.includes('vimshottari_next'), 'a contiguous successor period is available as a returned lord fact');
+
+  const activePeriodRepeated = getAvailableJyotishaQuestionChartFactors({
+    careerEvidence: {
+      ...validNextDashaEvidence,
+      dasha: {
+        ...validNextDashaEvidence.dasha,
+        upcomingMahadashas: [
+          { lord: 'Jupiter', start: '2024-01-01T00:00:00.000Z', end: '2040-01-01T00:00:00.000Z' },
+          { lord: 'Saturn', start: '2040-01-01T00:00:00.000Z', end: '2059-01-01T00:00:00.000Z' },
+        ],
+      },
+    },
+  });
+  assert.equal(activePeriodRepeated.includes('vimshottari_next'), false, 'the active period must be removed before a next-period route is exposed');
+
+  const wrongSuccessor = getAvailableJyotishaQuestionChartFactors({
+    careerEvidence: {
+      ...validNextDashaEvidence,
+      dasha: { ...validNextDashaEvidence.dasha, upcomingMahadashas: [{ lord: 'Ketu', start: '2040-01-01T00:00:00.000Z', end: '2047-01-01T00:00:00.000Z' }] },
+    },
+  });
+  assert.equal(wrongSuccessor.includes('vimshottari_next'), false, 'a non-successor lord remains unavailable');
 
   const missingSnapshot = getAvailableJyotishaQuestionChartFactors({
     careerEvidence: { ...careerEvidence, dasha: { ...careerEvidence.dasha, asOf: null, currentSnapshotStatus: 'unverifiable' } },
@@ -370,6 +454,8 @@ test('premium topic UI submits through local routing, filters existing cards, an
   assert.match(source, /href="#career-evidence-karakas"/);
   assert.match(source, /onOpenNakshatra\(currentMoonNakshatra\)/);
   assert.match(source, /href="#jyotisha-report-vimshottari"/);
+  assert.match(source, /focusedChartFactorKey === 'vimshottari_next'/);
+  assert.match(source, /openNextVimshottari/);
   assert.match(source, /href="#jyotisha-report-yogini"/);
   assert.match(source, /onOpenDivision\(division\)/);
   assert.match(source, /approximate and not professionally certified/);

@@ -29,6 +29,7 @@ const COPY = Object.freeze({
   careerKarakas: { en: 'Atmakaraka / Amatyakaraka numeric evidence', ne: 'आत्मकारक / अमात्यकारक संख्यात्मक प्रमाण' },
   moonNakshatra: { en: 'Returned Moon Nakshatra reference', ne: 'प्राप्त चन्द्र नक्षत्र सन्दर्भ' },
   vimshottariCurrent: { en: 'Current returned Vimshottari stack', ne: 'प्राप्त हालको विम्शोत्तरी क्रम' },
+  vimshottariNext: { en: 'Next returned Vimshottari Mahadasha lord', ne: 'प्राप्त अर्को विम्शोत्तरी महादशा स्वामी' },
   yoginiBirthFacts: { en: 'Yogini numeric birth-period facts', ne: 'योगिनीका जन्म-अवधिका संख्यात्मक तथ्य' },
   divisionalPlacements: { en: 'Returned divisional-chart placements', ne: 'प्राप्त वर्ग कुण्डली स्थिति' },
   returnedVarga: { en: 'Returned chart', ne: 'प्राप्त कुण्डली' },
@@ -55,6 +56,11 @@ const COPY = Object.freeze({
     en: 'This is the returned current stack for its recorded calculation snapshot, not a live calendar update. The local ephemeris is approximate and not professionally certified; exact period dates remain withheld. No future period, event, or outcome is predicted.',
     ne: 'यो अभिलेखित गणना स्न्यापसटमा प्राप्त हालको क्रम हो, प्रत्यक्ष पात्रो अद्यावधिक होइन। स्थानीय इफेमेरिस अनुमानित छ र व्यावसायिक रूपमा प्रमाणित छैन; अवधिका ठ्याक्कै मिति लुकाइएका छन्। भविष्यको अवधि, घटना वा परिणाम भविष्यवाणी गरिँदैन।',
   },
+  vimshottariNextAccuracy: {
+    en: 'This names the next returned Mahadasha after the recorded current snapshot, not a live calendar update. The local ephemeris is approximate and not professionally certified; exact period boundaries remain hidden. No start date, event, or outcome is predicted.',
+    ne: 'यसले अभिलेखित हालको स्न्यापसटपछि प्राप्त अर्को महादशाको नाम मात्र देखाउँछ, प्रत्यक्ष पात्रो अद्यावधिक होइन। स्थानीय इफेमेरिस अनुमानित र व्यावसायिक रूपमा प्रमाणित छैन; अवधिका ठ्याक्कै सीमा लुकाइएका छन्। सुरु मिति, घटना वा परिणामको भविष्यवाणी गरिँदैन।',
+  },
+  openNextVimshottari: { en: 'Open next returned Mahadasha facts in the report', ne: 'प्रतिवेदनमा प्राप्त अर्को महादशा तथ्य खोल्नुहोस्' },
   yoginiAccuracy: {
     en: 'This view contains only numeric, birth-anchored sequence, balance, and Antardasha facts. It does not establish a current Yogini timeline; no current period, future date, event, or outcome is inferred. The astronomical input remains uncertified.',
     ne: 'यस दृश्यमा जन्ममा आधारित क्रम, बाँकी अवधि र अन्तर्दशाका संख्यात्मक तथ्य मात्र छन्। यसले हालको योगिनी समयरेखा स्थापित गर्दैन; हालको अवधि, भविष्यको मिति, घटना वा परिणाम अनुमान गरिएको छैन। खगोलीय इनपुट प्रमाणित छैन।',
@@ -119,6 +125,7 @@ const CHART_FACTOR_LABEL_KEYS = Object.freeze({
   career_karakas: 'careerKarakas',
   moon_nakshatra: 'moonNakshatra',
   vimshottari_current: 'vimshottariCurrent',
+  vimshottari_next: 'vimshottariNext',
   yogini_birth_facts: 'yoginiBirthFacts',
   divisional_placements: 'divisionalPlacements',
   planet_facts: 'planetFacts',
@@ -271,6 +278,7 @@ export default function JyotishaTopicOutlooks({ outlooks, language = 'en_ne', pr
         {focusedChartFactorKey === 'career_karakas' && <p className="mt-2"><a href="#career-evidence-karakas" className="font-semibold text-maroon-800 underline decoration-dotted underline-offset-2">{text(COPY.openCareerKarakas, language)}</a></p>}
         {focusedChartFactorKey === 'moon_nakshatra' && currentMoonNakshatra && typeof onOpenNakshatra === 'function' && <p className="mt-2"><a href="#jyotisha-interactive-explorer" onClick={() => onOpenNakshatra(currentMoonNakshatra)} className="font-semibold text-maroon-800 underline decoration-dotted underline-offset-2">{text(COPY.openMoonNakshatra, language)} · {currentMoonNakshatra}</a></p>}
         {focusedChartFactorKey === 'vimshottari_current' && <div className="mt-2"><p>{text(COPY.vimshottariAccuracy, language)}</p><a href="#jyotisha-report-vimshottari" className="mt-1 inline-block font-semibold text-maroon-800 underline decoration-dotted underline-offset-2">{text(COPY.openCurrentVimshottari, language)}</a></div>}
+        {focusedChartFactorKey === 'vimshottari_next' && <div className="mt-2"><p>{text(COPY.vimshottariNextAccuracy, language)}</p><a href="#jyotisha-report-vimshottari" className="mt-1 inline-block font-semibold text-maroon-800 underline decoration-dotted underline-offset-2">{text(COPY.openNextVimshottari, language)}</a></div>}
         {focusedChartFactorKey === 'yogini_birth_facts' && <div className="mt-2"><p>{text(COPY.yoginiAccuracy, language)}</p><a href="#jyotisha-report-yogini" className="mt-1 inline-block font-semibold text-maroon-800 underline decoration-dotted underline-offset-2">{text(COPY.openYoginiBirthFacts, language)}</a></div>}
         {focusedChartFactorKey === 'divisional_placements' && <div className="mt-2"><p>{text(COPY.divisionalAccuracy, language)}</p><p className="mt-2">{text(COPY.chooseReturnedDivision, language)}</p><div className="mt-2 flex flex-wrap gap-2">{returnedDivisions.filter((division) => JYOTISHA_QUESTION_DIVISIONS.includes(division)).map((division) => <a key={division} href="#jyotisha-interactive-explorer" onClick={() => onOpenDivision?.(division)} className="inline-flex min-h-[44px] items-center rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-xs font-semibold text-maroon-800 underline decoration-dotted underline-offset-2">{division} · {text(COPY.openReturnedDivision, language)}</a>)}</div></div>}
         {focusedChartFactorKey?.startsWith('varga_') && (() => {

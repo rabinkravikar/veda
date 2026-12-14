@@ -72,6 +72,7 @@ const LEGACY_CHART_FACTOR_RULES = Object.freeze([
   { key: 'career_karakas', terms: ['atmakaraka', 'atma karaka', 'atmakāraka', 'ātmakāraka', 'amatyakaraka', 'amatya karaka', 'amātyakāraka', 'āmātyakāraka', 'आत्मकारक', 'आत्म कारक', 'अमात्यकारक', 'अमात्य कारक'] },
   { key: 'moon_nakshatra', terms: ['moon nakshatra', 'nakshatra of moon', 'birth nakshatra', 'birth star', 'moon star', 'my nakshatra', 'my birth star', 'मेरो नक्षत्र', 'मेरो जन्म नक्षत्र', 'जन्म नक्षत्र', 'चन्द्र नक्षत्र', 'चंद्र नक्षत्र'] },
   { key: 'vimshottari_current', terms: ['current mahadasha', 'current maha dasha', 'current antardasha', 'current antar dasha', 'current vimshottari', 'current dasha', 'present mahadasha', 'present antardasha', 'present vimshottari', 'vimshottari dasha', 'my vimshottari', 'हालको महादशा', 'हालको अन्तर्दशा', 'हालको विम्शोत्तरी', 'वर्तमान महादशा', 'वर्तमान अन्तर्दशा', 'वर्तमान विम्शोत्तरी', 'मेरो हालको दशा', 'मेरो विम्शोत्तरी'] },
+  { key: 'vimshottari_next', terms: ['next mahadasha', 'next maha dasha', 'upcoming mahadasha', 'upcoming maha dasha', 'next vimshottari mahadasha', 'upcoming vimshottari mahadasha', 'अर्को महादशा', 'अर्को महा दशा', 'आगामी महादशा', 'आगामी महा दशा', 'मेरो अर्को महादशा', 'मेरो आगामी महादशा'] },
   { key: 'yogini_birth_facts', terms: ['yogini dasha', 'yoginī dasha', 'yogini facts', 'yogini sequence', 'yogini balance', 'yogini mahadasha', 'yogini antardasha', 'योगिनी दशा', 'योगिनी महादशा', 'योगिनी अन्तर्दशा', 'योगिनी क्रम', 'योगिनी जन्म'] },
   { key: 'divisional_placements', terms: ['divisional chart', 'divisional charts', 'divisional placement', 'divisional placements', 'varga chart', 'varga charts', 'varga placement', 'varga placements', 'वर्ग कुण्डली', 'वर्ग कुन्डली', 'वर्ग चार्ट', 'वर्ग कुण्डलीका स्थिति', 'वर्ग कुण्डलीमा ग्रह', 'वर्गका ग्रह स्थिति'] },
   ...JYOTISHA_QUESTION_DIVISIONS.map((division) => ({
@@ -122,6 +123,41 @@ const HOUSE_ORDINALS = Object.freeze([
 ]);
 const NEPALI_SUFFIXES = Object.freeze(['को', 'का', 'की', 'लाई', 'ले', 'मा', 'बाट', 'सँग', 'हरू', 'हरूलाई']);
 const DASHA_LORDS = new Set(['Ketu', 'Venus', 'Sun', 'Moon', 'Mars', 'Rahu', 'Jupiter', 'Saturn', 'Mercury']);
+const NEXT_MAHADASHA_FACT_REQUEST = /(?:\b(?:next|upcoming)\s+(?:(?:vimshottari|vedic)\s+)?maha\s*dasha\b|\bmaha\s*dasha\b.{0,36}\b(?:next|upcoming)\b|(?:अर्को|आगामी)\s*(?:विम्शोत्तरी\s*)?महा\s*दशा)/iu;
+const FOREIGN_SETTLEMENT_OUTCOME_REQUEST = /(?:\b(?:can|will|should)\s+i\b.{0,96}\b(?:settle|live|reside|move|relocate|migrate)\b.{0,96}\b(?:abroad|overseas|foreign)\b|(?:के\s+म|मेरो|म)?[^?]{0,48}(?:विदेश|बसोबास|बसाइँसराइ|स्थानान्तरण)[^?]{0,48}(?:सक्छु|सक्छौँ|सक्छौं|सक्छ|सक्ला|मिल्छ|सम्भव|सम्भावना|हुन्छ|होला))/iu;
+const STRONG_PLANET_RANKING_REQUEST = /(?:\b(?:strong(?:er|est)?|powerful|most\s+powerful)\b|सबैभन्दा\s+(?:बलियो|शक्तिशाली)|(?:बलियो|शक्तिशाली|प्रबल))/iu;
+
+const canonicalDashaTimestampMs = (value) => {
+  if (typeof value !== 'string') return null;
+  const milliseconds = Date.parse(value);
+  return Number.isFinite(milliseconds) && new Date(milliseconds).toISOString() === value ? milliseconds : null;
+};
+
+const hasValidatedUpcomingMahadashaSequence = (dasha) => {
+  if (dasha?.currentSnapshotStatus !== 'valid') return false;
+  const asOfMs = canonicalDashaTimestampMs(dasha.asOf);
+  const current = dasha.current?.mahadasha;
+  const currentStartMs = canonicalDashaTimestampMs(current?.start);
+  const currentEndMs = canonicalDashaTimestampMs(current?.end);
+  const sequence = [...DASHA_LORDS];
+  const currentLordIndex = sequence.indexOf(current?.lord);
+  if (asOfMs === null || currentStartMs === null || currentEndMs === null || currentEndMs <= currentStartMs
+    || currentLordIndex < 0 || asOfMs < currentStartMs || asOfMs >= currentEndMs) return false;
+
+  const periods = dasha.upcomingMahadashas;
+  if (!Array.isArray(periods) || periods.length < 1 || periods.length > 4) return false;
+  let expectedStartMs = currentEndMs;
+  let expectedLordIndex = (currentLordIndex + 1) % sequence.length;
+  for (const period of periods) {
+    const startMs = canonicalDashaTimestampMs(period?.start);
+    const endMs = canonicalDashaTimestampMs(period?.end);
+    if (!DASHA_LORDS.has(period?.lord) || period.lord !== sequence[expectedLordIndex]
+      || startMs !== expectedStartMs || endMs === null || endMs <= startMs) return false;
+    expectedStartMs = endMs;
+    expectedLordIndex = (expectedLordIndex + 1) % sequence.length;
+  }
+  return true;
+};
 
 const chartFactorKeyForPlanet = (planet) => `planet_${slug(planet)}`;
 const chartFactorKeyForPlanetField = (planet, field) => `planet_${slug(planet)}_${field}`;
@@ -254,6 +290,7 @@ export const getAvailableJyotishaQuestionChartFactors = ({ careerEvidence, curre
     && Number.isFinite(Date.parse(careerEvidence.dasha.asOf));
   if (currentSnapshotIsValid && ['mahadasha', 'antardasha', 'pratyantardasha'].every((level) => DASHA_LORDS.has(current?.[level]?.lord))) {
     available.push('vimshottari_current');
+    if (hasValidatedUpcomingMahadashaSequence(careerEvidence.dasha)) available.push('vimshottari_next');
   }
 
   const yogini = careerEvidence?.yoginiDasha;
@@ -327,7 +364,10 @@ const padaTerms = (pada) => {
   const ordinal = HOUSE_ORDINALS[pada - 1]?.slice(0, 2) || [];
   return [`pada ${pada}`, `pada number ${pada}`, `${pada} pada`, `pāda ${pada}`, `पाद ${pada}`, ...ordinal.map((word) => `${word} pada`)];
 };
-const FACT_INTERPRETATION_CATEGORY_KEYS = new Set(FACT_CATEGORY_KEYS);
+const FACT_INTERPRETATION_CATEGORY_KEYS = new Set([
+  ...FACT_CATEGORY_KEYS, 'career_karakas', 'moon_nakshatra', 'vimshottari_current', 'vimshottari_next',
+  'yogini_birth_facts', 'divisional_placements',
+]);
 const isFactTargetKey = (key) => FACT_TARGET_KEYS.includes(key);
 
 const matchChartFactKeys = (question) => {
@@ -353,11 +393,14 @@ const matchChartFactKeys = (question) => {
         for (const divisionKey of divisions) {
           const division = divisionKey.slice('varga_'.length).toUpperCase();
           const divisionOnlyFields = fields.filter((field) => field === 'rashi' || field === 'house');
-          if (fields.includes('nakshatra') && division !== 'D1') targetKeys.push('nakshatra_in_divisional_chart');
+          if (division === 'D1' && fields.length > 1) targetKeys.push(chartFactorKeyForPlanet(name));
+          else if (fields.includes('nakshatra') && division !== 'D1') targetKeys.push('nakshatra_in_divisional_chart');
           else if (fields.includes('pada') && division !== 'D1') targetKeys.push('pada_in_divisional_chart');
           else if (divisionOnlyFields.length || !fields.length) targetKeys.push(chartFactorKeyForPlanetDivision(name, division));
           else for (const field of fields) targetKeys.push(chartFactorKeyForPlanetField(name, field));
         }
+      } else if (fields.length > 1) {
+        targetKeys.push(chartFactorKeyForPlanet(name));
       } else if (fields.length) {
         for (const field of fields) targetKeys.push(chartFactorKeyForPlanetField(name, field));
       } else {
@@ -424,14 +467,16 @@ export const routeJyotishaQuestion = (value, { availableChartFactors = [] } = {}
     ? matchedChartFactorKeys.filter((key) => key !== 'divisional_placements')
     : matchedChartFactorKeys;
 
-  if (SPECIFIC_OUTCOME_OR_TIMING.test(question) || FUTURE_DASHA_PERIOD.test(question) || DASHA_BOUNDARY_TIMING_REQUEST.test(question)) {
+  const unsupportedFutureDashaRequest = FUTURE_DASHA_PERIOD.test(question) && !NEXT_MAHADASHA_FACT_REQUEST.test(question);
+  if (SPECIFIC_OUTCOME_OR_TIMING.test(question) || unsupportedFutureDashaRequest || DASHA_BOUNDARY_TIMING_REQUEST.test(question)
+    || FOREIGN_SETTLEMENT_OUTCOME_REQUEST.test(question)) {
     return { status: 'unsupported', reason: 'specific_outcome_or_timing', topicKeys };
   }
   if (CURRENT_YOGINI_REQUEST.test(question)) {
     return { status: 'unsupported', reason: 'current_yogini_unavailable', topicKeys };
   }
-  if (requestedChartFactorKeys.some((key) => isFactTargetKey(key) || FACT_INTERPRETATION_CATEGORY_KEYS.has(key))
-    && CHART_FACT_INTERPRETATION_REQUEST.test(question)) {
+  if (requestedChartFactorKeys.some((key) => isFactTargetKey(key) || FACT_INTERPRETATION_CATEGORY_KEYS.has(key) || DIVISION_FACTOR_KEYS.has(key))
+    && (CHART_FACT_INTERPRETATION_REQUEST.test(question) || STRONG_PLANET_RANKING_REQUEST.test(question))) {
     return { status: 'unsupported', reason: 'chart_fact_interpretation_unsupported', topicKeys };
   }
 

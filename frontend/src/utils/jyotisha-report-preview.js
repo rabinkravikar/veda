@@ -341,6 +341,10 @@ const buildVimshottariPreview = (source, referenceNow, featureData = {}) => {
   for (let index = 1; index < upcomingMahadashas.length; index += 1) {
     if (upcomingMahadashas[index].startMs < upcomingMahadashas[index - 1].endMs) return null;
   }
+  const currentMahaEndMs = current?.mahadasha?.end ? Date.parse(current.mahadasha.end) : null;
+  const followingMahadashas = Number.isFinite(currentMahaEndMs)
+    ? upcomingMahadashas.filter((period) => period.startMs >= currentMahaEndMs)
+    : [];
   return {
     birthMahadashaLord: source.birthMahadashaLord,
     birthMahadashaBalanceYears: source.birthMahadashaBalanceYears,
@@ -349,7 +353,7 @@ const buildVimshottariPreview = (source, referenceNow, featureData = {}) => {
     asOf: inspected.asOf,
     currentSnapshotStatus,
     currentSnapshotReason,
-    upcomingMahadashas: upcomingMahadashas.map(({ lord, start, end }) => ({ lord, start, end })),
+    upcomingMahadashas: followingMahadashas.map(({ lord, start, end }) => ({ lord, start, end })),
     ageIndexedTimelineAvailable: Boolean(getAgeIndexedDashaTimeline({ ...featureData, vimshottariDasha: source })),
   };
 };

@@ -516,7 +516,7 @@ test('Section 4 shows only canonical, nested server-returned Vimshottari periods
   assert.equal(report.vimshottariDasha.asOf, dasha.asOf);
   assert.equal(report.vimshottariDasha.currentSnapshotStatus, 'valid');
   assert.equal(report.dashaDatesAvailable, false, 'a timestamp never substitutes for the separate ephemeris-certification gate');
-  assert.deepEqual(report.vimshottariDasha.upcomingMahadashas.map(({ lord }) => lord), ['Rahu', 'Jupiter']);
+  assert.deepEqual(report.vimshottariDasha.upcomingMahadashas.map(({ lord }) => lord), ['Jupiter'], 'the active Rahu period is not repeated in the upcoming sequence');
   assert.equal('extra' in report.vimshottariDasha, false);
   assert.equal(report.unavailableSections.some((section) => section.number === 4), false);
   assert.ok(getJyotishaReportCopy('en').dashaDisclosure.includes('professional-ephemeris certification'));
