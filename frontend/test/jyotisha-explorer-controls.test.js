@@ -17,6 +17,8 @@ test('interactive explorer exposes touch-sized selectors and direct links to ret
   assert.match(source, /min-h-\[44px\]/);
   assert.match(source, /onClick=\{\(\) => openDivisionInExplorer\(chart\.division\)\}/);
   assert.match(source, /setSelection\(getReturnedChartSelection\(chart\)\)/);
+  assert.match(source, /selectorData\.planets\.map\(\(planet\) => planet\.division/);
+  assert.match(source, /aria-label=\{`\$\{planet\.name\}: no returned chart placement`\}/);
   assert.match(source, /onChange=\{\(event\) => openDivisionInExplorer\(event\.target\.value\)\}/);
   assert.match(source, /onClick=\{\(\) => openHouseInExplorer\(house\.house, house\.division\)\}/);
   assert.match(source, /href="#jyotisha-career-evidence"/);
@@ -91,6 +93,15 @@ test('interactive explorer validates transit snapshots and displays house counts
   assert.match(source, /centered 24-hour difference of locally calculated sidereal longitudes/);
   assert.match(source, /getTransitHouseProjection\(featureData\)/);
   assert.match(source, /getTransitNatalSameSignComparison\(featureData\)/);
+  assert.match(source, /const transitPlanetDivision = getReturnedPlanetDivision\(featureData, planet\.name\);/);
+  assert.match(source, /const transitSignSelection = getReturnedSignSelection\(d1Chart, planet\.sign\);/);
+  assert.match(source, /const lagnaHouseSelection = house \? getReturnedHouseSelection\(d1Chart, house\.fromLagna\) : null;/);
+  assert.match(source, /const moonHouseSelection = house \? getReturnedHouseSelection\(d1Chart, house\.fromMoon\) : null;/);
+  assert.match(source, /<ReturnedPlanetChartLink featureData=\{featureData\} planet=\{planet\} onOpenPlanet=\{openPlanetInExplorer\} selected=\{selection\?\.type === 'planet' && selection\.planet === planet\.name && selection\.division === transitPlanetDivision\}/);
+  assert.doesNotMatch(source, /onClick=\{\(\) => selectPlanet\(planet\.name\)\}/);
+  assert.match(source, /Open returned D1 Rashi \$\{planet\.sign\} from transit snapshot/);
+  assert.match(source, /Open returned D1 House \$\{house\.fromLagna\} from transit from Lagna/);
+  assert.match(source, /Open returned D1 House \$\{house\.fromMoon\} from transit from Moon/);
   assert.match(source, /const transitTimestamp = details\.transit \?/);
   assert.match(source, /Natal D1 and transit same-sign comparison/);
   assert.match(source, /जन्म D1 र गोचरको एउटै राशि तुलना/);

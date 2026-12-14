@@ -12,6 +12,7 @@ import {
   getReturnedChartSelection,
   getReturnedPlanetDivision,
   getReturnedSignSelection,
+  getReturnedHouseSelection,
   getReturnedVargaCharts,
   getTransitHouseProjection,
   getTransitNatalSameSignComparison,
@@ -140,6 +141,14 @@ test('Nakshatra planet chart links prefer returned D1 and otherwise require a ma
     planetaryPositions: fixture.planetaryPositions,
     d1Chart: { division: 'D1', houses: [{ house: 1, planets: [] }], placements: [] },
   }, 'Mars'), null);
+  const placementWithoutCell = { division: 'D9', houses: [{ house: 7, sign: 'Tula', planets: [] }], placements: [{ planet: 'Mars', sign: 'Tula' }] };
+  assert.equal(getReturnedPlanetDivision({ d9Chart: placementWithoutCell }, 'Mars'), null);
+  const conflictingPlacement = structuredClone(fixture.d9Chart);
+  conflictingPlacement.placements[0].house = 8;
+  assert.equal(getReturnedPlanetDivision({ d9Chart: conflictingPlacement }, 'Mars'), null);
+  const duplicatePlanetCell = structuredClone(fixture.d9Chart);
+  duplicatePlanetCell.houses.push({ house: 8, sign: 'Vrischika', planets: ['Mars'] });
+  assert.equal(getReturnedPlanetDivision({ d9Chart: duplicatePlanetCell }, 'Mars'), null);
   assert.equal(getReturnedPlanetDivision(fixture, 'Pluto'), null);
   assert.equal(getReturnedPlanetDivision(fixture, ''), null);
 });
@@ -185,6 +194,14 @@ test('Varga sign/house link target requires one matching returned cell and no co
   const duplicateCell = structuredClone(fixture);
   duplicateCell.d9Chart.houses.push({ house: 8, sign: 'Vrischika', planets: ['Mars'] });
   assert.equal(getReturnedPlanetChartCell(duplicateCell, 'Mars', 'D9'), null);
+
+  const duplicateHouseNumber = structuredClone(fixture);
+  duplicateHouseNumber.d9Chart.houses.push({ house: 7, sign: 'Vrischika', planets: ['Saturn'] });
+  assert.equal(getReturnedPlanetChartCell(duplicateHouseNumber, 'Mars', 'D9'), null);
+
+  const duplicateSign = structuredClone(fixture);
+  duplicateSign.d9Chart.houses.push({ house: 8, sign: 'Tula', planets: ['Saturn'] });
+  assert.equal(getReturnedPlanetChartCell(duplicateSign, 'Mars', 'D9'), null);
 });
 
 test('direct selector options contain only returned items and link each item to an actual returned chart', () => {
@@ -208,6 +225,11 @@ test('direct selector options contain only returned items and link each item to 
     { name: 'Bharani', planets: ['Moon'], moon: true, lagna: false },
   ]);
   assert.deepEqual(getExplorerSelectorData({}).charts, []);
+  const noReturnedPlanetCell = {
+    planetaryPositions: [{ name: 'Saturn' }],
+    d1Chart: { division: 'D1', houses: [{ house: 1, sign: 'Mesha', planets: [] }], placements: [{ planet: 'Saturn', sign: 'Mesha' }] },
+  };
+  assert.deepEqual(getExplorerSelectorData(noReturnedPlanetCell).planets, [{ name: 'Saturn', division: '' }], 'returned planet remains visible without an unsafe chart target');
 });
 
 test('chart-switch selection resets to an item returned in that chart and clears when no house is returned', () => {
@@ -222,6 +244,24 @@ test('sign selection opens only an exact sign returned in the target divisional 
   assert.equal(getReturnedSignSelection({ division: 'D9', houses: [] }, 'Tula'), null);
   assert.equal(getReturnedSignSelection(fixture.d9Chart, ''), null);
   assert.equal(getReturnedSignSelection(null, 'Tula'), null);
+  const duplicateSign = structuredClone(fixture.d9Chart);
+  duplicateSign.houses.push({ house: 8, sign: 'Tula', planets: [] });
+  assert.equal(getReturnedSignSelection(duplicateSign, 'Tula'), null);
+  const duplicateHouseNumber = structuredClone(fixture.d9Chart);
+  duplicateHouseNumber.houses.push({ house: 7, sign: 'Vrischika', planets: [] });
+  assert.equal(getReturnedSignSelection(duplicateHouseNumber, 'Tula'), null);
+});
+
+test('house selection requires one returned target cell and a valid house number', () => {
+  assert.deepEqual(getReturnedHouseSelection(fixture.d9Chart, 7), { type: 'house', house: 7, division: 'D9' });
+  assert.equal(getReturnedHouseSelection(fixture.d9Chart, 1), null);
+  assert.equal(getReturnedHouseSelection(fixture.d9Chart, 0), null);
+  assert.equal(getReturnedHouseSelection(fixture.d9Chart, 13), null);
+  assert.equal(getReturnedHouseSelection(fixture.d9Chart, 7.5), null);
+  assert.equal(getReturnedHouseSelection(null, 7), null);
+  const duplicateHouse = structuredClone(fixture.d9Chart);
+  duplicateHouse.houses.push({ house: 7, sign: 'Vrischika', planets: [] });
+  assert.equal(getReturnedHouseSelection(duplicateHouse, 7), null);
 });
 
 test('planet lookups connect natal data, all returned vargas, current transit, current dasha, and same returned Nakshatra', () => {

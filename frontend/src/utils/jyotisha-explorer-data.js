@@ -68,8 +68,7 @@ export const getReturnedVargaCharts = (featureData) => {
 export const getReturnedPlanetDivision = (featureData, planetName) => {
   if (typeof planetName !== 'string' || !planetName.trim()) return null;
   const matchingCharts = getReturnedVargaCharts(featureData).filter((chart) =>
-    (Array.isArray(chart.placements) && chart.placements.some((placement) => placement?.planet === planetName))
-    || chart.houses.some((house) => Array.isArray(house?.planets) && house.planets.includes(planetName)));
+    getReturnedPlanetChartCell(featureData, planetName, chart.division));
   return matchingCharts.find((chart) => chart.division === 'D1')?.division || matchingCharts[0]?.division || null;
 };
 
@@ -82,6 +81,8 @@ export const getReturnedPlanetChartCell = (featureData, planetName, division) =>
   const cell = matchingHouses[0];
   if (!Number.isInteger(cell.house) || cell.house < 1 || cell.house > 12
     || typeof cell.sign !== 'string' || !cell.sign.trim()) return null;
+  if (chart.houses.filter((house) => house?.house === cell.house).length !== 1
+    || chart.houses.filter((house) => house?.sign === cell.sign).length !== 1) return null;
   const matchingPlacements = Array.isArray(chart.placements)
     ? chart.placements.filter((placement) => placement?.planet === planetName)
     : [];
@@ -116,9 +117,8 @@ export const getExplorerSelectorData = (featureData) => {
     ]),
   ].filter((name) => EXPLORER_PLANET_ORDER.includes(name)));
   const planets = EXPLORER_PLANET_ORDER.filter((name) => names.has(name)).map((name) => {
-    const matchingCharts = charts.filter((chart) => chart.placements?.some((item) => item?.planet === name)
-      || chart.houses?.some((house) => house?.planets?.includes(name)));
-    const chart = matchingCharts.find((item) => item.division === 'D1') || matchingCharts[0] || charts[0];
+    const matchingCharts = charts.filter((chart) => getReturnedPlanetChartCell(featureData, name, chart.division));
+    const chart = matchingCharts.find((item) => item.division === 'D1') || matchingCharts[0] || null;
     return { name, division: chart?.division || '' };
   });
 
@@ -166,8 +166,19 @@ export const getReturnedChartSelection = (chart) => {
 
 export const getReturnedSignSelection = (chart, sign) => {
   if (!chart || !Array.isArray(chart.houses) || typeof sign !== 'string' || !sign.trim()) return null;
-  const hasReturnedSign = chart.houses.some((house) => house?.sign === sign);
-  return hasReturnedSign ? { type: 'sign', sign, division: chart.division } : null;
+  const matchingCells = chart.houses.filter((house) => house?.sign === sign);
+  if (matchingCells.length !== 1) return null;
+  const target = matchingCells[0];
+  if (!Number.isInteger(target.house) || target.house < 1 || target.house > 12
+    || chart.houses.filter((house) => house?.house === target.house).length !== 1) return null;
+  return { type: 'sign', sign, division: chart.division };
+};
+
+export const getReturnedHouseSelection = (chart, houseNumber) => {
+  if (!chart || !Array.isArray(chart.houses) || !Number.isInteger(houseNumber) || houseNumber < 1 || houseNumber > 12) return null;
+  const matchingCells = chart.houses.filter((house) => house?.house === houseNumber);
+  if (matchingCells.length !== 1) return null;
+  return { type: 'house', house: houseNumber, division: chart.division };
 };
 
 export const getTransitHouseProjection = (featureData) =>
