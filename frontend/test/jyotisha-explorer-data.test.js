@@ -421,6 +421,28 @@ test('age-indexed Vimshottari projection validates a complete birth-to-120 neste
   assert.equal(getAgeIndexedDashaTimeline({}), null);
 });
 
+test('age-indexed timeline rejects a returned Moon Nakshatra lord conflict and preserves missing legacy metadata', () => {
+  const matching = fullAgeTimelineFixture();
+  matching.birthSummary = { moonNakshatra: { name: 'Ashwini', lord: 'Ketu' } };
+  assert.ok(getAgeIndexedDashaTimeline(matching));
+
+  const conflicting = structuredClone(matching);
+  conflicting.birthSummary.moonNakshatra.lord = 'Venus';
+  assert.equal(getAgeIndexedDashaTimeline(conflicting), null);
+
+  const malformed = structuredClone(matching);
+  malformed.birthSummary.moonNakshatra.lord = ' ';
+  assert.equal(getAgeIndexedDashaTimeline(malformed), null);
+
+  const wrongType = structuredClone(matching);
+  wrongType.birthSummary.moonNakshatra.lord = 7;
+  assert.equal(getAgeIndexedDashaTimeline(wrongType), null);
+
+  const legacy = fullAgeTimelineFixture();
+  legacy.birthSummary = { moonNakshatra: { name: 'Ashwini' } };
+  assert.ok(getAgeIndexedDashaTimeline(legacy));
+});
+
 test('age-indexed Vimshottari projection accepts a complete 9-period cycle ending exactly at age 120', () => {
   const data = fullAgeTimelineFixture(0);
   const timeline = getAgeIndexedDashaTimeline(data);
