@@ -50,7 +50,7 @@ const templateBody = {
   description: 'Recipient-specific report template test.',
   classification: 'paid',
   detailLevel: 'detailed',
-  viewFields: ['birthName', 'birthDateAd', 'chartD1', 'charaKarakas', 'vimshottariDasha'],
+  viewFields: ['birthName', 'birthDateAd', 'chartD1', 'charaKarakas', 'planetaryDignity', 'vimshottariDasha'],
   pdfFields: ['birthName', 'birthDateAd', 'chartD1', 'planetarySign', 'planetaryDignity', 'charaKarakas', 'vimshottariDasha', 'transitNatalSameSign'],
   languages: ['en', 'ne'],
   permissions: { canView: true, canDownload: true, canPrint: true },
@@ -142,11 +142,7 @@ test('versioned templates enforce immutable publications and recipient-specific 
     assert.ok(createdTemplate.pdfFields.includes('planetaryDignity'), 'the limited classifier is accepted as a selectable PDF field');
     assert.ok(createdTemplate.viewFields.includes('charaKarakas'), 'the numeric Chara ranking is an independently selectable recipient-view field');
     assert.ok(createdTemplate.pdfFields.includes('charaKarakas'), 'the numeric Chara ranking is an independently selectable PDF field');
-    const interactiveDignity = await send('/admin/jyotisha-templates', {
-      token: adminToken, method: 'POST',
-      body: { ...templateBody, name: 'Interactive Dignity Rejected', viewFields: ['birthName', 'planetaryDignity'] },
-    });
-    assert.equal(interactiveDignity.status, 400, 'the PDF-only classifier is rejected from interactive report view fields');
+    assert.ok(createdTemplate.viewFields.includes('planetaryDignity'), 'the numeric dignity category is an independently selectable recipient-view field');
     const templateId = createdTemplate.templateId;
 
     const updatedDraft = await send(`/admin/jyotisha-templates/${templateId}/versions/1`, {
@@ -215,7 +211,7 @@ test('versioned templates enforce immutable publications and recipient-specific 
 
     const userGrantResponse = await send('/admin/jyotisha-report-assignments', {
       token: adminToken, method: 'POST',
-      body: assignmentBody({ reportId: report._id, recipientType: 'user', recipientId: viewer._id, templateId, canView: true, canDownload: false, viewFields: ['birthName', 'chartD1', 'charaKarakas', 'vimshottariDasha'], languages: ['en'] }),
+      body: assignmentBody({ reportId: report._id, recipientType: 'user', recipientId: viewer._id, templateId, canView: true, canDownload: false, viewFields: ['birthName', 'chartD1', 'charaKarakas', 'planetaryDignity', 'vimshottariDasha'], languages: ['en'] }),
     });
     assert.equal(userGrantResponse.status, 201);
     const userGrant = (await userGrantResponse.json()).data;
@@ -224,7 +220,7 @@ test('versioned templates enforce immutable publications and recipient-specific 
     assert.equal(userListResponse.status, 200);
     const userList = (await userListResponse.json()).data;
     assert.equal(userList.length, 1);
-    assert.deepEqual(userList[0].access.viewFields, ['birthName', 'chartD1', 'charaKarakas', 'vimshottariDasha']);
+    assert.deepEqual(userList[0].access.viewFields, ['birthName', 'chartD1', 'charaKarakas', 'planetaryDignity', 'vimshottariDasha']);
     assert.deepEqual(Object.keys(userList[0].featureData.birthSummary), ['name'], 'only assigned birth fields are projected');
     assert.ok(userList[0].featureData.d1Chart, 'an explicitly assigned chart remains viewable when global legacy feature access is disabled');
     assert.ok(userList[0].featureData.vimshottariDasha, 'the assigned Dasha access exposes the selected Dasha snapshot');
@@ -236,6 +232,8 @@ test('versioned templates enforce immutable publications and recipient-specific 
     assert.equal(new Set(userList[0].featureData.charaKarakas.map(({ planet }) => planet)).size, 7, 'each role names a distinct classical graha');
     assert.ok(userList[0].featureData.charaKarakas.every((item) => Number.isFinite(item.degreeInSign) && item.degreeInSign >= 0 && item.degreeInSign < 30));
     assert.equal(userList[0].featureData.charaKarakas[0].longitude, undefined, 'the derived field exposes sign-degree facts, not raw longitudes');
+    assert.equal(userList[0].featureData.planetaryDignity.length, 7, 'the selected dignity field projects all seven validated graha categories');
+    assert.ok(userList[0].featureData.planetaryDignity.every((item) => Object.keys(item).sort().join(',') === 'category,name'));
     assert.equal(userList[0].featureData.planetaryPositions, undefined, 'unselected raw planetary positions remain withheld');
     assert.equal(userList[0].featureData.birthSummary.birthDateGregorian, undefined, 'unselected birth details are not exposed');
     assert.equal(userList[0].input, undefined, 'the private birth input is never exposed to assigned recipients');
@@ -250,6 +248,8 @@ test('versioned templates enforce immutable publications and recipient-specific 
     });
     assert.equal(expiredGrantResponse.status, 201);
     const expiredGrant = (await expiredGrantResponse.json()).data;
+    const viewWithoutDignity = (await (await send(`/users/jyotisha-reports/${report._id}`, { token: expiredToken })).json()).data;
+    assert.equal(viewWithoutDignity.featureData.planetaryDignity, undefined, 'unselected dignity remains withheld from recipient views');
     const storedExpiredGrant = memoryStore.jyotishaReportAssignments.find((item) => String(item._id) === expiredGrant.id);
     storedExpiredGrant.expiresAt = new Date(Date.now() - 1000).toISOString();
     assert.deepEqual((await (await send('/users/jyotisha-reports', { token: expiredToken })).json()).data, [], 'expired grants are omitted from recipient lists');
@@ -267,6 +267,15 @@ test('versioned templates enforce immutable publications and recipient-specific 
     assert.equal(astrologerList[0].featureData, undefined);
     assert.equal(astrologerList[0].input, undefined, 'download-only list entries contain no report fields');
     assert.equal((await send(`/users/jyotisha-reports/${report._id}`, { token: astrologerToken })).status, 403, 'download-only grants do not enable viewing');
+
+    const astrologerViewGrantResponse = await send('/admin/jyotisha-report-assignments', {
+      token: adminToken, method: 'POST',
+      body: assignmentBody({ reportId: report._id, recipientType: 'astrologer', recipientId: astrologer._id, templateId, templateVersion: 2, canView: true, canDownload: true, viewFields: ['birthName', 'planetaryDignity'], downloadFields: ['birthName', 'chartD1', 'planetaryDignity', 'charaKarakas', 'vimshottariDasha'], languages: ['ne'], downloadLimit: 1 }),
+    });
+    assert.equal(astrologerViewGrantResponse.status, 201);
+    const astrologerViewedReport = (await (await send(`/users/jyotisha-reports/${report._id}`, { token: astrologerToken })).json()).data;
+    assert.equal(astrologerViewedReport.featureData.planetaryDignity.length, 7, 'astrologer views receive the explicitly assigned dignity field');
+    assert.equal(astrologerViewedReport.featureData.planetaryPositions, undefined, 'dignity does not expose separate raw planetary fields');
 
     const wrongLanguage = await send(`/users/jyotisha-reports/${report._id}/pdf?language=en`, { token: astrologerToken });
     assert.equal(wrongLanguage.status, 403, 'a supported but unassigned language is denied');
@@ -347,7 +356,7 @@ test('versioned templates enforce immutable publications and recipient-specific 
 
     const guestViewerGrant = await send('/admin/jyotisha-report-assignments', {
       token: adminToken, method: 'POST',
-      body: assignmentBody({ reportId: report._id, recipientType: 'guest', recipientId: guestViewerIssued.guestId, templateId, canView: true, canDownload: false, viewFields: ['birthName', 'charaKarakas'], languages: ['en'] }),
+      body: assignmentBody({ reportId: report._id, recipientType: 'guest', recipientId: guestViewerIssued.guestId, templateId, canView: true, canDownload: false, viewFields: ['birthName', 'charaKarakas', 'planetaryDignity'], languages: ['en'] }),
     });
     assert.equal(guestViewerGrant.status, 201);
     const guestViewList = (await (await send('/guest/sessions/reports', { credential: guestViewerIssued.credential })).json()).data;
@@ -358,6 +367,7 @@ test('versioned templates enforce immutable publications and recipient-specific 
     const guestViewedReport = (await guestViewedResponse.json()).data;
     assert.equal(guestViewedReport.featureData.yoginiDasha, undefined, 'Yogini facts are withheld when the Dasha field is not selected');
     assert.equal(guestViewedReport.featureData.charaKarakas.length, 7, 'guest views receive the selected numeric Chara field');
+    assert.equal(guestViewedReport.featureData.planetaryDignity.length, 7, 'guest views receive the selected numeric dignity field');
     assert.equal(guestViewedReport.featureData.planetaryPositions, undefined, 'guest views do not receive unselected raw planetary positions');
     assert.equal((await send(`/guest/sessions/reports/${report._id}/pdf`, { credential: guestViewerIssued.credential })).status, 403);
 

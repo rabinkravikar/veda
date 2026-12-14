@@ -10,6 +10,7 @@ import { buildWholeSignTransitHouseProjection, projectReturnedDivisionalChart } 
 import { buildCurrentSaturnMoonTransitClassification, formatSaturnMoonTransitClassification } from '../../../shared/jyotisha-saturn-moon-transit.js';
 import { validateYoginiDashaFacts } from '../../../shared/yogini-dasha.js';
 import { buildCharaKarakas, validateCharaKarakas } from '../../../shared/jyotisha-chara-karaka.js';
+import { validateParashariDignityFacts } from '../../../shared/jyotisha-planetary-dignity.js';
 
 export const JYOTISHA_REPORT_LANGUAGES = Object.freeze([
   { value: 'en_ne', label: 'English + नेपाली' },
@@ -60,7 +61,9 @@ const copy = Object.freeze({
   section10: { en: 'Section 10 · Jaimini Chara Karakas', ne: 'खण्ड १० · जैमिनी चर कारक' },
   charaKarakasTitle: { en: 'Seven Chara Karakas · numeric ranking only', ne: 'सात चर कारक · संख्यात्मक क्रम मात्र' },
   charaRole: { en: 'Karaka role', ne: 'कारक भूमिका' },
-  charaLimitation: { en: 'Seven-graha convention: Sun through Saturn are ranked by descending sidereal longitude within their signs; Rahu and Ketu are excluded. Positions inherit the local astronomical approximation. This is a numeric role assignment only; no Chara-karaka-specific dignity, strength, or interpretation is generated. The ranking can be included in an assigned view or PDF only when explicitly selected; a limited BPHS sign/degree category remains an opt-in PDF field.', ne: 'सात-ग्रह परम्परा: सूर्यदेखि शनिसम्मलाई आ-आफ्नो राशिभित्रको घट्दो सायन देशान्तरअनुसार क्रमबद्ध गरिएको छ; राहु र केतु समावेश छैनन्। स्थिति स्थानीय खगोलीय अनुमानमै आधारित छन्। यो संख्यात्मक भूमिका निर्धारण मात्र हो; चर-कारक-विशिष्ट गरिमा, बल वा व्याख्या उत्पन्न गरिएको छैन। स्पष्ट रूपमा चयन गर्दा मात्र क्रम नियुक्त दृश्य वा PDF मा समावेश हुन्छ; सीमित BPHS राशि/अंश वर्गीकरण भने वैकल्पिक PDF क्षेत्रमा मात्र उपलब्ध छ।' },
+  charaLimitation: { en: 'Seven-graha convention: Sun through Saturn are ranked by descending sidereal longitude within their signs; Rahu and Ketu are excluded. Positions inherit the local astronomical approximation. This is a numeric role assignment only; no Chara-karaka-specific dignity, strength, or interpretation is generated. The ranking can be included in an assigned view or PDF only when explicitly selected; the limited BPHS sign/degree category is also available only as an explicitly selected numeric field.', ne: 'सात-ग्रह परम्परा: सूर्यदेखि शनिसम्मलाई आ-आफ्नो राशिभित्रको घट्दो सायन देशान्तरअनुसार क्रमबद्ध गरिएको छ; राहु र केतु समावेश छैनन्। स्थिति स्थानीय खगोलीय अनुमानमै आधारित छन्। यो संख्यात्मक भूमिका निर्धारण मात्र हो; चर-कारक-विशिष्ट गरिमा, बल वा व्याख्या उत्पन्न गरिएको छैन। स्पष्ट रूपमा चयन गर्दा मात्र क्रम नियुक्त दृश्य वा PDF मा समावेश हुन्छ; सीमित BPHS राशि/अंश वर्गीकरण पनि स्पष्ट रूपमा चयन गरिएको संख्यात्मक क्षेत्रका रूपमा मात्र उपलब्ध छ।' },
+  planetaryDignityTitle: { en: 'Limited BPHS sign / degree categories · numeric facts only', ne: 'सीमित BPHS राशि / अंश वर्गीकरण · संख्यात्मक तथ्य मात्र' },
+  planetaryDignityDisclosure: { en: 'These seven-graha categories use returned local positions, which are approximate. They are not an overall strength or affliction assessment; Rahu and Ketu are excluded.', ne: 'यी सात-ग्रह वर्गीकरणले प्राप्त स्थानीय ग्रहस्थिति प्रयोग गर्छन्, जुन अनुमानित छन्। यो समग्र ग्रहबल वा पीडा मूल्याङ्कन होइन; राहु र केतु समावेश छैनन्।' },
   selectVarga: { en: 'Select a returned chart', ne: 'प्राप्त कुण्डली छनोट गर्नुहोस्' },
   vargaCount: { en: 'chart layouts returned', ne: 'कुण्डली विन्यास प्राप्त' },
   vargaLimitation: { en: 'These are numeric sign/house layouts only. They inherit the local astronomical approximation; no divisional interpretation, varga-based Karaka or strength analysis, Vargottama strength claim, prediction, or advice is generated. Charts absent from this report were not returned under its current server-side feature access.', ne: 'यी संख्यात्मक राशि/भाव विन्यास मात्र हुन्। यी स्थानीय खगोलीय अनुमानमा आधारित छन्; वर्ग व्याख्या, वर्गमा आधारित कारक वा बल विश्लेषण, वर्गोत्तम बलसम्बन्धी दाबी, भविष्यवाणी वा सल्लाह उत्पन्न गरिएको छैन। यस प्रतिवेदनमा नभएका कुण्डली हालको सर्भर सुविधा-पहुँचअनुसार प्राप्त भएका थिएनन्।' },
@@ -117,8 +120,8 @@ export const JYOTISHA_REPORT_UNAVAILABLE_SECTIONS = Object.freeze(
 );
 
 export const JYOTISHA_REPORT_UNAVAILABLE_FIELDS = Object.freeze({
-  en: 'A limited seven-graha BPHS sign/degree category is available only as an explicitly selected PDF field; it uses approximate returned local positions and is not an overall strength or affliction assessment. Section 7 may show a current Sade Sati/Dhaiya Moon-relative sign-count label only from validated D1 and transit signs; it is not a dosha assessment, prediction, or date window. Combustion, functional benefic/malefic status, validated strength, birth-chart yogas/doshas, and independently certified interpretation are not available. A Vargottama marker appears only when both validated D1 and D9 charts are returned; it only compares signs and is not a strength reading. Motion direction and daily speed are local 24-hour mean estimates, not ephemeris-certified statuses.',
-  ne: 'सीमित सात-ग्रह BPHS राशि/अंश वर्गीकरण स्पष्ट रूपमा चयन गरिएको PDF क्षेत्रमा मात्र उपलब्ध छ; यसले प्राप्त अनुमानित स्थानीय ग्रहस्थिति प्रयोग गर्छ र समग्र ग्रहबल वा पीडा मूल्याङ्कन होइन। खण्ड ७ मा मान्य D1 र गोचर राशिबाट हालको साढेसाती/ढैय्या चन्द्र-आधारित राशि-गणना मात्र देखिन सक्छ; यो दोष मूल्याङ्कन, भविष्यवाणी वा मिति अवधि होइन। अस्त, कार्यात्मक शुभ/अशुभ स्थिति, प्रमाणित ग्रहबल, जन्मकुण्डलीका योग/दोष र स्वतन्त्र रूपमा प्रमाणित व्याख्या उपलब्ध छैन। प्रमाणित D1 र D9 दुवै कुण्डली प्राप्त हुँदा मात्र वर्गोत्तम सूचक देखाइन्छ; यसले राशि मात्र तुलना गर्छ, ग्रहबलको व्याख्या होइन। गतिको दिशा र दैनिक गति स्थानीय २४ घण्टाको औसत अनुमान मात्र हुन्, प्रमाणित खगोलीय स्थिति होइनन्।',
+  en: 'A limited seven-graha BPHS sign/degree category is available only as an explicitly selected assigned-view or PDF field; it uses approximate returned local positions and is not an overall strength or affliction assessment. Section 7 may show a current Sade Sati/Dhaiya Moon-relative sign-count label only from validated D1 and transit signs; it is not a dosha assessment, prediction, or date window. Combustion, functional benefic/malefic status, validated strength, birth-chart yogas/doshas, and independently certified interpretation are not available. A Vargottama marker appears only when both validated D1 and D9 charts are returned; it only compares signs and is not a strength reading. Motion direction and daily speed are local 24-hour mean estimates, not ephemeris-certified statuses.',
+  ne: 'सीमित सात-ग्रह BPHS राशि/अंश वर्गीकरण स्पष्ट रूपमा चयन गरिएको नियुक्त दृश्य वा PDF क्षेत्रमा मात्र उपलब्ध छ; यसले प्राप्त अनुमानित स्थानीय ग्रहस्थिति प्रयोग गर्छ र समग्र ग्रहबल वा पीडा मूल्याङ्कन होइन। खण्ड ७ मा मान्य D1 र गोचर राशिबाट हालको साढेसाती/ढैय्या चन्द्र-आधारित राशि-गणना मात्र देखिन सक्छ; यो दोष मूल्याङ्कन, भविष्यवाणी वा मिति अवधि होइन। अस्त, कार्यात्मक शुभ/अशुभ स्थिति, प्रमाणित ग्रहबल, जन्मकुण्डलीका योग/दोष र स्वतन्त्र रूपमा प्रमाणित व्याख्या उपलब्ध छैन। प्रमाणित D1 र D9 दुवै कुण्डली प्राप्त हुँदा मात्र वर्गोत्तम सूचक देखाइन्छ; यसले राशि मात्र तुलना गर्छ, ग्रहबलको व्याख्या होइन। गतिको दिशा र दैनिक गति स्थानीय २४ घण्टाको औसत अनुमान मात्र हुन्, प्रमाणित खगोलीय स्थिति होइनन्।',
 });
 
 const BAV_PLANETS = Object.freeze(['Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn']);
@@ -394,6 +397,7 @@ export const buildJyotishaReportPreview = (featureData, engine, generatedAt = ne
   const charaKarakas = featureData?.charaKarakas === undefined
     ? buildCharaKarakas(featureData?.planetaryPositions, featureData?.d1Chart ?? d1)
     : validateCharaKarakas(featureData.charaKarakas);
+  const planetaryDignity = validateParashariDignityFacts(featureData?.planetaryDignity);
   const vimshottariDasha = buildVimshottariPreview(featureData?.vimshottariDasha);
   const yoginiDasha = buildYoginiDashaPreview(featureData?.yoginiDasha, featureData?.planetaryPositions);
   const dashaDatesAvailable = hasProfessionalEphemerisCertification(calculationManifest);
@@ -454,6 +458,7 @@ export const buildJyotishaReportPreview = (featureData, engine, generatedAt = ne
     divisionalCharts,
     divisionalChartAvailability: { count: divisionalCharts.length, total: VARGA_ORDER.length, complete: divisionalCharts.length === VARGA_ORDER.length },
     planetaryPositions,
+    planetaryDignity,
     vimshottariDasha,
     yoginiDasha,
     dashaDatesAvailable,

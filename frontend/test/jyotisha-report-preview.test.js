@@ -10,6 +10,7 @@ import {
 import { calculateVedicKundali } from '../../backend/src/services/jyotisha.service.js';
 import { createJyotishaReportCapabilitySnapshot, JYOTISHA_REPORT_CAPABILITY_VERSION } from '../../shared/jyotisha-report-capabilities.js';
 import { calculateYoginiDashaFacts } from '../../shared/yogini-dasha.js';
+import { buildParashariDignityFacts } from '../../shared/jyotisha-planetary-dignity.js';
 
 const chartSignOrder = ['Mesha', 'Vrishabha', 'Mithuna', 'Karka', 'Simha', 'Kanya', 'Tula', 'Vrischika', 'Dhanu', 'Makara', 'Kumbha', 'Meena'];
 const chartPlanetOrder = ['Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn', 'Rahu', 'Ketu'];
@@ -165,6 +166,23 @@ test('natal positions require a complete consistent nine-planet set and retain o
     const invalid = buildJyotishaReportPreview({ planetaryPositions: positions }, {});
     assert.deepEqual(invalid.planetaryPositions, [], label);
   }
+});
+
+test('recipient report preview includes only validated projected dignity categories', () => {
+  const positions = validNatalPositions();
+  const facts = buildParashariDignityFacts(positions);
+  assert.equal(facts.length, 7);
+  const unselected = buildJyotishaReportPreview({ planetaryPositions: positions }, {});
+  assert.equal(unselected.planetaryDignity, null, 'raw positions do not implicitly enable the independently controlled category field');
+
+  const selected = buildJyotishaReportPreview({ planetaryPositions: positions, planetaryDignity: facts }, {});
+  assert.deepEqual(selected.planetaryDignity, facts);
+  assert.ok(selected.planetaryDignity.every((item) => Object.keys(item).sort().join(',') === 'category,name'));
+
+  const invalid = buildJyotishaReportPreview({ planetaryDignity: facts.slice(1) }, {});
+  assert.equal(invalid.planetaryDignity, null, 'incomplete projected field fails closed');
+  const injected = buildJyotishaReportPreview({ planetaryDignity: facts.map((item) => ({ ...item, longitude: 12 })) }, {});
+  assert.ok(injected.planetaryDignity.every((item) => !Object.hasOwn(item, 'longitude')), 'extra raw position fields are stripped');
 });
 
 test('Section 7 shows only the validated server-returned current sidereal snapshot', () => {
@@ -633,6 +651,8 @@ test('language choices and common labels are present for English, Nepali, and bi
     assert.ok(copy.section10);
     assert.ok(copy.charaKarakasTitle);
     assert.ok(copy.charaLimitation);
+    assert.ok(copy.planetaryDignityTitle);
+    assert.ok(copy.planetaryDignityDisclosure);
     assert.ok(copy.charaRole);
     assert.ok(copy.vargottama);
     assert.ok(copy.yes);

@@ -8,7 +8,7 @@ export const PDF_FIELD_GROUPS = [
 
 export const VIEW_FIELD_GROUPS = PDF_FIELD_GROUPS.map((group) => ({
   ...group,
-  keys: group.keys.filter((key) => !['reportDate', 'reportId', 'transitNatalSameSign', 'planetaryDignity'].includes(key)),
+  keys: group.keys.filter((key) => !['reportDate', 'reportId', 'transitNatalSameSign'].includes(key)),
 }));
 
 export const LANGUAGE_OPTIONS = [
@@ -19,7 +19,7 @@ export const LANGUAGE_OPTIONS = [
 
 export const FIELD_LABELS = {
   ...Object.fromEntries(PDF_FIELD_GROUPS.flatMap((group) => group.keys.map((key) => [key, key]))),
-  planetaryDignity: 'Limited BPHS sign / degree category · PDF only',
+  planetaryDignity: 'Limited BPHS sign / degree category · numeric facts only',
   charaKarakas: 'Jaimini Chara Karakas · numeric roles, signs, degrees, and available houses only',
   transitNatalSameSign: 'Transit / natal same-sign facts (requires D1 and current-transit access)',
 };

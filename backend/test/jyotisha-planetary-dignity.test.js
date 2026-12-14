@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { classifyParashariSignDignity } from '../../shared/jyotisha-planetary-dignity.js';
+import { buildParashariDignityFacts, classifyParashariSignDignity, validateParashariDignityFacts } from '../../shared/jyotisha-planetary-dignity.js';
 import { calculateVedicKundali } from '../src/services/jyotisha.service.js';
 
 const dignity = (name, sign, degreeInSign = 10, longitude) => classifyParashariSignDignity({ name, sign, degreeInSign, longitude });
@@ -86,4 +86,29 @@ test('local Kundali positions expose bounded dignity categories for classical gr
       assert.equal(planet.dignity, 'not_in_seven_graha_scheme', `${planet.name} is explicitly non-applicable`);
     }
   }
+});
+
+test('recipient dignity facts require seven consistent grahas and return categories without raw positions', () => {
+  const positions = [
+    { name: 'Sun', longitude: 10, sign: 'Mesha', degreeInSign: 10 },
+    { name: 'Moon', longitude: 33, sign: 'Vrishabha', degreeInSign: 3 },
+    { name: 'Mars', longitude: 10, sign: 'Mesha', degreeInSign: 10 },
+    { name: 'Mercury', longitude: 165, sign: 'Kanya', degreeInSign: 15 },
+    { name: 'Jupiter', longitude: 250, sign: 'Dhanu', degreeInSign: 10 },
+    { name: 'Venus', longitude: 200, sign: 'Tula', degreeInSign: 20 },
+    { name: 'Saturn', longitude: 180, sign: 'Tula', degreeInSign: 0 },
+    { name: 'Rahu', longitude: 30, sign: 'Vrishabha', degreeInSign: 0 },
+    { name: 'Ketu', longitude: 210, sign: 'Vrischika', degreeInSign: 0 },
+  ];
+  const facts = buildParashariDignityFacts(positions);
+  assert.deepEqual(facts.map(({ name, category }) => [name, category]), [
+    ['Sun', 'exaltation_sign'], ['Moon', 'moolatrikona'], ['Mars', 'moolatrikona'],
+    ['Mercury', 'moolatrikona'], ['Jupiter', 'own_sign'], ['Venus', 'own_sign'], ['Saturn', 'exaltation_sign'],
+  ]);
+  assert.ok(facts.every((item) => Object.keys(item).sort().join(',') === 'category,name'));
+  assert.equal(buildParashariDignityFacts(positions.slice(0, 6)), null, 'missing a classical graha fails closed');
+  assert.equal(buildParashariDignityFacts([...positions, { ...positions[0] }]), null, 'a duplicate classical graha fails closed');
+  assert.equal(buildParashariDignityFacts(positions.map((item) => item.name === 'Sun' ? { ...item, longitude: 130 } : item)), null, 'an inconsistent longitude/sign pair fails closed');
+  assert.equal(validateParashariDignityFacts(facts.map((item) => ({ ...item, longitude: 10 }))).every((item) => !Object.hasOwn(item, 'longitude')), true);
+  assert.equal(validateParashariDignityFacts(facts.map((item) => item.name === 'Sun' ? { ...item, category: 'invented' } : item)), null, 'unrecognized category fails closed');
 });

@@ -44,6 +44,34 @@ export const PARASHARI_DIGNITY_CATEGORY_LABELS = Object.freeze({
   degree_required: ['Degree unavailable for this category', 'यस वर्गका लागि अंश उपलब्ध छैन'],
 });
 
+const DIGNITY_PLANETS = Object.freeze(['Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn']);
+const DIGNITY_CATEGORIES = new Set(Object.keys(PARASHARI_DIGNITY_CATEGORY_LABELS));
+
+export const validateParashariDignityFacts = (source) => {
+  if (!Array.isArray(source) || source.length !== DIGNITY_PLANETS.length) return null;
+  const byPlanet = new Map();
+  for (const item of source) {
+    if (!item || !DIGNITY_PLANETS.includes(item.name) || !DIGNITY_CATEGORIES.has(item.category) || byPlanet.has(item.name)) return null;
+    byPlanet.set(item.name, item.category);
+  }
+  if (DIGNITY_PLANETS.some((planet) => !byPlanet.has(planet))) return null;
+  return DIGNITY_PLANETS.map((name) => ({ name, category: byPlanet.get(name) }));
+};
+
+export const buildParashariDignityFacts = (source) => {
+  if (!Array.isArray(source)) return null;
+  const byPlanet = new Map();
+  for (const position of source) {
+    if (!DIGNITY_PLANETS.includes(position?.name)) continue;
+    if (byPlanet.has(position.name)) return null;
+    const category = classifyParashariSignDignity(position);
+    if (!category || category === 'not_in_seven_graha_scheme') return null;
+    byPlanet.set(position.name, { name: position.name, category });
+  }
+  if (DIGNITY_PLANETS.some((planet) => !byPlanet.has(planet))) return null;
+  return validateParashariDignityFacts(DIGNITY_PLANETS.map((planet) => byPlanet.get(planet)));
+};
+
 const LONGITUDE_DEGREE_TOLERANCE = 0.001;
 
 export const classifyParashariSignDignity = ({ name, sign, degreeInSign, longitude } = {}) => {

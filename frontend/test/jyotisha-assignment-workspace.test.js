@@ -4,17 +4,17 @@ import { test } from 'node:test';
 import { PDF_FIELD_GROUPS, VIEW_FIELD_GROUPS } from '../src/pages/dashboards/jyotishaAdminConstants.js';
 import { buildAssignedBirthSummaryModel, selectAllowedReportLanguage, shouldShowJyotishaReportDownload, shouldShowJyotishaReportView } from '../src/utils/jyotisha-report-access.js';
 
-test('interactive view fields exclude PDF-only report identifiers', () => {
+test('interactive view fields exclude PDF-only identifiers and allow selected numeric facts', () => {
   const viewFields = new Set(VIEW_FIELD_GROUPS.flatMap((group) => group.keys));
   const pdfFields = new Set(PDF_FIELD_GROUPS.flatMap((group) => group.keys));
   assert.equal(viewFields.has('reportDate'), false);
   assert.equal(viewFields.has('reportId'), false);
   assert.equal(viewFields.has('transitNatalSameSign'), false);
-  assert.equal(viewFields.has('planetaryDignity'), false, 'the limited dignity classifier is PDF-only');
+  assert.equal(viewFields.has('planetaryDignity'), true, 'the limited dignity category is independently selectable for recipient views');
   assert.equal(pdfFields.has('reportDate'), true);
   assert.equal(pdfFields.has('reportId'), true);
   assert.equal(pdfFields.has('transitNatalSameSign'), true);
-  assert.equal(pdfFields.has('planetaryDignity'), true, 'Master Admins can select the opt-in PDF field');
+  assert.equal(pdfFields.has('planetaryDignity'), true, 'Master Admins can select the opt-in PDF field too');
 });
 
 test('user and astrologer dashboard report actions open the selected saved report', async () => {
