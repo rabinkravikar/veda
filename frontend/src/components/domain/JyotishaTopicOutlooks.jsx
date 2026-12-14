@@ -22,9 +22,31 @@ const COPY = Object.freeze({
   context: { en: 'D1 topic rule', ne: 'D1 विषय नियम' },
   varga: { en: 'Divisional-chart context', ne: 'वर्ग कुण्डली सन्दर्भ' },
   sources: { en: 'Classical source references', ne: 'शास्त्रीय स्रोत सन्दर्भ' },
+  remedyTitle: { en: 'BPHS Graha Shanti text reference · premium only', ne: 'BPHS ग्रहशान्ति पाठ-सन्दर्भ · प्रिमियम-मात्र' },
+  remedyDisclosure: {
+    en: 'BPHS Chapter 84 verses 17–20 list mantra opening words and japa counts; verse 26 says to worship a planet when it is “ill-placed,” but this chapter does not define a validated chart rule for that condition. This is a source reference only, not a personalized recommendation, full mantra, practice instruction, or outcome promise; no planet is selected from the chart. It does not provide a 40-day plan, gemstone advice, or ritual instructions.',
+    ne: 'BPHS अध्याय ८४ का श्लोक १७–२० मा मन्त्रका आरम्भिक शब्द र जप संख्या छन्; श्लोक २६ ले “दुःस्थित” ग्रहको पूजा गर्न भन्छ, तर यस अध्यायले त्यस अवस्थाका लागि मान्य कुण्डली नियम दिँदैन। यो स्रोत-सन्दर्भ मात्र हो, व्यक्तिगत सिफारिस, पूर्ण मन्त्र, अभ्यास निर्देशन वा परिणामको प्रतिज्ञा होइन; कुण्डलीबाट कुनै ग्रह चयन गरिएको छैन। यसमा ४०-दिने योजना, रत्नको सल्लाह वा अनुष्ठान निर्देशन छैन।',
+  },
+  remedyPlanetHeader: { en: 'Planet', ne: 'ग्रह' },
+  remedyOpeningHeader: { en: 'Mantra opening (not full text)', ne: 'मन्त्रको आरम्भ (पूर्ण पाठ होइन)' },
+  remedyCountHeader: { en: 'Japa count stated in text', ne: 'पाठमा उल्लेखित जप संख्या' },
+  remedySourcesLabel: { en: 'Sources', ne: 'स्रोतहरू' },
+  remedyPrimarySource: { en: 'BPHS Chapter 84, verses 17–20 · Sanskrit and translation', ne: 'BPHS अध्याय ८४, श्लोक १७–२० · संस्कृत र अनुवाद' },
+  remedyCrossSource: { en: 'Chapter 84 · independent translation and count mapping', ne: 'अध्याय ८४ · स्वतन्त्र अनुवाद र जप संख्या' },
 });
 
 const text = (value, language) => localizeReportText(value, language);
+const GRAHA_SHANTI_REFERENCES = Object.freeze([
+  { graha: { en: 'Sun', ne: 'सूर्य' }, opening: 'ākṛṣṇena', count: '7,000' },
+  { graha: { en: 'Moon', ne: 'चन्द्र' }, opening: 'imaṃ devā', count: '11,000' },
+  { graha: { en: 'Mars', ne: 'मङ्गल' }, opening: 'agnir mūrdhā', count: '10,000' },
+  { graha: { en: 'Mercury', ne: 'बुध' }, opening: 'udbudhyasva', count: '9,000' },
+  { graha: { en: 'Jupiter', ne: 'गुरु' }, opening: 'bṛhaspate', count: '19,000' },
+  { graha: { en: 'Venus', ne: 'शुक्र' }, opening: 'annāt pariśrutaḥ', count: '16,000' },
+  { graha: { en: 'Saturn', ne: 'शनि' }, opening: 'śaṃ no devīḥ', count: '23,000' },
+  { graha: { en: 'Rahu', ne: 'राहु' }, opening: 'kayā naś citraḥ', count: '18,000' },
+  { graha: { en: 'Ketu', ne: 'केतु' }, opening: 'ketuṃ kṛṇvan', count: '17,000' },
+]);
 
 function TopicCard({ outlook, title, language }) {
   return <article className="rounded-xl border border-gold-500/30 bg-white p-4" aria-label={text(title, language)}>
@@ -60,6 +82,30 @@ export default function JyotishaTopicOutlooks({ outlooks, language = 'en_ne', pr
       <TopicCard outlook={outlooks?.relationship} title={COPY.relationship} language={language} />
       <TopicCard outlook={outlooks?.education} title={COPY.education} language={language} />
       <TopicCard outlook={outlooks?.wealth} title={COPY.wealth} language={language} />
+      <aside className="rounded-xl border border-gold-500/30 bg-white p-4 lg:col-span-2" aria-label={text(COPY.remedyTitle, language)}>
+        <h4 className="font-semibold text-maroon-900">{text(COPY.remedyTitle, language)}</h4>
+        <p className="mt-2 text-xs leading-relaxed text-earth-700">{text(COPY.remedyDisclosure, language)}</p>
+        <div className="mt-3 overflow-x-auto rounded-lg border border-gold-500/20">
+          <table className="min-w-full border-collapse text-left text-xs">
+            <caption className="sr-only">{text(COPY.remedyTitle, language)}</caption>
+            <thead className="bg-ivory-100 text-earth-800"><tr>
+              <th scope="col" className="px-3 py-2 font-semibold">{text(COPY.remedyPlanetHeader, language)}</th>
+              <th scope="col" className="px-3 py-2 font-semibold">{text(COPY.remedyOpeningHeader, language)}</th>
+              <th scope="col" className="px-3 py-2 font-semibold">{text(COPY.remedyCountHeader, language)}</th>
+            </tr></thead>
+            <tbody className="divide-y divide-gold-500/15">{GRAHA_SHANTI_REFERENCES.map((item) => <tr key={item.graha.en}>
+              <td scope="row" className="px-3 py-2 font-medium text-earth-900">{text(item.graha, language)}</td>
+              <td className="px-3 py-2 text-earth-800">{item.opening}</td>
+              <td className="px-3 py-2 text-earth-800">{item.count}</td>
+            </tr>)}</tbody>
+          </table>
+        </div>
+        <p className="mt-3 text-[10px] font-semibold text-earth-700">{text(COPY.remedySourcesLabel, language)}</p>
+        <ul className="mt-1 space-y-1 text-[10px]">
+          <li><a href="https://enjoylearningsanskrit.com/scriptures/parashara/chapter-84/" target="_blank" rel="noreferrer" className="text-maroon-800 underline decoration-dotted underline-offset-2">{text(COPY.remedyPrimarySource, language)}</a></li>
+          <li><a href="https://vedicpupil.in/library/books/brihat-parashara-hora-shastra/chapter-84" target="_blank" rel="noreferrer" className="text-maroon-800 underline decoration-dotted underline-offset-2">{text(COPY.remedyCrossSource, language)}</a></li>
+        </ul>
+      </aside>
     </div>
   </section>;
 }

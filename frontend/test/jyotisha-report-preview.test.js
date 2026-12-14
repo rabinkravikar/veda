@@ -539,9 +539,9 @@ test('Section 4 shows only canonical, nested server-returned Vimshottari periods
   assert.equal(buildJyotishaReportPreview({ vimshottariDasha: malformedDate }, {}).vimshottariDasha, null);
 });
 
-test('report capability v12 scopes premium-only spirituality, travel, family/home, and relationship themes without event forecasts', () => {
+test('report capability v13 scopes premium-only themes and distinguishes the source-only remedy reference from a personalized plan', () => {
   const snapshot = createJyotishaReportCapabilitySnapshot();
-  assert.equal(JYOTISHA_REPORT_CAPABILITY_VERSION, 'jyotisha-report-capability-v12');
+  assert.equal(JYOTISHA_REPORT_CAPABILITY_VERSION, 'jyotisha-report-capability-v13');
   assert.equal(snapshot.version, JYOTISHA_REPORT_CAPABILITY_VERSION);
   const dashaSection = snapshot.sections.find((section) => section.number === 4);
   assert.match(dashaSection.reason.en, /source-linked career, education\/learning, wealth\/resource, family\/home, travel\/distant-residence, and relationship Dasha themes require existing server-confirmed premium access/);
@@ -557,6 +557,12 @@ test('report capability v12 scopes premium-only spirituality, travel, family/hom
   assert.match(dashaSection.reason.en, /Yogini remains numeric-only/);
   assert.ok(dashaSection.reason.ne.includes('यात्रा/विदेश-बसोबास'));
   assert.ok(dashaSection.reason.ne.includes('आध्यात्मिक उपलब्धि'));
+  const remediesSection = snapshot.sections.find((section) => section.number === 11);
+  assert.equal(remediesSection.capability, 'not_configured');
+  assert.match(remediesSection.reason.en, /separate premium interactive-explorer reference lists BPHS Chapter 84 verses 17–20 mantra openings and counts only/);
+  assert.match(remediesSection.reason.en, /not chart-selected or a practice recommendation/);
+  assert.match(remediesSection.reason.en, /does not define a validated chart rule for its “ill-placed” condition/);
+  assert.ok(remediesSection.reason.ne.includes('मान्य कुण्डली नियम दिँदैन'));
   const predictionsSection = snapshot.sections.find((section) => section.number === 6);
   assert.match(predictionsSection.reason.en, /Full event-level career, health, family/);
   assert.match(predictionsSection.reason.en, /do not forecast a specific job, promotion, income result, family status, parent health, property transaction, trip, destination, relocation/);

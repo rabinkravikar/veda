@@ -1,4 +1,4 @@
-export const JYOTISHA_REPORT_CAPABILITY_VERSION = 'jyotisha-report-capability-v12';
+export const JYOTISHA_REPORT_CAPABILITY_VERSION = 'jyotisha-report-capability-v13';
 
 const sectionDefinitions = [
   {
@@ -107,8 +107,8 @@ const sectionDefinitions = [
     capability: 'not_configured',
     title: { en: 'Action plan and remedies', ne: 'कार्ययोजना र उपाय' },
     reason: {
-      en: 'No source-reviewed, personalized remedy plan, mantra count, or gemstone guidance is generated.',
-      ne: 'स्रोत-समीक्षित व्यक्तिगत उपाय योजना, मन्त्र जप संख्या वा रत्नसम्बन्धी मार्गदर्शन उत्पन्न गरिँदैन।',
+      en: 'No personalized remedy plan or gemstone guidance is generated. A separate premium interactive-explorer reference lists BPHS Chapter 84 verses 17–20 mantra openings and counts only; it is not chart-selected or a practice recommendation. Chapter 84 verse 26 does not define a validated chart rule for its “ill-placed” condition. No full mantra, 40-day plan, ritual instructions, or outcome promise is generated.',
+      ne: 'व्यक्तिगत उपाय योजना वा रत्नसम्बन्धी मार्गदर्शन उत्पन्न गरिँदैन। छुट्टै प्रिमियम अन्तरक्रियात्मक एक्सप्लोरर सन्दर्भमा BPHS अध्याय ८४ श्लोक १७–२० का मन्त्र आरम्भ र जप संख्या मात्र छन्; यो कुण्डलीबाट चयन गरिएको वा अभ्यास सिफारिस होइन। श्लोक २६ को “दुःस्थित” अवस्थाका लागि अध्यायले मान्य कुण्डली नियम दिँदैन। पूर्ण मन्त्र, ४०-दिने योजना, अनुष्ठान निर्देशन वा परिणामको प्रतिज्ञा उत्पन्न गरिँदैन।',
     },
   },
 ];

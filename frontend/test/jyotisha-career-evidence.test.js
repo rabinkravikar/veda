@@ -745,6 +745,7 @@ test('rendered career and topic narratives require confirmed premium access whil
     const deniedCareer = render(CareerPanel, { evidence, ...common, premiumPredictionsAvailable: false });
     const unverifiedCareer = render(CareerPanel, { evidence, ...common, premiumPredictionAccessChecked: false, premiumPredictionsAvailable: false });
     const authorizedTopics = render(TopicPanel, { outlooks, ...common, premiumPredictionsAvailable: true });
+    const authorizedTopicsNepali = render(TopicPanel, { outlooks, ...common, language: 'ne', premiumPredictionsAvailable: true });
     const deniedTopics = render(TopicPanel, { outlooks, ...common, premiumPredictionsAvailable: false });
     const unverifiedTopics = render(TopicPanel, { outlooks, ...common, premiumPredictionAccessChecked: false, premiumPredictionsAvailable: false });
 
@@ -755,6 +756,14 @@ test('rendered career and topic narratives require confirmed premium access whil
     assert.match(authorizedTopics, /Dharma and spiritual practice · D1 fifth\/ninth-house links/);
     assert.match(authorizedTopics, /conditional emphasis on mantra, dharma, and pilgrimage themes/);
     assert.match(authorizedTopics, /Dharma\/spiritual-practice emphasis requires returned Rashi, Nakshatra, and Pada/);
+    assert.match(authorizedTopics, /BPHS Graha Shanti text reference · premium only/);
+    assert.match(authorizedTopics, /not a personalized recommendation, full mantra, practice instruction, or outcome promise; no planet is selected from the chart/);
+    assert.match(authorizedTopics, /Sun<\/td><td[^>]*>ākṛṣṇena<\/td><td[^>]*>7,000<\/td>/);
+    assert.match(authorizedTopics, /Mars<\/td><td[^>]*>agnir mūrdhā<\/td><td[^>]*>10,000<\/td>/);
+    const remedyRows = authorizedTopics.match(/<tbody[^>]*>([\s\S]*?)<\/tbody>/)?.[1] || '';
+    assert.equal((remedyRows.match(/<tr\b/g) || []).length, 9);
+    assert.match(authorizedTopicsNepali, /BPHS ग्रहशान्ति पाठ-सन्दर्भ/);
+    assert.match(authorizedTopicsNepali, /व्यक्तिगत सिफारिस, पूर्ण मन्त्र, अभ्यास निर्देशन/);
     assert.match(authorizedTopics, /Family and home · D1 second\/fourth-house links/);
     assert.match(authorizedTopics, /Venus rules D1 House 2/);
     assert.match(authorizedTopics, /Jupiter rules D1 House 12 \(seventh from Venus\)/);
@@ -763,6 +772,7 @@ test('rendered career and topic narratives require confirmed premium access whil
     assert.doesNotMatch(deniedTopics, /Jupiter occupies D1 House 5/);
     assert.doesNotMatch(deniedTopics, /Travel and distant residence|conditional emphasis on journey, pilgrimage, and foreign-residence themes/);
     assert.doesNotMatch(deniedTopics, /Dharma and spiritual practice · D1 fifth\/ninth-house links|conditional emphasis on mantra, dharma, and pilgrimage themes/);
+    assert.doesNotMatch(deniedTopics, /BPHS Graha Shanti text reference|ākṛṣṇena|7,000/);
     assert.doesNotMatch(deniedTopics, /Venus rules D1 House 2/);
     assert.doesNotMatch(deniedTopics, /Jupiter rules D1 House 12 \(seventh from Venus\)/);
     assert.match(deniedCareer, /An active, payment-verified premium membership is required/);
@@ -771,6 +781,7 @@ test('rendered career and topic narratives require confirmed premium access whil
     assert.match(unverifiedTopics, /Premium access has not been confirmed by the server/);
     assert.doesNotMatch(unverifiedTopics, /Travel and distant residence|conditional emphasis on journey, pilgrimage, and foreign-residence themes/);
     assert.doesNotMatch(unverifiedTopics, /Dharma and spiritual practice · D1 fifth\/ninth-house links|conditional emphasis on mantra, dharma, and pilgrimage themes/);
+    assert.doesNotMatch(unverifiedTopics, /BPHS Graha Shanti text reference|ākṛṣṇena|7,000/);
     assert.match(deniedCareer, /Mahadasha/);
     assert.match(deniedCareer, /Jupiter/);
   } finally {
