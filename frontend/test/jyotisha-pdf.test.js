@@ -160,3 +160,45 @@ test('PDF withholds every exact Dasha boundary unless the manifest is strictly c
   assert.match(certified, /Local period \(Asia\/Kathmandu\)/);
   assert.doesNotMatch(certified, /Exact Dasha date boundaries are hidden/);
 });
+
+
+const transitPlanetNames = ['Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn', 'Rahu', 'Ketu'];
+const transitRashiNames = ['Mesha', 'Vrishabha', 'Mithuna', 'Karka', 'Simha', 'Kanya', 'Tula', 'Vrischika', 'Dhanu', 'Makara', 'Kumbha', 'Meena'];
+const completeTransitSnapshot = () => ({
+  calculatedAt: '2026-12-08T00:00:00.000Z',
+  note: 'UNTRUSTED_TRANSIT_NOTE',
+  positions: transitPlanetNames.map((name, index) => {
+    const longitude = 1.25 + index * 41.25;
+    const signIndex = Math.floor(longitude / 30);
+    return {
+      name,
+      longitude,
+      signIndex,
+      sign: transitRashiNames[signIndex],
+      degreeInSign: Math.round((longitude - signIndex * 30) * 1000) / 1000,
+      motionDirection: name === 'Sun' ? 'direct' : name === 'Moon' ? 'stationary' : name === 'Saturn' ? 'retrograde' : undefined,
+      interpretation: 'UNTRUSTED_TRANSIT_INTERPRETATION',
+    };
+  }),
+});
+
+test('PDF transit projection rejects malformed snapshots and sanitizes complete validated snapshots', () => {
+  const malformedTransit = {
+    calculatedAt: '2026-12-08T00:00:00.000Z',
+    positions: [{ name: 'Mars', longitude: 999, sign: 'Invented', degreeInSign: 77, motionDirection: 'stationary', marker: 'MALFORMED_TRANSIT_SENTINEL' }],
+  };
+  const omitted = buildJyotishaPdfHtml({ featureData: { currentTransits: malformedTransit }, pdfContent: { currentTransits: true } });
+  assert.match(omitted, /Returned transit data did not pass validation/);
+  assert.doesNotMatch(omitted, /MALFORMED_TRANSIT_SENTINEL|Invented|999|stationary/);
+
+  const validTransit = completeTransitSnapshot();
+  const html = buildJyotishaPdfHtml({ featureData: { currentTransits: validTransit }, pdfContent: { currentTransits: true } });
+  assert.match(html, /Current transit snapshot/);
+  assert.match(html, /2026-12-08T00:00:00\.000Z/);
+  assert.match(html, /Sun/);
+  assert.match(html, /Saturn/);
+  assert.match(html, /direct/);
+  assert.match(html, /retrograde/);
+  assert.doesNotMatch(html, /UNTRUSTED_TRANSIT_NOTE|UNTRUSTED_TRANSIT_INTERPRETATION|stationary/);
+  assert.equal((html.match(/<tr>/g) || []).length, 10, 'the table contains a header and all nine canonical planets');
+});

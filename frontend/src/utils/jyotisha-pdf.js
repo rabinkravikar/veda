@@ -1,5 +1,6 @@
 import { getAgeIndexedDashaTimeline, getReturnedVargaCharts } from './jyotisha-explorer-data.js';
 import { hasProfessionalEphemerisCertification } from './jyotisha-certification.js';
+import { buildValidatedCurrentTransitSnapshot } from './jyotisha-transit-snapshot.js';
 
 const LABELS = Object.freeze({
   birthName: 'Name', birthDateAd: 'Birth date · Gregorian / AD', birthDateBs: 'Birth date · Bikram Sambat / BS',
@@ -127,12 +128,16 @@ export const buildJyotishaPdfHtml = ({ featureData = {}, engine = {}, calculatio
   const avHeaders = ashtakavarga?.signOrder && Array.isArray(ashtakavarga.signOrder) ? ['Graha / Rashi', ...ashtakavarga.signOrder] : [];
   const ashtakavargaSection = enabled(pdfContent, 'ashtakavarga') && avHeaders.length ? section('Numeric Ashtakavarga · no interpretation', table(avHeaders, bavRows)) : '';
 
-  const transit = featureData.currentTransits;
-  const transitPositions = Array.isArray(transit?.positions) ? transit.positions : [];
-  const transitTable = enabled(pdfContent, 'currentTransits') && transitPositions.length
-    ? table(['Graha', 'Longitude', 'Sign', 'Degree', 'Motion'], transitPositions.map((planet) => `<tr><th>${esc(planet.name || '')}</th><td>${esc(fmt(planet.longitude))}</td><td>${esc(fmt(planet.sign))}</td><td>${esc(fmt(planet.degreeInSign))}</td><td>${esc(fmt(planet.motionDirection))}</td></tr>`))
+  const transit = buildValidatedCurrentTransitSnapshot(featureData.currentTransits, { includeMotion: true });
+  const transitTable = transit
+    ? table(['Graha', 'Longitude', 'Sign', 'Degree', 'Motion'], transit.positions.map((planet) => `<tr><th>${esc(planet.name || '')}</th><td>${esc(fmt(planet.longitude))}</td><td>${esc(fmt(planet.sign))}</td><td>${esc(fmt(planet.degreeInSign))}</td><td>${esc(fmt(planet.motionDirection))}</td></tr>`))
     : '';
-  const transitSection = section(savedSnapshot ? 'Saved transit snapshot' : 'Current transit snapshot', transitTable ? `<p class="caption">Server snapshot time: ${esc(fmt(transit.calculatedAt))}</p>${transitTable}` : '');
+  const transitUnavailable = featureData.currentTransits != null && !transit
+    ? '<p class="empty">Returned transit data did not pass validation; no transit values were included.</p>'
+    : '';
+  const transitSection = enabled(pdfContent, 'currentTransits')
+    ? section(savedSnapshot ? 'Saved transit snapshot' : 'Current transit snapshot', transit ? `<p class="caption">Server snapshot time: ${esc(fmt(transit.calculatedAt))}</p>${transitTable}` : transitUnavailable)
+    : '';
 
   const chartFacts = enabled(pdfContent, 'introductoryInterpretation') ? featureData.introductoryInterpretation?.text : '';
   const chartFactsSection = section('Calculated chart facts · non-AI', present(chartFacts) ? `<p>${esc(chartFacts)}</p><p class="caption">Server-returned chart labels only; no AI-generated interpretation, prediction, or advice.</p>` : '');

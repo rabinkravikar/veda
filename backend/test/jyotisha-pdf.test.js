@@ -375,3 +375,63 @@ test('guest PDF downloads require a Super Admin field grant and enforce guest ow
     memoryStore.guestSessions.splice(0, memoryStore.guestSessions.length, ...previousGuestSessions);
   }
 });
+
+
+test('server PDF excludes malformed transit snapshots and audits only a valid sanitized nine-planet snapshot', async () => {
+  const malformedTransit = {
+    calculatedAt: '2026-12-08T00:00:00.000Z',
+    positions: [{ name: 'Mars', longitude: 999, sign: 'Invented', degreeInSign: 77, motionDirection: 'stationary', marker: 'MALFORMED_TRANSIT_SENTINEL' }],
+  };
+  const render = (currentTransits) => renderJyotishaReportPdf({
+    reportView: { _id: 'isolated-transit-validation-test', featureData: { currentTransits } },
+    pdfContent: isolatedPdfContent(['currentTransits']),
+    language: 'en',
+  });
+  const textFrom = (buffer) => {
+    const extracted = spawnSync('pdftotext', ['-', '-'], { input: buffer, encoding: 'utf8' });
+    if (extracted.error?.code === 'ENOENT') return null;
+    assert.equal(extracted.status, 0, extracted.stderr || 'pdftotext could not read the generated PDF');
+    return extracted.stdout;
+  };
+
+  const omitted = await render(malformedTransit);
+  assert.deepEqual(omitted.includedFields, [], 'invalid transit data is not recorded as included in the download audit');
+  const omittedText = textFrom(omitted.buffer);
+  if (omittedText !== null) {
+    assert.match(omittedText, /did not pass validation and was omitted/);
+    assert.doesNotMatch(omittedText, /MALFORMED_TRANSIT_SENTINEL|Invented|999|stationary/);
+  } else {
+    assert.ok(omitted.buffer.toString('latin1').includes('/FontFile2'), 'the PDF embeds the chart fonts');
+  }
+
+  const signs = ['Mesha', 'Vrishabha', 'Mithuna', 'Karka', 'Simha', 'Kanya', 'Tula', 'Vrischika', 'Dhanu', 'Makara', 'Kumbha', 'Meena'];
+  const names = ['Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn', 'Rahu', 'Ketu'];
+  const validTransit = {
+    calculatedAt: '2026-12-08T00:00:00.000Z',
+    note: 'UNTRUSTED_TRANSIT_NOTE',
+    positions: names.map((name, index) => {
+      const longitude = 1.25 + index * 41.25;
+      const signIndex = Math.floor(longitude / 30);
+      return {
+        name,
+        longitude,
+        signIndex,
+        sign: signs[signIndex],
+        degreeInSign: Math.round((longitude - signIndex * 30) * 1000) / 1000,
+        motionDirection: name === 'Sun' ? 'direct' : name === 'Moon' ? 'stationary' : name === 'Saturn' ? 'retrograde' : undefined,
+        interpretation: 'UNTRUSTED_TRANSIT_INTERPRETATION',
+      };
+    }),
+  };
+  const included = await render(validTransit);
+  assert.deepEqual(included.includedFields, ['currentTransits']);
+  const includedText = textFrom(included.buffer);
+  if (includedText !== null) {
+    assert.match(includedText, /Returned transit snapshot/);
+    assert.match(includedText, /Saturn/);
+    assert.match(includedText, /retrograde/);
+    assert.doesNotMatch(includedText, /UNTRUSTED_TRANSIT_NOTE|UNTRUSTED_TRANSIT_INTERPRETATION|stationary/);
+  } else {
+    assert.ok(included.buffer.toString('latin1').includes('/FontFile2'), 'the PDF embeds the chart fonts');
+  }
+});

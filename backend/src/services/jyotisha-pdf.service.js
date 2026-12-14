@@ -5,6 +5,7 @@ import {
   createJyotishaReportCapabilitySnapshot,
   normalizeJyotishaReportCapabilitySnapshot,
 } from '../../../shared/jyotisha-report-capabilities.js';
+import { buildValidatedCurrentTransitSnapshot } from '../../../shared/jyotisha-transit-snapshot.js';
 
 const FONT_PATH = fileURLToPath(new URL('../../assets/fonts/NotoSansDevanagari-Regular.ttf', import.meta.url));
 const LATIN_FONT_PATH = fileURLToPath(new URL('../../assets/fonts/NotoSans-Regular.ttf', import.meta.url));
@@ -48,6 +49,7 @@ const SECTION_LABELS = Object.freeze({
   dashaTimeline: ['Age-indexed Vimshottari timeline', 'उमेरअनुसार विम्शोत्तरी समयरेखा'],
   ashtakavarga: ['Numeric Ashtakavarga · no interpretation', 'अष्टकवर्गका संख्यात्मक मान · व्याख्या होइन'],
   transits: ['Returned transit snapshot', 'प्राप्त गोचर विवरण'],
+  transitUnavailable: ['Returned transit data did not pass validation and was omitted.', 'प्राप्त गोचर विवरण प्रमाणीकरणमा सफल नभएकाले हटाइएको छ।'],
   chartFacts: ['Calculated chart facts · non-AI', 'गणना गरिएका कुण्डली तथ्य · AI-विहीन'],
   noData: ['No selected, access-enabled report fields are available.', 'हालको पहुँचअनुसार प्रतिवेदनका चयनित विवरण उपलब्ध छैनन्।'],
   reportCapabilities: ['Requested report section capabilities', 'अनुरोधित प्रतिवेदन खण्डका क्षमताहरू'],
@@ -465,12 +467,20 @@ const addAshtakavargaSection = (doc, { featureData, pdfContent, language, includ
 };
 
 const addTransitSection = (doc, { featureData, pdfContent, language, includedFields }) => {
-  const transit = featureData?.currentTransits;
-  const positions = Array.isArray(transit?.positions) ? transit.positions : [];
-  if (!isEnabled(pdfContent, 'currentTransits') || !positions.length) return;
+  if (!isEnabled(pdfContent, 'currentTransits')) return;
+  const rawTransit = featureData?.currentTransits;
+  const transit = buildValidatedCurrentTransitSnapshot(rawTransit, { includeMotion: true });
+  if (!transit) {
+    if (rawTransit != null) {
+      addSection(doc, localized(SECTION_LABELS.transits, language));
+      addLine(doc, localized(SECTION_LABELS.transitUnavailable, language), { size: 9 });
+    }
+    return;
+  }
+  const positions = transit.positions;
   includedFields.add('currentTransits');
   addSection(doc, localized(SECTION_LABELS.transits, language));
-  if (hasText(transit.calculatedAt)) addLine(doc, `${localized(SECTION_LABELS.reportDate, language)}: ${scalar(transit.calculatedAt)}`, { size: 8 });
+  if (hasText(transit.calculatedAt)) addLine(doc, `${localized(FIELD_LABELS.reportDate, language)}: ${scalar(transit.calculatedAt)}`, { size: 8 });
   for (const planet of positions) {
     const name = scalar(planet?.name, 80);
     if (!name) continue;
