@@ -140,17 +140,17 @@ function PlanetDetails({ featureData, selection, onSelect, onOpenPlanet, savedSn
   </div>;
 }
 
-function LinkedHouseDetails({ featureData, selection, onSelect }) {
+function LinkedHouseDetails({ featureData, selection, onSelect, onOpenPlanet }) {
   const rows = getLinkedHouseData(featureData, selection.house);
   return <div className="space-y-3"><p className="text-xs text-earth-700">House {selection.house} selected in {selection.division}. Matching house indices are looked up only in charts returned by the server.</p>
-    {rows.length ? <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">{rows.map(({ division, house }) => <article key={division} className="rounded-lg bg-ivory-100 p-3"><h4 className="text-xs font-bold text-maroon-900">{division} · House {house.house}{house.isLagna ? ' · Lagna' : ''}</h4><p className="mt-1 text-xs text-earth-700">Sign: <SelectableLabel label={`Explore sign ${house.sign}`} selected={selection.type === 'sign' && selection.sign === house.sign} onClick={() => onSelect({ type: 'sign', sign: house.sign, division })}>{displayValue(house.sign)}</SelectableLabel></p><div className="mt-2 flex flex-wrap gap-1">{(house.planets || []).length ? house.planets.map((planet) => <SelectableLabel key={planet} label={`Explore ${planet}`} onClick={() => onSelect({ type: 'planet', planet, division, house: house.house })}>{planet}</SelectableLabel>) : <span className="text-[10px] text-earth-600">No planet names returned</span>}</div></article>)}</div> : <p className="text-xs text-earth-700">No matching house data was returned.</p>}
+    {rows.length ? <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">{rows.map(({ division, house }) => <article key={division} className="rounded-lg bg-ivory-100 p-3"><h4 className="text-xs font-bold text-maroon-900">{division} · House {house.house}{house.isLagna ? ' · Lagna' : ''}</h4><p className="mt-1 text-xs text-earth-700">Sign: <SelectableLabel label={`Explore sign ${house.sign}`} selected={selection.type === 'sign' && selection.sign === house.sign} onClick={() => onSelect({ type: 'sign', sign: house.sign, division })}>{displayValue(house.sign)}</SelectableLabel></p><div className="mt-2 flex flex-wrap gap-1">{(house.planets || []).length ? house.planets.map((planet) => <SelectableLabel key={planet} label={`Explore ${planet} in ${division}`} onClick={() => onOpenPlanet(planet, division)}>{planet}</SelectableLabel>) : <span className="text-[10px] text-earth-600">No planet names returned</span>}</div></article>)}</div> : <p className="text-xs text-earth-700">No matching house data was returned.</p>}
   </div>;
 }
 
-function LinkedSignDetails({ featureData, selection, onSelect }) {
+function LinkedSignDetails({ featureData, selection, onOpenPlanet }) {
   const rows = getLinkedSignData(featureData, selection.sign);
   return <div className="space-y-3"><p className="text-xs text-earth-700">Sign {selection.sign} selected in {selection.division}. The explorer shows where that exact returned sign occurs in each returned chart.</p>
-    {rows.length ? <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">{rows.map(({ division, house }) => <article key={division} className="rounded-lg bg-ivory-100 p-3"><h4 className="text-xs font-bold text-maroon-900">{division} · House {house.house}{house.isLagna ? ' · Lagna' : ''}</h4><div className="mt-2 flex flex-wrap gap-1">{(house.planets || []).length ? house.planets.map((planet) => <SelectableLabel key={planet} label={`Explore ${planet}`} onClick={() => onSelect({ type: 'planet', planet, division, house: house.house })}>{planet}</SelectableLabel>) : <span className="text-[10px] text-earth-600">No planet names returned</span>}</div></article>)}</div> : <p className="text-xs text-earth-700">This sign was not returned in the available charts.</p>}
+    {rows.length ? <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">{rows.map(({ division, house }) => <article key={division} className="rounded-lg bg-ivory-100 p-3"><h4 className="text-xs font-bold text-maroon-900">{division} · House {house.house}{house.isLagna ? ' · Lagna' : ''}</h4><div className="mt-2 flex flex-wrap gap-1">{(house.planets || []).length ? house.planets.map((planet) => <SelectableLabel key={planet} label={`Explore ${planet} in ${division}`} onClick={() => onOpenPlanet(planet, division)}>{planet}</SelectableLabel>) : <span className="text-[10px] text-earth-600">No planet names returned</span>}</div></article>)}</div> : <p className="text-xs text-earth-700">This sign was not returned in the available charts.</p>}
   </div>;
 }
 
@@ -441,8 +441,8 @@ export default function JyotishaInteractiveExplorer({ featureData, engine, calcu
         <h3 className="font-semibold text-maroon-900">Connected details</h3>
         {!selection && <p className="mt-2 text-xs text-earth-700">Select a returned item in the chart.</p>}
         {selection?.type === 'planet' && <div className="mt-3"><PlanetDetails featureData={featureData} selection={selection} onSelect={setSelection} onOpenPlanet={openPlanetInExplorer} savedSnapshot={savedSnapshot} exactDashaDatesAvailable={exactDashaDatesAvailable} language={language} /></div>}
-        {selection?.type === 'house' && <div className="mt-3"><LinkedHouseDetails featureData={featureData} selection={selection} onSelect={setSelection} /></div>}
-        {selection?.type === 'sign' && <div className="mt-3"><LinkedSignDetails featureData={featureData} selection={selection} onSelect={setSelection} /></div>}
+        {selection?.type === 'house' && <div className="mt-3"><LinkedHouseDetails featureData={featureData} selection={selection} onSelect={setSelection} onOpenPlanet={openPlanetInExplorer} /></div>}
+        {selection?.type === 'sign' && <div className="mt-3"><LinkedSignDetails featureData={featureData} selection={selection} onOpenPlanet={openPlanetInExplorer} /></div>}
         {selection?.type === 'nakshatra' && <div className="mt-3"><NakshatraDetails featureData={featureData} selection={selection} onSelect={setSelection} /></div>}
         <JyotishaClassicalQueryReference featureData={featureData} selection={selection} language={language} premiumPredictionsAvailable={premiumPredictionsAvailable} />
         <JyotishaKnowledgeLinks selection={selection} featureData={featureData} currentChart={currentChart} division={division} language={language} />

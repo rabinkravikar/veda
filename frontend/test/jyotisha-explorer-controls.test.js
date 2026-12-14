@@ -33,6 +33,16 @@ test('planet detail Varga rows open the same planet in each returned divisional 
   assert.match(source, /onOpenPlanet=\{openPlanetInExplorer\}/);
 });
 
+test('linked house/sign planet selections open their returned division in the main chart', async () => {
+  const source = await readFile(explorer, 'utf8');
+  assert.match(source, /function LinkedHouseDetails\(\{ featureData, selection, onSelect, onOpenPlanet \}\)/);
+  assert.match(source, /function LinkedSignDetails\(\{ featureData, selection, onOpenPlanet \}\)/);
+  assert.equal((source.match(/onClick=\{\(\) => onOpenPlanet\(planet, division\)\}/g) || []).length, 2);
+  assert.equal((source.match(/label=\{`Explore \$\{planet\} in \$\{division\}`\}/g) || []).length, 2);
+  assert.match(source, /LinkedHouseDetails featureData=\{featureData\} selection=\{selection\} onSelect=\{setSelection\} onOpenPlanet=\{openPlanetInExplorer\}/);
+  assert.match(source, /LinkedSignDetails featureData=\{featureData\} selection=\{selection\} onOpenPlanet=\{openPlanetInExplorer\}/);
+});
+
 test('interactive explorer validates transit snapshots and displays house counts only from the validated projection', async () => {
   const source = await readFile(explorer, 'utf8');
   assert.match(source, /buildValidatedCurrentTransitSnapshot\(featureData\?\.currentTransits, \{ includeMotion: true \}\)/);
