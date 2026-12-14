@@ -424,7 +424,12 @@ test('age-indexed Vimshottari projection validates a complete birth-to-120 neste
 test('age-indexed timeline rejects a returned Moon Nakshatra lord conflict and preserves missing legacy metadata', () => {
   const matching = fullAgeTimelineFixture();
   matching.birthSummary = { moonNakshatra: { name: 'Ashwini', lord: 'Ketu' } };
+  matching.vimshottariDasha.nakshatra = 'Ashwini';
   assert.ok(getAgeIndexedDashaTimeline(matching));
+
+  const conflictingNakshatra = structuredClone(matching);
+  conflictingNakshatra.birthSummary.moonNakshatra.name = 'Magha';
+  assert.equal(getAgeIndexedDashaTimeline(conflictingNakshatra), null, 'distinct returned Nakshatras fail even when both share Ketu as lord');
 
   const conflicting = structuredClone(matching);
   conflicting.birthSummary.moonNakshatra.lord = 'Venus';

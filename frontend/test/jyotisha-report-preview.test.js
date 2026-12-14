@@ -561,6 +561,25 @@ test('Section 4 shows only canonical, nested server-returned Vimshottari periods
   assert.equal(buildJyotishaReportPreview({ vimshottariDasha: malformedDate }, {}, dasha.asOf, undefined, undefined, new Date(dasha.asOf)).vimshottariDasha, null);
 });
 
+test('report timeline availability follows returned Moon Nakshatra identity while preserving legacy metadata', () => {
+  const asOf = '2026-12-08T00:00:00.000Z';
+  const featureData = calculateVedicKundali({
+    dateOfBirth: '1996-04-14', exactBirthTime: '07:30', birthCountry: 'Nepal', birthCity: 'Kathmandu',
+    latitude: 27.7172, longitude: 85.324, elevationMeters: 1400, timeZone: 'Asia/Kathmandu',
+  }, new Date(asOf)).featureData;
+  const preview = (data) => buildJyotishaReportPreview(data, {}, asOf, undefined, undefined, new Date(asOf));
+
+  assert.equal(preview(featureData).vimshottariDasha.ageIndexedTimelineAvailable, true);
+
+  const conflicting = structuredClone(featureData);
+  conflicting.birthSummary.moonNakshatra.lord = conflicting.vimshottariDasha.birthMahadashaLord === 'Ketu' ? 'Venus' : 'Ketu';
+  assert.equal(preview(conflicting).vimshottariDasha.ageIndexedTimelineAvailable, false);
+
+  const legacy = structuredClone(featureData);
+  delete legacy.birthSummary.moonNakshatra.lord;
+  assert.equal(preview(legacy).vimshottariDasha.ageIndexedTimelineAvailable, true);
+});
+
 test('report capability v13 scopes premium-only themes and distinguishes the source-only remedy reference from a personalized plan', () => {
   const snapshot = createJyotishaReportCapabilitySnapshot();
   assert.equal(JYOTISHA_REPORT_CAPABILITY_VERSION, 'jyotisha-report-capability-v13');

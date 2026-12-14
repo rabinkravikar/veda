@@ -322,7 +322,7 @@ const projectDashaStack = (source) => {
   };
 };
 
-const buildVimshottariPreview = (source, referenceNow) => {
+const buildVimshottariPreview = (source, referenceNow, featureData = {}) => {
   if (!source || !DASHA_LORDS.has(source.birthMahadashaLord) || !Number.isFinite(source.birthMahadashaBalanceYears) || source.birthMahadashaBalanceYears < 0 || source.birthMahadashaBalanceYears > 20) return null;
   const atBirth = projectDashaStack(source.atBirth);
   const inspected = source.current != null
@@ -349,7 +349,7 @@ const buildVimshottariPreview = (source, referenceNow) => {
     currentSnapshotStatus,
     currentSnapshotReason,
     upcomingMahadashas: upcomingMahadashas.map(({ lord, start, end }) => ({ lord, start, end })),
-    ageIndexedTimelineAvailable: Boolean(getAgeIndexedDashaTimeline({ vimshottariDasha: source })),
+    ageIndexedTimelineAvailable: Boolean(getAgeIndexedDashaTimeline({ ...featureData, vimshottariDasha: source })),
   };
 };
 
@@ -450,7 +450,7 @@ export const buildJyotishaReportPreview = (featureData, engine, generatedAt = ne
     featureData?.planetaryCombustion,
     featureData?.planetaryPositions,
   );
-  const vimshottariDasha = buildVimshottariPreview(featureData?.vimshottariDasha, snapshotNow);
+  const vimshottariDasha = buildVimshottariPreview(featureData?.vimshottariDasha, snapshotNow, featureData || {});
   const yoginiDasha = buildYoginiDashaPreview(featureData?.yoginiDasha, featureData?.planetaryPositions);
   const validatedAshtottariDasha = validateAshtottariDashaFacts(featureData?.ashtottariDasha);
   const ashtottariDasha = validatedAshtottariDasha?.status === 'available'

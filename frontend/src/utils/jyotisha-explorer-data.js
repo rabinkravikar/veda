@@ -268,6 +268,13 @@ export const getAgeIndexedDashaTimeline = (featureData) => {
   if (source?.horizonAgeYears !== DASHA_TIMELINE_HORIZON_YEARS
     || source.ageBasis !== 'elapsed_mean_solar_years_from_exact_birth_instant'
     || !Array.isArray(source.periods) || source.periods.length < 9 || source.periods.length > 10) return null;
+  const moonNakshatraName = featureData?.birthSummary?.moonNakshatra?.name;
+  const dashaNakshatra = featureData?.vimshottariDasha?.nakshatra;
+  if (moonNakshatraName !== undefined && moonNakshatraName !== null
+    && dashaNakshatra !== undefined && dashaNakshatra !== null
+    && (typeof moonNakshatraName !== 'string' || !moonNakshatraName.trim()
+      || typeof dashaNakshatra !== 'string' || !dashaNakshatra.trim()
+      || moonNakshatraName !== dashaNakshatra)) return null;
   const moonNakshatraLord = featureData?.birthSummary?.moonNakshatra?.lord;
   if (moonNakshatraLord !== undefined && moonNakshatraLord !== null
     && (typeof moonNakshatraLord !== 'string' || !moonNakshatraLord.trim()
