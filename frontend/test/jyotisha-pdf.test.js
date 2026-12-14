@@ -220,6 +220,7 @@ test('PDF renders the complete access-enabled nested age timeline and falls back
 
 test('PDF withholds every exact Dasha boundary unless the manifest is strictly certified', () => {
   const featureData = dashaFeatureData();
+  delete featureData.vimshottariDasha.calculationConvention;
   featureData.vimshottariDasha.asOf = '2026-12-08T00:00:00.000Z';
   featureData.vimshottariDasha.current = {
     mahadasha: { lord: 'Venus', start: '2025-01-01T00:00:00.000Z', end: '2045-01-01T00:00:00.000Z' },

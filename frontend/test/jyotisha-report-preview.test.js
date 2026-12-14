@@ -614,7 +614,7 @@ test('report current Dasha checks local period durations while preserving legacy
   assert.equal(preview(legacy).currentSnapshotStatus, 'valid', 'legacy snapshots without an explicit convention retain the prior checks');
 });
 
-test('report timeline availability follows returned Moon Nakshatra identity while preserving legacy metadata', () => {
+test('report timeline and current Dasha availability follow returned identities and schedule consistency', () => {
   const asOf = '2026-12-08T00:00:00.000Z';
   const featureData = calculateVedicKundali({
     dateOfBirth: '1996-04-14', exactBirthTime: '07:30', birthCountry: 'Nepal', birthCity: 'Kathmandu',
@@ -622,7 +622,20 @@ test('report timeline availability follows returned Moon Nakshatra identity whil
   }, new Date(asOf)).featureData;
   const preview = (data) => buildJyotishaReportPreview(data, {}, asOf, undefined, undefined, new Date(asOf));
 
-  assert.equal(preview(featureData).vimshottariDasha.ageIndexedTimelineAvailable, true);
+  const generatedReport = preview(featureData).vimshottariDasha;
+  assert.equal(generatedReport.ageIndexedTimelineAvailable, true);
+  assert.equal(generatedReport.currentSnapshotStatus, 'valid', 'service-generated current MD/AD/PD exactly match the age-indexed schedule at asOf');
+
+  const shiftedCurrent = structuredClone(featureData);
+  for (const key of ['start', 'end']) {
+    shiftedCurrent.vimshottariDasha.current.pratyantardasha[key] = new Date(
+      Date.parse(shiftedCurrent.vimshottariDasha.current.pratyantardasha[key]) - 86400000,
+    ).toISOString();
+  }
+  const shiftedReport = preview(shiftedCurrent).vimshottariDasha;
+  assert.equal(shiftedReport.currentSnapshotStatus, 'unverifiable');
+  assert.equal(shiftedReport.currentSnapshotReason, 'current_schedule_mismatch');
+  assert.equal(shiftedReport.current, null, 'the report does not expose a current stack that disagrees with the returned schedule');
 
   const conflicting = structuredClone(featureData);
   conflicting.birthSummary.moonNakshatra.lord = conflicting.vimshottariDasha.birthMahadashaLord === 'Ketu' ? 'Venus' : 'Ketu';

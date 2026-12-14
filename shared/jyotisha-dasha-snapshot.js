@@ -29,6 +29,31 @@ const hasConsistentLocalDurations = ([maha, antar, pratyantar]) =>
   && durationMatches(antar, VIMSHOTTARI_YEARS[maha.lord] * VIMSHOTTARI_YEARS[antar.lord] / VIMSHOTTARI_CYCLE_YEARS * DASHA_YEAR_MS)
   && durationMatches(pratyantar, (antar.endMs - antar.startMs) * VIMSHOTTARI_YEARS[pratyantar.lord] / VIMSHOTTARI_CYCLE_YEARS);
 
+const timelinePeriodAt = (periods, asOfMs) => {
+  if (!Array.isArray(periods) || !periods.length) return null;
+  const projected = periods.map(canonicalPeriod);
+  if (projected.some((period) => !period)) return null;
+  const matches = projected.flatMap((period, index) => contains(period, asOfMs) ? [{ source: periods[index], period }] : []);
+  return matches.length === 1 ? matches[0] : null;
+};
+
+const containsPeriod = (outer, inner) => outer.startMs <= inner.startMs && inner.endMs <= outer.endMs;
+
+const timelineStackAt = (timeline, asOfMs) => {
+  if (!timeline || typeof timeline !== 'object' || Array.isArray(timeline)
+    || canonicalDashaTimestampMs(timeline.birthInstant) === null
+    || timeline.horizonAgeYears !== 120
+    || timeline.ageBasis !== 'elapsed_mean_solar_years_from_exact_birth_instant'
+    || !Array.isArray(timeline.periods) || timeline.periods.length < 9 || timeline.periods.length > 10) return null;
+  const maha = timelinePeriodAt(timeline.periods, asOfMs);
+  const antar = timelinePeriodAt(maha?.source.antardashas, asOfMs);
+  const pratyantar = timelinePeriodAt(antar?.source.pratyantardashas, asOfMs);
+  if (!maha || !antar || !pratyantar
+    || !containsPeriod(maha.period, antar.period)
+    || !containsPeriod(antar.period, pratyantar.period)) return null;
+  return [maha.period, antar.period, pratyantar.period];
+};
+
 /**
  * Checks provenance and internal time-range consistency only. For the identified local
  * convention it also checks deterministic period durations. A passing result is not
@@ -73,6 +98,17 @@ export const inspectVimshottariDashaSnapshot = (dasha, now = new Date()) => {
   }
   if (stack.some((period) => !contains(period, now.getTime()))) {
     return { status: 'stale', reason: 'periods_do_not_contain_reference_time', asOf };
+  }
+  if (Object.hasOwn(dasha, 'ageIndexedTimeline') && Object.hasOwn(dasha, 'calculationConvention')) {
+    if (typeof dasha.calculationConvention !== 'string' || !dasha.calculationConvention.trim()) {
+      return { status: 'unverifiable', reason: 'invalid_calculation_convention', asOf };
+    }
+    const timelineStack = timelineStackAt(dasha.ageIndexedTimeline, asOfMs);
+    if (!timelineStack) return { status: 'unverifiable', reason: 'invalid_timeline_at_as_of', asOf };
+    if (timelineStack.some((period, index) => period.lord !== stack[index].lord
+      || period.startMs !== stack[index].startMs || period.endMs !== stack[index].endMs)) {
+      return { status: 'unverifiable', reason: 'current_schedule_mismatch', asOf };
+    }
   }
   return { status: 'valid', reason: null, asOf };
 };

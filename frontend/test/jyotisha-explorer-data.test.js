@@ -18,6 +18,7 @@ import {
   getTransitNatalSameSignComparison,
 } from '../src/utils/jyotisha-explorer-data.js';
 import { RASHI_NAMES } from '../src/utils/jyotisha-transit-snapshot.js';
+import { inspectVimshottariDashaSnapshot } from '../../shared/jyotisha-dasha-snapshot.js';
 
 const transitPlanets = ['Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn', 'Rahu', 'Ketu'];
 const validCurrentTransits = () => ({
@@ -563,6 +564,56 @@ test('age-indexed timeline cross-checks returned birth balance and at-birth Maha
   delete legacy.vimshottariDasha.birthMahadashaBalanceYears;
   delete legacy.vimshottariDasha.atBirth;
   assert.ok(getAgeIndexedDashaTimeline(legacy), 'missing legacy birth metadata does not invalidate the returned timeline');
+});
+
+test('current Dasha stack reconciles to the explicit age-indexed schedule at asOf and preserves legacy omissions', () => {
+  const makeAt = (asOfMs) => {
+    const dasha = fullAgeTimelineFixture(0, 0).vimshottariDasha;
+    const at = (periods) => periods.find((period) => asOfMs >= Date.parse(period.start) && asOfMs < Date.parse(period.end)) || null;
+    const mahadasha = at(dasha.ageIndexedTimeline.periods);
+    const antardasha = at(mahadasha?.antardashas || []);
+    const pratyantardasha = at(antardasha?.pratyantardashas || []);
+    assert.ok(mahadasha && antardasha && pratyantardasha);
+    const publicPeriod = ({ lord, start, end }) => ({ lord, start, end });
+    dasha.asOf = new Date(asOfMs).toISOString();
+    dasha.calculationConvention = 'Vimshottari 120-year cycle; year = 365.2425 days; synthetic fixture.';
+    dasha.current = {
+      mahadasha: publicPeriod(mahadasha),
+      antardasha: publicPeriod(antardasha),
+      pratyantardasha: publicPeriod(pratyantardasha),
+    };
+    return dasha;
+  };
+
+  const birthMs = Date.parse('2000-01-01T00:00:00.000Z');
+  const exactBoundary = makeAt(birthMs);
+  assert.equal(inspectVimshottariDashaSnapshot(exactBoundary, new Date(birthMs)).status, 'valid', 'half-open intervals select the period beginning at birth');
+
+  const asOfMs = birthMs + 86400000;
+  const matching = makeAt(asOfMs);
+  assert.equal(inspectVimshottariDashaSnapshot(matching, new Date(asOfMs)).status, 'valid');
+
+  const shiftedCurrent = structuredClone(matching);
+  for (const key of ['start', 'end']) {
+    shiftedCurrent.current.pratyantardasha[key] = new Date(Date.parse(shiftedCurrent.current.pratyantardasha[key]) + 1000).toISOString();
+  }
+  const mismatch = inspectVimshottariDashaSnapshot(shiftedCurrent, new Date(asOfMs));
+  assert.equal(mismatch.status, 'unverifiable');
+  assert.equal(mismatch.reason, 'current_schedule_mismatch', 'a same-duration current period must match the returned schedule boundaries exactly');
+
+  const withoutTimeline = structuredClone(shiftedCurrent);
+  delete withoutTimeline.ageIndexedTimeline;
+  assert.equal(inspectVimshottariDashaSnapshot(withoutTimeline, new Date(asOfMs)).status, 'valid', 'legacy snapshots without the optional schedule retain existing checks');
+
+  const withoutConvention = structuredClone(shiftedCurrent);
+  delete withoutConvention.calculationConvention;
+  assert.equal(inspectVimshottariDashaSnapshot(withoutConvention, new Date(asOfMs)).status, 'valid', 'legacy snapshots without an explicit convention retain existing checks');
+
+  const malformedTimeline = structuredClone(matching);
+  malformedTimeline.ageIndexedTimeline.periods = [];
+  const invalidSchedule = inspectVimshottariDashaSnapshot(malformedTimeline, new Date(asOfMs));
+  assert.equal(invalidSchedule.status, 'unverifiable');
+  assert.equal(invalidSchedule.reason, 'invalid_timeline_at_as_of');
 });
 
 test('age-indexed Vimshottari projection accepts a complete 9-period cycle ending exactly at age 120', () => {
