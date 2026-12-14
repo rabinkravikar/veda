@@ -190,7 +190,7 @@ function JyotishaReportPreview({ report, language, languageOptions = JYOTISHA_RE
       {report.vimshottariDasha && <section className="rounded-xl border border-gold-500/20 bg-white/70 p-4">
         <h3 className="font-semibold text-maroon-900">{copy.section4}</h3>
         <p className="mt-1 text-xs font-semibold text-earth-800">{copy.dashaTitle}</p>
-        <p className="mt-1 text-xs leading-relaxed text-earth-700">{copy.dashaDisclosure} {birth.timeZone || 'UTC'}</p>
+        <p className="mt-1 text-xs leading-relaxed text-earth-700">{copy.dashaDisclosure} {copy.spiritualityDisclosure} {birth.timeZone || 'UTC'}</p>
         {!report.dashaDatesAvailable && <p className="mt-1 text-[10px] leading-relaxed text-amber-900">{copy.dashaDatesWithheld}</p>}
         {report.vimshottariDasha.ageIndexedTimelineAvailable && showDashaTimelineLink && <a href="#age-indexed-vimshottari" className="mt-3 inline-flex min-h-[44px] items-center rounded-lg border border-gold-500/35 bg-white px-3 py-2 text-xs font-semibold text-maroon-800 underline decoration-dotted underline-offset-2 hover:bg-gold-100">{copy.dashaTimelineLink}</a>}
         <dl className="mt-3 grid gap-2 sm:grid-cols-2"><div className="rounded-lg bg-ivory-100 p-3"><dt className="text-[11px] text-earth-600">{copy.dashaBirthLord}</dt><dd className="mt-1 text-sm font-semibold text-earth-900">{report.vimshottariDasha.birthMahadashaLord}</dd></div><div className="rounded-lg bg-ivory-100 p-3"><dt className="text-[11px] text-earth-600">{copy.dashaBirthBalance}</dt><dd className="mt-1 text-sm font-semibold text-earth-900">{report.vimshottariDasha.birthMahadashaBalanceYears}</dd></div></dl>

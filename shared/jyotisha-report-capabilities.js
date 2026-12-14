@@ -1,4 +1,4 @@
-export const JYOTISHA_REPORT_CAPABILITY_VERSION = 'jyotisha-report-capability-v11';
+export const JYOTISHA_REPORT_CAPABILITY_VERSION = 'jyotisha-report-capability-v12';
 
 const sectionDefinitions = [
   {
@@ -113,11 +113,28 @@ const sectionDefinitions = [
   },
 ];
 
-export const JYOTISHA_REPORT_SECTION_CAPABILITIES = Object.freeze(sectionDefinitions.map((section) => Object.freeze({
-  ...section,
-  title: Object.freeze({ ...section.title }),
-  reason: Object.freeze({ ...section.reason }),
-})));
+const SPIRITUALITY_CAPABILITY_SUFFIXES = Object.freeze({
+  4: {
+    en: 'A separate limited, source-linked dharma/spiritual-practice theme uses only D1 House 5 yantra/mantra or House 9 dharma/pilgrimage links and both current lords’ returned Rashi/Nakshatra/Pada facts; no varga, belief, initiation, spiritual attainment, specific practice, event, or outcome is inferred (BPHS Chapter 11, verses 6 and 10).',
+    ne: 'छुट्टै सीमित, स्रोत-सन्दर्भित धर्म/आध्यात्मिक अभ्यास विषयले यन्त्र/मन्त्रका लागि D1 भाव ५ वा धर्म/तीर्थयात्राका लागि भाव ९ र दुवै हालका स्वामीका प्राप्त राशि/नक्षत्र/पाद तथ्य मात्र प्रयोग गर्छ; कुनै वर्ग कुण्डली, आस्था, दीक्षा, आध्यात्मिक उपलब्धि, विशेष अभ्यास, घटना वा परिणाम अनुमान गरिँदैन (BPHS अध्याय ११, श्लोक ६ र १०)।',
+  },
+  6: {
+    en: 'Spiritual themes do not forecast belief, initiation, attainment, specific practice, a specific pilgrimage, event, result, or date.',
+    ne: 'आध्यात्मिक विषयले आस्था, दीक्षा, उपलब्धि, विशेष अभ्यास, विशेष तीर्थयात्रा, घटना, नतिजा वा मिति भविष्यवाणी गर्दैनन्।',
+  },
+});
+
+export const JYOTISHA_REPORT_SECTION_CAPABILITIES = Object.freeze(sectionDefinitions.map((section) => {
+  const suffix = SPIRITUALITY_CAPABILITY_SUFFIXES[section.number];
+  return Object.freeze({
+    ...section,
+    title: Object.freeze({ ...section.title }),
+    reason: Object.freeze({
+      en: suffix ? `${section.reason.en} ${suffix.en}` : section.reason.en,
+      ne: suffix ? `${section.reason.ne} ${suffix.ne}` : section.reason.ne,
+    }),
+  });
+}));
 
 export const createJyotishaReportCapabilitySnapshot = () => ({
   version: JYOTISHA_REPORT_CAPABILITY_VERSION,

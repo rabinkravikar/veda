@@ -102,6 +102,26 @@ const TOPICS = Object.freeze({
     limitationEn: 'BPHS Chapter 11 lists these house-topic associations. They do not establish that a journey or move will occur; no date, destination, visa, migration, or specific outcome is inferred. No divisional chart or standalone 12th-house travel trigger is used.',
     limitationNe: 'BPHS अध्याय ११ ले यी भाव-विषय सम्बन्धहरू दिएको छ। तिनले यात्रा वा बसाइँसराइ हुनेछ भन्ने स्थापित गर्दैनन्; मिति, गन्तव्य, भिसा, बसाइँसराइ वा विशेष परिणाम अनुमान गरिँदैन। कुनै वर्ग कुण्डली वा स्वतन्त्र बाह्रौँ-भाव यात्रा सक्रियकर्ता प्रयोग हुँदैन।',
   }),
+  spirituality: Object.freeze({
+    title: { en: 'Dharma and spiritual practice', ne: 'धर्म र आध्यात्मिक अभ्यास' },
+    divisions: [],
+    d1Houses: [5, 9],
+    links: [
+      ...SHARED_SOURCES.slice(0, 2),
+      { label: { en: 'BPHS Chapter 11, verse 6 · fifth-house yantra/mantra', ne: 'BPHS अध्याय ११, श्लोक ६ · पाँचौँ भावका यन्त्र/मन्त्र' }, url: 'https://enjoylearningsanskrit.com/scriptures/parashara/chapter-11/verse-6/' },
+      { label: { en: 'BPHS Chapter 11, verse 10 · ninth-house dharma and pilgrimage', ne: 'BPHS अध्याय ११, श्लोक १० · नवौँ भावको धर्म र तीर्थयात्रा' }, url: 'https://enjoylearningsanskrit.com/scriptures/parashara/chapter-11/verse-10/' },
+    ],
+    subjectEn: 'mantra, dharma, and pilgrimage themes',
+    subjectNe: 'मन्त्र, धर्म र तीर्थयात्राका विषय',
+    noLinkEn: 'Neither current period lord occupies or rules D1 House 5 (mantra-related factors) or House 9 (dharma and pilgrimage), so no dharma/mantra-specific emphasis is stated.',
+    noLinkNe: 'कुनै पनि हालको अवधि स्वामीले D1 भाव ५ (मन्त्रसम्बन्धी कारक) वा भाव ९ (धर्म र तीर्थयात्रा) मा स्थिति वा स्वामित्व राख्दैन; त्यसैले धर्म/मन्त्र-विशेष जोड बताइएको छैन।',
+    linkIntroEn: 'The returned D1 links touch fifth-house yantra/mantra or ninth-house dharma and pilgrimage factors',
+    linkIntroNe: 'प्राप्त D1 सम्बन्धले पाँचौँ-भाव यन्त्र/मन्त्र वा नवौँ-भाव धर्म/तीर्थयात्राका कारकलाई छुन्छन्',
+    dashaContextEn: 'Only current-period-lord occupation or sign-based ownership of D1 House 5 (yantra/mantra) or House 9 (dharma/pilgrimage) can activate this conditional theme.',
+    dashaContextNe: 'D1 भाव ५ (यन्त्र/मन्त्र) वा भाव ९ (धर्म/तीर्थयात्रा) मा हालका अवधि स्वामीको स्थिति वा राशि-आधारित स्वामित्वले मात्र यो सशर्त विषय सक्रिय गर्न सक्छ।',
+    limitationEn: 'BPHS Chapter 11 associates House 5 with yantra/mantra and House 9 with dharma and pilgrimage. These are house-topic associations only; no belief, initiation, spiritual attainment, specific practice, event, or outcome is inferred. No divisional chart or House 12-only trigger is used.',
+    limitationNe: 'BPHS अध्याय ११ ले भाव ५ लाई यन्त्र/मन्त्र र भाव ९ लाई धर्म/तीर्थयात्रासँग जोड्छ। यी भाव-विषय सम्बन्ध मात्र हुन्; आस्था, दीक्षा, आध्यात्मिक उपलब्धि, विशेष अभ्यास, घटना वा परिणाम अनुमान गरिँदैन। कुनै वर्ग कुण्डली वा भाव १२-मात्रको सक्रियकर्ता प्रयोग हुँदैन।',
+  }),
   relationship: Object.freeze({
     title: { en: 'Relationships and partnership', ne: 'सम्बन्ध र साझेदारी' },
     links: RELATIONSHIP_SOURCES,
@@ -349,6 +369,7 @@ export const buildJyotishaTopicOutlooks = (featureData) => {
     wealth: buildTopicOutlook(report, TOPICS.wealth, evidence),
     family: buildTopicOutlook(report, TOPICS.family, familyEvidence),
     travel: buildTopicOutlook(report, TOPICS.travel, travelEvidence),
+    spirituality: buildTopicOutlook(report, TOPICS.spirituality, resolveDashaEvidence(report, { requirePada: true })),
     relationship: buildRelationshipOutlook(report, TOPICS.relationship, relationshipEvidence),
   };
 };

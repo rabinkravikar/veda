@@ -430,6 +430,72 @@ test('D9 placements and House 12 alone do not activate travel; only the specifie
   assert.equal(outlook.divisionalContext, null);
 });
 
+test('Dharma and spiritual-practice outlook activates from D1 House 5 mantra or House 9 dharma links only', () => {
+  const cases = [
+    { lord: 'Sun', link: /Sun rules D1 House 5/, source: '/verse-6/' },
+    { lord: 'Ketu', link: /Ketu occupies D1 House 9/, source: '/verse-10/' },
+  ];
+
+  for (const { lord, link, source } of cases) {
+    const data = validData();
+    data.vimshottariDasha.current.mahadasha.lord = 'Mars';
+    data.vimshottariDasha.current.antardasha.lord = lord;
+    const outlook = buildJyotishaTopicOutlooks(data).spirituality;
+    assert.equal(outlook.status, 'available', `${lord} should activate its sourced spirituality-house link`);
+    assert.match(outlook.summary.en, link);
+    assert.match(outlook.summary.en, /conditional emphasis on mantra, dharma, and pilgrimage themes/);
+    assert.equal(outlook.divisionalContext, null, 'spirituality uses no divisional-chart trigger or context');
+    assert.ok(outlook.sources.some(({ url }) => url.endsWith(source)));
+    assert.match(outlook.disclosure.en, /no belief, initiation, spiritual attainment, specific practice, event, or outcome is inferred/);
+  }
+});
+
+test('spirituality fails closed on missing Pada and ignores House 12-only or varga-only links', () => {
+  const missingPada = validData();
+  missingPada.vimshottariDasha.current.mahadasha.lord = 'Mars';
+  missingPada.vimshottariDasha.current.antardasha.lord = 'Sun';
+  delete missingPada.planetaryPositions.find(({ name }) => name === 'Sun').pada;
+  assert.equal(buildJyotishaTopicOutlooks(missingPada).spirituality.status, 'insufficient_data');
+
+  const data = validData();
+  const ascendantSignIndex = 1;
+  data.d1Chart = {
+    division: 'D1',
+    ascendantSignIndex,
+    ascendantSign: RASHIS[ascendantSignIndex],
+    houses: Array.from({ length: 12 }, (_, index) => {
+      const house = index + 1;
+      const signIndex = (ascendantSignIndex + index) % 12;
+      return {
+        house, signIndex, sign: RASHIS[signIndex], isLagna: house === 1,
+        planets: data.planetaryPositions.filter((position) => position.signIndex === signIndex).map(({ name }) => name),
+      };
+    }),
+    placements: data.planetaryPositions.map(({ name, sign }) => ({ planet: name, sign })),
+  };
+  for (const position of data.planetaryPositions) {
+    position.house = ((position.signIndex - ascendantSignIndex + 12) % 12) + 1;
+  }
+  const moveD9Planet = (planet, houseNumber) => {
+    for (const house of data.d9Chart.houses) house.planets = house.planets.filter((name) => name !== planet);
+    const house = data.d9Chart.houses.find((item) => item.house === houseNumber);
+    house.planets.push(planet);
+    data.d9Chart.placements.find((item) => item.planet === planet).sign = house.sign;
+  };
+  moveD9Planet('Sun', 5);
+  moveD9Planet('Mars', 9);
+  data.vimshottariDasha.current.mahadasha.lord = 'Sun';
+  data.vimshottariDasha.current.antardasha.lord = 'Mars';
+
+  const outlook = buildJyotishaTopicOutlooks(data).spirituality;
+  assert.equal(outlook.status, 'available');
+  assert.match(outlook.summary.en, /Sun is in Mesha \/ Krittika Pada \d, D1 House 12, and rules D1 House 4/);
+  assert.match(outlook.summary.en, /Mars is in Mithuna \/ Ardra Pada \d, D1 House 2, and rules D1 Houses 7, 12/);
+  assert.match(outlook.summary.en, /Neither current period lord occupies or rules D1 House 5 \(mantra-related factors\) or House 9 \(dharma and pilgrimage\)/);
+  assert.doesNotMatch(outlook.summary.en, /conditional emphasis on mantra, dharma, and pilgrimage themes/);
+  assert.equal(outlook.divisionalContext, null);
+});
+
 test('relationship outlook uses returned D1 seventh-house and seventh-from-Venus links, including current-lord Pada', () => {
   const data = validData();
   const outlook = buildJyotishaTopicOutlooks(data).relationship;
@@ -686,6 +752,9 @@ test('rendered career and topic narratives require confirmed premium access whil
     assert.match(authorizedTopics, /Jupiter occupies D1 House 5/);
     assert.match(authorizedTopics, /Travel and distant residence · D1 third\/seventh\/ninth\/tenth-house links/);
     assert.match(authorizedTopics, /conditional emphasis on journey, pilgrimage, and foreign-residence themes/);
+    assert.match(authorizedTopics, /Dharma and spiritual practice · D1 fifth\/ninth-house links/);
+    assert.match(authorizedTopics, /conditional emphasis on mantra, dharma, and pilgrimage themes/);
+    assert.match(authorizedTopics, /Dharma\/spiritual-practice emphasis requires returned Rashi, Nakshatra, and Pada/);
     assert.match(authorizedTopics, /Family and home · D1 second\/fourth-house links/);
     assert.match(authorizedTopics, /Venus rules D1 House 2/);
     assert.match(authorizedTopics, /Jupiter rules D1 House 12 \(seventh from Venus\)/);
@@ -693,6 +762,7 @@ test('rendered career and topic narratives require confirmed premium access whil
     assert.doesNotMatch(deniedCareer, /Jupiter is in Simha/);
     assert.doesNotMatch(deniedTopics, /Jupiter occupies D1 House 5/);
     assert.doesNotMatch(deniedTopics, /Travel and distant residence|conditional emphasis on journey, pilgrimage, and foreign-residence themes/);
+    assert.doesNotMatch(deniedTopics, /Dharma and spiritual practice · D1 fifth\/ninth-house links|conditional emphasis on mantra, dharma, and pilgrimage themes/);
     assert.doesNotMatch(deniedTopics, /Venus rules D1 House 2/);
     assert.doesNotMatch(deniedTopics, /Jupiter rules D1 House 12 \(seventh from Venus\)/);
     assert.match(deniedCareer, /An active, payment-verified premium membership is required/);
@@ -700,6 +770,7 @@ test('rendered career and topic narratives require confirmed premium access whil
     assert.match(unverifiedCareer, /Premium access has not been confirmed by the server/);
     assert.match(unverifiedTopics, /Premium access has not been confirmed by the server/);
     assert.doesNotMatch(unverifiedTopics, /Travel and distant residence|conditional emphasis on journey, pilgrimage, and foreign-residence themes/);
+    assert.doesNotMatch(unverifiedTopics, /Dharma and spiritual practice · D1 fifth\/ninth-house links|conditional emphasis on mantra, dharma, and pilgrimage themes/);
     assert.match(deniedCareer, /Mahadasha/);
     assert.match(deniedCareer, /Jupiter/);
   } finally {
