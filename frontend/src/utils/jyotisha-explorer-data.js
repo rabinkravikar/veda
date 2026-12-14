@@ -376,11 +376,18 @@ export const getAgeIndexedDashaTimeline = (featureData) => {
   if (birthBalanceYears !== undefined && birthBalanceYears !== null
     && (!Number.isFinite(birthBalanceYears) || birthBalanceYears < 0 || birthBalanceYears > 20
       || Math.abs(periods[0].ageEndYears - birthBalanceYears) > DASHA_BALANCE_ROUNDING_TOLERANCE_YEARS)) return null;
-  const birthMahadasha = dasha.atBirth?.mahadasha;
-  if (birthMahadasha !== undefined && birthMahadasha !== null
-    && (birthMahadasha.lord !== periods[0].lord
-      || birthMahadasha.start !== periods[0].start
-      || birthMahadasha.end !== periods[0].end)) return null;
+  const periodAtBirth = (items) => items.find((period) => period.startMs <= birthMs && birthMs < period.endMs) || null;
+  const birthMahadasha = periodAtBirth(periods);
+  const birthAntardasha = periodAtBirth(birthMahadasha?.antardashas || []);
+  const birthPratyantardasha = periodAtBirth(birthAntardasha?.pratyantardashas || []);
+  const matchesReturnedPeriod = (returned, expected) => returned === undefined || returned === null
+    || Boolean(expected && typeof returned === 'object' && !Array.isArray(returned)
+      && returned.lord === expected.lord && returned.start === expected.start && returned.end === expected.end);
+  const atBirth = dasha.atBirth;
+  if (!birthMahadasha || !birthAntardasha || !birthPratyantardasha
+    || !matchesReturnedPeriod(atBirth?.mahadasha, birthMahadasha)
+    || !matchesReturnedPeriod(atBirth?.antardasha, birthAntardasha)
+    || !matchesReturnedPeriod(atBirth?.pratyantardasha, birthPratyantardasha)) return null;
 
   return {
     birthInstant: source.birthInstant,

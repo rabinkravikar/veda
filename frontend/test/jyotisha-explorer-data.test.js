@@ -504,6 +504,51 @@ test('age-indexed timeline cross-checks returned birth balance and at-birth Maha
   const matching = fullAgeTimelineFixture(1.234567);
   assert.ok(getAgeIndexedDashaTimeline(matching));
 
+  const birthMs = Date.parse(matching.vimshottariDasha.ageIndexedTimeline.birthInstant);
+  const periodAt = (periods, instantMs) => periods.find((period) => instantMs >= Date.parse(period.start) && instantMs < Date.parse(period.end));
+  const birthMahadasha = periodAt(matching.vimshottariDasha.ageIndexedTimeline.periods, birthMs);
+  const birthAntardasha = periodAt(birthMahadasha.antardashas, birthMs);
+  const birthPratyantardasha = periodAt(birthAntardasha.pratyantardashas, birthMs);
+  matching.vimshottariDasha.atBirth.antardasha = {
+    lord: birthAntardasha.lord, start: birthAntardasha.start, end: birthAntardasha.end,
+  };
+  matching.vimshottariDasha.atBirth.pratyantardasha = {
+    lord: birthPratyantardasha.lord, start: birthPratyantardasha.start, end: birthPratyantardasha.end,
+  };
+  assert.ok(getAgeIndexedDashaTimeline(matching), 'all returned birth subperiods agree with their nested timeline intervals');
+
+  const wrongAntardasha = structuredClone(matching);
+  wrongAntardasha.vimshottariDasha.atBirth.antardasha.end = new Date(
+    Date.parse(wrongAntardasha.vimshottariDasha.atBirth.antardasha.end) + 1000,
+  ).toISOString();
+  assert.equal(getAgeIndexedDashaTimeline(wrongAntardasha), null);
+
+  const wrongPratyantardasha = structuredClone(matching);
+  wrongPratyantardasha.vimshottariDasha.atBirth.pratyantardasha.lord = 'Rahu';
+  assert.equal(getAgeIndexedDashaTimeline(wrongPratyantardasha), null);
+
+  const malformedPratyantardasha = structuredClone(matching);
+  malformedPratyantardasha.vimshottariDasha.atBirth.pratyantardasha = { lord: birthPratyantardasha.lord };
+  assert.equal(getAgeIndexedDashaTimeline(malformedPratyantardasha), null);
+
+  const omittedLegacySubperiods = structuredClone(matching);
+  delete omittedLegacySubperiods.vimshottariDasha.atBirth.antardasha;
+  delete omittedLegacySubperiods.vimshottariDasha.atBirth.pratyantardasha;
+  assert.ok(getAgeIndexedDashaTimeline(omittedLegacySubperiods), 'legacy snapshots without nested at-birth fields remain eligible');
+
+  const exactBoundary = fullAgeTimelineFixture(0);
+  const boundaryBirthMs = Date.parse(exactBoundary.vimshottariDasha.ageIndexedTimeline.birthInstant);
+  const boundaryMaha = periodAt(exactBoundary.vimshottariDasha.ageIndexedTimeline.periods, boundaryBirthMs);
+  const boundaryAntar = periodAt(boundaryMaha.antardashas, boundaryBirthMs);
+  const boundaryPratyantar = periodAt(boundaryAntar.pratyantardashas, boundaryBirthMs);
+  exactBoundary.vimshottariDasha.atBirth.antardasha = {
+    lord: boundaryAntar.lord, start: boundaryAntar.start, end: boundaryAntar.end,
+  };
+  exactBoundary.vimshottariDasha.atBirth.pratyantardasha = {
+    lord: boundaryPratyantar.lord, start: boundaryPratyantar.start, end: boundaryPratyantar.end,
+  };
+  assert.ok(getAgeIndexedDashaTimeline(exactBoundary), 'period selection uses the half-open interval at an exact birth boundary');
+
   const wrongBalance = structuredClone(matching);
   wrongBalance.vimshottariDasha.birthMahadashaBalanceYears = 4.9;
   assert.equal(getAgeIndexedDashaTimeline(wrongBalance), null);
