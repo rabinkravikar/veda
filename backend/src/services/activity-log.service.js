@@ -5,6 +5,7 @@ import { memoryStore } from '../utils/seedData.js';
 
 const MUTATION_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const ALLOWED_ROLES = new Set([...ALL_ROLES, 'scholar', 'guest']);
+const USER_REPORT_READ_ACTIONS = new Set(['kundali_list_viewed', 'kundali_opened', 'report_pdf_downloaded']);
 const MAX_ACTIVITY_EVENTS = 1000;
 export const ACTIVITY_RETENTION_DAYS = 90;
 const ACTIVITY_RETENTION_MS = ACTIVITY_RETENTION_DAYS * 24 * 60 * 60 * 1000;
@@ -14,13 +15,25 @@ const normalizeDate = (value) => {
   return Number.isFinite(date.getTime()) ? date : new Date();
 };
 
-const buildMutationActivityEvent = ({ method, routeGroup, actorRole, actorId, actorName, action, resourceType, resourceId, changedFields, assetId, targetRecordType, targetRecordId, targetField, statusCode, at = new Date() } = {}) => {
+const buildMutationActivityEvent = (input = {}, { allowUserReportRead = false } = {}) => {
+  const {
+    method, routeGroup, actorRole, actorId, actorName, action, resourceType, resourceId,
+    changedFields, assetId, targetRecordType, targetRecordId, targetField, statusCode, at = new Date(),
+  } = input || {};
   const normalizedMethod = String(method || '').toUpperCase();
   const safeRouteGroup = /^[a-z][a-z0-9_-]{0,40}$/i.test(String(routeGroup || '')) ? String(routeGroup).toLowerCase() : 'other';
   const safeRole = ALLOWED_ROLES.has(String(actorRole || '')) ? String(actorRole) : 'anonymous';
-  const guestRead = normalizedMethod === 'GET' && safeRouteGroup === 'guest' && safeRole === 'guest';
-  if (!MUTATION_METHODS.has(normalizedMethod) && !guestRead) return null;
   const safeActorId = typeof actorId === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(actorId.trim()) ? actorId.trim() : null;
+  const guestRead = normalizedMethod === 'GET' && safeRouteGroup === 'guest' && safeRole === 'guest';
+  const userReportRead = allowUserReportRead
+    && normalizedMethod === 'GET'
+    && safeRouteGroup === 'users'
+    && ALLOWED_ROLES.has(String(actorRole || ''))
+    && String(actorRole) !== 'guest'
+    && USER_REPORT_READ_ACTIONS.has(String(action || ''))
+    && Boolean(safeActorId);
+  if (!MUTATION_METHODS.has(normalizedMethod) && !guestRead && !userReportRead) return null;
+
   const event = {
     _id: `activity_${randomUUID()}`,
     type: `${normalizedMethod.toLowerCase()}:${safeRouteGroup}`,
@@ -51,19 +64,7 @@ const buildMutationActivityEvent = ({ method, routeGroup, actorRole, actorId, ac
   return event;
 };
 
-export const pruneLocalActivityLogs = (now = new Date()) => {
-  const cutoff = normalizeDate(now).getTime() - ACTIVITY_RETENTION_MS;
-  memoryStore.activityLogs ||= [];
-  memoryStore.activityLogs = memoryStore.activityLogs.filter((event) => {
-    const createdAt = Date.parse(event?.createdAt);
-    return Number.isFinite(createdAt) && createdAt >= cutoff;
-  });
-  memoryStore.activityLogs.splice(MAX_ACTIVITY_EVENTS);
-  return memoryStore.activityLogs.length;
-};
-
-export const recordLocalMutationActivity = (input = {}) => {
-  const event = buildMutationActivityEvent(input);
+const recordLocalEvent = (event, input = {}) => {
   if (!event) return null;
   memoryStore.activityLogs ||= [];
   memoryStore.activityLogs.unshift(event);
@@ -71,8 +72,7 @@ export const recordLocalMutationActivity = (input = {}) => {
   return event;
 };
 
-export const recordMongoMutationActivity = async (input = {}, ActivityEventModel = ActivityEvent) => {
-  const event = buildMutationActivityEvent(input);
+const recordMongoEvent = async (event, ActivityEventModel = ActivityEvent) => {
   if (!event) return null;
   let lastError;
   for (let attempt = 1; attempt <= 3; attempt += 1) {
@@ -86,3 +86,28 @@ export const recordMongoMutationActivity = async (input = {}, ActivityEventModel
   }
   throw lastError;
 };
+
+export const pruneLocalActivityLogs = (now = new Date()) => {
+  const cutoff = normalizeDate(now).getTime() - ACTIVITY_RETENTION_MS;
+  memoryStore.activityLogs ||= [];
+  memoryStore.activityLogs = memoryStore.activityLogs.filter((event) => {
+    const createdAt = Date.parse(event?.createdAt);
+    return Number.isFinite(createdAt) && createdAt >= cutoff;
+  });
+  memoryStore.activityLogs.splice(MAX_ACTIVITY_EVENTS);
+  return memoryStore.activityLogs.length;
+};
+
+export const recordLocalMutationActivity = (input = {}) => recordLocalEvent(buildMutationActivityEvent(input), input);
+
+export const recordMongoMutationActivity = async (input = {}, ActivityEventModel = ActivityEvent) => (
+  recordMongoEvent(buildMutationActivityEvent(input), ActivityEventModel)
+);
+
+export const recordLocalUserReportReadActivity = (input = {}) => (
+  recordLocalEvent(buildMutationActivityEvent(input, { allowUserReportRead: true }), input)
+);
+
+export const recordMongoUserReportReadActivity = async (input = {}, ActivityEventModel = ActivityEvent) => (
+  recordMongoEvent(buildMutationActivityEvent(input, { allowUserReportRead: true }), ActivityEventModel)
+);

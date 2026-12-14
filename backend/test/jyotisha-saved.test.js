@@ -46,11 +46,13 @@ const send = (path, { token, method = 'GET', body } = {}) => fetch(`${apiRoot}${
   const previousUsers = [...memoryStore.users];
   const previousReports = [...memoryStore.jyotishaReports];
   const previousConfigs = [...memoryStore.jyotishaConfigs];
+  const previousActivityLogs = memoryStore.activityLogs;
   const owner = { _id: 'saved-kundali-owner', email: 'chart-owner@example.test', role: 'user', fullName: 'Owner', isActive: true };
   const other = { _id: 'saved-kundali-other', email: 'chart-other@example.test', role: 'user', fullName: 'Other', isActive: true };
   memoryStore.users.push(owner, other);
   memoryStore.jyotishaReports.splice(0, memoryStore.jyotishaReports.length);
   memoryStore.jyotishaConfigs.splice(0, memoryStore.jyotishaConfigs.length);
+  memoryStore.activityLogs = [];
   try {
     assert.equal((await send('/users/jyotisha-reports', { method: 'POST', body: input })).status, 401);
     const createdResponse = await send('/users/jyotisha-reports', { token: tokenFor(owner), method: 'POST', body: { ...input, gender: 'prefer_not_to_say' } });
@@ -91,6 +93,7 @@ const send = (path, { token, method = 'GET', body } = {}) => fetch(`${apiRoot}${
 
     const ownerList = await send('/users/jyotisha-reports', { token: tokenFor(owner) });
     assert.deepEqual((await ownerList.json()).data.map((item) => item._id), [bsCreated._id, created._id]);
+    assert.ok(memoryStore.activityLogs.some((event) => event.actorId === owner._id && event.action === 'kundali_list_viewed' && event.outcome === 'success'), 'successful account report-list reads are recorded');
     const openedResponse = await send(`/users/jyotisha-reports/${created._id}`, { token: tokenFor(owner) });
     assert.equal(openedResponse.status, 200);
     const opened = (await openedResponse.json()).data;
@@ -100,6 +103,13 @@ const send = (path, { token, method = 'GET', body } = {}) => fetch(`${apiRoot}${
     assert.equal(opened.input.dateOfBirth, '1996-04-14');
     assert.equal(opened.input.gender, 'prefer_not_to_say', 'the owner can restore the saved private gender selection');
     assert.deepEqual(opened.featureData.d1Chart, created.featureData.d1Chart);
+    const historyResponse = await send('/users/activity-history', { token: tokenFor(owner) });
+    assert.equal(historyResponse.status, 200);
+    const historyItems = (await historyResponse.json()).data.items;
+    assert.ok(historyItems.some((item) => item.action === 'kundali_list_viewed'));
+    assert.ok(historyItems.some((item) => item.action === 'kundali_opened'));
+    assert.ok(historyItems.every((item) => !Object.hasOwn(item, 'actorId') && !Object.hasOwn(item, 'resourceId')));
+    assert.doesNotMatch(JSON.stringify(historyItems), /1996-04-14|07:30|Kathmandu|Private Chart Owner/, 'personal history exposes activity metadata, not birth or report details');
     const legacyRecord = memoryStore.jyotishaReports.find((item) => String(item._id) === String(created._id));
     delete legacyRecord.reportCapabilitySnapshot;
     const legacyOpened = await send(`/users/jyotisha-reports/${created._id}`, { token: tokenFor(owner) });
@@ -108,6 +118,7 @@ const send = (path, { token, method = 'GET', body } = {}) => fetch(`${apiRoot}${
     const otherList = await send('/users/jyotisha-reports', { token: tokenFor(other) });
     assert.deepEqual((await otherList.json()).data, []);
     assert.equal((await send(`/users/jyotisha-reports/${created._id}`, { token: tokenFor(other) })).status, 404);
+    assert.equal(memoryStore.activityLogs.filter((event) => event.actorId === other._id && event.action === 'kundali_opened').length, 0, 'denied owner access creates no report-open event');
     assert.equal((await send(`/users/jyotisha-reports/${created._id}`)).status, 401);
     assert.equal((await send(`/users/jyotisha-reports/${created._id}`, { token: tokenFor(other), method: 'DELETE' })).status, 404);
     assert.equal((await send(`/users/jyotisha-reports/${created._id}`, { token: tokenFor(owner), method: 'DELETE' })).status, 200);
@@ -117,6 +128,7 @@ const send = (path, { token, method = 'GET', body } = {}) => fetch(`${apiRoot}${
     memoryStore.users.splice(0, memoryStore.users.length, ...previousUsers);
     memoryStore.jyotishaReports.splice(0, memoryStore.jyotishaReports.length, ...previousReports);
     memoryStore.jyotishaConfigs.splice(0, memoryStore.jyotishaConfigs.length, ...previousConfigs);
+    memoryStore.activityLogs = previousActivityLogs;
   }
 });
 

@@ -64,6 +64,7 @@ test('server PDF enforces ownership and current access, honors selected fields, 
   const previousReports = [...memoryStore.jyotishaReports];
   const previousConfigs = [...memoryStore.jyotishaConfigs];
   const previousDownloads = [...memoryStore.jyotishaReportDownloads];
+  const previousActivityLogs = memoryStore.activityLogs;
   const owner = { _id: 'jy-pdf-owner', email: 'pdf-owner@example.test', role: 'user', fullName: 'PDF Owner', isActive: true };
   const other = { _id: 'jy-pdf-other', email: 'pdf-other@example.test', role: 'user', fullName: 'Other User', isActive: true };
   const admin = { _id: 'jy-pdf-admin', email: 'pdf-admin@example.test', role: 'super_admin', fullName: 'PDF Admin', isActive: true };
@@ -80,6 +81,7 @@ test('server PDF enforces ownership and current access, honors selected fields, 
     pdfContent: isolatedPdfContent(['birthName', 'birthDateAd', 'reportDate', 'chartD1', 'planetarySign', 'planetaryHouse', 'vimshottariDasha']),
     publicVisibility: { pdfDownload: true },
   });
+  memoryStore.activityLogs = [];
   try {
     assert.ok(JyotishaReportDownload.schema.path('includedFields'), 'download audit model stores the field keys included in each PDF');
     const createdResponse = await send('/users/jyotisha-reports', { token: tokenFor(owner), method: 'POST', body: input });
@@ -93,6 +95,7 @@ test('server PDF enforces ownership and current access, honors selected fields, 
     assert.equal((await send(`/users/jyotisha-reports/${created._id}/pdf`, { token: tokenFor(other) })).status, 404, 'another account cannot download the report');
     assert.equal(memoryStore.jyotishaReportDownloads.length, 0, 'rejected downloads are not recorded as successful events');
     assert.equal((await send(`/users/jyotisha-reports/${created._id}/pdf?language=fr`, { token: tokenFor(owner) })).status, 400);
+    assert.equal(memoryStore.activityLogs.filter((event) => event.action === 'report_pdf_downloaded').length, 0, 'denied or invalid requests do not create a successful-download event');
 
     const response = await send(`/users/jyotisha-reports/${created._id}/pdf?language=ne`, { token: tokenFor(owner) });
     assert.equal(response.status, 200);
@@ -123,6 +126,17 @@ test('server PDF enforces ownership and current access, honors selected fields, 
     assert.equal(memoryStore.jyotishaReportDownloads[0].language, 'ne');
     assert.equal(memoryStore.jyotishaReportDownloads[0].report, created._id);
     assert.equal(memoryStore.jyotishaReportDownloads[0].status, 'success');
+    const downloadEvent = memoryStore.activityLogs.find((event) => event.actorId === owner._id && event.action === 'report_pdf_downloaded');
+    assert.ok(downloadEvent);
+    assert.equal(downloadEvent.type, 'get:users');
+    assert.equal(downloadEvent.resourceId, created._id);
+    assert.doesNotMatch(JSON.stringify(downloadEvent), /1996-04-14|07:30|Kathmandu|नाम परीक्षण/, 'the activity event contains no birth or PDF content');
+    const historyResponse = await send('/users/activity-history', { token: tokenFor(owner) });
+    assert.equal(historyResponse.status, 200);
+    const historyItems = (await historyResponse.json()).data.items;
+    assert.ok(historyItems.some((item) => item.action === 'report_pdf_downloaded'));
+    assert.ok(historyItems.every((item) => !Object.hasOwn(item, 'actorId') && !Object.hasOwn(item, 'resourceId')));
+    assert.doesNotMatch(JSON.stringify(historyItems), /1996-04-14|07:30|Kathmandu|नाम परीक्षण/);
 
     const forbiddenAudit = await send('/admin/jyotisha-report-downloads', { token: tokenFor(owner) });
     assert.equal(forbiddenAudit.status, 403, 'only Master Admin roles can inspect download audit records');
@@ -137,11 +151,13 @@ test('server PDF enforces ownership and current access, honors selected fields, 
     memoryStore.jyotishaConfigs[0].publicVisibility.pdfDownload = false;
     assert.equal((await send(`/users/jyotisha-reports/${created._id}/pdf`, { token: tokenFor(owner) })).status, 403, 'global PDF visibility switch is enforced server-side');
     assert.equal(memoryStore.jyotishaReportDownloads.length, 1, 'disabled requests do not create successful-download audit rows');
+    assert.equal(memoryStore.activityLogs.filter((event) => event.action === 'report_pdf_downloaded').length, 1, 'a later failed download attempt does not create another event');
   } finally {
     memoryStore.users.splice(0, memoryStore.users.length, ...previousUsers);
     memoryStore.jyotishaReports.splice(0, memoryStore.jyotishaReports.length, ...previousReports);
     memoryStore.jyotishaConfigs.splice(0, memoryStore.jyotishaConfigs.length, ...previousConfigs);
     memoryStore.jyotishaReportDownloads.splice(0, memoryStore.jyotishaReportDownloads.length, ...previousDownloads);
+    memoryStore.activityLogs = previousActivityLogs;
   }
 });
 
@@ -151,6 +167,7 @@ test('server PDF returns a conflict and writes no audit event when all configure
   const previousReports = [...memoryStore.jyotishaReports];
   const previousConfigs = [...memoryStore.jyotishaConfigs];
   const previousDownloads = [...memoryStore.jyotishaReportDownloads];
+  const previousActivityLogs = memoryStore.activityLogs;
   const owner = { _id: 'jy-pdf-empty-owner', email: 'pdf-empty@example.test', role: 'user', fullName: 'Empty PDF Owner', isActive: true };
   memoryStore.users.push(owner);
   memoryStore.jyotishaReports.splice(0, memoryStore.jyotishaReports.length);
@@ -161,6 +178,7 @@ test('server PDF returns a conflict and writes no audit event when all configure
     pdfContent: isolatedPdfContent(),
     publicVisibility: { pdfDownload: true },
   });
+  memoryStore.activityLogs = [];
   try {
     const createdResponse = await send('/users/jyotisha-reports', { token: tokenFor(owner), method: 'POST', body: input });
     assert.equal(createdResponse.status, 201);
@@ -168,11 +186,13 @@ test('server PDF returns a conflict and writes no audit event when all configure
     const response = await send(`/users/jyotisha-reports/${created._id}/pdf`, { token: tokenFor(owner) });
     assert.equal(response.status, 409);
     assert.equal(memoryStore.jyotishaReportDownloads.length, 0);
+    assert.equal(memoryStore.activityLogs.filter((event) => event.action === 'report_pdf_downloaded').length, 0, 'a PDF-generation conflict creates no download event');
   } finally {
     memoryStore.users.splice(0, memoryStore.users.length, ...previousUsers);
     memoryStore.jyotishaReports.splice(0, memoryStore.jyotishaReports.length, ...previousReports);
     memoryStore.jyotishaConfigs.splice(0, memoryStore.jyotishaConfigs.length, ...previousConfigs);
     memoryStore.jyotishaReportDownloads.splice(0, memoryStore.jyotishaReportDownloads.length, ...previousDownloads);
+    memoryStore.activityLogs = previousActivityLogs;
   }
 });
 

@@ -7,6 +7,7 @@ import { getJyotishaConfig, JYOTISHA_PDF_CONTENT_DEFAULTS } from '../services/jy
 import { renderJyotishaReportPdf } from '../services/jyotisha-pdf.service.js';
 import { GuestSession, JyotishaReport, JyotishaReportDownload } from '../models/index.js';
 import { recordGuestActivity, withGuestWriteLock } from '../services/guest-session.service.js';
+import { recordLocalUserReportReadActivity, recordMongoUserReportReadActivity } from '../services/activity-log.service.js';
 import {
   assignmentIsCurrent,
   assertJyotishaAssignmentUsable,
@@ -31,6 +32,23 @@ const requireMongoOwnerId = (id, ownerLabel = 'owner') => {
   if (!validObjectId(id)) throw new ApiError(400, `The ${ownerLabel} ID is not a valid MongoDB ID.`);
 };
 const requireMongoUserId = (id) => requireMongoOwnerId(id, 'account');
+
+const recordUserReportActivity = async (user, { action, resourceType, resourceId = '' } = {}) => {
+  const activity = {
+    method: 'GET', routeGroup: 'users', actorRole: user?.role,
+    actorId: String(user?.id ?? user?._id ?? ''), actorName: user?.fullName,
+    action, resourceType, resourceId, statusCode: 200,
+  };
+  try {
+    if (isMongoConnected()) return await recordMongoUserReportReadActivity(activity);
+    const event = recordLocalUserReportReadActivity(activity);
+    if (event) persistLocalStore();
+    return event;
+  } catch {
+    console.error('[Audit] Account Jyotisha report activity write failed; this event may be missing.');
+    return null;
+  }
+};
 
 const MAX_SAVED_KUNDALIS = 100;
 const savedKundaliLimitError = () => new ApiError(409, 'You have reached the limit of 100 saved Kundalis. Delete an older chart before saving another.');
@@ -398,6 +416,7 @@ export const getMyJyotishaReports = asyncHandler(async (req, res) => {
   const recipientType = req.user.role === 'astrologer' ? 'astrologer' : 'user';
   const records = await getRecipientReportRecords(recipientType, req.user.id);
   const items = await buildRecipientReportList(records, available, recipientType, req.user.id);
+  await recordUserReportActivity(req.user, { action: 'kundali_list_viewed', resourceType: 'jyotisha_reports' });
   return res.json(new ApiResponse(200, items));
 });
 
@@ -408,6 +427,7 @@ export const getMyJyotishaReport = asyncHandler(async (req, res) => {
   if (!record) throw new ApiError(404, 'Saved Kundali not found.');
   const recipientType = req.user.role === 'astrologer' ? 'astrologer' : 'user';
   const item = await getAssignedReportView(record, available, recipientType, req.user.id);
+  await recordUserReportActivity(req.user, { action: 'kundali_opened', resourceType: 'jyotisha_report', resourceId: String(record._id) });
   return res.json(new ApiResponse(200, item));
 });
 
@@ -506,6 +526,7 @@ export const downloadMyJyotishaReportPdf = asyncHandler(async (req, res) => {
     if (memoryStore.jyotishaReportDownloads.length > 1000) memoryStore.jyotishaReportDownloads.length = 1000;
     persistLocalStore();
   }
+  await recordUserReportActivity(req.user, { action: 'report_pdf_downloaded', resourceType: 'jyotisha_report', resourceId: String(record._id) });
 
   const safeReportId = String(record._id).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 60) || 'saved';
   res.set({

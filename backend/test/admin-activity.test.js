@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import app from '../src/app.js';
 import { memoryStore } from '../src/utils/seedData.js';
-import { recordLocalMutationActivity } from '../src/services/activity-log.service.js';
+import { recordLocalMutationActivity, recordLocalUserReportReadActivity } from '../src/services/activity-log.service.js';
 import { ActivityEvent } from '../src/models/ActivityEvent.model.js';
 import { signAccessToken } from './helpers/auth.js';
 
@@ -88,6 +88,7 @@ test('activity history is restricted to the Super Admin and returns sanitized st
       });
       assert.equal(payload.data.retentionDays, 90);
       assert.equal(payload.data.source, 'local-mutation-buffer');
+      assert.match(payload.data.coverage, /Account Jyotisha saved-report list\/open and successful PDF-download events are also recorded/);
       assert.doesNotMatch(JSON.stringify(payload), /private@example\.test|dont-return-me|192\.0\.2\.2|dont-return-this|password|accessToken/);
     });
   } finally {
@@ -137,7 +138,7 @@ test('activity history filters by date, role, outcome and search, sorts newest-f
   }
 });
 
-test('guest activity recorder permits GET only for guest events and the model accepts guest history records', () => {
+test('activity recorder permits guest reads and only allowlisted account report reads', () => {
   const previous = memoryStore.activityLogs;
   memoryStore.activityLogs = [];
   try {
@@ -147,7 +148,17 @@ test('guest activity recorder permits GET only for guest events and the model ac
     });
     assert.equal(guestEvent.method, 'GET');
     assert.equal(guestEvent.type, 'get:guest');
-    assert.equal(recordLocalMutationActivity({ method: 'GET', routeGroup: 'users', actorRole: 'user', actorId: 'user-1', statusCode: 200 }), null);
+    const accountRead = recordLocalUserReportReadActivity({
+      method: 'GET', routeGroup: 'users', actorRole: 'user', actorId: 'user-1',
+      action: 'kundali_opened', resourceType: 'jyotisha_report', resourceId: 'jy_report-1', statusCode: 200,
+      body: { birthDate: 'must-not-persist' },
+    });
+    assert.equal(accountRead.type, 'get:users');
+    assert.equal(accountRead.actorId, 'user-1');
+    assert.equal(new ActivityEvent(accountRead).validateSync(), undefined);
+    assert.equal(Object.hasOwn(accountRead, 'body'), false);
+    assert.equal(recordLocalUserReportReadActivity({ method: 'GET', routeGroup: 'users', actorRole: 'user', actorId: 'user-1', action: 'profile_viewed', statusCode: 200 }), null);
+    assert.equal(recordLocalMutationActivity({ method: 'GET', routeGroup: 'users', actorRole: 'user', actorId: 'user-1', action: 'kundali_opened', statusCode: 200 }), null);
     assert.equal(new ActivityEvent(guestEvent).validateSync(), undefined);
   } finally {
     memoryStore.activityLogs = previous;
