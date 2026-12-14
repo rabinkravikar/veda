@@ -26,6 +26,7 @@ import {
   deleteMyNumerologyReport,
 } from '../controllers/numerology.controller.js';
 import { authenticate } from '../middleware/auth.middleware.js';
+import privateNoStore from '../middleware/private-no-store.middleware.js';
 import { validateRequest } from '../middleware/validate.middleware.js';
 import { updateProfileSchema } from '../validators/auth.validator.js';
 import { numerologyReportCreateSchema } from '../validators/numerology.validator.js';
@@ -45,6 +46,7 @@ import { jyotishaReportLayoutUpdateSchema } from '../validators/jyotisha-report-
 
 const router = Router();
 
+router.use('/jyotisha-reports', privateNoStore);
 router.use(authenticate);
 router.patch('/profile', validateRequest(updateProfileSchema), updateProfile);
 router.get('/associated-persons', listMyAssociatedPersons);

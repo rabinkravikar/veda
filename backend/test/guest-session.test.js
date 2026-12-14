@@ -84,6 +84,7 @@ test('guest Kundalis are private, persist by guest credential, expire closed, an
 
     const issuedAResponse = await send('/guest/sessions', { method: 'POST', body: {} });
     assert.equal(issuedAResponse.status, 201);
+    assert.match(issuedAResponse.headers.get('cache-control') || '', /no-store/i, 'guest bearer credentials must not enter the HTTP cache');
     const issuedA = (await issuedAResponse.json()).data;
     assert.match(issuedA.credential, /^[A-Za-z0-9_-]{43}$/);
     assert.equal(issuedA.guestId.startsWith('gst_'), true);
@@ -96,6 +97,7 @@ test('guest Kundalis are private, persist by guest credential, expire closed, an
     assert.equal((await send('/guest/sessions/activity')).status, 401, 'guest activity requires the credential');
     const savedResponse = await send('/guest/sessions/reports', { method: 'POST', body: birthInput, credential: issuedA.credential });
     assert.equal(savedResponse.status, 201, (await savedResponse.clone().text()).slice(0, 500));
+    assert.match(savedResponse.headers.get('cache-control') || '', /no-store/i, 'guest report responses must not enter the HTTP cache');
     const saved = (await savedResponse.json()).data;
     assert.equal(saved.input.name, birthInput.name);
     assert.equal(saved.chartLayout, 'north_indian');
@@ -114,6 +116,7 @@ test('guest Kundalis are private, persist by guest credential, expire closed, an
     assert.equal(layoutUpdated.input.chartLayout, 'south_indian');
     assert.deepEqual(layoutUpdated.featureData.d1Chart, saved.featureData.d1Chart, 'layout updates preserve the calculated chart');
     const reopenedAfterLayout = await send(`/guest/sessions/reports/${saved._id}`, { credential: issuedA.credential });
+    assert.match(reopenedAfterLayout.headers.get('cache-control') || '', /no-store/i, 'guest report details must not enter the HTTP cache');
     assert.equal((await reopenedAfterLayout.json()).data.chartLayout, 'south_indian');
     const persistedGuestReport = memoryStore.jyotishaReports.find((item) => item._id === saved._id);
     assert.equal(persistedGuestReport.chartLayout, 'south_indian');
@@ -131,6 +134,7 @@ test('guest Kundalis are private, persist by guest credential, expire closed, an
     const issuedB = (await (await send('/guest/sessions', { method: 'POST', body: {} })).json()).data;
     const guestBList = await send('/guest/sessions/reports', { credential: issuedB.credential });
     assert.equal(guestBList.status, 200);
+    assert.match(guestBList.headers.get('cache-control') || '', /no-store/i, 'guest report lists must not enter the HTTP cache');
     assert.deepEqual((await guestBList.json()).data, [], 'another guest session cannot see saved charts');
     assert.equal((await send(`/guest/sessions/reports/${saved._id}`, { credential: issuedB.credential })).status, 404);
     assert.equal((await send(`/guest/sessions/reports/${saved._id}/layout`, {
@@ -208,8 +212,12 @@ test('guest Kundalis are private, persist by guest credential, expire closed, an
 
     const accountReportsResponse = await send('/users/jyotisha-reports', { token: recovered.accessToken });
     assert.equal(accountReportsResponse.status, 200);
+    assert.match(accountReportsResponse.headers.get('cache-control') || '', /no-store/i, 'account report lists must not enter the HTTP cache');
     const accountReports = (await accountReportsResponse.json()).data;
     assert.equal(accountReports.length, 2);
+    const openedTransferredReport = await send(`/users/jyotisha-reports/${accountReports[0]._id}`, { token: recovered.accessToken });
+    assert.equal(openedTransferredReport.status, 200);
+    assert.match(openedTransferredReport.headers.get('cache-control') || '', /no-store/i, 'account report details must not enter the HTTP cache');
     assert.deepEqual(new Set(accountReports.map((report) => String(report._id))), new Set([String(saved._id), String(secondSaved._id)]), 'both original report IDs remain stable through conversion');
     assert.ok(accountReports.every((report) => !Object.hasOwn(report, 'quotaSlot')), 'internal quota slots are not exposed by the account API');
     assert.equal(accountReports.find((report) => String(report._id) === String(saved._id)).input.name, birthInput.name);

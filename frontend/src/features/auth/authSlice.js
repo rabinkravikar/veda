@@ -1,8 +1,10 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import { authService, GUEST_SESSION_STORAGE_KEY } from '../../services/authService.js';
+import { AUTH_ACCESS_TOKEN_KEY, AUTH_USER_KEY } from '../../services/auth-storage.js';
+import { isCurrentUserFetchRequest } from './authRequestGuards.js';
 
-const savedToken = localStorage.getItem('vd_access_token') || null;
-const savedUserRaw = localStorage.getItem('vd_user');
+const savedToken = localStorage.getItem(AUTH_ACCESS_TOKEN_KEY) || null;
+const savedUserRaw = localStorage.getItem(AUTH_USER_KEY);
 const savedUser = savedUserRaw ? JSON.parse(savedUserRaw) : null;
 const matchesAdminAccessAccount = (state, action) =>
   String(state.user?._id || state.user?.id || '') === String(action.meta.arg || '');
@@ -65,8 +67,25 @@ const authSlice = createSlice({
     adminAccessStatus: savedUser?.role === 'super_admin' ? 'succeeded' : 'idle',
     loading: false,
     error: null,
+    authStorageRevision: 0,
+    currentUserRequestId: null,
+    currentUserRequestToken: null,
   },
   reducers: {
+    syncAuthStateFromStorage: (state, action) => {
+      const token = action.payload?.token || null;
+      const user = token ? action.payload?.user || null : null;
+      state.user = user;
+      state.token = token;
+      state.isAuthenticated = Boolean(token && user);
+      state.authChecked = !token;
+      state.adminAccessStatus = user?.role === 'super_admin' ? 'succeeded' : 'idle';
+      state.loading = false;
+      state.error = null;
+      state.currentUserRequestId = null;
+      state.currentUserRequestToken = null;
+      state.authStorageRevision += 1;
+    },
     logout: (state) => {
       state.user = null;
       state.token = null;
@@ -74,8 +93,10 @@ const authSlice = createSlice({
       state.authChecked = true;
       state.adminAccessStatus = 'idle';
       state.error = null;
-      localStorage.removeItem('vd_access_token');
-      localStorage.removeItem('vd_user');
+      state.currentUserRequestId = null;
+      state.currentUserRequestToken = null;
+      localStorage.removeItem(AUTH_ACCESS_TOKEN_KEY);
+      localStorage.removeItem(AUTH_USER_KEY);
     },
     clearAuthError: (state) => {
       state.error = null;
@@ -90,13 +111,13 @@ const authSlice = createSlice({
       state.user = preserveAdminAccess
         ? { ...incomingUser, adminAccess: state.user?.adminAccess ?? null }
         : incomingUser;
-      localStorage.setItem('vd_user', JSON.stringify(state.user));
+      localStorage.setItem(AUTH_USER_KEY, JSON.stringify(state.user));
     },
     setAdminAccessState: (state, action) => {
       if (!state.user) return;
       state.user = { ...state.user, adminAccess: action.payload ?? null };
       state.adminAccessStatus = 'succeeded';
-      localStorage.setItem('vd_user', JSON.stringify(state.user));
+      localStorage.setItem(AUTH_USER_KEY, JSON.stringify(state.user));
     },
   },
   extraReducers: (builder) => {
@@ -112,8 +133,10 @@ const authSlice = createSlice({
         state.isAuthenticated = true;
         state.authChecked = true;
         state.adminAccessStatus = action.payload.user?.role === 'super_admin' ? 'succeeded' : 'idle';
-        localStorage.setItem('vd_access_token', action.payload.accessToken);
-        localStorage.setItem('vd_user', JSON.stringify(action.payload.user));
+        state.currentUserRequestId = null;
+        state.currentUserRequestToken = null;
+        localStorage.setItem(AUTH_ACCESS_TOKEN_KEY, action.payload.accessToken);
+        localStorage.setItem(AUTH_USER_KEY, JSON.stringify(action.payload.user));
       })
       .addCase(loginUser.rejected, (state, action) => {
         state.loading = false;
@@ -130,8 +153,10 @@ const authSlice = createSlice({
         state.isAuthenticated = true;
         state.authChecked = true;
         state.adminAccessStatus = action.payload.user?.role === 'super_admin' ? 'succeeded' : 'idle';
-        localStorage.setItem('vd_access_token', action.payload.accessToken);
-        localStorage.setItem('vd_user', JSON.stringify(action.payload.user));
+        state.currentUserRequestId = null;
+        state.currentUserRequestToken = null;
+        localStorage.setItem(AUTH_ACCESS_TOKEN_KEY, action.payload.accessToken);
+        localStorage.setItem(AUTH_USER_KEY, JSON.stringify(action.payload.user));
         if (action.payload.guestConversion?.converted === true) {
           localStorage.removeItem(GUEST_SESSION_STORAGE_KEY);
         }
@@ -140,24 +165,32 @@ const authSlice = createSlice({
         state.loading = false;
         state.error = action.payload;
       })
-      .addCase(fetchCurrentUser.pending, (state) => {
+      .addCase(fetchCurrentUser.pending, (state, action) => {
         state.authChecked = false;
+        state.currentUserRequestId = action.meta.requestId;
+        state.currentUserRequestToken = state.token;
       })
       .addCase(fetchCurrentUser.fulfilled, (state, action) => {
+        if (!isCurrentUserFetchRequest(state, action.meta.requestId)) return;
         state.user = action.payload;
         state.isAuthenticated = true;
         state.authChecked = true;
         state.adminAccessStatus = action.payload?.role === 'super_admin' ? 'succeeded' : 'idle';
-        localStorage.setItem('vd_user', JSON.stringify(action.payload));
+        state.currentUserRequestId = null;
+        state.currentUserRequestToken = null;
+        localStorage.setItem(AUTH_USER_KEY, JSON.stringify(action.payload));
       })
-      .addCase(fetchCurrentUser.rejected, (state) => {
+      .addCase(fetchCurrentUser.rejected, (state, action) => {
+        if (!isCurrentUserFetchRequest(state, action.meta.requestId)) return;
         state.user = null;
         state.token = null;
         state.isAuthenticated = false;
         state.authChecked = true;
         state.adminAccessStatus = 'idle';
-        localStorage.removeItem('vd_access_token');
-        localStorage.removeItem('vd_user');
+        state.currentUserRequestId = null;
+        state.currentUserRequestToken = null;
+        localStorage.removeItem(AUTH_ACCESS_TOKEN_KEY);
+        localStorage.removeItem(AUTH_USER_KEY);
       })
       .addCase(fetchCurrentAdminAccess.pending, (state, action) => {
         if (matchesAdminAccessAccount(state, action)) state.adminAccessStatus = 'loading';
@@ -166,18 +199,18 @@ const authSlice = createSlice({
         if (!matchesAdminAccessAccount(state, action) || !state.user) return;
         state.user = { ...state.user, adminAccess: action.payload };
         state.adminAccessStatus = 'succeeded';
-        localStorage.setItem('vd_user', JSON.stringify(state.user));
+        localStorage.setItem(AUTH_USER_KEY, JSON.stringify(state.user));
       })
       .addCase(fetchCurrentAdminAccess.rejected, (state, action) => {
         if (!matchesAdminAccessAccount(state, action)) return;
         state.adminAccessStatus = 'failed';
         if (action.payload?.statusCode === 403 && state.user) {
           state.user = { ...state.user, adminAccess: null };
-          localStorage.setItem('vd_user', JSON.stringify(state.user));
+          localStorage.setItem(AUTH_USER_KEY, JSON.stringify(state.user));
         }
       });
   },
 });
 
-export const { logout, clearAuthError, setUserState, setAdminAccessState } = authSlice.actions;
+export const { syncAuthStateFromStorage, logout, clearAuthError, setUserState, setAdminAccessState } = authSlice.actions;
 export default authSlice.reducer;

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import {
@@ -59,6 +59,8 @@ export default function UserDashboardPage() {
   const navigate = useNavigate();
   const { l, t, language } = useTranslation();
   const { user } = useSelector((state) => state.auth);
+  const userId = String(user?._id || user?.id || '');
+  const privateDataGenerationRef = useRef(0);
   const { myBookings = [], myConsultations = [] } = useSelector((state) => state.booking);
   const [notifications, setNotifications] = useState([]);
   const [readingHistory, setReadingHistory] = useState([]);
@@ -76,11 +78,30 @@ export default function UserDashboardPage() {
   const [passwordDraft, setPasswordDraft] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
   const [passwordSaving, setPasswordSaving] = useState(false);
 
+  useLayoutEffect(() => {
+    privateDataGenerationRef.current += 1;
+    setNotifications([]);
+    setReadingHistory([]);
+    setMembershipData(null);
+    setSavedKundalis([]);
+    setSavedKundalisLoading(Boolean(userId));
+    setSavedKundalisError('');
+    setReportDownloadState({});
+    setReportPrintState({});
+    setReportDownloadLanguage({});
+    setReportPrintLanguage({});
+    setNumerologyReports([]);
+    setProfileDraft(EMPTY_PROFILE);
+    setProfileSaving(false);
+    setPasswordDraft({ currentPassword: '', newPassword: '', confirmPassword: '' });
+    setPasswordSaving(false);
+  }, [userId]);
+
   useEffect(() => {
     if (['en', 'ne', 'hi', 'sa'].includes(user?.preferredLanguage)) dispatch(setLanguage(user.preferredLanguage));
   }, [dispatch, user?.preferredLanguage]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const birth = user?.birthDetails || {};
     setProfileDraft({
       fullName: user?.fullName || '',
@@ -92,7 +113,7 @@ export default function UserDashboardPage() {
       timezone: birth.timezone || '',
       gotra: birth.gotra || '',
     });
-  }, [user?._id, user?.fullName, user?.phone, user?.birthDetails?.dateOfBirth, user?.birthDetails?.timeOfBirth, user?.birthDetails?.placeOfBirth, user?.birthDetails?.timezone, user?.birthDetails?.gotra]);
+  }, [userId, user?.fullName, user?.phone, user?.birthDetails?.dateOfBirth, user?.birthDetails?.timeOfBirth, user?.birthDetails?.placeOfBirth, user?.birthDetails?.timezone, user?.birthDetails?.gotra]);
 
   useEffect(() => {
     if (['en', 'ne', 'hi', 'sa'].includes(user?.preferredLanguage)) {
@@ -101,15 +122,19 @@ export default function UserDashboardPage() {
   }, [user?.preferredLanguage]);
 
   useEffect(() => {
+    let active = true;
+    const requestOwnerGeneration = privateDataGenerationRef.current;
+    const isCurrent = () => active && requestOwnerGeneration === privateDataGenerationRef.current;
     dispatch(fetchMyBookings());
-    authService.getNotifications().then((res) => setNotifications(res.data || [])).catch(() => {});
-    authService.getReadingHistory().then((res) => setReadingHistory(res.data || [])).catch(() => {});
-    membershipService.getMine().then((res) => setMembershipData(res.data || null)).catch(() => {});
+    authService.getNotifications().then((res) => { if (isCurrent()) setNotifications(res.data || []); }).catch(() => {});
+    authService.getReadingHistory().then((res) => { if (isCurrent()) setReadingHistory(res.data || []); }).catch(() => {});
+    membershipService.getMine().then((res) => { if (isCurrent()) setMembershipData(res.data || null); }).catch(() => {});
     setSavedKundalisLoading(true);
     setSavedKundalisError('');
-    authService.getMyJyotishaReports().then((res) => setSavedKundalis(res.data || [])).catch((error) => { setSavedKundalis([]); setSavedKundalisError(error.message || 'Saved and assigned Jyotisha reports could not be loaded.'); }).finally(() => setSavedKundalisLoading(false));
-    authService.getMyNumerologyReports().then((res) => setNumerologyReports(res.data || [])).catch(() => setNumerologyReports([]));
-  }, [dispatch, user?._id]);
+    authService.getMyJyotishaReports().then((res) => { if (isCurrent()) setSavedKundalis(res.data || []); }).catch((error) => { if (isCurrent()) { setSavedKundalis([]); setSavedKundalisError(error.message || 'Saved and assigned Jyotisha reports could not be loaded.'); } }).finally(() => { if (isCurrent()) setSavedKundalisLoading(false); });
+    authService.getMyNumerologyReports().then((res) => { if (isCurrent()) setNumerologyReports(res.data || []); }).catch(() => { if (isCurrent()) setNumerologyReports([]); });
+    return () => { active = false; };
+  }, [dispatch, userId]);
 
   const openChat = async (kind, id) => {
     try {
@@ -199,12 +224,14 @@ export default function UserDashboardPage() {
 
   const downloadReport = async (report) => {
     if (!report?.access?.canDownload) return;
+    const requestOwnerGeneration = privateDataGenerationRef.current;
     const id = String(report._id || '');
     const languages = reportLanguages(report);
     const language = reportDownloadLanguage[id] || languages[0]?.value || 'en_ne';
     setReportDownloadState((current) => ({ ...current, [id]: 'loading' }));
     try {
       const blob = await authService.downloadMyJyotishaReportPdf(id, language);
+      if (requestOwnerGeneration !== privateDataGenerationRef.current) return;
       const objectUrl = URL.createObjectURL(blob);
       const anchor = document.createElement('a');
       anchor.href = objectUrl;
@@ -215,26 +242,34 @@ export default function UserDashboardPage() {
       window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
       dispatch(showToast({ type: 'success', message: 'The report PDF was downloaded using its assigned language.' }));
     } catch (error) {
+      if (requestOwnerGeneration !== privateDataGenerationRef.current) return;
       dispatch(showToast({ type: 'error', message: error.message || 'The report PDF could not be downloaded.' }));
     } finally {
-      setReportDownloadState((current) => ({ ...current, [id]: '' }));
+      if (requestOwnerGeneration === privateDataGenerationRef.current) setReportDownloadState((current) => ({ ...current, [id]: '' }));
     }
   };
 
   const printReport = async (report) => {
     if (report?.access?.canPrint !== true) return;
+    const requestOwnerGeneration = privateDataGenerationRef.current;
     const id = String(report._id || '');
     const languages = reportLanguages(report);
     const language = reportPrintLanguage[id] || languages[0]?.value;
     if (!id || !language || !languages.some((option) => option.value === language)) return;
     setReportPrintState((current) => ({ ...current, [id]: 'loading' }));
     try {
-      await openJyotishaPdfForPrinting(() => authService.printMyJyotishaReportPdf(id, language));
+      await openJyotishaPdfForPrinting(async () => {
+        const blob = await authService.printMyJyotishaReportPdf(id, language);
+        if (requestOwnerGeneration !== privateDataGenerationRef.current) throw new Error('The account changed before this report could be printed.');
+        return blob;
+      });
+      if (requestOwnerGeneration !== privateDataGenerationRef.current) return;
       dispatch(showToast({ type: 'success', message: 'A print-ready report PDF opened in a new tab.' }));
     } catch (error) {
+      if (requestOwnerGeneration !== privateDataGenerationRef.current) return;
       dispatch(showToast({ type: 'error', message: error.message || 'The report PDF could not be opened for printing.' }));
     } finally {
-      setReportPrintState((current) => ({ ...current, [id]: '' }));
+      if (requestOwnerGeneration === privateDataGenerationRef.current) setReportPrintState((current) => ({ ...current, [id]: '' }));
     }
   };
 

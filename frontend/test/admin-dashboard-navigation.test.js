@@ -13,6 +13,7 @@ const calendarEventsPanelPath = new URL('../src/pages/dashboards/AdminCalendarEv
 const navbarPath = new URL('../src/components/common/Navbar.jsx', import.meta.url);
 const dashboardLayoutPath = new URL('../src/layouts/DashboardLayout.jsx', import.meta.url);
 const authSlicePath = new URL('../src/features/auth/authSlice.js', import.meta.url);
+const authStoragePath = new URL('../src/services/auth-storage.js', import.meta.url);
 
  test('Admin Console section links are unique and each has a stable anchor target', async () => {
   const ids = ADMIN_DASHBOARD_NAVIGATION.map((item) => item.id);
@@ -278,8 +279,8 @@ test('assigned staff can enter the admin console and see only matching assigned 
   assert.equal(getDashboardPathForRole('super_admin', null), '/dashboard/admin');
   assert.equal(hasAssignedAdminWorkspace({ workspaces: ['articles'], permissions: ['content.astrology-news.read'] }), false, 'a permission for a different workspace cannot expose the admin console');
 
-  const [navbarSource, layoutSource, adminSource, authSliceSource] = await Promise.all([
-    readFile(navbarPath, 'utf8'), readFile(dashboardLayoutPath, 'utf8'), readFile(adminDashboardPath, 'utf8'), readFile(authSlicePath, 'utf8'),
+  const [navbarSource, layoutSource, adminSource, authSliceSource, authStorageSource] = await Promise.all([
+    readFile(navbarPath, 'utf8'), readFile(dashboardLayoutPath, 'utf8'), readFile(adminDashboardPath, 'utf8'), readFile(authSlicePath, 'utf8'), readFile(authStoragePath, 'utf8'),
   ]);
   assert.equal((navbarSource.match(/getDashboardPathForRole\(user\.role, user\.adminAccess\)/g) || []).length, 2);
   assert.match(layoutSource, /assignedWorkspaceIds\.map/);
@@ -289,7 +290,8 @@ test('assigned staff can enter the admin console and see only matching assigned 
   assert.match(layoutSource, /dispatch\(fetchCurrentAdminAccess\(userId\)\)/);
   assert.match(layoutSource, /window\.addEventListener\('focus', refreshAssignment\)/);
   assert.match(authSliceSource, /fetchCurrentAdminAccess\.fulfilled/);
-  assert.match(authSliceSource, /localStorage\.setItem\('vd_user', JSON\.stringify\(state\.user\)\)/);
+  assert.match(authSliceSource, /localStorage\.setItem\(AUTH_USER_KEY, JSON\.stringify\(state\.user\)\)/);
+  assert.match(authStorageSource, /export const AUTH_USER_KEY = 'vd_user';/);
   assert.match(adminSource, /const effectiveAdminAccess = user\?\.adminAccess \?\? null/);
 });
 
