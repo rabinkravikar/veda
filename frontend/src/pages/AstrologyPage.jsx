@@ -286,6 +286,9 @@ export default function AstrologyPage() {
   const requestedReportId = new URLSearchParams(location.search).get('report') || '';
   const requestedReportHandled = useRef('');
   const layoutUpdateQueue = useRef(Promise.resolve());
+  const chartSelectionGenerationRef = useRef(0);
+  const ownerGenerationRef = useRef(0);
+  const saveRequestRef = useRef(0);
   const [birth, setBirth] = useState(EMPTY_BIRTH);
   const [countries, setCountries] = useState([]);
   const [countryListVersion, setCountryListVersion] = useState('');
@@ -419,6 +422,10 @@ export default function AstrologyPage() {
 
   useEffect(() => {
     let active = true;
+    ownerGenerationRef.current += 1;
+    chartSelectionGenerationRef.current += 1;
+    setOpeningSavedKundaliId('');
+    setLoading(false);
     if (!userId) {
       const storedGuestSession = getStoredGuestSession();
       setGuestSession(storedGuestSession);
@@ -531,7 +538,9 @@ export default function AstrologyPage() {
 
   const calculate = async (event) => {
     event.preventDefault();
+    const requestGeneration = ++chartSelectionGenerationRef.current;
     setLoading(true);
+    setOpeningSavedKundaliId('');
     setError('');
     setSaveMessage('');
     setSavedChartId('');
@@ -540,17 +549,24 @@ export default function AstrologyPage() {
     try {
       const input = { ...birth, latitude: Number(birth.latitude), longitude: Number(birth.longitude), elevationMeters: Number(birth.elevationMeters || 0), chartLayout: layout };
       const response = await contentService.calculateJyotisha(input);
+      if (requestGeneration !== chartSelectionGenerationRef.current) return;
       setCalculationInput(input);
       setResult({ ...response.data, reportGeneratedAt: new Date().toISOString() });
     } catch (requestError) {
-      setError(requestError.message || 'The server could not calculate this chart.');
+      if (requestGeneration === chartSelectionGenerationRef.current) setError(requestError.message || 'The server could not calculate this chart.');
     } finally {
-      setLoading(false);
+      if (requestGeneration === chartSelectionGenerationRef.current) setLoading(false);
     }
   };
 
   const saveKundali = async () => {
     if (!calculationInput || !d1) return;
+    const chartGeneration = chartSelectionGenerationRef.current;
+    const ownerGeneration = ownerGenerationRef.current;
+    const saveRequestId = ++saveRequestRef.current;
+    const isCurrentSaveSelection = () => chartGeneration === chartSelectionGenerationRef.current
+      && ownerGeneration === ownerGenerationRef.current
+      && saveRequestId === saveRequestRef.current;
     setSavingChart(true);
     setSaveMessage('');
     try {
@@ -572,17 +588,21 @@ export default function AstrologyPage() {
         response = await authService.createGuestJyotishaReport(activeGuestSession.credential, { ...calculationInput, gender: birth.gender, chartLayout: layout });
       }
       const saved = response.data || null;
-      setSavedChartId(String(saved?._id || ''));
-      setSavedReport(saved);
-      if (saved) setSavedKundalis((items) => [saved, ...items.filter((item) => String(item._id) !== String(saved._id))]);
-      setSaveMessage(user
-        ? 'Saved to your private account. Your date, exact time, birthplace, coordinates, optional gender label, and chart snapshot are stored for you.'
-        : 'Saved to this browser’s private guest session. Register from this browser to transfer the saved Kundali into your account.');
-      if (!user) await refreshGuestActivity(getStoredGuestSession()?.credential);
+      if (ownerGeneration === ownerGenerationRef.current && saved) {
+        setSavedKundalis((items) => [saved, ...items.filter((item) => String(item._id) !== String(saved._id))]);
+      }
+      if (isCurrentSaveSelection()) {
+        setSavedChartId(String(saved?._id || ''));
+        setSavedReport(saved);
+        setSaveMessage(user
+          ? 'Saved to your private account. Your date, exact time, birthplace, coordinates, optional gender label, and chart snapshot are stored for you.'
+          : 'Saved to this browser’s private guest session. Register from this browser to transfer the saved Kundali into your account.');
+        if (!user) await refreshGuestActivity(getStoredGuestSession()?.credential);
+      }
     } catch (requestError) {
-      setSaveMessage(requestError.message || 'Kundali could not be saved.');
+      if (isCurrentSaveSelection()) setSaveMessage(requestError.message || 'Kundali could not be saved.');
     } finally {
-      setSavingChart(false);
+      if (saveRequestId === saveRequestRef.current) setSavingChart(false);
     }
   };
 
@@ -625,12 +645,15 @@ export default function AstrologyPage() {
       setSaveMessage('This report is download-only; viewing was not included in the assignment.');
       return;
     }
+    const requestGeneration = ++chartSelectionGenerationRef.current;
+    setLoading(false);
     setOpeningSavedKundaliId(String(id));
     setSaveMessage('');
     try {
       const response = user
         ? await authService.getMyJyotishaReport(id)
         : await authService.getMyGuestJyotishaReport(guestSession?.credential || getStoredGuestSession()?.credential, id);
+      if (requestGeneration !== chartSelectionGenerationRef.current) return;
       const saved = response.data;
       const savedInput = saved?.input || {};
       const restoredCountryCode = savedInput.birthCountryCode || savedInput.birthLocation?.countryCode
@@ -673,9 +696,9 @@ export default function AstrologyPage() {
       setSaveMessage(`Opened “${saved.title}” from your ${user ? 'private account' : 'guest session'}.`);
       if (!user) await refreshGuestActivity(guestSession?.credential || getStoredGuestSession()?.credential);
     } catch (requestError) {
-      setSaveMessage(requestError.message || 'The saved Kundali could not be opened.');
+      if (requestGeneration === chartSelectionGenerationRef.current) setSaveMessage(requestError.message || 'The saved Kundali could not be opened.');
     } finally {
-      setOpeningSavedKundaliId('');
+      if (requestGeneration === chartSelectionGenerationRef.current) setOpeningSavedKundaliId('');
     }
   };
 
