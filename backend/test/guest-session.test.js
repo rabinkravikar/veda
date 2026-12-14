@@ -3,9 +3,11 @@ import { randomBytes } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import mongoose from 'mongoose';
 import app from '../src/app.js';
+import { signAccessToken } from './helpers/auth.js';
 import { GuestSession, JyotishaReport } from '../src/models/index.js';
 import { JYOTISHA_PDF_CONTENT_DEFAULTS } from '../src/services/jyotisha-config.service.js';
 import { hashGuestCredential } from '../src/services/guest-session.service.js';
+import { jyotishaReportOwnerMongoFilter, matchesJyotishaReportOwner } from '../src/utils/jyotisha-report-owner.js';
 import { memoryStore } from '../src/utils/seedData.js';
 
 let server;
@@ -28,6 +30,8 @@ const send = (path, { method = 'GET', body, credential, token } = {}) => fetch(`
   },
   ...(body ? { body: JSON.stringify(body) } : {}),
 });
+
+const tokenFor = (user) => signAccessToken({ _id: user._id, email: user.email, role: user.role, fullName: user.fullName });
 
 const birthInput = {
   name: 'Guest Kundali',
@@ -267,5 +271,104 @@ test('guest Kundalis are private, persist by guest credential, expire closed, an
     memoryStore.jyotishaReports.splice(0, memoryStore.jyotishaReports.length, ...previousReports);
     memoryStore.guestSessions.splice(0, memoryStore.guestSessions.length, ...previousGuestSessions);
     memoryStore.jyotishaConfigs.splice(0, memoryStore.jyotishaConfigs.length, ...previousConfigs);
+  }
+});
+
+test('legacy dual-owner Kundalis are hidden and immutable while exclusive-owner reports remain available', async () => {
+  const previousUsers = [...memoryStore.users];
+  const previousReports = [...memoryStore.jyotishaReports];
+  const previousGuestSessions = [...memoryStore.guestSessions];
+  const previousConfigs = [...memoryStore.jyotishaConfigs];
+  const previousAssignments = [...memoryStore.jyotishaReportAssignments];
+  const previousActivityLogs = memoryStore.activityLogs;
+  const owner = { _id: 'dual-owner-account', email: 'dual-owner@example.test', role: 'user', fullName: 'Dual Owner', isActive: true };
+  memoryStore.users.push(owner);
+  memoryStore.jyotishaReports.splice(0, memoryStore.jyotishaReports.length);
+  memoryStore.guestSessions.splice(0, memoryStore.guestSessions.length);
+  memoryStore.jyotishaConfigs.splice(0, memoryStore.jyotishaConfigs.length, {
+    configKey: 'default',
+    isVisible: true,
+    featureAccess: { basicKundali: 'free', basicPlanetaryPositions: 'free', d1Chart: 'free' },
+    publicVisibility: { pdfDownload: true },
+    pdfContent: isolatedPdfContent,
+  });
+  memoryStore.jyotishaReportAssignments.splice(0, memoryStore.jyotishaReportAssignments.length);
+  memoryStore.activityLogs = [];
+
+  try {
+    const issuedResponse = await send('/guest/sessions', { method: 'POST', body: {} });
+    assert.equal(issuedResponse.status, 201);
+    const issued = (await issuedResponse.json()).data;
+    const guestSession = memoryStore.guestSessions.find((item) => item.publicId === issued.guestId);
+    assert.ok(guestSession);
+
+    const createdAt = '2026-12-14T00:00:00.000Z';
+    const validAccountReport = {
+      _id: 'jy_exclusive_account', user: owner._id, title: 'Account-only chart',
+      input: { chartLayout: 'north_indian' }, chartLayout: 'north_indian', engine: {}, featureData: {}, createdAt,
+    };
+    const validGuestReport = {
+      _id: 'jy_exclusive_guest', guestSession: String(guestSession._id), title: 'Guest-only chart',
+      input: { chartLayout: 'north_indian' }, chartLayout: 'north_indian', engine: {}, featureData: {}, createdAt,
+    };
+    const dualOwnerReport = {
+      _id: 'jy_legacy_dual_owner', user: owner._id, guestSession: String(guestSession._id),
+      title: 'Legacy dual-owner chart', input: { name: 'Private birth data', chartLayout: 'north_indian' },
+      chartLayout: 'north_indian', engine: {}, featureData: {}, createdAt, updatedAt: createdAt,
+    };
+    memoryStore.jyotishaReports.push(validAccountReport, validGuestReport, dualOwnerReport);
+    const dualOwnerSnapshot = structuredClone(dualOwnerReport);
+    const accountToken = tokenFor(owner);
+
+    assert.equal(matchesJyotishaReportOwner(validAccountReport, 'user', owner._id), true);
+    assert.equal(matchesJyotishaReportOwner(validGuestReport, 'guest', guestSession._id), true);
+    assert.equal(matchesJyotishaReportOwner(dualOwnerReport, 'user', owner._id), false);
+    assert.equal(matchesJyotishaReportOwner(dualOwnerReport, 'guest', guestSession._id), false);
+    assert.deepEqual(jyotishaReportOwnerMongoFilter('user', owner._id), { user: owner._id, guestSession: null });
+    assert.deepEqual(jyotishaReportOwnerMongoFilter('guest', guestSession._id), { guestSession: guestSession._id, user: null });
+
+    const accountListResponse = await send('/users/jyotisha-reports', { token: accountToken });
+    assert.equal(accountListResponse.status, 200);
+    assert.deepEqual((await accountListResponse.json()).data.map((item) => item._id), [validAccountReport._id]);
+    assert.equal((await send(`/users/jyotisha-reports/${validAccountReport._id}`, { token: accountToken })).status, 200);
+    assert.equal((await send(`/users/jyotisha-reports/${dualOwnerReport._id}`, { token: accountToken })).status, 404);
+    assert.equal((await send(`/users/jyotisha-reports/${dualOwnerReport._id}/layout`, {
+      token: accountToken, method: 'PATCH', body: { chartLayout: 'south_indian' },
+    })).status, 404);
+    assert.equal((await send(`/users/jyotisha-reports/${dualOwnerReport._id}`, { token: accountToken, method: 'DELETE' })).status, 404);
+
+    const guestListResponse = await send('/guest/sessions/reports', { credential: issued.credential });
+    assert.equal(guestListResponse.status, 200);
+    assert.deepEqual((await guestListResponse.json()).data.map((item) => item._id), [validGuestReport._id]);
+    assert.equal((await send(`/guest/sessions/reports/${validGuestReport._id}`, { credential: issued.credential })).status, 200);
+    assert.equal((await send(`/guest/sessions/reports/${dualOwnerReport._id}`, { credential: issued.credential })).status, 404);
+    assert.equal((await send(`/guest/sessions/reports/${dualOwnerReport._id}/layout`, {
+      credential: issued.credential, method: 'PATCH', body: { chartLayout: 'south_indian' },
+    })).status, 404);
+    assert.equal((await send(`/guest/sessions/reports/${dualOwnerReport._id}`, { credential: issued.credential, method: 'DELETE' })).status, 404);
+    assert.deepEqual(dualOwnerReport, dualOwnerSnapshot, 'denied reads and mutations leave malformed data untouched');
+
+    const registration = await send('/auth/register', {
+      method: 'POST',
+      body: {
+        fullName: 'Converted Owner', email: 'dual-owner-conversion@example.test', username: 'dualconvert',
+        password: 'GuestPass123', preferredLanguage: 'en', guestSessionCredential: issued.credential,
+      },
+    });
+    assert.equal(registration.status, 201, (await registration.clone().text()).slice(0, 500));
+    const converted = (await registration.json()).data;
+    assert.equal(converted.guestConversion.transferredRecords, 1, 'conversion transfers the valid guest-owned report only');
+    assert.deepEqual(dualOwnerReport, dualOwnerSnapshot, 'guest conversion does not rewrite the dual-owner record');
+    const convertedReports = await send('/users/jyotisha-reports', { token: converted.accessToken });
+    assert.deepEqual((await convertedReports.json()).data.map((item) => item._id), [validGuestReport._id]);
+    const originalOwnerReports = await send('/users/jyotisha-reports', { token: accountToken });
+    assert.deepEqual((await originalOwnerReports.json()).data.map((item) => item._id), [validAccountReport._id]);
+  } finally {
+    memoryStore.users.splice(0, memoryStore.users.length, ...previousUsers);
+    memoryStore.jyotishaReports.splice(0, memoryStore.jyotishaReports.length, ...previousReports);
+    memoryStore.guestSessions.splice(0, memoryStore.guestSessions.length, ...previousGuestSessions);
+    memoryStore.jyotishaConfigs.splice(0, memoryStore.jyotishaConfigs.length, ...previousConfigs);
+    memoryStore.jyotishaReportAssignments.splice(0, memoryStore.jyotishaReportAssignments.length, ...previousAssignments);
+    memoryStore.activityLogs = previousActivityLogs;
   }
 });

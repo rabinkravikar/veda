@@ -21,6 +21,7 @@ import { projectAssignedJyotishaReportView } from '../services/jyotisha-report-p
 import { ApiError } from '../utils/ApiError.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
+import { hasExclusiveJyotishaReportOwner, jyotishaReportOwnerMongoFilter, matchesJyotishaReportOwner } from '../utils/jyotisha-report-owner.js';
 import { memoryStore } from '../utils/seedData.js';
 import { persistLocalStore } from '../utils/localStore.js';
 import { createJyotishaReportCapabilitySnapshot } from '../../../shared/jyotisha-report-capabilities.js';
@@ -63,10 +64,10 @@ const nextFreeQuotaSlot = (used) => {
 // Existing records are assigned slots lazily; update predicates and duplicate-key retries
 // make concurrent migrations converge without requiring a transaction or data rewrite.
 const claimMongoQuotaSlot = async (ownerId, ownerType = 'user') => {
-  const ownerField = ownerType === 'guest' ? 'guestSession' : 'user';
   const slotField = ownerType === 'guest' ? 'guestQuotaSlot' : 'quotaSlot';
+  const ownerFilter = jyotishaReportOwnerMongoFilter(ownerType, ownerId);
   for (let attempt = 0; attempt < 6; attempt += 1) {
-    const records = await JyotishaReport.find({ [ownerField]: ownerId }).select(`_id ${slotField}`).sort({ _id: 1 }).lean();
+    const records = await JyotishaReport.find(ownerFilter).select(`_id ${slotField}`).sort({ _id: 1 }).lean();
     if (records.length >= MAX_SAVED_KUNDALIS) throw savedKundaliLimitError();
 
     const used = new Set();
@@ -84,7 +85,7 @@ const claimMongoQuotaSlot = async (ownerId, ownerType = 'user') => {
         ? { [slotField]: record[slotField] }
         : { [slotField]: { $exists: false } };
       try {
-        const updated = await JyotishaReport.updateOne({ _id: record._id, [ownerField]: ownerId, ...priorSlot }, { $set: { [slotField]: slot } });
+        const updated = await JyotishaReport.updateOne({ _id: record._id, ...ownerFilter, ...priorSlot }, { $set: { [slotField]: slot } });
         if (updated.modifiedCount !== 1) { retry = true; break; }
         used.add(slot);
       } catch (error) {
@@ -117,9 +118,8 @@ const createMongoReportWithinQuota = async (ownerId, saved, ownerType = 'user') 
 };
 
 const claimLocalQuotaSlot = (ownerId, ownerType = 'user') => {
-  const ownerField = ownerType === 'guest' ? 'guestSession' : 'user';
   const slotField = ownerType === 'guest' ? 'guestQuotaSlot' : 'quotaSlot';
-  const records = memoryStore.jyotishaReports.filter((record) => String(record[ownerField]) === String(ownerId));
+  const records = memoryStore.jyotishaReports.filter((record) => matchesJyotishaReportOwner(record, ownerType, ownerId));
   if (records.length >= MAX_SAVED_KUNDALIS) throw savedKundaliLimitError();
   const used = new Set();
   for (const record of records) {
@@ -228,13 +228,12 @@ export const getAdminJyotishaTemplatePreviewReport = async (reportId) => {
 
 const reportOwnedByRecipient = (record, recipientType, recipientId) => {
   const plain = reportDocument(record);
-  return recipientType === 'guest'
-    ? String(plain.guestSession || '') === String(recipientId)
-    : String(plain.user || '') === String(recipientId);
+  return matchesJyotishaReportOwner(plain, recipientType, recipientId);
 };
 
 const getAssignedReportView = async (record, available, recipientType, recipientId) => {
   const plain = reportDocument(record);
+  if (!hasExclusiveJyotishaReportOwner(plain)) throw new ApiError(404, 'Saved Kundali not found.', [], 'REPORT_NOT_FOUND');
   const assignment = await getJyotishaReportAssignment(plain._id, recipientType, recipientId);
   const owned = reportOwnedByRecipient(plain, recipientType, recipientId);
   if (!assignment) {
@@ -253,8 +252,7 @@ const getRecipientReportRecords = async (recipientType, recipientId) => {
   const assignments = await getJyotishaRecipientAssignments(recipientType, recipientId);
   const assignedIds = assignments.map((item) => String(item.report || '')).filter(Boolean);
   if (isMongoConnected()) {
-    const ownerField = recipientType === 'guest' ? 'guestSession' : 'user';
-    return JyotishaReport.find({ $or: [{ [ownerField]: recipientId }, { _id: { $in: assignedIds } }] })
+    return JyotishaReport.find({ $or: [jyotishaReportOwnerMongoFilter(recipientType, recipientId), { _id: { $in: assignedIds } }] })
       .sort({ createdAt: -1 }).limit(200);
   }
   const assignedSet = new Set(assignedIds);
@@ -267,6 +265,7 @@ const getRecipientReportRecords = async (recipientType, recipientId) => {
 const buildRecipientReportList = async (records, available, recipientType, recipientId) => {
   const projected = await Promise.all(records.map(async (record) => {
     const plain = reportDocument(record);
+    if (!hasExclusiveJyotishaReportOwner(plain)) return null;
     const assignment = await getJyotishaReportAssignment(plain._id, recipientType, recipientId);
     if (!assignment) return reportOwnedByRecipient(plain, recipientType, recipientId) ? reportView(plain, available) : null;
     if (!assignmentIsCurrent(assignment)) return null;
@@ -441,7 +440,7 @@ export const updateGuestJyotishaReportLayout = asyncHandler(async (req, res) => 
     if (!validObjectId(req.params.id)) throw new ApiError(404, 'Saved Kundali not found.');
     requireMongoOwnerId(req.guestSession._id, 'guest session');
     const updated = await JyotishaReport.findOneAndUpdate(
-      { _id: req.params.id, guestSession: req.guestSession._id },
+      { _id: req.params.id, ...jyotishaReportOwnerMongoFilter('guest', req.guestSession._id) },
       { $set: { chartLayout, 'input.chartLayout': chartLayout } },
       { new: true, runValidators: true },
     );
@@ -453,7 +452,7 @@ export const updateGuestJyotishaReportLayout = asyncHandler(async (req, res) => 
   }
 
   const record = memoryStore.jyotishaReports.find((item) =>
-    String(item._id) === String(req.params.id) && String(item.guestSession) === String(req.guestSession._id)
+    String(item._id) === String(req.params.id) && matchesJyotishaReportOwner(item, 'guest', req.guestSession._id)
   );
   if (!record) throw new ApiError(404, 'Saved Kundali not found.');
   record.chartLayout = chartLayout;
@@ -470,7 +469,7 @@ export const deleteGuestJyotishaReport = asyncHandler(async (req, res) => withGu
   if (isMongoConnected()) {
     if (!validObjectId(req.params.id)) throw new ApiError(404, 'Saved Kundali not found.');
     requireMongoOwnerId(req.guestSession._id, 'guest session');
-    const item = await JyotishaReport.findOneAndDelete({ _id: req.params.id, guestSession: req.guestSession._id });
+    const item = await JyotishaReport.findOneAndDelete({ _id: req.params.id, ...jyotishaReportOwnerMongoFilter('guest', req.guestSession._id) });
     if (!item) throw new ApiError(404, 'Saved Kundali not found.');
     await recordGuestActivity(req.guestSession, {
       method: 'DELETE', action: 'kundali_deleted', resourceType: 'jyotisha_report', resourceId: String(item._id), statusCode: 200,
@@ -478,7 +477,7 @@ export const deleteGuestJyotishaReport = asyncHandler(async (req, res) => withGu
     return res.json(new ApiResponse(200, { id: String(item._id) }, 'Guest saved Kundali deleted.'));
   }
   const index = memoryStore.jyotishaReports.findIndex((record) =>
-    String(record._id) === String(req.params.id) && String(record.guestSession) === String(req.guestSession._id)
+    String(record._id) === String(req.params.id) && matchesJyotishaReportOwner(record, 'guest', req.guestSession._id)
   );
   if (index < 0) throw new ApiError(404, 'Saved Kundali not found.');
   const [removed] = memoryStore.jyotishaReports.splice(index, 1);
@@ -512,12 +511,13 @@ export const getMyJyotishaReport = asyncHandler(async (req, res) => {
 
 export const updateMyJyotishaReportLayout = asyncHandler(async (req, res) => {
   const { available } = await getAvailableFeatures(req.user);
+  const recipientType = req.user.role === 'astrologer' ? 'astrologer' : 'user';
   const { chartLayout } = req.body;
   if (isMongoConnected()) {
     if (!validObjectId(req.params.id)) throw new ApiError(404, 'Saved Kundali not found.');
     requireMongoUserId(req.user.id);
     const updated = await JyotishaReport.findOneAndUpdate(
-      { _id: req.params.id, user: req.user.id },
+      { _id: req.params.id, ...jyotishaReportOwnerMongoFilter(recipientType, req.user.id) },
       { $set: { chartLayout, 'input.chartLayout': chartLayout } },
       { new: true, runValidators: true },
     );
@@ -529,7 +529,7 @@ export const updateMyJyotishaReportLayout = asyncHandler(async (req, res) => {
   }
 
   const record = memoryStore.jyotishaReports.find((item) =>
-    String(item._id) === String(req.params.id) && String(item.user) === String(req.user.id)
+    String(item._id) === String(req.params.id) && matchesJyotishaReportOwner(item, recipientType, req.user.id)
   );
   if (!record) throw new ApiError(404, 'Saved Kundali not found.');
   record.chartLayout = chartLayout;
@@ -546,13 +546,15 @@ export const deleteMyJyotishaReport = asyncHandler(async (req, res) => {
   if (isMongoConnected()) {
     if (!validObjectId(req.params.id)) throw new ApiError(404, 'Saved Kundali not found.');
     requireMongoUserId(req.user.id);
-    const item = await JyotishaReport.findOneAndDelete({ _id: req.params.id, user: req.user.id });
+    const recipientType = req.user.role === 'astrologer' ? 'astrologer' : 'user';
+    const item = await JyotishaReport.findOneAndDelete({ _id: req.params.id, ...jyotishaReportOwnerMongoFilter(recipientType, req.user.id) });
     if (!item) throw new ApiError(404, 'Saved Kundali not found.');
     return res.json(new ApiResponse(200, { id: String(item._id) }, 'Saved Kundali deleted.'));
   }
 
+  const recipientType = req.user.role === 'astrologer' ? 'astrologer' : 'user';
   const index = memoryStore.jyotishaReports.findIndex((record) =>
-    String(record._id) === String(req.params.id) && String(record.user) === String(req.user.id)
+    String(record._id) === String(req.params.id) && matchesJyotishaReportOwner(record, recipientType, req.user.id)
   );
   if (index < 0) throw new ApiError(404, 'Saved Kundali not found.');
   const [removed] = memoryStore.jyotishaReports.splice(index, 1);
@@ -566,6 +568,7 @@ export const downloadMyJyotishaReportPdf = asyncHandler(async (req, res) => {
   const recipientType = req.user.role === 'astrologer' ? 'astrologer' : 'user';
   const record = await findReportById(req.params.id);
   if (!record) throw new ApiError(404, 'Saved Kundali not found.');
+  if (!hasExclusiveJyotishaReportOwner(record)) throw new ApiError(404, 'Saved Kundali not found.');
   const assignment = await getJyotishaReportAssignment(record._id, recipientType, req.user.id);
   const owned = reportOwnedByRecipient(record, recipientType, req.user.id);
   if (!assignment && !config.isVisible) throw new ApiError(404, 'The Jyotisha calculator is currently not available.', [], 'MODULE_DISABLED');
@@ -656,6 +659,7 @@ export const printMyJyotishaReportPdf = asyncHandler(async (req, res) => {
   const recipientType = req.user.role === 'astrologer' ? 'astrologer' : 'user';
   const record = await findReportById(req.params.id);
   if (!record) throw new ApiError(404, 'Saved Kundali not found.');
+  if (!hasExclusiveJyotishaReportOwner(record)) throw new ApiError(404, 'Saved Kundali not found.');
   const assignment = await getJyotishaReportAssignment(record._id, recipientType, req.user.id);
   const owned = reportOwnedByRecipient(record, recipientType, req.user.id);
   if (!assignment && !config.isVisible) throw new ApiError(404, 'The Jyotisha calculator is currently not available.', [], 'MODULE_DISABLED');
@@ -710,6 +714,7 @@ export const downloadGuestJyotishaReportPdf = asyncHandler(async (req, res) => w
   if (!session) throw new ApiError(404, 'Guest session not found.', [], 'GUEST_SESSION_NOT_FOUND');
   const record = await findReportById(req.params.id);
   if (!record) throw new ApiError(404, 'Saved Kundali not found for this guest session.');
+  if (!hasExclusiveJyotishaReportOwner(record)) throw new ApiError(404, 'Saved Kundali not found for this guest session.');
   const assignment = await getJyotishaReportAssignment(record._id, 'guest', req.guestSession._id);
   const owned = reportOwnedByRecipient(record, 'guest', req.guestSession._id);
   if (!assignment && !owned) throw new ApiError(404, 'Saved Kundali not found for this guest session.');
@@ -807,6 +812,7 @@ export const printGuestJyotishaReportPdf = asyncHandler(async (req, res) => {
   if (!session) throw new ApiError(404, 'Guest session not found.', [], 'GUEST_SESSION_NOT_FOUND');
   const record = await findReportById(req.params.id);
   if (!record) throw new ApiError(404, 'Saved Kundali not found for this guest session.');
+  if (!hasExclusiveJyotishaReportOwner(record)) throw new ApiError(404, 'Saved Kundali not found for this guest session.');
   const assignment = await getJyotishaReportAssignment(record._id, 'guest', req.guestSession._id);
   const owned = reportOwnedByRecipient(record, 'guest', req.guestSession._id);
   if (!assignment && !owned) throw new ApiError(404, 'Saved Kundali not found for this guest session.');

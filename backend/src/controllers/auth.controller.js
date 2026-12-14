@@ -8,6 +8,7 @@ import { GuestSession, JyotishaReport, Membership, User } from '../models/index.
 import { ApiError } from '../utils/ApiError.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
+import { jyotishaReportOwnerMongoFilter, matchesJyotishaReportOwner } from '../utils/jyotisha-report-owner.js';
 import { signAccessToken } from '../utils/jwt.js';
 import { authVersionFilter, getAuthVersion, incrementAuthVersion } from '../utils/auth-version.js';
 import { memoryStore } from '../utils/seedData.js';
@@ -98,11 +99,12 @@ const convertMongoGuestToAccount = async ({ credential, accountFields, startedAt
         startedAt,
       }], { session: dbSession });
 
-      const reports = await JyotishaReport.find({ guestSession: guest._id })
+      const guestReportFilter = jyotishaReportOwnerMongoFilter('guest', guest._id);
+      const reports = await JyotishaReport.find(guestReportFilter)
         .select('_id guestQuotaSlot').sort({ _id: 1 }).session(dbSession).lean();
       const quotaAssignments = guestReportQuotaAssignments(reports);
       for (const report of reports) {
-        const transferred = await JyotishaReport.updateOne({ _id: report._id, guestSession: guest._id }, {
+        const transferred = await JyotishaReport.updateOne({ _id: report._id, ...guestReportFilter }, {
           $set: { user: userId, quotaSlot: quotaAssignments.get(String(report._id)), originGuestId: guest.publicId },
           $unset: { guestSession: '', guestQuotaSlot: '' },
         }, { session: dbSession });
@@ -288,7 +290,7 @@ export const register = asyncHandler(async (req, res) => {
     expiresAt: null,
   };
   const guestReports = guestSession
-    ? memoryStore.jyotishaReports.filter((record) => String(record.guestSession) === String(guestSession._id))
+    ? memoryStore.jyotishaReports.filter((record) => matchesJyotishaReportOwner(record, 'guest', guestSession._id))
     : [];
   const quotaAssignments = guestSession ? guestReportQuotaAssignments(guestReports) : new Map();
   const reportSnapshots = guestReports.map((record) => ({ record, snapshot: { ...record } }));
