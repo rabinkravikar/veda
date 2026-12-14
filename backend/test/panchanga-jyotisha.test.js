@@ -12,6 +12,19 @@ import { inspectVimshottariDashaSnapshot } from '../../shared/jyotisha-dasha-sna
 import { readFileSync } from 'node:fs';
 import { MakeTime, RotateVector, Rotation_EQJ_ECT } from 'astronomy-engine';
 
+// Independent transform pins; never source these values from a Horizons fixture.
+// JPL Horizons manual: the J2000 standard ecliptic uses fixed IAU76/80 obliquity
+// 84381.448 arcseconds relative to ICRF: https://ssd.jpl.nasa.gov/horizons/manual.html
+// The matrix is the 2023-10-11 official IAU SOFA C iauBp06 `rb` result at J2000.
+// SOFA defines `rb` as GCRS -> mean J2000.0; source/release/manual:
+// https://www.iausofa.org/2023-10-11c and https://www.iausofa.org/s/manual_c.pdf
+const JPL_HORIZONS_FIXED_OBLIQUITY_ARCSECONDS = 84381.448;
+const SOFA_BP06_RB_GCRS_TO_MEAN_J2000 = Object.freeze([
+  Object.freeze([0.99999999999999412, -7.0783689609715561e-8, 8.0562139776131861e-8]),
+  Object.freeze([7.0783686946376763e-8, 0.99999999999999689, 3.3059437354321375e-8]),
+  Object.freeze([-8.0562142116200575e-8, -3.3059431692183949e-8, 0.99999999999999623]),
+]);
+
 let server;
 let apiRoot;
 
@@ -148,6 +161,18 @@ test('tropical Moon longitude stays within 0.003 degrees of JPL Horizons DE441 r
   }
 });
 
+test('JPL and SOFA transform constants are pinned independently of the Horizons fixtures', () => {
+  const fixtures = [
+    JSON.parse(readFileSync(new URL('./fixtures/de441-moon-annual-1800-2100.json', import.meta.url), 'utf8')),
+    JSON.parse(readFileSync(new URL('./fixtures/de441-moon-daily-2020.json', import.meta.url), 'utf8')),
+  ];
+
+  for (const fixture of fixtures) {
+    assert.equal(fixture.metadata.horizonsFixedObliquityArcseconds, JPL_HORIZONS_FIXED_OBLIQUITY_ARCSECONDS);
+    assert.deepEqual(fixture.metadata.iau2006Bp06Rb, SOFA_BP06_RB_GCRS_TO_MEAN_J2000);
+  }
+});
+
 test('tropical Moon matches annual JPL DE441 geometric vectors across 1800–2100 at exact TT epochs', () => {
   const fixture = JSON.parse(readFileSync(new URL('./fixtures/de441-moon-annual-1800-2100.json', import.meta.url), 'utf8'));
   const spotCheck = JYOTISHA_CALCULATION_MANIFEST.validation.componentReferenceSpotChecks.tropicalMoonDe441AnnualPointSamples;
@@ -167,10 +192,10 @@ test('tropical Moon matches annual JPL DE441 geometric vectors across 1800–210
   // the official SOFA 2023-10-11 BP06 RB matrix maps GCRS to mean J2000.0; Astronomy
   // Engine 2.1.19 then maps EQJ to its ECT output convention. Docs: JPL Horizons manual
   // (https://ssd.jpl.nasa.gov/horizons/manual.html), SOFA BP06 (https://www.iausofa.org/s/manual_c.pdf).
-  const epsilon = fixture.metadata.horizonsFixedObliquityArcseconds * Math.PI / (180 * 3600);
+  const epsilon = JPL_HORIZONS_FIXED_OBLIQUITY_ARCSECONDS * Math.PI / (180 * 3600);
   const cosEpsilon = Math.cos(epsilon);
   const sinEpsilon = Math.sin(epsilon);
-  const rb = fixture.metadata.iau2006Bp06Rb;
+  const rb = SOFA_BP06_RB_GCRS_TO_MEAN_J2000;
   let maximumDifferenceArcseconds = 0;
 
   for (const reference of fixture.references) {
@@ -254,10 +279,10 @@ test('tropical Moon matches daily JPL DE441 geometric vectors at all 2020 UTC-mi
   assert.equal(JYOTISHA_CALCULATION_MANIFEST.validation.personalizedPredictionsGenerated, false);
 
   const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  const epsilon = fixture.metadata.horizonsFixedObliquityArcseconds * Math.PI / (180 * 3600);
+  const epsilon = JPL_HORIZONS_FIXED_OBLIQUITY_ARCSECONDS * Math.PI / (180 * 3600);
   const cosEpsilon = Math.cos(epsilon);
   const sinEpsilon = Math.sin(epsilon);
-  const rb = fixture.metadata.iau2006Bp06Rb;
+  const rb = SOFA_BP06_RB_GCRS_TO_MEAN_J2000;
   let maximumDifferenceArcseconds = 0;
   let maximumDifferenceEpoch = '';
   let sumAbsoluteDifferenceArcseconds = 0;
