@@ -58,7 +58,7 @@ export const JYOTISHA_PDF_CONTENT_LABELS = Object.freeze({
   planetaryHouse: 'Whole-sign house (when returned)', planetaryNakshatra: 'Nakshatra', planetaryPada: 'Pada',
   planetaryMotionDirection: 'Motion direction estimate', planetaryDailyMotion: 'Daily motion estimate',
   planetaryDignity: 'Limited seven-graha sign / degree category · BPHS Chapter 3, verses 49–54',
-  charaKarakas: 'Jaimini Chara Karakas · numeric role, sign, degree, and available house only',
+  charaKarakas: 'Jaimini Chara Karakas · numeric role, sign, degree, and available house; optional BPHS dignity category when selected',
   charaDashaSequence: 'BPHS Chara Dasha · 12-sign order only; no period years, dates, or predictions',
   vimshottariDasha: 'Returned Vimshottari timeline and Yogini/Ashtottari numeric sequence, balance, and Antardasha lengths',
   ashtottariDasha: 'Ashtottari numeric birth balance and Antardasha lengths · optional field',

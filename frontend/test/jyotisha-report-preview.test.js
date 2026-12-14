@@ -355,6 +355,25 @@ test('Section 10 validates a selected numeric Chara field when raw planetary pos
   assert.ok(rejected.unavailableSections.some((section) => section.number === 10));
 });
 
+test('Section 10 attaches a limited dignity category only when the separate selected facts match each Chara role', () => {
+  const positions = validNatalPositions();
+  const ranking = buildJyotishaReportPreview({ planetaryPositions: positions }, {}).charaKarakas;
+  const dignityFacts = buildParashariDignityFacts(positions);
+  const unselected = buildJyotishaReportPreview({ charaKarakas: ranking }, {});
+  assert.ok(unselected.charaKarakas.every((item) => !Object.hasOwn(item, 'dignityCategory')));
+
+  const selected = buildJyotishaReportPreview({ charaKarakas: ranking, planetaryDignity: dignityFacts }, {});
+  const categoryByPlanet = new Map(dignityFacts.map(({ name, category }) => [name, category]));
+  assert.ok(selected.charaKarakas.every((item) => item.dignityCategory === categoryByPlanet.get(item.planet)));
+
+  const mismatchedFacts = structuredClone(dignityFacts);
+  mismatchedFacts[0].category = mismatchedFacts[0].category === 'own_sign' ? 'moolatrikona' : 'own_sign';
+  const mismatched = buildJyotishaReportPreview({ charaKarakas: ranking, planetaryDignity: mismatchedFacts }, {});
+  assert.ok(mismatched.charaKarakas.every((item) => !Object.hasOwn(item, 'dignityCategory')), 'a category inconsistent with its role sign/degree is not attached');
+  assert.equal(getJyotishaReportCopy('en').charaDignity, 'Limited BPHS category');
+  assert.equal(getJyotishaReportCopy('ne').charaDignity, 'सीमित BPHS वर्गीकरण');
+});
+
 test('Section 10 uses validated D1 placements for houses and rejects longitude-sign conflicts', () => {
   const positions = [29.1, 45.1, 68.2, 107.3, 122.4, 171.5, 184.6].map((longitude, index) => ({
     name: chartPlanetOrder[index],

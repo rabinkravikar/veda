@@ -7,17 +7,18 @@ import {
 } from '../../../shared/jyotisha-report-capabilities.js';
 import { buildValidatedCurrentTransitSnapshot } from '../../../shared/jyotisha-transit-snapshot.js';
 import { buildTransitNatalSameSignComparison, buildWholeSignTransitHouseProjection } from '../../../shared/jyotisha-transit-projection.js';
-import { classifyParashariSignDignity, PARASHARI_DIGNITY_CATEGORY_LABELS } from '../../../shared/jyotisha-planetary-dignity.js';
+import { buildParashariDignityFacts, classifyParashariSignDignity, PARASHARI_DIGNITY_CATEGORY_LABELS, validateParashariDignityFacts } from '../../../shared/jyotisha-planetary-dignity.js';
 import { buildCurrentSaturnMoonTransitClassification, formatSaturnMoonTransitClassification } from '../../../shared/jyotisha-saturn-moon-transit.js';
 import { validateYoginiDashaFacts } from '../../../shared/yogini-dasha.js';
 import { validateAshtottariDashaFacts } from '../../../shared/ashtottari-dasha.js';
 import { buildAshtottariPratyantardashaBreakdown } from '../../../shared/ashtottari-pratyantardasha.js';
 import { buildCharaKarakas, validateCharaKarakas } from '../../../shared/jyotisha-chara-karaka.js';
+import { attachParashariDignityToCharaKarakas } from '../../../shared/jyotisha-chara-dignity.js';
 import { validateParashariCharaDashaSignOrder } from '../../../shared/jyotisha-chara-dasha.js';
 
 const FONT_PATH = fileURLToPath(new URL('../../assets/fonts/NotoSansDevanagari-Regular.ttf', import.meta.url));
 const LATIN_FONT_PATH = fileURLToPath(new URL('../../assets/fonts/NotoSans-Regular.ttf', import.meta.url));
-export const JYOTISHA_PDF_TEMPLATE_VERSION = 'kundali-facts-v4';
+export const JYOTISHA_PDF_TEMPLATE_VERSION = 'kundali-facts-v5';
 
 const FIELD_LABELS = Object.freeze({
   birthName: ['Name', 'नाम'],
@@ -61,9 +62,9 @@ const SECTION_LABELS = Object.freeze({
   northIndianLayout: ['North Indian house-first layout', 'उत्तर भारतीय भाव-आधारित ढाँचा'],
   southIndianLayout: ['South Indian fixed-sign layout', 'दक्षिण भारतीय स्थिर-राशि ढाँचा'],
   planets: ['Returned natal planetary data', 'प्राप्त जन्मकालीन ग्रह विवरण'],
-  charaKarakas: ['Seven Chara Karakas · numeric ranking only', 'सात चर कारक · संख्यात्मक क्रम मात्र'],
+  charaKarakas: ['Seven Chara Karakas · numeric ranking and optional category', 'सात चर कारक · संख्यात्मक क्रम र वैकल्पिक वर्गीकरण'],
   charaUnavailable: ['The selected Chara Karaka field could not be calculated because seven consistent returned classical-graha positions were unavailable.', 'सुसंगत सात शास्त्रीय ग्रह स्थिति प्राप्त नभएकाले चयन गरिएको चर कारक क्षेत्र गणना गर्न सकिएन।'],
-  charaDisclosure: ['Roles rank Sun through Saturn by descending within-sign sidereal degree; Rahu and Ketu are excluded. Positions inherit the local astronomical approximation. This is numeric role assignment only, not dignity, strength, interpretation, or prediction.', 'राशिभित्रको घट्दो सायन अंशअनुसार सूर्यदेखि शनिसम्म क्रमबद्ध गरिन्छ; राहु र केतु समावेश छैनन्। स्थिति स्थानीय खगोलीय अनुमानमा आधारित छन्। यो संख्यात्मक भूमिका निर्धारण मात्र हो, गरिमा, बल, व्याख्या वा भविष्यवाणी होइन।'],
+  charaDisclosure: ['Roles rank Sun through Saturn by descending within-sign sidereal degree; Rahu and Ketu are excluded. Positions inherit the local astronomical approximation. When the separate dignity field is selected, its limited BPHS sign/degree category is shown; it is not an overall strength or interpretation. No prediction is included.', 'राशिभित्रको घट्दो सायन अंशअनुसार सूर्यदेखि शनिसम्म क्रमबद्ध गरिन्छ; राहु र केतु समावेश छैनन्। स्थिति स्थानीय खगोलीय अनुमानमा आधारित छन्। छुट्टै गरिमा क्षेत्र चयन हुँदा मात्र यसको सीमित BPHS राशि/अंश वर्गीकरण देखाइन्छ; यो समग्र ग्रहबल वा व्याख्या होइन। भविष्यवाणी समावेश छैन।'],
   charaDashaSequence: ['BPHS Chara Dasha · sign order only', 'BPHS चर दशा · राशि क्रम मात्र'],
   charaDashaUnavailable: ['The selected Chara Dasha sequence could not be validated against the returned Lagna.', 'चयन गरिएको चर दशा क्रम प्राप्त लग्नसँग प्रमाणीकरण गर्न सकिएन।'],
   charaDashaDirection: ['9th-house sign', '९औँ भावको राशि'],
@@ -492,19 +493,31 @@ const addPlanetSection = (doc, { featureData, pdfContent, language, includedFiel
 
 const addCharaKarakasSection = (doc, { featureData, pdfContent, language, includedFields }) => {
   if (pdfContent?.charaKarakas !== true) return;
-  const ranking = validateCharaKarakas(featureData?.charaKarakas)
+  const baseRanking = validateCharaKarakas(featureData?.charaKarakas)
     || buildCharaKarakas(featureData?.planetaryPositions, featureData?.d1Chart);
+  const dignityFacts = pdfContent?.planetaryDignity === true
+    ? (validateParashariDignityFacts(featureData?.planetaryDignity)
+      || buildParashariDignityFacts(featureData?.planetaryPositions))
+    : null;
+  const rankingWithDignity = baseRanking && dignityFacts
+    ? attachParashariDignityToCharaKarakas(baseRanking, dignityFacts)
+    : null;
+  const ranking = rankingWithDignity || baseRanking;
   addSection(doc, localized(SECTION_LABELS.charaKarakas, language));
   if (!ranking) {
     addLine(doc, localized(SECTION_LABELS.charaUnavailable, language), { size: 8, color: '#62564e' });
     return;
   }
   includedFields.add('charaKarakas');
+  if (rankingWithDignity) includedFields.add('planetaryDignity');
   for (const row of ranking) {
     const role = localized([row.role.en, row.role.ne], language);
     const degree = Number(row.degreeInSign).toFixed(5).replace(/0+$/, '').replace(/\.$/, '');
     const house = localized(FIELD_LABELS.planetaryHouse, language);
-    addLine(doc, `${role}: ${row.planet} · ${row.sign} · ${degree}° · ${house} ${row.house ?? '—'}`, { indent: 4 });
+    const dignityCategory = row.dignityCategory
+      ? `${localized(FIELD_LABELS.planetaryDignity, language)}: ${localized(PARASHARI_DIGNITY_CATEGORY_LABELS[row.dignityCategory], language)}`
+      : '';
+    addLine(doc, `${role}: ${row.planet} · ${row.sign} · ${degree}° · ${house} ${row.house ?? '—'}${dignityCategory ? ` · ${dignityCategory}` : ''}`, { indent: 4 });
   }
   addLine(doc, localized(SECTION_LABELS.charaDisclosure, language), { size: 8, color: '#62564e' });
 };

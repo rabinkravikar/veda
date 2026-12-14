@@ -279,6 +279,8 @@ test('versioned templates enforce immutable publications and recipient-specific 
     ]);
     assert.equal(new Set(userList[0].featureData.charaKarakas.map(({ planet }) => planet)).size, 7, 'each role names a distinct classical graha');
     assert.ok(userList[0].featureData.charaKarakas.every((item) => Number.isFinite(item.degreeInSign) && item.degreeInSign >= 0 && item.degreeInSign < 30));
+    const dignityByPlanet = new Map(userList[0].featureData.planetaryDignity.map(({ name, category }) => [name, category]));
+    assert.ok(userList[0].featureData.charaKarakas.every((item) => item.dignityCategory === dignityByPlanet.get(item.planet)), 'selected categories attach to their matching validated Chara roles');
     assert.equal(userList[0].featureData.charaKarakas[0].longitude, undefined, 'the derived field exposes sign-degree facts, not raw longitudes');
     assert.equal(userList[0].featureData.planetaryDignity.length, 7, 'the selected dignity field projects all seven validated graha categories');
     assert.ok(userList[0].featureData.planetaryDignity.every((item) => Object.keys(item).sort().join(',') === 'category,name'));
@@ -331,12 +333,13 @@ test('versioned templates enforce immutable publications and recipient-specific 
 
     const expiredGrantResponse = await send('/admin/jyotisha-report-assignments', {
       token: adminToken, method: 'POST',
-      body: assignmentBody({ reportId: report._id, recipientType: 'user', recipientId: expiredViewer._id, templateId, canView: true, canDownload: false, viewFields: ['birthName'], languages: ['en'], expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString() }),
+      body: assignmentBody({ reportId: report._id, recipientType: 'user', recipientId: expiredViewer._id, templateId, canView: true, canDownload: false, viewFields: ['birthName', 'charaKarakas'], languages: ['en'], expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString() }),
     });
     assert.equal(expiredGrantResponse.status, 201);
     const expiredGrant = (await expiredGrantResponse.json()).data;
     const viewWithoutDignity = (await (await send(`/users/jyotisha-reports/${report._id}`, { token: expiredToken })).json()).data;
     assert.equal(viewWithoutDignity.featureData.planetaryDignity, undefined, 'unselected dignity remains withheld from recipient views');
+    assert.ok(viewWithoutDignity.featureData.charaKarakas.every((item) => !Object.hasOwn(item, 'dignityCategory')), 'Chara-only assignments do not carry unselected categories');
     const storedExpiredGrant = memoryStore.jyotishaReportAssignments.find((item) => String(item._id) === expiredGrant.id);
     storedExpiredGrant.expiresAt = new Date(Date.now() - 1000).toISOString();
     assert.deepEqual((await (await send('/users/jyotisha-reports', { token: expiredToken })).json()).data, [], 'expired grants are omitted from recipient lists');

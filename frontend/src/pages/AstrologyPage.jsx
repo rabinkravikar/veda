@@ -105,6 +105,8 @@ function JyotishaReportPreview({ report, language, languageOptions = JYOTISHA_RE
   const t = (value) => localizeReportText(value, language);
   const birth = report.birth;
   const divisionalCharts = report.divisionalCharts || [];
+  const showCharaDignity = report.charaKarakas?.length === 7
+    && report.charaKarakas.every(({ dignityCategory }) => Object.hasOwn(PARASHARI_DIGNITY_CATEGORY_LABELS, dignityCategory));
   const selectedVarga = divisionalCharts.find((chart) => chart.division === selectedVargaDivision) || divisionalCharts[0];
   const dateValue = (value) => value || copy.notProvided;
   const coordinates = birth.coordinates ? `${birth.coordinates.latitude}, ${birth.coordinates.longitude}` : copy.notReturned;
@@ -239,7 +241,10 @@ function JyotishaReportPreview({ report, language, languageOptions = JYOTISHA_RE
         <h3 className="font-semibold text-maroon-900">{copy.section10}</h3>
         <p className="mt-1 text-xs font-semibold text-earth-800">{copy.charaKarakasTitle}</p>
         <p className="mt-1 text-xs leading-relaxed text-earth-700">{copy.charaLimitation}</p>
-        <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[32rem] text-left text-xs"><thead><tr className="border-b border-gold-500/30 text-maroon-900"><th className="py-2">{copy.charaRole}</th><th>{copy.graha}</th><th>{copy.rashi}</th><th>{copy.degree}</th><th>{copy.house}</th></tr></thead><tbody className="divide-y divide-gold-500/15">{report.charaKarakas.map((karaka) => <tr key={karaka.role.key}><td className="py-2 font-semibold">{localizeReportText(karaka.role, language)}</td><td>{karaka.planet}</td><td>{karaka.sign}</td><td>{karaka.degreeInSign}°</td><td>{karaka.house == null ? copy.notReturned : karaka.house}</td></tr>)}</tbody></table></div>
+        <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[32rem] text-left text-xs"><thead><tr className="border-b border-gold-500/30 text-maroon-900"><th className="py-2">{copy.charaRole}</th><th>{copy.graha}</th><th>{copy.rashi}</th><th>{copy.degree}</th><th>{copy.house}</th>{showCharaDignity && <th>{copy.charaDignity}</th>}</tr></thead><tbody className="divide-y divide-gold-500/15">{report.charaKarakas.map((karaka) => {
+          const category = PARASHARI_DIGNITY_CATEGORY_LABELS[karaka.dignityCategory];
+          return <tr key={karaka.role.key}><td className="py-2 font-semibold">{localizeReportText(karaka.role, language)}</td><td>{karaka.planet}</td><td>{karaka.sign}</td><td>{karaka.degreeInSign}°</td><td>{karaka.house == null ? copy.notReturned : karaka.house}</td>{showCharaDignity && <td>{category ? localizeReportText({ en: category[0], ne: category[1] }, language) : copy.notReturned}</td>}</tr>;
+        })}</tbody></table></div>
       </section>}
       <div className="rounded-xl border border-amber-300 bg-amber-50 p-4"><h3 className="text-sm font-semibold text-amber-950">{copy.unavailableFields}</h3><p className="mt-1 text-xs leading-relaxed text-amber-950">{t(report.unavailableFields)}</p></div>
       <div>

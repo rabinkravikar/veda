@@ -20,7 +20,7 @@ export const LANGUAGE_OPTIONS = [
 export const FIELD_LABELS = {
   ...Object.fromEntries(PDF_FIELD_GROUPS.flatMap((group) => group.keys.map((key) => [key, key]))),
   planetaryDignity: 'Limited BPHS sign / degree category · numeric facts only',
-  charaKarakas: 'Jaimini Chara Karakas · numeric roles, signs, degrees, and available houses only',
+  charaKarakas: 'Jaimini Chara Karakas · numeric roles, signs, degrees, and available houses; optional BPHS dignity category when selected',
   charaDashaSequence: 'BPHS Chara Dasha · 12-sign order only; no period years, dates, or predictions',
   ashtottariDasha: 'Ashtottari Dasha · numeric facts only; no dates or interpretations',
   transitNatalSameSign: 'Transit / natal same-sign facts (requires D1 and current-transit access)',

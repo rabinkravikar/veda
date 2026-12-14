@@ -1,5 +1,6 @@
 import { buildCharaKarakas } from '../../../shared/jyotisha-chara-karaka.js';
 import { buildParashariDignityFacts } from '../../../shared/jyotisha-planetary-dignity.js';
+import { attachParashariDignityToCharaKarakas } from '../../../shared/jyotisha-chara-dignity.js';
 
 const BIRTH_FIELD_PATHS = Object.freeze({
   birthName: ['name'],
@@ -90,14 +91,17 @@ export const projectAssignedJyotishaReportView = (source, assignment, template) 
       return projected;
     });
   }
+  const selectedDignity = viewFields.has('planetaryDignity')
+    ? buildParashariDignityFacts(originalData.planetaryPositions)
+    : null;
   if (viewFields.has('charaKarakas')) {
     const charaKarakas = buildCharaKarakas(originalData.planetaryPositions, originalData.d1Chart);
-    if (charaKarakas) featureData.charaKarakas = charaKarakas;
+    const withDignity = charaKarakas && selectedDignity
+      ? attachParashariDignityToCharaKarakas(charaKarakas, selectedDignity)
+      : null;
+    if (withDignity || charaKarakas) featureData.charaKarakas = withDignity || charaKarakas;
   }
-  if (viewFields.has('planetaryDignity')) {
-    const planetaryDignity = buildParashariDignityFacts(originalData.planetaryPositions);
-    if (planetaryDignity) featureData.planetaryDignity = planetaryDignity;
-  }
+  if (selectedDignity) featureData.planetaryDignity = selectedDignity;
   for (const [field, dataKey] of [
     ['vimshottariDasha', 'vimshottariDasha'],
     ['ashtakavarga', 'ashtakavarga'],

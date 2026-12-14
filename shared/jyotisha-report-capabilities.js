@@ -1,4 +1,4 @@
-export const JYOTISHA_REPORT_CAPABILITY_VERSION = 'jyotisha-report-capability-v3';
+export const JYOTISHA_REPORT_CAPABILITY_VERSION = 'jyotisha-report-capability-v4';
 
 const sectionDefinitions = [
   {
@@ -97,8 +97,8 @@ const sectionDefinitions = [
     capability: 'partial',
     title: { en: 'Jaimini Chara Karakas', ne: 'जैमिनी चर कारक' },
     reason: {
-      en: 'A validated numeric seven-graha ranking can be included in a recipient view or PDF only when that field is explicitly selected; all seven classical planetary longitudes must be returned consistently. A limited BPHS sign/degree category remains an opt-in PDF field. Chara-karaka-specific dignity, divisional-chart assessment, strength claims, and interpretations remain unavailable.',
-      ne: 'प्राप्तकर्ताको दृश्य वा PDF मा स्पष्ट रूपमा चयन गर्दा मात्र मान्य संख्यात्मक सात-ग्रह क्रम समावेश हुन्छ; सातवटै शास्त्रीय ग्रहका देशान्तर सुसंगत रूपमा प्राप्त हुनुपर्छ। सीमित BPHS राशि/अंश वर्गीकरण वैकल्पिक PDF क्षेत्रमा मात्र उपलब्ध छ। चर-कारक-विशिष्ट गरिमा, वर्ग कुण्डली मूल्याङ्कन, बलसम्बन्धी दाबी र व्याख्या उपलब्ध छैनन्।',
+      en: 'A validated numeric seven-graha ranking can be included in a recipient view or PDF only when that field is explicitly selected; all seven classical planetary longitudes must be returned consistently. When both the Chara Karaka and limited BPHS dignity fields are selected, the sign/degree category can be attached to each role; it is not an overall strength assessment. Divisional-chart assessment and interpretations remain unavailable.',
+      ne: 'प्राप्तकर्ताको दृश्य वा PDF मा स्पष्ट रूपमा चयन गर्दा मात्र मान्य संख्यात्मक सात-ग्रह क्रम समावेश हुन्छ; सातवटै शास्त्रीय ग्रहका देशान्तर सुसंगत रूपमा प्राप्त हुनुपर्छ। चर कारक र सीमित BPHS गरिमा क्षेत्र दुवै चयन हुँदा प्रत्येक भूमिकासँग राशि/अंश वर्गीकरण जोड्न सकिन्छ; यो समग्र ग्रहबल मूल्याङ्कन होइन। वर्ग कुण्डली मूल्याङ्कन र व्याख्या उपलब्ध छैनन्।',
     },
   },
   {

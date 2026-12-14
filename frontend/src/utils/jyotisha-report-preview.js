@@ -13,6 +13,7 @@ import { validateAshtottariDashaFacts } from '../../../shared/ashtottari-dasha.j
 import { ASHTOTTARI_PRATYANTARDASHA_RULE_VERSION, buildAshtottariPratyantardashaBreakdown } from '../../../shared/ashtottari-pratyantardasha.js';
 import { buildCharaKarakas, validateCharaKarakas } from '../../../shared/jyotisha-chara-karaka.js';
 import { validateParashariDignityFacts } from '../../../shared/jyotisha-planetary-dignity.js';
+import { attachParashariDignityToCharaKarakas } from '../../../shared/jyotisha-chara-dignity.js';
 import { validateParashariCharaDashaSignOrder } from '../../../shared/jyotisha-chara-dasha.js';
 
 export const JYOTISHA_REPORT_LANGUAGES = Object.freeze([
@@ -76,9 +77,10 @@ const copy = Object.freeze({
   transitHouseUnavailable: { en: 'Whole-sign house numbers are not shown because no validated D1 chart with both Lagna and Moon placements is available.', ne: 'मान्य D1 कुण्डलीमा लग्न र चन्द्र दुवैको स्थिति उपलब्ध नभएकाले समराशि भाव संख्या देखाइएको छैन।' },
   invalidTransitData: { en: 'Returned transit data failed validation', ne: 'प्राप्त गोचर विवरण प्रमाणीकरणमा असफल भयो' },
   section10: { en: 'Section 10 · Jaimini Chara Karakas', ne: 'खण्ड १० · जैमिनी चर कारक' },
-  charaKarakasTitle: { en: 'Seven Chara Karakas · numeric ranking only', ne: 'सात चर कारक · संख्यात्मक क्रम मात्र' },
+  charaKarakasTitle: { en: 'Seven Chara Karakas · numeric ranking and optional category', ne: 'सात चर कारक · संख्यात्मक क्रम र वैकल्पिक वर्गीकरण' },
   charaRole: { en: 'Karaka role', ne: 'कारक भूमिका' },
-  charaLimitation: { en: 'Seven-graha convention: Sun through Saturn are ranked by descending sidereal longitude within their signs; Rahu and Ketu are excluded. Positions inherit the local astronomical approximation. This is a numeric role assignment only; no Chara-karaka-specific dignity, strength, or interpretation is generated. The ranking can be included in an assigned view or PDF only when explicitly selected; the limited BPHS sign/degree category is also available only as an explicitly selected numeric field.', ne: 'सात-ग्रह परम्परा: सूर्यदेखि शनिसम्मलाई आ-आफ्नो राशिभित्रको घट्दो सायन देशान्तरअनुसार क्रमबद्ध गरिएको छ; राहु र केतु समावेश छैनन्। स्थिति स्थानीय खगोलीय अनुमानमै आधारित छन्। यो संख्यात्मक भूमिका निर्धारण मात्र हो; चर-कारक-विशिष्ट गरिमा, बल वा व्याख्या उत्पन्न गरिएको छैन। स्पष्ट रूपमा चयन गर्दा मात्र क्रम नियुक्त दृश्य वा PDF मा समावेश हुन्छ; सीमित BPHS राशि/अंश वर्गीकरण पनि स्पष्ट रूपमा चयन गरिएको संख्यात्मक क्षेत्रका रूपमा मात्र उपलब्ध छ।' },
+  charaDignity: { en: 'Limited BPHS category', ne: 'सीमित BPHS वर्गीकरण' },
+  charaLimitation: { en: 'Seven-graha convention: Sun through Saturn are ranked by descending sidereal longitude within their signs; Rahu and Ketu are excluded. Positions inherit the local astronomical approximation. The limited BPHS sign/degree category appears per role only when the separate dignity field is also selected; it is not an overall strength assessment. Chara-specific strength and interpretation are not generated.', ne: 'सात-ग्रह परम्परा: सूर्यदेखि शनिसम्मलाई आ-आफ्नो राशिभित्रको घट्दो सायन देशान्तरअनुसार क्रमबद्ध गरिएको छ; राहु र केतु समावेश छैनन्। स्थिति स्थानीय खगोलीय अनुमानमै आधारित छन्। छुट्टै गरिमा क्षेत्र पनि चयन गर्दा मात्र प्रत्येक भूमिकासँग सीमित BPHS राशि/अंश वर्गीकरण देखाइन्छ; यो समग्र ग्रहबल मूल्याङ्कन होइन। चर-विशिष्ट बल र व्याख्या उत्पन्न गरिँदैन।' },
   planetaryDignityTitle: { en: 'Limited BPHS sign / degree categories · numeric facts only', ne: 'सीमित BPHS राशि / अंश वर्गीकरण · संख्यात्मक तथ्य मात्र' },
   planetaryDignityDisclosure: { en: 'These seven-graha categories use returned local positions, which are approximate. They are not an overall strength or affliction assessment; Rahu and Ketu are excluded.', ne: 'यी सात-ग्रह वर्गीकरणले प्राप्त स्थानीय ग्रहस्थिति प्रयोग गर्छन्, जुन अनुमानित छन्। यो समग्र ग्रहबल वा पीडा मूल्याङ्कन होइन; राहु र केतु समावेश छैनन्।' },
   selectVarga: { en: 'Select a returned chart', ne: 'प्राप्त कुण्डली छनोट गर्नुहोस्' },
@@ -411,10 +413,13 @@ export const buildJyotishaReportPreview = (featureData, engine, generatedAt = ne
   const vargottamaByPlanet = d1PlanetSigns && d9PlanetSigns
     ? new Map(PLANET_NAMES.map((planet) => [planet, d1PlanetSigns.get(planet) === d9PlanetSigns.get(planet)]))
     : null;
-  const charaKarakas = featureData?.charaKarakas === undefined
+  const baseCharaKarakas = featureData?.charaKarakas === undefined
     ? buildCharaKarakas(featureData?.planetaryPositions, featureData?.d1Chart ?? d1)
     : validateCharaKarakas(featureData.charaKarakas);
   const planetaryDignity = validateParashariDignityFacts(featureData?.planetaryDignity);
+  const charaKarakas = planetaryDignity
+    ? attachParashariDignityToCharaKarakas(baseCharaKarakas, planetaryDignity) || baseCharaKarakas
+    : baseCharaKarakas;
   const vimshottariDasha = buildVimshottariPreview(featureData?.vimshottariDasha);
   const yoginiDasha = buildYoginiDashaPreview(featureData?.yoginiDasha, featureData?.planetaryPositions);
   const validatedAshtottariDasha = validateAshtottariDashaFacts(featureData?.ashtottariDasha);

@@ -83,14 +83,26 @@ test('server PDF renders only a validated numeric Chara ranking when its field i
   const selectedText = spawnSync('pdftotext', ['-', '-'], { input: selected.buffer, encoding: 'utf8' });
   if (!selectedText.error) {
     assert.equal(selectedText.status, 0, selectedText.stderr);
-    assert.match(selectedText.stdout, /Seven Chara Karakas · numeric ranking only/);
+    assert.match(selectedText.stdout, /Seven Chara Karakas · numeric ranking and optional category/);
     assert.match(selectedText.stdout, /Atmakaraka \(AK\): Sun/);
     assert.match(selectedText.stdout, /Atmakaraka \(AK\): Sun · Mesha · 29\.125° · Whole-sign house 1/);
     assert.match(selectedText.stdout, /Darakaraka \(DK\): Jupiter/);
     assert.match(selectedText.stdout, /Mesha · 29\.125°/);
     assert.match(selectedText.stdout, /Whole-sign house 1/);
-    assert.match(selectedText.stdout, /numeric role assignment only/);
-    assert.match(selectedText.stdout, /not dignity, strength, interpretation, or prediction/i);
+    assert.match(selectedText.stdout, /separate dignity field is selected/i);
+    assert.match(selectedText.stdout, /not\s+an\s+overall strength or interpretation/i);
+    assert.doesNotMatch(selectedText.stdout, /Limited BPHS sign \/ degree category:/, 'Chara-only selection omits dignity categories');
+  }
+
+  const selectedWithDignity = await renderJyotishaReportPdf({
+    reportView: { featureData: { planetaryPositions: positions } },
+    pdfContent: isolatedPdfContent(['charaKarakas', 'planetaryDignity']), language: 'en', strictFieldsOnly: true,
+  });
+  assert.deepEqual([...selectedWithDignity.includedFields].sort(), ['charaKarakas', 'planetaryDignity']);
+  const selectedWithDignityText = spawnSync('pdftotext', ['-', '-'], { input: selectedWithDignity.buffer, encoding: 'utf8' });
+  if (!selectedWithDignityText.error) {
+    assert.equal(selectedWithDignityText.status, 0, selectedWithDignityText.stderr);
+    assert.match(selectedWithDignityText.stdout, /Atmakaraka \(AK\): Sun[\s\S]{0,300}Limited BPHS sign \/ degree category: Exaltation\s+sign \/ range/);
   }
 
   const projectedRanking = buildCharaKarakas(positions);
@@ -171,7 +183,7 @@ test('server PDF renders only a Dasha-gated validated Chara sign order with no i
 
   const selected = await render();
   assert.deepEqual(selected.includedFields, ['charaDashaSequence']);
-  assert.equal(selected.templateVersion, 'kundali-facts-v4');
+  assert.equal(selected.templateVersion, 'kundali-facts-v5');
   const selectedText = textFrom(selected.buffer);
   if (selectedText !== null) {
     assert.match(selectedText, /BPHS Chara Dasha · sign order only/);
@@ -221,7 +233,7 @@ test('server PDF includes only selected, validated numeric Ashtottari facts and 
     birthMahadashaPratyantardashas: [{ antardashaLord: 'UNTRUSTED_PARENT', pratyantardashas: [{ lord: 'UNTRUSTED_LORD', durationYears: 999 }]}],
   });
   assert.deepEqual(selected.includedFields, ['ashtottariDasha']);
-  assert.equal(selected.templateVersion, 'kundali-facts-v4');
+  assert.equal(selected.templateVersion, 'kundali-facts-v5');
   const selectedText = textFrom(selected.buffer);
   if (selectedText !== null) {
     assert.match(selectedText, /Ashtottari Dasha · numeric facts only/);
