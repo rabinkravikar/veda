@@ -1,5 +1,6 @@
 import { getAgeIndexedDashaTimeline } from './jyotisha-explorer-data.js';
 import { buildJyotishaReportPreview } from './jyotisha-report-preview.js';
+import { buildCurrentPratyantardashaContext } from './jyotisha-pratyantardasha-context.js';
 
 export const CAREER_EVIDENCE_HOUSES = Object.freeze([1, 2, 3, 6, 9, 10, 11]);
 
@@ -149,6 +150,7 @@ const buildDashaOutlook = (report) => {
       en: `At this report’s calculation snapshot, the returned Vimshottari stack is ${stack}. The Mahadasha lord ${mahaFact.en}; the Antardasha lord ${antarFact.en}. ${topicLineEn}`,
       ne: `यस प्रतिवेदनको गणना स्न्यापसटमा प्राप्त विम्शोत्तरी क्रम ${stack} हो। महादशा स्वामी ${mahaFact.ne}; अन्तर्दशा स्वामी ${antarFact.ne}। ${topicLineNe}`,
     },
+    pratyantardashaContext: buildCurrentPratyantardashaContext(report),
     d10Context,
     yoginiContext: yogini,
     disclosure: {

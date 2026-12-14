@@ -139,6 +139,7 @@ export default function JyotishaCareerEvidence({ evidence, selection, onOpenHous
         <h5 className="text-sm font-semibold text-maroon-900">{t('outlookTitle', language)}</h5>
         {evidence.dashaOutlook?.status === 'available' ? <>
           <p className="mt-2 text-xs leading-relaxed text-earth-800">{localizeReportText(evidence.dashaOutlook.summary, language)}</p>
+          <p className="mt-2 text-[10px] leading-relaxed text-earth-700">{localizeReportText(evidence.dashaOutlook.pratyantardashaContext, language)}</p>
           <p className="mt-2 text-xs leading-relaxed text-earth-700">{localizeReportText(evidence.dashaOutlook.d10Context, language)}</p>
           <p className="mt-2 text-xs leading-relaxed text-earth-700">{localizeReportText(evidence.dashaOutlook.yoginiContext, language)}</p>
           <p className="mt-2 text-[10px] leading-relaxed text-earth-600">{localizeReportText(evidence.dashaOutlook.disclosure, language)}</p>

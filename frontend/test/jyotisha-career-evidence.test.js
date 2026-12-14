@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url';
 import { buildJyotishaCareerEvidence, CAREER_EVIDENCE_HOUSES } from '../src/utils/jyotisha-career-evidence.js';
 import { buildJyotishaRelationshipEvidence } from '../src/utils/jyotisha-relationship-evidence.js';
 import { buildJyotishaTopicOutlooks } from '../src/utils/jyotisha-topic-evidence.js';
+import { buildCurrentPratyantardashaContext } from '../src/utils/jyotisha-pratyantardasha-context.js';
+import { buildJyotishaReportPreview } from '../src/utils/jyotisha-report-preview.js';
 import { canViewPremiumPredictionOutlooks, hasVerifiedPremiumPredictionAccess } from '../src/utils/jyotisha-report-access.js';
 import { projectAssignedJyotishaReportView } from '../../backend/src/services/jyotisha-report-projection.service.js';
 import { calculateYoginiDashaFacts } from '../../shared/yogini-dasha.js';
@@ -158,6 +160,9 @@ test('career Dasha outlook names returned lords, Rashi/Nakshatra, D1 links, and 
   assert.match(outlook.summary.en, /rules D1 Houses 1, 8/);
   assert.match(outlook.summary.en, /initiative and direction, skills and sustained effort, and learning and guidance/);
   assert.match(outlook.summary.ne, /सशर्त जोडका रूपमा/);
+  assert.match(outlook.pratyantardashaContext.en, /Pratyantardasha context only: Venus is in Kanya \/ Hasta Pada 4, D1 House 6/);
+  assert.match(outlook.pratyantardashaContext.en, /Mahadasha\/Antardasha D1 links only.*no Pratyantardasha outcome is inferred/);
+  assert.match(outlook.pratyantardashaContext.ne, /प्रत्यन्तर्दशा सन्दर्भ मात्र/);
   assert.match(outlook.d10Context.en, /D10 \(profession\/position context\): Jupiter · House 10 · Makara; Mars · House 8 · Vrischika/);
   assert.match(outlook.d10Context.en, /context only/);
   assert.match(outlook.yoginiContext.en, /No validated Yogini facts were returned/);
@@ -166,6 +171,35 @@ test('career Dasha outlook names returned lords, Rashi/Nakshatra, D1 links, and 
   assert.ok(outlook.sources.some(({ label }) => label.en.includes('Phaladeepika Chapter 21')));
   assert.ok(outlook.sources.some(({ label }) => label.en.includes('D10 power/position')));
   assert.doesNotMatch(outlook.summary.en, /will (?:get|be|receive)|guaranteed|on \d{4}-\d{2}-\d{2}/i);
+});
+
+test('topic Pratyantardasha facts are displayed as context and never activate or change the D1 topic rule', () => {
+  const data = validData();
+  data.vimshottariDasha.current.mahadasha.lord = 'Ketu';
+  data.vimshottariDasha.current.antardasha.lord = 'Rahu';
+  data.vimshottariDasha.current.pratyantardasha.lord = 'Jupiter';
+
+  const outlook = buildJyotishaTopicOutlooks(data).education;
+  assert.equal(outlook.status, 'available');
+  assert.equal(outlook.stack, 'Ketu / Rahu');
+  assert.match(outlook.summary.en, /do not connect either current period lord with the fifth-house learning factor/);
+  assert.doesNotMatch(outlook.summary.en, /conditional emphasis on learning or study/);
+  assert.match(outlook.pratyantardashaContext.en, /Pratyantardasha context only: Jupiter is in Simha \/ Magha Pada 1, D1 House 5/);
+  assert.match(outlook.pratyantardashaContext.en, /does not activate or alter it/);
+});
+
+test('current Pratyantardasha context is withheld when its returned D1 and planetary facts conflict', () => {
+  const report = buildJyotishaReportPreview(validData(), {});
+  const conflictingReport = {
+    ...report,
+    planetaryPositions: report.planetaryPositions.map((position) => position.name === 'Venus'
+      ? { ...position, sign: 'Vrishabha' }
+      : position),
+  };
+  const context = buildCurrentPratyantardashaContext(conflictingReport);
+  assert.match(context.en, /No validated current Pratyantardasha chart context is available/);
+  assert.match(context.en, /Mahadasha\/Antardasha D1 links only/);
+  assert.doesNotMatch(context.en, /Venus is in/);
 });
 
 test('career evidence can skip detailed narrative construction without removing numeric Dasha facts', () => {
@@ -757,7 +791,10 @@ test('rendered career and topic narratives require confirmed premium access whil
     const unverifiedTopics = render(TopicPanel, { outlooks, ...common, premiumPredictionAccessChecked: false, premiumPredictionsAvailable: false });
 
     assert.match(authorizedCareer, /Jupiter is in Simha/);
+    assert.match(authorizedCareer, /Pratyantardasha context only: Venus is in Kanya \/ Hasta Pada 4, D1 House 6/);
     assert.match(authorizedTopics, /Jupiter occupies D1 House 5/);
+    assert.match(authorizedTopics, /Pratyantardasha context only: Venus is in Kanya \/ Hasta Pada 4, D1 House 6/);
+    assert.match(authorizedTopicsNepali, /प्रत्यन्तर्दशा सन्दर्भ मात्र/);
     assert.match(authorizedTopics, /Travel and distant residence · D1 third\/seventh\/ninth\/tenth-house links/);
     assert.match(authorizedTopics, /conditional emphasis on journey, pilgrimage, and foreign-residence themes/);
     assert.match(authorizedTopics, /Dharma and spiritual practice · D1 fifth\/ninth-house links/);
@@ -776,11 +813,13 @@ test('rendered career and topic narratives require confirmed premium access whil
     assert.match(authorizedTopics, /Jupiter rules D1 House 12 \(seventh from Venus\)/);
     assert.match(authorizedTopics, /Family\/home uses current-lord D1 House 2\/4 links; travel uses House 3\/7\/9\/10 links, and both require returned Rashi, Nakshatra, and Pada/);
     assert.doesNotMatch(deniedCareer, /Jupiter is in Simha/);
+    assert.doesNotMatch(deniedCareer, /Pratyantardasha context only/);
     assert.doesNotMatch(deniedTopics, /Jupiter occupies D1 House 5/);
     assert.doesNotMatch(deniedTopics, /Travel and distant residence|conditional emphasis on journey, pilgrimage, and foreign-residence themes/);
     assert.doesNotMatch(deniedTopics, /Dharma and spiritual practice · D1 fifth\/ninth-house links|conditional emphasis on mantra, dharma, and pilgrimage themes/);
     assert.doesNotMatch(deniedTopics, /BPHS Graha Shanti text reference|ākṛṣṇena|7,000/);
     assert.doesNotMatch(deniedTopics, /Venus rules D1 House 2/);
+    assert.doesNotMatch(deniedTopics, /Pratyantardasha context only/);
     assert.doesNotMatch(deniedTopics, /Jupiter rules D1 House 12 \(seventh from Venus\)/);
     assert.match(deniedCareer, /An active, payment-verified premium membership is required/);
     assert.match(deniedTopics, /An active, payment-verified premium membership is required/);

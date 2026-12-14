@@ -1,4 +1,5 @@
 import { buildJyotishaReportPreview } from './jyotisha-report-preview.js';
+import { buildCurrentPratyantardashaContext } from './jyotisha-pratyantardasha-context.js';
 
 const PLANETS = Object.freeze(['Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn', 'Rahu', 'Ketu']);
 const DASHA_LORDS = new Set(PLANETS);
@@ -268,6 +269,7 @@ const buildTopicOutlook = (report, topic, evidence) => {
     status: 'available',
     stack,
     summary,
+    pratyantardashaContext: buildCurrentPratyantardashaContext(report),
     d1Context: { en: topic.dashaContextEn, ne: topic.dashaContextNe },
     divisionalContext: topic.divisions?.length ? buildVargaContext(report, topic.divisions[0], periodEvidence) : null,
     disclosure: {
@@ -344,6 +346,7 @@ const buildRelationshipOutlook = (report, topic, evidence) => {
     status: 'available',
     stack,
     summary,
+    pratyantardashaContext: buildCurrentPratyantardashaContext(report),
     d1Context: { en: houseContextEn, ne: houseContextNe },
     divisionalContext: buildD9RelationshipContext(report, periodEvidence),
     disclosure: {

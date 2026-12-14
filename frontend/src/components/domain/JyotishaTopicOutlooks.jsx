@@ -67,6 +67,7 @@ function TopicCard({ outlook, title, language }) {
 }
 
 export default function JyotishaTopicOutlooks({ outlooks, language = 'en_ne', premiumPredictionsAvailable = false, premiumPredictionAccessChecked = false }) {
+  const pratyantardashaContext = Object.values(outlooks || {}).find((outlook) => outlook?.status === 'available')?.pratyantardashaContext;
   if (!premiumPredictionsAvailable) return <section id="jyotisha-topic-outlooks" className="rounded-xl border border-maroon-800/20 bg-ivory-50/80 p-4 sm:p-5" aria-label={text(COPY.title, language)}>
     <div className="mb-4"><h3 className="font-sacred text-xl font-bold text-maroon-900">{text(COPY.title, language)}</h3></div>
     <JyotishaPremiumPredictionNotice language={language} accessChecked={premiumPredictionAccessChecked} />
@@ -75,6 +76,7 @@ export default function JyotishaTopicOutlooks({ outlooks, language = 'en_ne', pr
   return <section id="jyotisha-topic-outlooks" className="rounded-xl border border-maroon-800/20 bg-ivory-50/80 p-4 sm:p-5" aria-label={text(COPY.title, language)}>
     <div className="mb-4"><h3 className="font-sacred text-xl font-bold text-maroon-900">{text(COPY.title, language)}</h3><p className="mt-1 text-xs leading-relaxed text-earth-700">{text(COPY.intro, language)}</p></div>
     <p className="-mt-2 text-xs leading-relaxed text-earth-700">{text(COPY.spiritualityDisclosure, language)}</p>
+    {pratyantardashaContext && <p className="text-[10px] leading-relaxed text-earth-700">{text(pratyantardashaContext, language)}</p>}
     <div className="grid gap-3 lg:grid-cols-2">
       <TopicCard outlook={outlooks?.family} title={COPY.family} language={language} />
       <TopicCard outlook={outlooks?.travel} title={COPY.travel} language={language} />
