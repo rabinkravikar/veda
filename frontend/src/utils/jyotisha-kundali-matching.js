@@ -67,8 +67,8 @@ export const buildJyotishaKundaliComparison = (primaryFeatureData, comparisonFea
     compatibilityConclusion: null,
     unavailableMethods: [
       'Ashtakoota / 36-guna scoring is not implemented or independently validated.',
-      'Traditional koota, dosha, cancellation, and exception rules are not calculated.',
+      'Manglik dosha and other traditional koota, dosha, cancellation, and exception rules are not calculated or independently validated.',
     ],
-    disclosure: 'Same/different indicates only exact equality of returned labels. It is not a compatibility assessment, relationship outcome, or guarantee.',
+    disclosure: 'Same/different indicates only exact equality of returned labels. It is not a compatibility assessment, Manglik assessment, relationship outcome, or guarantee.',
   };
 };

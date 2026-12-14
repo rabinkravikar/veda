@@ -43,7 +43,7 @@ test('comparison reports exact returned Moon, D1/D9, and all D1 planet sign/hous
   assert.equal(comparison.compatibilityScore, null);
   assert.equal(comparison.compatibilityConclusion, null);
   assert.equal(comparison.type, 'returned_chart_fact_comparison');
-  assert.match(comparison.disclosure, /not a compatibility assessment/);
+  assert.match(comparison.disclosure, /not a compatibility assessment, Manglik assessment/);
 });
 
 test('unreturned, malformed, or unrecognized facts are unavailable rather than inferred', () => {
@@ -58,7 +58,7 @@ test('unreturned, malformed, or unrecognized facts are unavailable rather than i
   assert.equal(comparison.primary.d1Available, false);
   assert.equal(comparison.primary.d9Available, false);
   assert.ok(comparison.unavailableMethods.some((item) => /Ashtakoota \/ 36-guna/.test(item)));
-  assert.ok(comparison.unavailableMethods.some((item) => /koota, dosha, cancellation, and exception rules/.test(item)));
+  assert.ok(comparison.unavailableMethods.some((item) => /Manglik dosha and other traditional koota, dosha, cancellation, and exception rules/.test(item)));
 });
 
 test('gender or other profile metadata cannot change the returned-facts-only result', () => {
