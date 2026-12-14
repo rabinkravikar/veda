@@ -19,13 +19,12 @@ import { isKundaliGenderValue } from '../../../shared/jyotisha-gender.js';
 import { calculateYoginiDashaFacts } from '../../../shared/yogini-dasha.js';
 import { calculateAshtottariDashaFacts } from '../../../shared/ashtottari-dasha.js';
 import { calculateParashariCharaDashaSignOrder } from '../../../shared/jyotisha-chara-dasha.js';
+import { buildVimshottariAntardashas, calculateVimshottariBirthFacts, VIMSHOTTARI_CYCLE_YEARS, VIMSHOTTARI_ORDER, VIMSHOTTARI_YEARS } from '../../../shared/vimshottari-dasha.js';
 
 export const RASHIS = ['Mesha', 'Vrishabha', 'Mithuna', 'Karka', 'Simha', 'Kanya', 'Tula', 'Vrischika', 'Dhanu', 'Makara', 'Kumbha', 'Meena'];
 export const RASHI_LORDS = ['Mars', 'Venus', 'Mercury', 'Moon', 'Sun', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Saturn', 'Jupiter'];
 export const NAKSHATRAS = ['Ashwini', 'Bharani', 'Krittika', 'Rohini', 'Mrigashira', 'Ardra', 'Punarvasu', 'Pushya', 'Ashlesha', 'Magha', 'Purva Phalguni', 'Uttara Phalguni', 'Hasta', 'Chitra', 'Swati', 'Vishakha', 'Anuradha', 'Jyeshtha', 'Mula', 'Purva Ashadha', 'Uttara Ashadha', 'Shravana', 'Dhanishtha', 'Shatabhisha', 'Purva Bhadrapada', 'Uttara Bhadrapada', 'Revati'];
 const NAKSHATRA_LORDS = ['Ketu', 'Venus', 'Sun', 'Moon', 'Mars', 'Rahu', 'Jupiter', 'Saturn', 'Mercury'];
-const VIMSHOTTARI_ORDER = ['Ketu', 'Venus', 'Sun', 'Moon', 'Mars', 'Rahu', 'Jupiter', 'Saturn', 'Mercury'];
-const DASHA_YEARS = { Ketu: 7, Venus: 20, Sun: 6, Moon: 10, Mars: 7, Rahu: 18, Jupiter: 16, Saturn: 19, Mercury: 17 };
 const DAYS_PER_DASHA_YEAR = 365.2425;
 const DAY_MS = 86400000;
 const ELEMENTS = ['Fire', 'Earth', 'Air', 'Water', 'Fire', 'Earth', 'Air', 'Water', 'Fire', 'Earth', 'Air', 'Water'];
@@ -84,7 +83,7 @@ export const JYOTISHA_CALCULATION_MANIFEST = Object.freeze({
       specialCases: 'D27 uses element-based starts; D30 uses unequal odd/even segments; D60 maps within-sign half-degree segments from Aries.',
     },
     vimshottari: {
-      cycleYears: 120,
+      cycleYears: VIMSHOTTARI_CYCLE_YEARS,
       yearLengthDays: 365.2425,
       basis: 'Moon nakshatra fraction and elapsed time from the exact local birth instant.',
     },
@@ -248,7 +247,7 @@ const toPeriod = (lord, startMs, endMs) => ({
   end: new Date(endMs).toISOString(),
 });
 
-const DASHA_TIMELINE_HORIZON_YEARS = 120;
+const DASHA_TIMELINE_HORIZON_YEARS = VIMSHOTTARI_CYCLE_YEARS;
 const toAgeIndexedPeriod = (lord, startMs, endMs, birthMs, horizonEndMs) => {
   const visibleStartMs = Math.max(startMs, birthMs);
   const visibleEndMs = Math.min(endMs, horizonEndMs);
@@ -267,9 +266,9 @@ const findDashaAt = (longitude, birthInstant, targetInstant) => {
   const span = 360 / 27;
   const nakshatraIndex = Math.min(26, Math.floor(mod(longitude, 360) / span));
   const nakshatraFraction = mod(longitude, span) / span;
-  const startingIndex = nakshatraIndex % VIMSHOTTARI_ORDER.length;
-  const firstLord = VIMSHOTTARI_ORDER[startingIndex];
-  const elapsedYears = DASHA_YEARS[firstLord] * nakshatraFraction;
+  const birthFacts = calculateVimshottariBirthFacts(nakshatraIndex, nakshatraFraction);
+  const firstLord = birthFacts.birthMahadashaLord;
+  const elapsedYears = birthFacts.birthMahadashaElapsedYears;
   const firstStart = birthInstant.getTime() - elapsedYears * DAYS_PER_DASHA_YEAR * DAY_MS;
   let majorStart = firstStart;
   let birthPeriod = null;
@@ -281,20 +280,22 @@ const findDashaAt = (longitude, birthInstant, targetInstant) => {
 
   // Three cycles allow historical births as well as forecasts in the common 120-year life horizon.
   for (let majorIndex = 0; majorIndex < 27; majorIndex += 1) {
-    const lordIndex = mod(startingIndex + majorIndex, VIMSHOTTARI_ORDER.length);
-    const lord = VIMSHOTTARI_ORDER[lordIndex];
-    const majorEnd = majorStart + DASHA_YEARS[lord] * DAYS_PER_DASHA_YEAR * DAY_MS;
+    const lord = birthFacts.mahadashaSequence[majorIndex % VIMSHOTTARI_ORDER.length].lord;
+    const lordIndex = VIMSHOTTARI_ORDER.indexOf(lord);
+    const majorEnd = majorStart + VIMSHOTTARI_YEARS[lord] * DAYS_PER_DASHA_YEAR * DAY_MS;
+    const antardashaDurations = buildVimshottariAntardashas(lord);
     const antardashas = [];
     let antarStart = majorStart;
 
     for (let antarIndex = 0; antarIndex < 9; antarIndex += 1) {
-      const subLord = VIMSHOTTARI_ORDER[(lordIndex + antarIndex) % 9];
-      const antarEnd = antarStart + DASHA_YEARS[lord] * DASHA_YEARS[subLord] / 120 * DAYS_PER_DASHA_YEAR * DAY_MS;
+      const antarDasha = antardashaDurations[antarIndex];
+      const subLord = antarDasha.lord;
+      const antarEnd = antarStart + antarDasha.durationYears * DAYS_PER_DASHA_YEAR * DAY_MS;
       const pratyantardashas = [];
       let pratyantarStart = antarStart;
       for (let subIndex = 0; subIndex < 9; subIndex += 1) {
         const pratyantarLord = VIMSHOTTARI_ORDER[((lordIndex + antarIndex) % 9 + subIndex) % 9];
-        const pratyantarEnd = pratyantarStart + (antarEnd - antarStart) * DASHA_YEARS[pratyantarLord] / 120;
+        const pratyantarEnd = pratyantarStart + (antarEnd - antarStart) * VIMSHOTTARI_YEARS[pratyantarLord] / VIMSHOTTARI_CYCLE_YEARS;
         pratyantardashas.push({ lord: pratyantarLord, startMs: pratyantarStart, endMs: pratyantarEnd });
         pratyantarStart = pratyantarEnd;
       }
@@ -338,7 +339,7 @@ const findDashaAt = (longitude, birthInstant, targetInstant) => {
     asOf: targetInstant.toISOString(),
     nakshatra: NAKSHATRAS[nakshatraIndex],
     birthMahadashaLord: firstLord,
-    birthMahadashaBalanceYears: roundTo(DASHA_YEARS[firstLord] * (1 - nakshatraFraction), 4),
+    birthMahadashaBalanceYears: birthFacts.birthMahadashaBalanceYears,
     atBirth: birthPeriod,
     current: currentPeriod,
     upcomingMahadashas: futureMajors,

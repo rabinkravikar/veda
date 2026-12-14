@@ -52,6 +52,31 @@ test('Antardashas start with the Mahadasha lord, proceed cyclically, and follow 
   }
 });
 
+test('Manasagari known-value fixture pins Yogini years, Sankata balance and cyclic Antardasha durations', () => {
+  assert.deepEqual(YOGINI_DASHA_ORDER, [
+    'Mangala', 'Pingala', 'Dhanya', 'Bhramari', 'Bhadrika', 'Ulka', 'Siddha', 'Sankata',
+  ]);
+  assert.deepEqual(YOGINI_DASHA_ORDER.map((lord) => YOGINI_DASHA_YEARS[lord]), [1, 2, 3, 4, 5, 6, 7, 8]);
+  assert.equal(YOGINI_DASHA_CYCLE_YEARS, 36);
+
+  // Manasagari Chapter 5's worked arithmetic: star 5 + 3 leaves remainder 0, i.e. Sankata.
+  const facts = calculateYoginiDashaFacts(5, 0.25);
+  assert.equal(facts.birthMahadashaLord, 'Sankata');
+  assert.equal(facts.birthMahadashaYears, 8);
+  assert.equal(facts.birthMahadashaElapsedYears, 2);
+  assert.equal(facts.birthMahadashaBalanceYears, 6);
+
+  // Manasagari's Antardasha examples rotate from the parent Yogini; /36 is the 36-year cycle.
+  const expected = [
+    ['Sankata', 64 / 36], ['Mangala', 8 / 36], ['Pingala', 16 / 36], ['Dhanya', 24 / 36],
+    ['Bhramari', 32 / 36], ['Bhadrika', 40 / 36], ['Ulka', 48 / 36], ['Siddha', 56 / 36],
+  ];
+  const antardashas = buildYoginiAntardashas('Sankata');
+  assert.deepEqual(antardashas.map(({ lord }) => lord), expected.map(([lord]) => lord));
+  antardashas.forEach((period, index) => near(period.durationYears, expected[index][1]));
+  near(antardashas.reduce((sum, period) => sum + period.durationYears, 0), 8);
+});
+
 test('Yogini calculation rejects invalid Nakshatra and elapsed fractions and validates canonical payloads', () => {
   assert.throws(() => calculateYoginiDashaFacts(0, 0.5), /1 to 27/);
   assert.throws(() => calculateYoginiDashaFacts(28, 0.5), /1 to 27/);
