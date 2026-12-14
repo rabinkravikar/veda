@@ -359,9 +359,12 @@ test('Jyotisha API keeps basic fields public and never lets admin assignments ma
     assert.equal(genderedCalculation.status, 200);
     const genderedData = (await genderedCalculation.json()).data.featureData;
     assert.deepEqual(genderedData.d1Chart, basic.featureData.d1Chart, 'gender metadata does not change chart calculations');
-    assert.equal(genderedData.birthSummary.gender, undefined, 'gender is not included in calculated interpretation data');
+    assert.deepEqual(genderedData.planetaryPositions, basic.featureData.planetaryPositions, 'gender metadata does not change calculated planetary positions');
+    assert.equal(genderedData.birthSummary.gender, 'female', 'gender is returned only as optional birth-summary metadata');
     const blankGender = await send('/jyotisha/calculate', { method: 'POST', body: { ...chartInput, gender: '' } });
     assert.equal(blankGender.status, 200, 'an unselected optional gender is accepted');
+    const blankGenderData = (await blankGender.json()).data.featureData;
+    assert.equal(blankGenderData.birthSummary.gender, undefined, 'an unselected gender remains omitted');
     const invalidGender = await send('/jyotisha/calculate', { method: 'POST', body: { ...chartInput, gender: 'unknown' } });
     assert.equal(invalidGender.status, 400, 'gender values remain strict');
     assert.equal(memoryStore.jyotishaReports.length, reportsBeforeMatching, 'stateless comparison calculations do not save another person\'s report');

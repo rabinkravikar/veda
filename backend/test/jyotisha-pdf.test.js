@@ -50,19 +50,48 @@ const send = (path, { token, credential, method = 'GET', body } = {}) => fetch(`
 const isolatedPdfContent = (enabledKeys = []) => Object.fromEntries(
   Object.keys(JYOTISHA_PDF_CONTENT_DEFAULTS).map((key) => [key, enabledKeys.includes(key)])
 );
+const pdfText = (buffer) => {
+  const extracted = spawnSync('pdftotext', ['-', '-'], { input: buffer, encoding: 'utf8' });
+  if (extracted.error?.code === 'ENOENT') return null;
+  assert.equal(extracted.status, 0, extracted.stderr || 'pdftotext could not read the generated PDF');
+  return extracted.stdout;
+};
 
 test('the limited dignity PDF field defaults off and accepts only an explicit boolean opt-in', () => {
+  assert.equal(JYOTISHA_PDF_CONTENT_DEFAULTS.birthGender, false, 'optional gender is off by default');
   assert.equal(JYOTISHA_PDF_CONTENT_DEFAULTS.planetaryDignity, false);
   assert.equal(JYOTISHA_PDF_CONTENT_DEFAULTS.charaKarakas, false, 'the Chara PDF field is opt-in by default');
   assert.equal(JYOTISHA_PDF_CONTENT_DEFAULTS.charaDashaSequence, true, 'the sign-order field follows the existing Dasha PDF setting');
   assert.equal(JYOTISHA_PDF_CONTENT_DEFAULTS.ashtottariDasha, false, 'Ashtottari PDF output is opt-in by default');
   assert.equal(normalizeJyotishaConfig({}).pdfContent.planetaryDignity, false, 'legacy and partial configuration falls back to off');
+  assert.equal(normalizeJyotishaConfig({}).pdfContent.birthGender, false, 'legacy and partial configuration cannot enable gender');
   assert.equal(normalizeJyotishaConfig({}).pdfContent.charaDashaSequence, true, 'legacy Dasha PDF setting retains its existing default');
   assert.equal(normalizeJyotishaConfig({}).pdfContent.ashtottariDasha, false, 'legacy and partial settings cannot turn on Ashtottari');
   assert.equal(normalizeJyotishaConfig({ pdfContent: { planetaryDignity: true } }).pdfContent.planetaryDignity, true);
   assert.equal(normalizeJyotishaConfig({ pdfContent: { planetaryDignity: 'true' } }).pdfContent.planetaryDignity, false);
   assert.equal(normalizeJyotishaConfig({ pdfContent: { ashtottariDasha: true } }).pdfContent.ashtottariDasha, true);
   assert.equal(normalizeJyotishaConfig({ pdfContent: { ashtottariDasha: 'true' } }).pdfContent.ashtottariDasha, false);
+});
+
+test('optional gender PDF output requires an explicit field grant and a recognized value', async () => {
+  const render = (gender, enabledKeys = []) => renderJyotishaReportPdf({
+    reportView: { featureData: { birthSummary: { gender } } },
+    pdfContent: isolatedPdfContent(enabledKeys), language: 'en', strictFieldsOnly: true,
+  });
+  const omitted = await render('female');
+  assert.deepEqual(omitted.includedFields, [], 'default access omits gender');
+  const omittedText = pdfText(omitted.buffer);
+  if (omittedText !== null) assert.doesNotMatch(omittedText, /Gender|Female/);
+
+  const selected = await render('female', ['birthGender']);
+  assert.deepEqual(selected.includedFields, ['birthGender']);
+  const selectedText = pdfText(selected.buffer);
+  if (selectedText !== null) assert.match(selectedText, /Gender \(user-provided metadata\): Female/);
+
+  const invalid = await render('untrusted-value', ['birthGender']);
+  assert.deepEqual(invalid.includedFields, [], 'unrecognized stored values fail closed');
+  const invalidText = pdfText(invalid.buffer);
+  if (invalidText !== null) assert.doesNotMatch(invalidText, /untrusted-value/);
 });
 
 test('server PDF renders only a validated numeric Chara ranking when its field is selected', async () => {
@@ -183,7 +212,7 @@ test('server PDF renders only a Dasha-gated validated Chara sign order with no i
 
   const selected = await render();
   assert.deepEqual(selected.includedFields, ['charaDashaSequence']);
-  assert.equal(selected.templateVersion, 'kundali-facts-v6');
+  assert.equal(selected.templateVersion, 'kundali-facts-v7');
   const selectedText = textFrom(selected.buffer);
   if (selectedText !== null) {
     assert.match(selectedText, /BPHS Chara Dasha · sign order only/);
@@ -233,7 +262,7 @@ test('server PDF includes only selected, validated numeric Ashtottari facts and 
     birthMahadashaPratyantardashas: [{ antardashaLord: 'UNTRUSTED_PARENT', pratyantardashas: [{ lord: 'UNTRUSTED_LORD', durationYears: 999 }]}],
   });
   assert.deepEqual(selected.includedFields, ['ashtottariDasha']);
-  assert.equal(selected.templateVersion, 'kundali-facts-v6');
+  assert.equal(selected.templateVersion, 'kundali-facts-v7');
   const selectedText = textFrom(selected.buffer);
   if (selectedText !== null) {
     assert.match(selectedText, /Ashtottari Dasha · numeric facts only/);

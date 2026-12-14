@@ -15,6 +15,7 @@ import { buildCharaKarakas, validateCharaKarakas } from '../../../shared/jyotish
 import { validateParashariDignityFacts } from '../../../shared/jyotisha-planetary-dignity.js';
 import { attachParashariDignityToCharaKarakas } from '../../../shared/jyotisha-chara-dignity.js';
 import { validateParashariCharaDashaSignOrder } from '../../../shared/jyotisha-chara-dasha.js';
+import { isKundaliGenderValue } from '../../../shared/jyotisha-gender.js';
 
 export const JYOTISHA_REPORT_LANGUAGES = Object.freeze([
   { value: 'en_ne', label: 'English + नेपाली' },
@@ -88,6 +89,7 @@ const copy = Object.freeze({
   vargaLimitation: { en: 'These are numeric sign/house layouts only. They inherit the local astronomical approximation; no divisional interpretation, varga-based Karaka or strength analysis, Vargottama strength claim, prediction, or advice is generated. Charts absent from this report were not returned under its current server-side feature access.', ne: 'यी संख्यात्मक राशि/भाव विन्यास मात्र हुन्। यी स्थानीय खगोलीय अनुमानमा आधारित छन्; वर्ग व्याख्या, वर्गमा आधारित कारक वा बल विश्लेषण, वर्गोत्तम बलसम्बन्धी दाबी, भविष्यवाणी वा सल्लाह उत्पन्न गरिएको छैन। यस प्रतिवेदनमा नभएका कुण्डली हालको सर्भर सुविधा-पहुँचअनुसार प्राप्त भएका थिएनन्।' },
   reportDate: { en: 'Preview date', ne: 'पूर्वावलोकन मिति' },
   name: { en: 'Name', ne: 'नाम' },
+  gender: { en: 'Gender (user-provided metadata)', ne: 'लिङ्ग (प्रयोगकर्ताले दिएको मेटाडेटा)' },
   selectedBirthDate: { en: 'Selected birth date', ne: 'चयन गरिएको जन्म मिति' },
   adDate: { en: 'Gregorian / AD date', ne: 'ग्रेगोरियन / AD मिति' },
   bsDate: { en: 'Bikram Sambat / BS date', ne: 'विक्रम संवत् / BS मिति' },
@@ -468,6 +470,7 @@ export const buildJyotishaReportPreview = (featureData, engine, generatedAt = ne
     calculationMethod: engine?.calculationMethod || summary.calculationMethod || null,
     birth: {
       name: summary.name || null,
+      gender: isKundaliGenderValue(summary.gender) ? summary.gender : null,
       originalDate: summary.birthDateOriginal || summary.birthDate || null,
       calendar: summary.birthDateCalendar || 'ad',
       gregorianDate: summary.birthDateGregorian || summary.birthDate || null,

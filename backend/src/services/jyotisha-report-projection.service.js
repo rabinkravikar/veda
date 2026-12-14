@@ -1,9 +1,11 @@
 import { buildCharaKarakas } from '../../../shared/jyotisha-chara-karaka.js';
 import { buildParashariDignityFacts } from '../../../shared/jyotisha-planetary-dignity.js';
 import { attachParashariDignityToCharaKarakas } from '../../../shared/jyotisha-chara-dignity.js';
+import { isKundaliGenderValue } from '../../../shared/jyotisha-gender.js';
 
 const BIRTH_FIELD_PATHS = Object.freeze({
   birthName: ['name'],
+  birthGender: ['gender'],
   birthDateAd: ['birthDateGregorian', 'birthDate'],
   birthDateBs: ['birthDateBikramSambat'],
   birthTime: ['localBirthTime'],
@@ -55,7 +57,9 @@ export const projectAssignedJyotishaReportView = (source, assignment, template) 
     if (!viewFields.has(field)) continue;
     for (const path of paths) {
       const value = getNested(originalData.birthSummary, path);
-      if (value !== undefined) addNested(birthSummary, path, clone(value));
+      if (value !== undefined && (field !== 'birthGender' || isKundaliGenderValue(value))) {
+        addNested(birthSummary, path, clone(value));
+      }
     }
   }
   for (const field of ['latitude', 'longitude']) {

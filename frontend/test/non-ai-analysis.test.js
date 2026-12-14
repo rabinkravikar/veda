@@ -51,7 +51,8 @@ test('Kundali matching uses returned facts only, keeps partner charts ephemeral,
     readFile(matchingBuilder, 'utf8'),
   ]);
   assert.match(page, /Gender \(optional; not used in chart calculation or interpretation\)/);
-  assert.match(page, /const \{ gender: _gender, \.\.\.calculationRequest \} = input/);
+  assert.match(page, /contentService\.calculateJyotisha\(input\)/, 'the optional metadata travels with the calculation request');
+  assert.doesNotMatch(page, /const \{ gender: _gender, \.\.\.calculationRequest \} = input/);
   assert.match(page, /createMyJyotishaReport\(\{ \.\.\.calculationInput, gender: birth\.gender/);
   assert.match(view, /contentService\.calculateJyotisha\(payload\)/);
   assert.match(view, /not saved as a Kundali/);

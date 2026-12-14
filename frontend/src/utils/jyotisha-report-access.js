@@ -1,3 +1,5 @@
+import { getKundaliGenderLabel, isKundaliGenderValue } from '../../../shared/jyotisha-gender.js';
+
 const hasValue = (value) => value !== undefined && value !== null && value !== '';
 
 export const isAssignedReport = (report) => Boolean(report?.access && typeof report.access === 'object');
@@ -29,6 +31,7 @@ export function buildAssignedBirthSummaryModel(summary = {}) {
   const birthplace = [value.city, value.country].filter(Boolean).join(', ');
   const details = [
     ['Name', value.name],
+    ['Gender (user-provided)', isKundaliGenderValue(value.gender) ? getKundaliGenderLabel(value.gender, 'en') : ''],
     ['Selected DOB', dateLabel],
     ['Gregorian / AD', value.birthDateGregorian],
     ['Bikram Sambat / BS', value.birthDateBikramSambat],

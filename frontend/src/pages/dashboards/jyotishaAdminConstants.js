@@ -1,5 +1,5 @@
 export const PDF_FIELD_GROUPS = [
-  { title: 'Birth details and report identity', keys: ['birthName', 'birthDateAd', 'birthDateBs', 'birthTime', 'birthCountry', 'birthPlace', 'latitude', 'longitude', 'timezone', 'calculationMethod', 'ayanamsha', 'reportDate', 'reportId'] },
+  { title: 'Birth details and report identity', keys: ['birthName', 'birthGender', 'birthDateAd', 'birthDateBs', 'birthTime', 'birthCountry', 'birthPlace', 'latitude', 'longitude', 'timezone', 'calculationMethod', 'ayanamsha', 'reportDate', 'reportId'] },
   { title: 'Lagna and Moon', keys: ['lagna', 'moonSign', 'moonNakshatra'] },
   { title: 'Divisional charts', keys: ['chartD1', 'chartD2', 'chartD3', 'chartD4', 'chartD7', 'chartD9', 'chartD10', 'chartD12', 'chartD16', 'chartD20', 'chartD24', 'chartD27', 'chartD30', 'chartD40', 'chartD45', 'chartD60'] },
   { title: 'Returned planetary fields', keys: ['planetaryLongitude', 'planetarySign', 'planetaryDegree', 'planetaryHouse', 'planetaryNakshatra', 'planetaryPada', 'planetaryMotionDirection', 'planetaryDailyMotion', 'planetaryDignity'] },
@@ -19,6 +19,7 @@ export const LANGUAGE_OPTIONS = [
 
 export const FIELD_LABELS = {
   ...Object.fromEntries(PDF_FIELD_GROUPS.flatMap((group) => group.keys.map((key) => [key, key]))),
+  birthGender: 'Optional gender · user-provided metadata only (off by default)',
   planetaryDignity: 'Limited BPHS sign / degree category · numeric facts only',
   charaKarakas: 'Jaimini Chara Karakas · numeric roles, signs, degrees, and available houses; optional BPHS dignity category when selected',
   charaDashaSequence: 'BPHS Chara Dasha · 12-sign order only; no period years, dates, or predictions',

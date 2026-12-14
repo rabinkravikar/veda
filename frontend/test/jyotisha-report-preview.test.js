@@ -29,6 +29,7 @@ const vargaOrder = ['D1', 'D2', 'D3', 'D4', 'D7', 'D9', 'D10', 'D12', 'D16', 'D2
 const sample = {
   birthSummary: {
     name: 'Example',
+    gender: 'female',
     birthDateOriginal: '1990-01-02',
     birthDateCalendar: 'ad',
     birthDateGregorian: '1990-01-02',
@@ -96,6 +97,9 @@ test('Section 1 uses returned birth and chart values and strips unrelated calcul
   assert.equal(report.status, 'partial');
   assert.equal(report.generatedAt, '2026-12-08T12:00:00.000Z');
   assert.equal(report.calculationMethod, 'Drik-style local approximation');
+  assert.equal(report.birth.gender, 'female', 'recognized gender remains optional birth metadata');
+  assert.equal(getJyotishaReportCopy('en').gender, 'Gender (user-provided metadata)');
+  assert.equal(getJyotishaReportCopy('ne').gender, 'लिङ्ग (प्रयोगकर्ताले दिएको मेटाडेटा)');
   assert.equal(report.birth.bikramSambatDate, '2046-09-18');
   assert.equal(report.birth.conversionSource, '@sbmdkl/nepali-date-converter 2.0.5');
   assert.deepEqual(report.birth.coordinates, { latitude: 27.7172, longitude: 85.324 });
@@ -107,6 +111,14 @@ test('Section 1 uses returned birth and chart values and strips unrelated calcul
   assert.equal('untrustedExtra' in report.birth, false);
   assert.equal('predictions' in report, false);
   assert.equal('remedies' in report, false);
+});
+
+test('report preview fails closed for an unrecognized gender value', () => {
+  const report = buildJyotishaReportPreview({
+    ...sample,
+    birthSummary: { ...sample.birthSummary, gender: 'untrusted-value' },
+  }, {});
+  assert.equal(report.birth.gender, null);
 });
 
 test('natal positions require a complete consistent nine-planet set and retain only assigned fields', () => {

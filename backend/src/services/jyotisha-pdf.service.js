@@ -15,13 +15,15 @@ import { buildAshtottariPratyantardashaBreakdown } from '../../../shared/ashtott
 import { buildCharaKarakas, validateCharaKarakas } from '../../../shared/jyotisha-chara-karaka.js';
 import { attachParashariDignityToCharaKarakas } from '../../../shared/jyotisha-chara-dignity.js';
 import { validateParashariCharaDashaSignOrder } from '../../../shared/jyotisha-chara-dasha.js';
+import { getKundaliGenderLabel, isKundaliGenderValue } from '../../../shared/jyotisha-gender.js';
 
 const FONT_PATH = fileURLToPath(new URL('../../assets/fonts/NotoSansDevanagari-Regular.ttf', import.meta.url));
 const LATIN_FONT_PATH = fileURLToPath(new URL('../../assets/fonts/NotoSans-Regular.ttf', import.meta.url));
-export const JYOTISHA_PDF_TEMPLATE_VERSION = 'kundali-facts-v6';
+export const JYOTISHA_PDF_TEMPLATE_VERSION = 'kundali-facts-v7';
 
 const FIELD_LABELS = Object.freeze({
   birthName: ['Name', 'नाम'],
+  birthGender: ['Gender (user-provided metadata)', 'लिङ्ग (प्रयोगकर्ताले दिएको मेटाडेटा)'],
   birthDateAd: ['Birth date · Gregorian / AD', 'जन्म मिति · ग्रेगोरियन / ई.सं.'],
   birthDateBs: ['Birth date · Bikram Sambat / BS', 'जन्म मिति · विक्रम संवत्'],
   birthTime: ['Local birth time', 'स्थानीय जन्म समय'],
@@ -268,6 +270,7 @@ const addBirthSection = (doc, { featureData, engine, pdfContent, generatedAt, re
     : '';
   const rows = [
     ['birthName', birth.name],
+    ['birthGender', isKundaliGenderValue(birth.gender) ? getKundaliGenderLabel(birth.gender, language) : ''],
     ['birthDateAd', birth.birthDateGregorian || birth.birthDate],
     ['birthDateBs', birth.birthDateBikramSambat],
     ['birthTime', birth.localBirthTime],
@@ -284,7 +287,9 @@ const addBirthSection = (doc, { featureData, engine, pdfContent, generatedAt, re
     ['moonSign', birth.moonRashi],
     ['moonNakshatra', moonNakshatra],
   ].filter(([, value]) => hasText(value));
-  const eligible = rows.filter(([key]) => isEnabled(pdfContent, key));
+  const eligible = rows.filter(([key]) => key === 'birthGender'
+    ? pdfContent?.birthGender === true
+    : isEnabled(pdfContent, key));
   if (!eligible.length) return;
   addSection(doc, localized(SECTION_LABELS.birth, language));
   for (const [key, value] of eligible) addField(doc, key, value, language, includedFields);

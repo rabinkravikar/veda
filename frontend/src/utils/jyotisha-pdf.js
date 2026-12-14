@@ -6,9 +6,10 @@ import { classifyParashariSignDignity, PARASHARI_DIGNITY_CATEGORY_LABELS } from 
 import { buildCurrentSaturnMoonTransitClassification, formatSaturnMoonTransitClassification } from '../../../shared/jyotisha-saturn-moon-transit.js';
 import { validateAshtottariDashaFacts } from '../../../shared/ashtottari-dasha.js';
 import { buildAshtottariPratyantardashaBreakdown } from '../../../shared/ashtottari-pratyantardasha.js';
+import { getKundaliGenderLabel, isKundaliGenderValue } from '../../../shared/jyotisha-gender.js';
 
 const LABELS = Object.freeze({
-  birthName: 'Name', birthDateAd: 'Birth date · Gregorian / AD', birthDateBs: 'Birth date · Bikram Sambat / BS',
+  birthName: 'Name', birthGender: 'Gender (user-provided metadata)', birthDateAd: 'Birth date · Gregorian / AD', birthDateBs: 'Birth date · Bikram Sambat / BS',
   birthTime: 'Local birth time', birthCountry: 'Country', birthPlace: 'Birthplace', latitude: 'Latitude', longitude: 'Longitude',
   timezone: 'IANA timezone', calculationMethod: 'Calculation method', ayanamsha: 'Ayanamsha', reportDate: 'Report date', reportId: 'Saved report ID',
   lagna: 'Lagna', moonSign: 'Moon sign', moonNakshatra: 'Moon Nakshatra',
@@ -31,6 +32,7 @@ export const buildJyotishaPdfHtml = ({ featureData = {}, engine = {}, calculatio
   const birth = featureData.birthSummary || {};
   const birthRows = [
     ['birthName', birth.name],
+    ['birthGender', isKundaliGenderValue(birth.gender) ? getKundaliGenderLabel(birth.gender, 'en') : ''],
     ['birthDateAd', birth.birthDateGregorian || birth.birthDate],
     ['birthDateBs', birth.birthDateBikramSambat],
     ['birthTime', birth.localBirthTime],
@@ -46,7 +48,8 @@ export const buildJyotishaPdfHtml = ({ featureData = {}, engine = {}, calculatio
     ['lagna', birth.lagna ? [birth.lagna.sign, present(birth.lagna.degreeInSign) ? `${birth.lagna.degreeInSign}°` : '', birth.lagna.nakshatra, birth.lagna.pada ? `Pada ${birth.lagna.pada}` : ''].filter(Boolean).join(' · ') : ''],
     ['moonSign', birth.moonRashi],
     ['moonNakshatra', birth.moonNakshatra ? [birth.moonNakshatra.name, birth.moonNakshatra.pada ? `Pada ${birth.moonNakshatra.pada}` : ''].filter(Boolean).join(' · ') : ''],
-  ].filter(([key]) => enabled(pdfContent, key)).map(([key, value]) => row(LABELS[key], fmt(value))).join('');
+  ].filter(([key]) => key === 'birthGender' ? pdfContent?.birthGender === true : enabled(pdfContent, key))
+    .map(([key, value]) => row(LABELS[key], fmt(value))).join('');
   const birthSection = section('Birth information and calculation', birthRows ? `<table class="key-values"><tbody>${birthRows}</tbody></table>` : '');
 
   const charts = getReturnedVargaCharts(featureData).filter((chart) => enabled(pdfContent, `chart${chart.division}`));

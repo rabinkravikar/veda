@@ -15,6 +15,7 @@ import { buildAssignedBirthSummaryModel, canDownloadReport, canViewReport, isAss
 import { openJyotishaPdfForPrinting } from '../utils/jyotisha-pdf-actions.js';
 import { hasProfessionalEphemerisCertification } from '../utils/jyotisha-certification.js';
 import { PARASHARI_DIGNITY_CATEGORY_LABELS } from '../../../shared/jyotisha-planetary-dignity.js';
+import { getKundaliGenderLabel } from '../../../shared/jyotisha-gender.js';
 
 const TIME_ZONES = typeof Intl !== 'undefined' && Intl.supportedValuesOf
   ? Intl.supportedValuesOf('timeZone')
@@ -128,6 +129,7 @@ function JyotishaReportPreview({ report, language, languageOptions = JYOTISHA_RE
   const transitHouseByPlanet = new Map((report.currentTransitSnapshot?.wholeSignHousePlacements || []).map((placement) => [placement.name, placement]));
   const rows = [
     [copy.name, dateValue(birth.name)],
+    ...(birth.gender ? [[copy.gender, getKundaliGenderLabel(birth.gender, language)]] : []),
     [copy.selectedBirthDate, birth.originalDate ? `${birth.originalDate} (${birth.calendar?.toUpperCase() || 'AD'})` : copy.notProvided],
     [copy.adDate, dateValue(birth.gregorianDate)],
     [copy.bsDate, birth.bikramSambatDate || (birth.conversionStatus ? copy.outsideConverterRange : copy.notReturned)],
@@ -529,8 +531,7 @@ export default function AstrologyPage() {
     setResult(null);
     try {
       const input = { ...birth, latitude: Number(birth.latitude), longitude: Number(birth.longitude), elevationMeters: Number(birth.elevationMeters || 0), chartLayout: layout };
-      const { gender: _gender, ...calculationRequest } = input;
-      const response = await contentService.calculateJyotisha(calculationRequest);
+      const response = await contentService.calculateJyotisha(input);
       setCalculationInput(input);
       setResult({ ...response.data, reportGeneratedAt: new Date().toISOString() });
     } catch (requestError) {
@@ -905,7 +906,7 @@ export default function AstrologyPage() {
           {result && <>
             {data.birthSummary && <AssignedBirthSummaryCard summary={data.birthSummary} />}
 
-            {isAssignedReport(savedReport) && <section className="sacred-manuscript-card rounded-2xl border border-saffron-300 p-4" aria-label="Assigned report access"><h2 className="font-semibold text-maroon-900">Assigned report access</h2><p className="mt-1 text-xs text-earth-700">Template: {savedReport.access.templateName || 'Unnamed'} · version {savedReport.access.templateVersion ?? '—'}</p><p className="mt-1 text-xs text-earth-700">Granted fields: {savedReport.access.viewFields?.length ? savedReport.access.viewFields.join(', ') : 'No additional fields listed'} · languages: {reportLanguages(savedReport).map((option) => option.value).join(', ') || 'none'}</p><p className="mt-2 text-[11px] text-earth-600">Only fields projected by this assignment are shown. Birth input, private gender, and other raw values are not used for this view.</p></section>}
+            {isAssignedReport(savedReport) && <section className="sacred-manuscript-card rounded-2xl border border-saffron-300 p-4" aria-label="Assigned report access"><h2 className="font-semibold text-maroon-900">Assigned report access</h2><p className="mt-1 text-xs text-earth-700">Template: {savedReport.access.templateName || 'Unnamed'} · version {savedReport.access.templateVersion ?? '—'}</p><p className="mt-1 text-xs text-earth-700">Granted fields: {savedReport.access.viewFields?.length ? savedReport.access.viewFields.join(', ') : 'No additional fields listed'} · languages: {reportLanguages(savedReport).map((option) => option.value).join(', ') || 'none'}</p><p className="mt-2 text-[11px] text-earth-600">Only fields projected by this assignment are shown. Optional gender is user-provided metadata; it appears only when explicitly granted and does not affect chart calculations or matching.</p></section>}
 
             {shouldShowJyotishaReportView(savedReport, settings?.publicVisibility?.interactiveExplorer !== false) && <>
               <JyotishaInteractiveExplorer featureData={reportData} engine={savedReport?.engine || result.engine} calculationManifest={calculationManifest} chartLayout={layout} onChartLayoutChange={setLayout} savedSnapshot={Boolean(savedReport)} language={reportLanguage} />

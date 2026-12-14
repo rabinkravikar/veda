@@ -34,6 +34,7 @@ const pdfContent = (enabled = []) => Object.fromEntries(
 );
 const birthInput = {
   name: 'Template Test Person',
+  gender: 'female',
   dateOfBirth: '1996-04-14',
   exactBirthTime: '07:30',
   birthCountry: 'Nepal',
@@ -50,8 +51,8 @@ const templateBody = {
   description: 'Recipient-specific report template test.',
   classification: 'paid',
   detailLevel: 'detailed',
-  viewFields: ['birthName', 'birthDateAd', 'chartD1', 'charaKarakas', 'planetaryDignity', 'vimshottariDasha', 'ashtottariDasha'],
-  pdfFields: ['birthName', 'birthDateAd', 'chartD1', 'planetarySign', 'planetaryDignity', 'charaKarakas', 'vimshottariDasha', 'ashtottariDasha', 'transitNatalSameSign'],
+  viewFields: ['birthName', 'birthGender', 'birthDateAd', 'chartD1', 'charaKarakas', 'planetaryDignity', 'vimshottariDasha', 'ashtottariDasha'],
+  pdfFields: ['birthName', 'birthGender', 'birthDateAd', 'chartD1', 'planetarySign', 'planetaryDignity', 'charaKarakas', 'vimshottariDasha', 'ashtottariDasha', 'transitNatalSameSign'],
   printFields: ['birthName', 'charaKarakas'],
   languages: ['en', 'ne'],
   permissions: { canView: true, canDownload: true, canPrint: true },
@@ -71,13 +72,14 @@ test('versioned templates enforce immutable publications and recipient-specific 
   const saved = Object.fromEntries(collections.map((key) => [key, [...(memoryStore[key] || [])]]));
   const owner = { _id: 'jyt-owner', email: 'jyt-owner@example.test', role: 'user', fullName: 'Report Owner', isActive: true };
   const viewer = { _id: 'jyt-viewer', email: 'jyt-viewer@example.test', role: 'user', fullName: 'Limited Viewer', isActive: true };
+  const genderViewer = { _id: 'jyt-gender-viewer', email: 'jyt-gender-viewer@example.test', role: 'user', fullName: 'Gender-Authorized Viewer', isActive: true };
   const printOnlyUser = { _id: 'jyt-print-only-user', email: 'jyt-print-only@example.test', role: 'user', fullName: 'Print Only User', isActive: true };
   const expiredViewer = { _id: 'jyt-expired-viewer', email: 'jyt-expired@example.test', role: 'user', fullName: 'Expired Viewer', isActive: true };
   const astrologer = { _id: 'jyt-astrologer', email: 'jyt-astrologer@example.test', role: 'astrologer', fullName: 'Assigned Astrologer', isActive: true };
   const stranger = { _id: 'jyt-stranger', email: 'jyt-stranger@example.test', role: 'user', fullName: 'Unassigned User', isActive: true };
   const scopedAdmin = { _id: 'jyt-scoped-admin', email: 'jyt-scoped-admin@example.test', role: 'admin', fullName: 'Scoped Admin', isActive: true, adminAccess: { permissions: ['admin.astrology.manage'], workspaces: ['astrology'] } };
   const admin = { _id: 'jyt-admin', email: 'jyt-admin@example.test', role: 'super_admin', fullName: 'Master Admin', isActive: true };
-  memoryStore.users.push(owner, viewer, printOnlyUser, expiredViewer, astrologer, stranger, scopedAdmin, admin);
+  memoryStore.users.push(owner, viewer, genderViewer, printOnlyUser, expiredViewer, astrologer, stranger, scopedAdmin, admin);
   memoryStore.jyotishaReports.splice(0);
   memoryStore.jyotishaReportDownloads.splice(0);
   memoryStore.jyotishaReportTemplates.splice(0);
@@ -113,6 +115,7 @@ test('versioned templates enforce immutable publications and recipient-specific 
 
     const ownerToken = tokenFor(owner);
     const viewerToken = tokenFor(viewer);
+    const genderViewerToken = tokenFor(genderViewer);
     const printOnlyToken = tokenFor(printOnlyUser);
     const expiredToken = tokenFor(expiredViewer);
     const astrologerToken = tokenFor(astrologer);
@@ -135,6 +138,7 @@ test('versioned templates enforce immutable publications and recipient-specific 
     assert.equal(reportResponse.status, 201);
     const report = (await reportResponse.json()).data;
     assert.equal(report.input.name, birthInput.name);
+    assert.equal(report.featureData.birthSummary.gender, 'female', 'the saved report retains optional birth metadata');
     const globalConfig = memoryStore.jyotishaConfigs[0];
     assert.ok(report.featureData.yoginiDasha, 'the saved fixture contains supported numeric Yogini facts');
     assert.ok(report.featureData.ashtottariDasha, 'the saved fixture contains versioned Ashtottari facts');
@@ -154,6 +158,8 @@ test('versioned templates enforce immutable publications and recipient-specific 
     assert.ok(createdTemplate.printFields.every((field) => createdTemplate.pdfFields.includes(field)));
     assert.ok(createdTemplate.pdfFields.includes('transitNatalSameSign'), 'the comparison is independently selectable in versioned templates');
     assert.ok(createdTemplate.pdfFields.includes('planetaryDignity'), 'the limited classifier is accepted as a selectable PDF field');
+    assert.ok(createdTemplate.viewFields.includes('birthGender'), 'optional gender is selectable for recipient views');
+    assert.ok(createdTemplate.pdfFields.includes('birthGender'), 'optional gender is selectable for PDF output');
     assert.ok(createdTemplate.viewFields.includes('charaKarakas'), 'the numeric Chara ranking is an independently selectable recipient-view field');
     assert.ok(createdTemplate.pdfFields.includes('charaKarakas'), 'the numeric Chara ranking is an independently selectable PDF field');
     assert.ok(createdTemplate.viewFields.includes('planetaryDignity'), 'the numeric dignity category is an independently selectable recipient-view field');
@@ -286,7 +292,27 @@ test('versioned templates enforce immutable publications and recipient-specific 
     assert.ok(userList[0].featureData.planetaryDignity.every((item) => Object.keys(item).sort().join(',') === 'category,name'));
     assert.equal(userList[0].featureData.planetaryPositions, undefined, 'unselected raw planetary positions remain withheld');
     assert.equal(userList[0].featureData.birthSummary.birthDateGregorian, undefined, 'unselected birth details are not exposed');
+    assert.equal(userList[0].featureData.birthSummary.gender, undefined, 'gender remains hidden unless explicitly assigned');
     assert.equal(userList[0].input, undefined, 'the private birth input is never exposed to assigned recipients');
+    const genderGrantResponse = await send('/admin/jyotisha-report-assignments', {
+      token: adminToken, method: 'POST',
+      body: assignmentBody({ reportId: report._id, recipientType: 'user', recipientId: genderViewer._id, templateId, canView: true, canDownload: true, viewFields: ['birthName', 'birthGender'], downloadFields: ['birthName', 'birthGender'], languages: ['en'] }),
+    });
+    assert.equal(genderGrantResponse.status, 201);
+    const genderViewerList = (await (await send('/users/jyotisha-reports', { token: genderViewerToken })).json()).data;
+    assert.equal(genderViewerList.length, 1);
+    assert.deepEqual(Object.keys(genderViewerList[0].featureData.birthSummary), ['name', 'gender']);
+    assert.equal(genderViewerList[0].featureData.birthSummary.gender, 'female', 'an explicit field grant exposes the selected metadata');
+    const genderPdfResponse = await send(`/users/jyotisha-reports/${report._id}/pdf?language=en`, { token: genderViewerToken });
+    assert.equal(genderPdfResponse.status, 200, 'an explicitly granted gender field is available in the assigned PDF');
+    const genderPdf = Buffer.from(await genderPdfResponse.arrayBuffer());
+    const genderPdfText = spawnSync('pdftotext', ['-', '-'], { input: genderPdf, encoding: 'utf8' });
+    if (!genderPdfText.error) {
+      assert.equal(genderPdfText.status, 0, genderPdfText.stderr);
+      assert.match(genderPdfText.stdout, /Gender \(user-provided metadata\): Female/);
+      assert.doesNotMatch(genderPdfText.stdout, /1996-04-14|Saved report ID/, 'the assigned PDF still excludes unselected birth and report identifiers');
+    }
+    assert.ok(memoryStore.jyotishaReportDownloads.at(-1).includedFields.includes('birthGender'));
     assert.equal((await send(`/users/jyotisha-reports/${report._id}`, { token: viewerToken })).status, 200);
     assert.equal((await send(`/users/jyotisha-reports/${report._id}/pdf`, { token: viewerToken })).status, 403, 'view and download are independent permissions');
     assert.deepEqual((await (await send('/users/jyotisha-reports', { token: strangerToken })).json()).data, []);
@@ -416,6 +442,7 @@ test('versioned templates enforce immutable publications and recipient-specific 
       assert.doesNotMatch(extracted.stdout, /अनुरोधित प्रतिवेदन खण्डका क्षमताहरू|RESTRICTED_ENGINE_VALIDATION_SENTINEL/, 'assigned PDFs omit report capability inventories and engine-validation details');
       assert.match(extracted.stdout, /Saturn/);
       assert.match(extracted.stdout, /आत्मकारक/);
+      assert.doesNotMatch(extracted.stdout, /Gender \(user-provided metadata\)|Female/, 'PDF output excludes gender without an explicit download-field grant');
       assert.match(extracted.stdout, /ज्ञा.*कारक/);
       const sunHouse = d1HouseByPlanet.get('Sun');
       assert.match(extracted.stdout, new RegExp(`आत्मकारक.*Sun.*${sunHouse.sign}.*29\\.125°.*समर.*भाव ${sunHouse.house}`));
@@ -434,7 +461,7 @@ test('versioned templates enforce immutable publications and recipient-specific 
     if (originalPdfPositionsPresent) storedReport.featureData.planetaryPositions = originalPdfPositions;
     else delete storedReport.featureData.planetaryPositions;
     pdfMutationTarget = null;
-    const downloadAudit = memoryStore.jyotishaReportDownloads.at(-1);
+    const downloadAudit = memoryStore.jyotishaReportDownloads.find((item) => item.recipientCategory === 'astrologer' && item.assignedTemplateId === templateId);
     assert.equal(downloadAudit.recipientCategory, 'astrologer');
     assert.equal(downloadAudit.assignedTemplateId, templateId);
     assert.equal(downloadAudit.assignedTemplateVersion, 2);

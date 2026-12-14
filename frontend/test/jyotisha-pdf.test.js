@@ -6,6 +6,7 @@ import { calculateAshtottariDashaFacts, LEGACY_ASHTOTTARI_DASHA_RULE_VERSION } f
 const fixture = {
   birthSummary: {
     name: '<img src=x onerror=alert(1)>',
+    gender: 'female',
     birthDateGregorian: '1990-01-02',
     localBirthTime: '12:34',
     city: 'Kathmandu',
@@ -93,6 +94,21 @@ test('PDF renderer includes only the Admin-selected, returned fields and charts'
   assert.doesNotMatch(html, /12:34/);
   assert.doesNotMatch(html, /Saved transit snapshot|Current transit snapshot/);
   assert.match(html, /Approximate and not ephemeris-certified/);
+});
+
+test('browser PDF optional gender is default-off, explicitly selectable, and validated', () => {
+  const hidden = buildJyotishaPdfHtml({ featureData: fixture, pdfContent: { birthName: true } });
+  assert.doesNotMatch(hidden, /Gender \(user-provided metadata\)|Female/);
+
+  const selected = buildJyotishaPdfHtml({ featureData: fixture, pdfContent: { birthGender: true } });
+  assert.match(selected, /Gender \(user-provided metadata\)/);
+  assert.match(selected, />Female<\/td>/);
+
+  const invalid = buildJyotishaPdfHtml({
+    featureData: { birthSummary: { gender: 'untrusted-value' } },
+    pdfContent: { birthGender: true },
+  });
+  assert.doesNotMatch(invalid, /untrusted-value|Gender \(user-provided metadata\)/);
 });
 
 test('browser PDF adds limited BPHS dignity only when explicitly selected and discloses its scope', () => {

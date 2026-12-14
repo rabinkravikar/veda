@@ -4,6 +4,7 @@ import { validateTimeZone } from '../services/astronomy.service.js';
 import { getIsoCountryName, isValidIsoCountryCode, verifyGeoNamesSelectionToken } from '../services/jyotisha-location.service.js';
 import { JYOTISHA_FEATURES, JYOTISHA_PDF_CONTENT_DEFAULTS, JYOTISHA_PUBLIC_VISIBILITY_DEFAULTS } from '../services/jyotisha-config.service.js';
 import { isJyotishaReportViewField } from '../services/jyotisha-report-projection.service.js';
+import { KUNDALI_GENDER_VALUES } from '../../../shared/jyotisha-gender.js';
 
 const validDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD format').refine(
   isValidGregorianDate,
@@ -79,7 +80,7 @@ const manualBirthLocation = (value) => ({
 export const jyotishaCalculateSchema = z.object({
   name: z.string().trim().max(80).optional().default(''),
   gender: z.preprocess((value) => value === '' || value === undefined ? undefined : value,
-    z.enum(['female', 'male', 'non_binary', 'another_identity', 'prefer_not_to_say']).optional()),
+    z.enum([...KUNDALI_GENDER_VALUES]).optional()),
   dateOfBirth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter the selected birth date in YYYY-MM-DD format'),
   birthDateCalendar: z.enum(['ad', 'bs']).optional().default('ad'),
   exactBirthTime: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/, 'Enter local birth time as HH:mm or HH:mm:ss'),

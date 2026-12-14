@@ -30,6 +30,8 @@ test('location search is country-scoped, uses server resolution, attribution, an
 
 test('location changes do not remove gender details or Kundali matching controls', () => {
   assert.match(pageSource, /Gender \(optional; not used in chart calculation or interpretation\)/);
+  assert.match(pageSource, /contentService\.calculateJyotisha\(input\)/, 'the optional metadata is passed with the calculation request');
+  assert.doesNotMatch(pageSource, /gender: _gender, \.\.\.calculationRequest/);
   assert.match(pageSource, /<JyotishaKundaliMatching/);
   assert.match(pageSource, /gender: birth\.gender/);
 });

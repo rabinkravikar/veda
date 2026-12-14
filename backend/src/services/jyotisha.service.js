@@ -14,6 +14,7 @@ import {
 } from './astronomy.service.js';
 import { ASHTAKAVARGA_PLANETS, calculateAshtakavargaFromSignIndices } from './ashtakavarga.service.js';
 import { classifyParashariSignDignity } from '../../../shared/jyotisha-planetary-dignity.js';
+import { isKundaliGenderValue } from '../../../shared/jyotisha-gender.js';
 import { calculateYoginiDashaFacts } from '../../../shared/yogini-dasha.js';
 import { calculateAshtottariDashaFacts } from '../../../shared/ashtottari-dasha.js';
 import { calculateParashariCharaDashaSignOrder } from '../../../shared/jyotisha-chara-dasha.js';
@@ -423,6 +424,7 @@ export const calculateVedicKundali = (input, now = new Date()) => {
   const featureData = {
     birthSummary: {
       name: String(input.name || '').trim().slice(0, 80) || null,
+      ...(isKundaliGenderValue(input.gender) ? { gender: input.gender } : {}),
       birthDate,
       birthDateOriginal: birthDateConversion.originalDate,
       birthDateCalendar: birthDateConversion.originalCalendar,

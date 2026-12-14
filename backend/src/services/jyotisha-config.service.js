@@ -33,7 +33,7 @@ export const JYOTISHA_FEATURE_LABELS = Object.freeze({
 });
 
 export const JYOTISHA_PDF_CONTENT_DEFAULTS = Object.freeze({
-  birthName: true, birthDateAd: true, birthDateBs: true, birthTime: true, birthCountry: true, birthPlace: true,
+  birthName: true, birthGender: false, birthDateAd: true, birthDateBs: true, birthTime: true, birthCountry: true, birthPlace: true,
   latitude: true, longitude: true, timezone: true, calculationMethod: true, ayanamsha: true, reportDate: true, reportId: true,
   lagna: true, moonSign: true, moonNakshatra: true,
   chartD1: true, chartD2: true, chartD3: true, chartD4: true, chartD7: true, chartD9: true, chartD10: true,
@@ -46,7 +46,7 @@ export const JYOTISHA_PDF_CONTENT_DEFAULTS = Object.freeze({
 });
 
 export const JYOTISHA_PDF_CONTENT_LABELS = Object.freeze({
-  birthName: 'Name', birthDateAd: 'Birth date · Gregorian / AD', birthDateBs: 'Birth date · Bikram Sambat / BS',
+  birthName: 'Name', birthGender: 'Optional gender · user-provided metadata only (off by default)', birthDateAd: 'Birth date · Gregorian / AD', birthDateBs: 'Birth date · Bikram Sambat / BS',
   birthTime: 'Local birth time', birthCountry: 'Country', birthPlace: 'Birthplace', latitude: 'Latitude', longitude: 'Longitude',
   timezone: 'IANA timezone', calculationMethod: 'Calculation method', ayanamsha: 'Ayanamsha', reportDate: 'Report date', reportId: 'Saved report ID',
   lagna: 'Lagna and returned Nakshatra / Pada', moonSign: 'Moon sign', moonNakshatra: 'Moon Nakshatra / Pada',

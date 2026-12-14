@@ -13,11 +13,13 @@ test('interactive view fields exclude PDF-only identifiers and allow selected nu
   assert.equal(viewFields.has('transitNatalSameSign'), false);
   assert.equal(viewFields.has('planetaryDignity'), true, 'the limited dignity category is independently selectable for recipient views');
   assert.equal(viewFields.has('ashtottariDasha'), true, 'Ashtottari is independently selectable for recipient views');
+  assert.equal(viewFields.has('birthGender'), true, 'gender can be granted only as an explicit recipient-view field');
   assert.equal(pdfFields.has('reportDate'), true);
   assert.equal(pdfFields.has('reportId'), true);
   assert.equal(pdfFields.has('transitNatalSameSign'), true);
   assert.equal(pdfFields.has('planetaryDignity'), true, 'Master Admins can select the opt-in PDF field too');
   assert.equal(pdfFields.has('ashtottariDasha'), true, 'Ashtottari is an independent PDF field');
+  assert.equal(pdfFields.has('birthGender'), true, 'Master Admins can separately control the gender PDF field');
 });
 
 test('user and astrologer dashboard report actions open the selected saved report', async () => {
@@ -141,6 +143,12 @@ test('sparse assigned birth summaries render only projected values', async () =>
   assert.deepEqual(buildAssignedBirthSummaryModel(null).details, []);
   assert.match(astrologyPage, /buildAssignedBirthSummaryModel\(summary\)/);
   assert.match(astrologyPage, /data\.birthSummary && <AssignedBirthSummaryCard summary=\{data\.birthSummary\} \/>/);
+  assert.match(astrologyPage, /birth\.gender \? \[\[copy\.gender, getKundaliGenderLabel/);
+});
+
+test('assigned birth-summary display recognizes only canonical gender metadata', () => {
+  assert.deepEqual(buildAssignedBirthSummaryModel({ gender: 'female' }).details, [['Gender (user-provided)', 'Female']]);
+  assert.deepEqual(buildAssignedBirthSummaryModel({ gender: 'untrusted-value' }).details, []);
 });
 
 test('assigned report language selection and PDF controls respect the recipient allowlist', async () => {
