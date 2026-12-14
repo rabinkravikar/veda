@@ -29,7 +29,7 @@ export const JYOTISHA_REPORT_VIEW_FIELDS = Object.freeze(new Set([
   ...Object.keys(BIRTH_FIELD_PATHS), 'latitude', 'longitude',
   ...Object.keys(PLANET_FIELD_PROPERTIES),
   ...['D1', 'D2', 'D3', 'D4', 'D7', 'D9', 'D10', 'D12', 'D16', 'D20', 'D24', 'D27', 'D30', 'D40', 'D45', 'D60'].map((division) => `chart${division}`),
-  'charaKarakas', 'planetaryDignity', 'vimshottariDasha', 'ashtakavarga', 'currentTransits', 'introductoryInterpretation', 'calculationMethod',
+  'charaKarakas', 'planetaryDignity', 'vimshottariDasha', 'ashtottariDasha', 'ashtakavarga', 'currentTransits', 'introductoryInterpretation', 'calculationMethod',
 ]));
 export const isJyotishaReportViewField = (field) => JYOTISHA_REPORT_VIEW_FIELDS.has(field);
 const getNested = (source, path) => path.split('.').reduce((value, key) => value && typeof value === 'object' ? value[key] : undefined, source);
@@ -104,6 +104,9 @@ export const projectAssignedJyotishaReportView = (source, assignment, template) 
   }
   if (viewFields.has('vimshottariDasha') && originalData.yoginiDasha !== undefined) {
     featureData.yoginiDasha = clone(originalData.yoginiDasha);
+  }
+  if (viewFields.has('ashtottariDasha') && originalData.ashtottariDasha !== undefined) {
+    featureData.ashtottariDasha = clone(originalData.ashtottariDasha);
   }
 
   const birthName = viewFields.has('birthName') ? String(birthSummary.name || '').trim() : '';

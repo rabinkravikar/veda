@@ -10,6 +10,7 @@ import {
 import { calculateVedicKundali } from '../../backend/src/services/jyotisha.service.js';
 import { createJyotishaReportCapabilitySnapshot, JYOTISHA_REPORT_CAPABILITY_VERSION } from '../../shared/jyotisha-report-capabilities.js';
 import { calculateYoginiDashaFacts } from '../../shared/yogini-dasha.js';
+import { calculateAshtottariDashaFacts } from '../../shared/ashtottari-dasha.js';
 import { buildParashariDignityFacts } from '../../shared/jyotisha-planetary-dignity.js';
 
 const chartSignOrder = ['Mesha', 'Vrishabha', 'Mithuna', 'Karka', 'Simha', 'Kanya', 'Tula', 'Vrischika', 'Dhanu', 'Makara', 'Kumbha', 'Meena'];
@@ -483,6 +484,34 @@ test('Section 4 and Section 8 expose only canonical numeric Yogini facts and nev
   const mismatchedMoon = calculateYoginiDashaFacts((nakshatraNumber % 27) + 1, elapsedFraction);
   assert.equal(buildJyotishaReportPreview({ planetaryPositions, yoginiDasha: mismatchedMoon }, {}).yoginiDasha, null);
   assert.equal(buildJyotishaReportPreview({}, {}).yoginiDasha, null, 'the preview does not invent the gated Dasha feature');
+});
+
+test('Section 8 exposes only validated numeric Ashtottari facts in a partial bilingual view', () => {
+  const facts = calculateAshtottariDashaFacts({ moonLongitude: 70.5, lagnaSignIndex: 0, lagnaLordSignIndex: 1, rahuSignIndex: 4 });
+  assert.equal(facts.status, 'available');
+  const report = buildJyotishaReportPreview({ ashtottariDasha: { ...facts, predictions: 'UNTRUSTED_ASHTOTTARI_PREDICTION', startsAt: '1996-04-14' } }, {});
+  assert.equal(report.ashtottariDasha.status, 'available');
+  assert.equal(report.ashtottariDasha.birthNakshatraName, 'Ardra');
+  assert.equal(report.ashtottariDasha.birthMahadashaLord, 'Sun');
+  assert.deepEqual(report.ashtottariDasha.mahadashaSequence.map(({ lord }) => lord), ['Sun', 'Moon', 'Mars', 'Mercury', 'Saturn', 'Jupiter', 'Rahu', 'Venus']);
+  assert.equal(report.ashtottariDasha.birthMahadashaAntardashas.length, 8);
+  assert.equal(Object.keys(report.ashtottariDasha).some((key) => /start|end|date|prediction|result/i.test(key)), false);
+  assert.equal(report.sectionAvailability.find((section) => section.number === 8).status, 'partial');
+  assert.equal(report.unavailableSections.some((section) => section.number === 8), false);
+  assert.ok(getJyotishaReportCopy('en').ashtottariDisclosure.includes('Verse 23'));
+  assert.ok(getJyotishaReportCopy('ne').ashtottariDisclosure.includes('श्लोक २३'));
+  assert.equal(report.predictions, undefined);
+
+  const tampered = structuredClone(facts);
+  tampered.birthMahadashaAntardashas[0].durationYears += 1;
+  const rejected = buildJyotishaReportPreview({ ashtottariDasha: tampered }, {});
+  assert.equal(rejected.ashtottariDasha, null);
+  assert.ok(rejected.unavailableSections.some((section) => section.number === 8));
+
+  const notApplicable = calculateAshtottariDashaFacts({ moonLongitude: 70.5, lagnaSignIndex: 0, lagnaLordSignIndex: 1, rahuSignIndex: 2 });
+  const notApplicablePreview = buildJyotishaReportPreview({ ashtottariDasha: notApplicable }, {});
+  assert.equal(notApplicablePreview.ashtottariDasha.status, 'not_applicable');
+  assert.equal(notApplicablePreview.sectionAvailability.find((section) => section.number === 8).status, 'partial');
 });
 
 test('unrecognized motion claims and non-finite daily speeds are omitted', () => {

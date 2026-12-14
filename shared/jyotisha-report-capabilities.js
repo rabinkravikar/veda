@@ -1,4 +1,4 @@
-export const JYOTISHA_REPORT_CAPABILITY_VERSION = 'jyotisha-report-capability-v1';
+export const JYOTISHA_REPORT_CAPABILITY_VERSION = 'jyotisha-report-capability-v2';
 
 const sectionDefinitions = [
   {
@@ -77,8 +77,8 @@ const sectionDefinitions = [
     capability: 'partial',
     title: { en: 'Alternative Dasha systems', ne: 'वैकल्पिक दशा प्रणाली' },
     reason: {
-      en: 'Yogini start, birth balance, the 1–8-year sequence, and cyclic Antardasha lengths using the Manasagari /36 rule are available as numeric facts only. Exact dates, period results, predictions, and Ashtottari, Kalachakra, Jaimini Chara, and Tribhagi calculations are not implemented.',
-      ne: 'योगिनीको आरम्भ, जन्ममा बाँकी अवधि, १–८ वर्षको क्रम र मानसागरीको /३६ नियमअनुसार चक्रीय अन्तर्दशा अवधि संख्यात्मक तथ्यका रूपमा मात्र उपलब्ध छन्। ठ्याक्कै मिति, अवधिका फल, भविष्यवाणी तथा अष्टोत्तरी, कालचक्र, जैमिनी चर र त्रिभागी गणना कार्यान्वयन भएका छैनन्।',
+      en: 'Yogini numeric sequence/balance/Antardasha lengths and Ashtottari numeric birth Nakshatra, 108-year order, balance, and birth-Mahadasha Antardashas are available only when returned under Dasha access. Ashtottari applies the BPHS Chapter 46 verse 17 Rahu condition and a local longitude-fraction model for the special Uttara Ashadha/Abhijit/Shravana spans; verse 23 day/night-paksha and chart-conditional Moon/Mercury classifications are not evaluated. Exact dates, period results, and predictions are withheld; Kalachakra, Jaimini Chara Dasha, and Tribhagi remain unimplemented.',
+      ne: 'दशा पहुँचअन्तर्गत प्राप्त भएमा मात्र योगिनीका संख्यात्मक क्रम/शेष/अन्तर्दशा अवधि र अष्टोत्तरीको जन्म नक्षत्र, १०८-वर्षीय क्रम, शेष तथा जन्म महादशाका अन्तर्दशा उपलब्ध हुन्छन्। अष्टोत्तरीले BPHS अध्याय ४६ श्लोक १७ को राहु सर्त र उत्तराषाढा/अभिजित/श्रवणका विशेष खण्डका लागि स्थानीय देशान्तर-अंश मोडेल प्रयोग गर्छ; श्लोक २३ को पक्ष/दिन-रात र कुण्डलीअनुसार बदलिने चन्द्र/बुध वर्गीकरण मूल्याङ्कन गरिएको छैन। ठ्याक्कै मिति, अवधिफल र भविष्यवाणी रोकिएका छन्; कालचक्र, जैमिनी चर दशा र त्रिभागी अझै कार्यान्वयन भएका छैनन्।',
     },
   },
   {

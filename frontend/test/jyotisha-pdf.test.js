@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { buildJyotishaPdfHtml } from '../src/utils/jyotisha-pdf.js';
+import { calculateAshtottariDashaFacts } from '../../shared/ashtottari-dasha.js';
 
 const fixture = {
   birthSummary: {
@@ -116,6 +117,29 @@ test('browser PDF adds limited BPHS dignity only when explicitly selected and di
   assert.match(selected, /not an overall strength or affliction assessment/);
   assert.match(selected, /Rahu and Ketu are not classified/);
   assert.doesNotMatch(selected, /Rahu<\/th><td>Limited BPHS/);
+});
+
+test('browser PDF includes only explicitly selected, validated numeric Ashtottari facts', () => {
+  const facts = calculateAshtottariDashaFacts({ moonLongitude: 70.5, lagnaSignIndex: 0, lagnaLordSignIndex: 1, rahuSignIndex: 4 });
+  const omitted = buildJyotishaPdfHtml({ featureData: { ashtottariDasha: facts }, pdfContent: {} });
+  assert.doesNotMatch(omitted, /Ashtottari Dasha|Birth-Mahadasha Antardasha/);
+
+  const selected = buildJyotishaPdfHtml({ featureData: { ashtottariDasha: facts }, pdfContent: { ashtottariDasha: true } });
+  assert.match(selected, /Ashtottari Dasha · numeric facts only/);
+  assert.match(selected, /<th>Birth Moon Nakshatra<\/th><td>Ardra<\/td>/);
+  assert.match(selected, /<th>Birth-Mahadasha Antardasha<\/th>/);
+  assert.match(selected, /major-period years × subperiod-lord years ÷ 108/);
+  assert.doesNotMatch(selected, /\b(?:18|19|20)\d\d-\d\d-\d\d\b|\b\d{2} [A-Z][a-z]{2} \d{4}\b|Prediction:/);
+
+  const malformed = structuredClone(facts);
+  malformed.mahadashaSequence[0].years += 1;
+  const rejected = buildJyotishaPdfHtml({ featureData: { ashtottariDasha: malformed }, pdfContent: { ashtottariDasha: true } });
+  assert.doesNotMatch(rejected, /Ashtottari Dasha|Birth-Mahadasha Antardasha/);
+
+  const notApplicable = calculateAshtottariDashaFacts({ moonLongitude: 70.5, lagnaSignIndex: 0, lagnaLordSignIndex: 1, rahuSignIndex: 2 });
+  const disclosed = buildJyotishaPdfHtml({ featureData: { ashtottariDasha: notApplicable }, pdfContent: { ashtottariDasha: true } });
+  assert.match(disclosed, /Not applicable: the BPHS Chapter 46 verse 17 Rahu condition is not met/);
+  assert.doesNotMatch(disclosed, /108-year Mahadasha order|Birth-Mahadasha Antardasha durations/);
 });
 
 test('PDF renderer never synthesizes data absent from the current access-filtered response', () => {

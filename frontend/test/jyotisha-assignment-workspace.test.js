@@ -11,10 +11,12 @@ test('interactive view fields exclude PDF-only identifiers and allow selected nu
   assert.equal(viewFields.has('reportId'), false);
   assert.equal(viewFields.has('transitNatalSameSign'), false);
   assert.equal(viewFields.has('planetaryDignity'), true, 'the limited dignity category is independently selectable for recipient views');
+  assert.equal(viewFields.has('ashtottariDasha'), true, 'Ashtottari is independently selectable for recipient views');
   assert.equal(pdfFields.has('reportDate'), true);
   assert.equal(pdfFields.has('reportId'), true);
   assert.equal(pdfFields.has('transitNatalSameSign'), true);
   assert.equal(pdfFields.has('planetaryDignity'), true, 'Master Admins can select the opt-in PDF field too');
+  assert.equal(pdfFields.has('ashtottariDasha'), true, 'Ashtottari is an independent PDF field');
 });
 
 test('user and astrologer dashboard report actions open the selected saved report', async () => {

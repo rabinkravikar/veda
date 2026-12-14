@@ -82,6 +82,7 @@ export const postCalculateJyotisha = asyncHandler(async (req, res) => {
   if (visible('vimshottariDasha')) {
     featureData.vimshottariDasha = source.vimshottariDasha;
     featureData.yoginiDasha = source.yoginiDasha;
+    featureData.ashtottariDasha = source.ashtottariDasha;
   }
   if (visible('currentTransits')) featureData.currentTransits = source.currentTransits;
   if (visible('bhavaAndGrahaDrishti')) featureData.bhavaAndGrahaDrishti = source.bhavaAndGrahaDrishti;

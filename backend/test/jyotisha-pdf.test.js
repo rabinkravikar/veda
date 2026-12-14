@@ -9,6 +9,7 @@ import { memoryStore } from '../src/utils/seedData.js';
 import { JYOTISHA_PDF_CONTENT_DEFAULTS, normalizeJyotishaConfig } from '../src/services/jyotisha-config.service.js';
 import { renderJyotishaReportPdf } from '../src/services/jyotisha-pdf.service.js';
 import { calculateYoginiDashaFacts } from '../../shared/yogini-dasha.js';
+import { calculateAshtottariDashaFacts } from '../../shared/ashtottari-dasha.js';
 import { buildCharaKarakas } from '../../shared/jyotisha-chara-karaka.js';
 
 let server;
@@ -52,9 +53,13 @@ const isolatedPdfContent = (enabledKeys = []) => Object.fromEntries(
 test('the limited dignity PDF field defaults off and accepts only an explicit boolean opt-in', () => {
   assert.equal(JYOTISHA_PDF_CONTENT_DEFAULTS.planetaryDignity, false);
   assert.equal(JYOTISHA_PDF_CONTENT_DEFAULTS.charaKarakas, false, 'the Chara PDF field is opt-in by default');
+  assert.equal(JYOTISHA_PDF_CONTENT_DEFAULTS.ashtottariDasha, false, 'Ashtottari PDF output is opt-in by default');
   assert.equal(normalizeJyotishaConfig({}).pdfContent.planetaryDignity, false, 'legacy and partial configuration falls back to off');
+  assert.equal(normalizeJyotishaConfig({}).pdfContent.ashtottariDasha, false, 'legacy and partial settings cannot turn on Ashtottari');
   assert.equal(normalizeJyotishaConfig({ pdfContent: { planetaryDignity: true } }).pdfContent.planetaryDignity, true);
   assert.equal(normalizeJyotishaConfig({ pdfContent: { planetaryDignity: 'true' } }).pdfContent.planetaryDignity, false);
+  assert.equal(normalizeJyotishaConfig({ pdfContent: { ashtottariDasha: true } }).pdfContent.ashtottariDasha, true);
+  assert.equal(normalizeJyotishaConfig({ pdfContent: { ashtottariDasha: 'true' } }).pdfContent.ashtottariDasha, false);
 });
 
 test('server PDF renders only a validated numeric Chara ranking when its field is selected', async () => {
@@ -141,6 +146,52 @@ test('server PDF renders only a validated numeric Chara ranking when its field i
     pdfContent: isolatedPdfContent(['charaKarakas']), language: 'en', strictFieldsOnly: true,
   });
   assert.deepEqual(tiedResult.includedFields, [], 'tied within-sign degrees do not receive an invented role ranking');
+});
+
+test('server PDF includes only selected, validated numeric Ashtottari facts and never invents dates or forecasts', async () => {
+  const facts = calculateAshtottariDashaFacts({ moonLongitude: 70.5, lagnaSignIndex: 0, lagnaLordSignIndex: 1, rahuSignIndex: 4 });
+  const render = (ashtottariDasha, enabledKeys = ['ashtottariDasha']) => renderJyotishaReportPdf({
+    reportView: { featureData: { ashtottariDasha } },
+    pdfContent: isolatedPdfContent(enabledKeys), language: 'en', strictFieldsOnly: true,
+  });
+  const textFrom = (buffer) => {
+    const extracted = spawnSync('pdftotext', ['-', '-'], { input: buffer, encoding: 'utf8' });
+    if (extracted.error?.code === 'ENOENT') return null;
+    assert.equal(extracted.status, 0, extracted.stderr || 'pdftotext could not read the generated PDF');
+    return extracted.stdout;
+  };
+
+  const selected = await render(facts);
+  assert.deepEqual(selected.includedFields, ['ashtottariDasha']);
+  const selectedText = textFrom(selected.buffer);
+  if (selectedText !== null) {
+    assert.match(selectedText, /Ashtottari Dasha · numeric facts only/);
+    assert.match(selectedText, /Birth Moon Nakshatra: Ardra/);
+    assert.match(selectedText, /Birth-Mahadasha Antardasha durations/);
+    assert.match(selectedText, /major-period years × subperiod-lord years ÷ 108/);
+    assert.doesNotMatch(selectedText, /\b(?:18|19|20)\d\d-\d\d-\d\d\b|\b\d{2} [A-Z][a-z]{2} \d{4}\b|Period at birth|Period at calculation time|Prediction:/);
+  }
+
+  const absentConfig = await render(facts, []);
+  assert.deepEqual(absentConfig.includedFields, [], 'an omitted PDF field does not become enabled');
+  const absentText = textFrom(absentConfig.buffer);
+  if (absentText !== null) assert.doesNotMatch(absentText, /Ashtottari Dasha|Birth-Mahadasha Antardasha/);
+
+  const tampered = structuredClone(facts);
+  tampered.birthMahadashaBalanceYears += 1;
+  const rejected = await render(tampered);
+  assert.deepEqual(rejected.includedFields, [], 'tampered numeric facts do not enter the PDF audit');
+  const rejectedText = textFrom(rejected.buffer);
+  if (rejectedText !== null) assert.doesNotMatch(rejectedText, /Birth Mahadasha: Sun|Ashtottari Dasha/);
+
+  const notApplicable = calculateAshtottariDashaFacts({ moonLongitude: 70.5, lagnaSignIndex: 0, lagnaLordSignIndex: 1, rahuSignIndex: 2 });
+  const notApplicablePdf = await render(notApplicable);
+  assert.deepEqual(notApplicablePdf.includedFields, ['ashtottariDasha']);
+  const notApplicableText = textFrom(notApplicablePdf.buffer);
+  if (notApplicableText !== null) {
+    assert.match(notApplicableText, /Not applicable: the BPHS Chapter 46 verse 17 Rahu condition is not met/);
+    assert.doesNotMatch(notApplicableText, /108-year Mahadasha order|Birth-Mahadasha Antardasha durations/);
+  }
 });
 
 test('PDF download audit schema supports exactly one account or guest owner and new guest access defaults off', async () => {

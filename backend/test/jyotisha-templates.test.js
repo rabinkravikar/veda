@@ -50,8 +50,8 @@ const templateBody = {
   description: 'Recipient-specific report template test.',
   classification: 'paid',
   detailLevel: 'detailed',
-  viewFields: ['birthName', 'birthDateAd', 'chartD1', 'charaKarakas', 'planetaryDignity', 'vimshottariDasha'],
-  pdfFields: ['birthName', 'birthDateAd', 'chartD1', 'planetarySign', 'planetaryDignity', 'charaKarakas', 'vimshottariDasha', 'transitNatalSameSign'],
+  viewFields: ['birthName', 'birthDateAd', 'chartD1', 'charaKarakas', 'planetaryDignity', 'vimshottariDasha', 'ashtottariDasha'],
+  pdfFields: ['birthName', 'birthDateAd', 'chartD1', 'planetarySign', 'planetaryDignity', 'charaKarakas', 'vimshottariDasha', 'ashtottariDasha', 'transitNatalSameSign'],
   languages: ['en', 'ne'],
   permissions: { canView: true, canDownload: true, canPrint: true },
 };
@@ -126,6 +126,7 @@ test('versioned templates enforce immutable publications and recipient-specific 
     assert.equal(report.input.name, birthInput.name);
     const globalConfig = memoryStore.jyotishaConfigs[0];
     assert.ok(report.featureData.yoginiDasha, 'the saved fixture contains supported numeric Yogini facts');
+    assert.ok(report.featureData.ashtottariDasha, 'the saved fixture contains versioned Ashtottari facts');
     globalConfig.isVisible = false;
     globalConfig.featureAccess.d1Chart = 'disabled';
     globalConfig.featureAccess.vimshottariDasha = 'disabled';
@@ -143,6 +144,8 @@ test('versioned templates enforce immutable publications and recipient-specific 
     assert.ok(createdTemplate.viewFields.includes('charaKarakas'), 'the numeric Chara ranking is an independently selectable recipient-view field');
     assert.ok(createdTemplate.pdfFields.includes('charaKarakas'), 'the numeric Chara ranking is an independently selectable PDF field');
     assert.ok(createdTemplate.viewFields.includes('planetaryDignity'), 'the numeric dignity category is an independently selectable recipient-view field');
+    assert.ok(createdTemplate.viewFields.includes('ashtottariDasha'), 'Ashtottari is independently selectable for recipient views');
+    assert.ok(createdTemplate.pdfFields.includes('ashtottariDasha'), 'Ashtottari is independently selectable as a PDF field');
     const templateId = createdTemplate.templateId;
 
     const updatedDraft = await send(`/admin/jyotisha-templates/${templateId}/versions/1`, {
@@ -169,6 +172,7 @@ test('versioned templates enforce immutable publications and recipient-specific 
     if (!previewText.error) {
       assert.equal(previewText.status, 0, previewText.stderr);
       assert.match(previewText.stdout, /Template Test Person/);
+      assert.match(previewText.stdout, /Ashtottari Dasha · numeric facts only/);
       assert.doesNotMatch(previewText.stdout, /Kathmandu|27\.7172|85\.324/, 'preview excludes report fields not selected in the saved template');
     }
     assert.equal(memoryStore.jyotishaReportDownloads.length, downloadsBeforePreview, 'admin previews do not create recipient download audit records or consume quotas');
@@ -211,7 +215,7 @@ test('versioned templates enforce immutable publications and recipient-specific 
 
     const userGrantResponse = await send('/admin/jyotisha-report-assignments', {
       token: adminToken, method: 'POST',
-      body: assignmentBody({ reportId: report._id, recipientType: 'user', recipientId: viewer._id, templateId, canView: true, canDownload: false, viewFields: ['birthName', 'chartD1', 'charaKarakas', 'planetaryDignity', 'vimshottariDasha'], languages: ['en'] }),
+      body: assignmentBody({ reportId: report._id, recipientType: 'user', recipientId: viewer._id, templateId, canView: true, canDownload: false, viewFields: ['birthName', 'chartD1', 'charaKarakas', 'planetaryDignity', 'vimshottariDasha', 'ashtottariDasha'], languages: ['en'] }),
     });
     assert.equal(userGrantResponse.status, 201);
     const userGrant = (await userGrantResponse.json()).data;
@@ -220,7 +224,8 @@ test('versioned templates enforce immutable publications and recipient-specific 
     assert.equal(userListResponse.status, 200);
     const userList = (await userListResponse.json()).data;
     assert.equal(userList.length, 1);
-    assert.deepEqual(userList[0].access.viewFields, ['birthName', 'chartD1', 'charaKarakas', 'planetaryDignity', 'vimshottariDasha']);
+    assert.deepEqual(userList[0].access.viewFields, ['birthName', 'chartD1', 'charaKarakas', 'planetaryDignity', 'vimshottariDasha', 'ashtottariDasha']);
+    assert.deepEqual(userList[0].featureData.ashtottariDasha, report.featureData.ashtottariDasha, 'the assigned Ashtottari field is projected only when explicitly included');
     assert.deepEqual(Object.keys(userList[0].featureData.birthSummary), ['name'], 'only assigned birth fields are projected');
     assert.ok(userList[0].featureData.d1Chart, 'an explicitly assigned chart remains viewable when global legacy feature access is disabled');
     assert.ok(userList[0].featureData.vimshottariDasha, 'the assigned Dasha access exposes the selected Dasha snapshot');
@@ -257,7 +262,7 @@ test('versioned templates enforce immutable publications and recipient-specific 
 
     const astrologerGrantResponse = await send('/admin/jyotisha-report-assignments', {
       token: adminToken, method: 'POST',
-      body: assignmentBody({ reportId: report._id, recipientType: 'astrologer', recipientId: astrologer._id, templateId, templateVersion: 2, canView: false, canDownload: true, downloadFields: ['birthName', 'chartD1', 'planetaryDignity', 'charaKarakas', 'vimshottariDasha'], languages: ['ne'], downloadLimit: 1 }),
+      body: assignmentBody({ reportId: report._id, recipientType: 'astrologer', recipientId: astrologer._id, templateId, templateVersion: 2, canView: false, canDownload: true, downloadFields: ['birthName', 'chartD1', 'planetaryDignity', 'charaKarakas', 'vimshottariDasha', 'ashtottariDasha'], languages: ['ne'], downloadLimit: 1 }),
     });
     assert.equal(astrologerGrantResponse.status, 201);
     const astrologerList = (await (await send('/users/jyotisha-reports', { token: astrologerToken })).json()).data;
@@ -270,11 +275,12 @@ test('versioned templates enforce immutable publications and recipient-specific 
 
     const astrologerViewGrantResponse = await send('/admin/jyotisha-report-assignments', {
       token: adminToken, method: 'POST',
-      body: assignmentBody({ reportId: report._id, recipientType: 'astrologer', recipientId: astrologer._id, templateId, templateVersion: 2, canView: true, canDownload: true, viewFields: ['birthName', 'planetaryDignity'], downloadFields: ['birthName', 'chartD1', 'planetaryDignity', 'charaKarakas', 'vimshottariDasha'], languages: ['ne'], downloadLimit: 1 }),
+      body: assignmentBody({ reportId: report._id, recipientType: 'astrologer', recipientId: astrologer._id, templateId, templateVersion: 2, canView: true, canDownload: true, viewFields: ['birthName', 'planetaryDignity'], downloadFields: ['birthName', 'chartD1', 'planetaryDignity', 'charaKarakas', 'vimshottariDasha', 'ashtottariDasha'], languages: ['ne'], downloadLimit: 1 }),
     });
     assert.equal(astrologerViewGrantResponse.status, 201);
     const astrologerViewedReport = (await (await send(`/users/jyotisha-reports/${report._id}`, { token: astrologerToken })).json()).data;
     assert.equal(astrologerViewedReport.featureData.planetaryDignity.length, 7, 'astrologer views receive the explicitly assigned dignity field');
+    assert.equal(astrologerViewedReport.featureData.ashtottariDasha, undefined, 'unselected Ashtottari remains withheld from the astrologer view');
     assert.equal(astrologerViewedReport.featureData.planetaryPositions, undefined, 'dignity does not expose separate raw planetary fields');
 
     const wrongLanguage = await send(`/users/jyotisha-reports/${report._id}/pdf?language=en`, { token: astrologerToken });
@@ -334,6 +340,7 @@ test('versioned templates enforce immutable publications and recipient-specific 
       assert.ok(extracted.stdout.includes(report.featureData.yoginiDasha.birthNakshatraName), 'the assigned PDF includes the saved birth Nakshatra fact');
       assert.match(extracted.stdout, /BPHS अध्याय ३/);
       assert.match(extracted.stdout, /राहु र केतुलाई/);
+      assert.match(extracted.stdout, /अष्टोत्तरी दशा|Ashtottari Dasha/, 'the explicitly assigned Ashtottari PDF field is rendered');
       assert.doesNotMatch(extracted.stdout, /14 Apr 1996|14 Apr 2012|2012-04-14|01:45/);
     }
     storedReport.engine = originalPdfEngine;
@@ -346,7 +353,7 @@ test('versioned templates enforce immutable publications and recipient-specific 
     assert.equal(downloadAudit.recipientCategory, 'astrologer');
     assert.equal(downloadAudit.assignedTemplateId, templateId);
     assert.equal(downloadAudit.assignedTemplateVersion, 2);
-    assert.deepEqual(downloadAudit.includedFields, ['birthName', 'charaKarakas', 'chartD1', 'planetaryDignity', 'vimshottariDasha']);
+    assert.deepEqual(downloadAudit.includedFields, ['ashtottariDasha', 'birthName', 'charaKarakas', 'chartD1', 'planetaryDignity', 'vimshottariDasha']);
     assert.equal((await send(`/users/jyotisha-reports/${report._id}/pdf?language=ne`, { token: astrologerToken })).status, 403, 'the assigned download quota is enforced after one successful PDF');
 
     const guestViewerIssued = (await (await send('/guest/sessions', { method: 'POST', body: {} })).json()).data;
@@ -366,6 +373,7 @@ test('versioned templates enforce immutable publications and recipient-specific 
     assert.equal(guestViewedResponse.status, 200);
     const guestViewedReport = (await guestViewedResponse.json()).data;
     assert.equal(guestViewedReport.featureData.yoginiDasha, undefined, 'Yogini facts are withheld when the Dasha field is not selected');
+    assert.equal(guestViewedReport.featureData.ashtottariDasha, undefined, 'Ashtottari facts are withheld when the assigned view field is not selected');
     assert.equal(guestViewedReport.featureData.charaKarakas.length, 7, 'guest views receive the selected numeric Chara field');
     assert.equal(guestViewedReport.featureData.planetaryDignity.length, 7, 'guest views receive the selected numeric dignity field');
     assert.equal(guestViewedReport.featureData.planetaryPositions, undefined, 'guest views do not receive unselected raw planetary positions');

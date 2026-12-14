@@ -4,6 +4,7 @@ import { buildValidatedCurrentTransitSnapshot } from './jyotisha-transit-snapsho
 import { buildWholeSignTransitHouseProjection } from '../../../shared/jyotisha-transit-projection.js';
 import { classifyParashariSignDignity, PARASHARI_DIGNITY_CATEGORY_LABELS } from '../../../shared/jyotisha-planetary-dignity.js';
 import { buildCurrentSaturnMoonTransitClassification, formatSaturnMoonTransitClassification } from '../../../shared/jyotisha-saturn-moon-transit.js';
+import { validateAshtottariDashaFacts } from '../../../shared/ashtottari-dasha.js';
 
 const LABELS = Object.freeze({
   birthName: 'Name', birthDateAd: 'Birth date · Gregorian / AD', birthDateBs: 'Birth date · Bikram Sambat / BS',
@@ -149,6 +150,12 @@ export const buildJyotishaPdfHtml = ({ featureData = {}, engine = {}, calculatio
     }
   }
   const dashaSection = section('Returned Vimshottari periods', `${dashaDateDisclosure}${dashaRows.length ? `<table class="key-values"><tbody>${dashaRows.join('')}</tbody></table>` : ''}${ageTimelineSection}`);
+  const ashtottari = validateAshtottariDashaFacts(featureData.ashtottariDasha);
+  const ashtottariSection = pdfContent?.ashtottariDasha === true && ashtottari
+    ? ashtottari.status === 'not_applicable'
+      ? section('Ashtottari Dasha · numeric facts only', '<p class="caption">Not applicable: the BPHS Chapter 46 verse 17 Rahu condition is not met.</p>')
+      : section('Ashtottari Dasha · numeric facts only', `<p class="caption">BPHS Chapter 46 numeric sequence and birth balance only. The local Moon longitude uses a longitude-fraction model for the special Uttara Ashadha/Abhijit/Shravana spans. Verse 23 day/night-paksha and chart-conditional Moon/Mercury classifications are not evaluated. No exact dates, period results, or predictions are included.</p>${table(['Birth fact', 'Value'], [row('Birth Moon Nakshatra', ashtottari.birthNakshatraName), row('Birth Mahadasha', `${ashtottari.birthMahadashaLord} · ${ashtottari.birthMahadashaYears} years`), row('Elapsed at birth (years)', ashtottari.birthMahadashaElapsedYears), row('Birth balance (years)', ashtottari.birthMahadashaBalanceYears), row('Cycle length (years)', ashtottari.cycleYears)])}${table(['108-year Mahadasha order', 'Years'], ashtottari.mahadashaSequence.map(({ lord, years }) => `<tr><th>${esc(lord)}</th><td>${esc(fmt(years))}</td></tr>`))}<p class="caption">Birth-Mahadasha Antardasha duration = major-period years × subperiod-lord years ÷ 108; the sequence starts with the Mahadasha lord.</p>${table(['Birth-Mahadasha Antardasha', 'Years'], ashtottari.birthMahadashaAntardashas.map(({ lord, durationYears }) => `<tr><th>${esc(lord)}</th><td>${esc(fmt(durationYears))}</td></tr>`))}`)
+    : '';
 
   const ashtakavarga = featureData.ashtakavarga;
   const bavRows = ashtakavarga?.bhinnaAshtakavarga && Array.isArray(ashtakavarga.signOrder)
@@ -203,7 +210,7 @@ export const buildJyotishaPdfHtml = ({ featureData = {}, engine = {}, calculatio
 
   const chartFacts = enabled(pdfContent, 'introductoryInterpretation') ? featureData.introductoryInterpretation?.text : '';
   const chartFactsSection = section('Calculated chart facts · non-AI', present(chartFacts) ? `<p>${esc(chartFacts)}</p><p class="caption">Server-returned chart labels only; no AI-generated interpretation, prediction, or advice.</p>` : '');
-  const contents = [birthSection, ...chartSections, planetarySection, dashaSection, ashtakavargaSection, transitSection, chartFactsSection].filter(Boolean).join('');
+  const contents = [birthSection, ...chartSections, planetarySection, dashaSection, ashtottariSection, ashtakavargaSection, transitSection, chartFactsSection].filter(Boolean).join('');
   const disclosure = engine.validation || 'The local astronomical values are approximate and have not been independently ephemeris-certified.';
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Jyotisha chart · printable PDF</title><style>
     *{box-sizing:border-box}body{font:14px/1.5 Arial,sans-serif;color:#2c2520;margin:0;padding:32px;background:#fff}header{border-bottom:2px solid #7a312c;margin-bottom:24px;padding-bottom:16px}h1{font-size:24px;color:#5b2421;margin:0}h2{font-size:17px;color:#5b2421;margin:0 0 10px}section{margin:0 0 22px;break-inside:avoid}.dasha-timeline{break-inside:auto;page-break-inside:auto}.dasha-timeline thead{display:table-header-group}.dasha-timeline tr{break-inside:avoid;page-break-inside:avoid}p{margin:7px 0}.caption{font-size:11px;color:#61564f}table{width:100%;border-collapse:collapse;font-size:11px}th,td{border:1px solid #d9c9a6;padding:6px;text-align:left;vertical-align:top}thead{background:#f6efd9}tbody th{background:#fbf8ef}.key-values{max-width:780px}.key-values th{width:30%}.table-wrap{overflow:visible}.disclosure{border-top:1px solid #d9c9a6;padding-top:12px;font-size:10px;color:#61564f}.empty{border:1px solid #e0c88e;background:#fff8e6;padding:12px}@media print{body{padding:12mm}section{break-inside:avoid}.dasha-timeline{break-inside:auto;page-break-inside:auto}.table-wrap{overflow:visible}a{color:inherit;text-decoration:none}}@page{size:auto;margin:12mm}

@@ -15,6 +15,7 @@ import {
 import { ASHTAKAVARGA_PLANETS, calculateAshtakavargaFromSignIndices } from './ashtakavarga.service.js';
 import { classifyParashariSignDignity } from '../../../shared/jyotisha-planetary-dignity.js';
 import { calculateYoginiDashaFacts } from '../../../shared/yogini-dasha.js';
+import { calculateAshtottariDashaFacts } from '../../../shared/ashtottari-dasha.js';
 
 export const RASHIS = ['Mesha', 'Vrishabha', 'Mithuna', 'Karka', 'Simha', 'Kanya', 'Tula', 'Vrischika', 'Dhanu', 'Makara', 'Kumbha', 'Meena'];
 export const RASHI_LORDS = ['Mars', 'Venus', 'Mercury', 'Moon', 'Sun', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Saturn', 'Jupiter'];
@@ -400,6 +401,8 @@ export const calculateVedicKundali = (input, now = new Date()) => {
   const moonNakshatraSpan = 360 / NAKSHATRAS.length;
   const moonNakshatraElapsedFraction = mod(moon.longitude, moonNakshatraSpan) / moonNakshatraSpan;
   const lagnaSignIndex = Math.floor(lagnaLongitude / 30);
+  const lagnaLordSignIndex = planets.find((planet) => planet.name === RASHI_LORDS[lagnaSignIndex])?.signIndex;
+  const rahuSignIndex = planets.find((planet) => planet.name === 'Rahu')?.signIndex;
   const lagnaNakshatra = nakshatraAt(lagnaLongitude);
   const lagna = {
     longitude: roundTo(lagnaLongitude, 5),
@@ -452,6 +455,7 @@ export const calculateVedicKundali = (input, now = new Date()) => {
     },
     vimshottariDasha: findDashaAt(moon.longitude, birthInstant, now),
     yoginiDasha: calculateYoginiDashaFacts(moon.nakshatraIndex, moonNakshatraElapsedFraction),
+    ashtottariDasha: calculateAshtottariDashaFacts({ moonLongitude: moon.longitude, lagnaSignIndex, lagnaLordSignIndex, rahuSignIndex }),
     currentTransits: {
       calculatedAt: now.toISOString(),
       positions: Object.entries(getSiderealLongitudes(now).positions).map(([name, longitude]) => {

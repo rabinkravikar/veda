@@ -198,6 +198,20 @@ function JyotishaReportPreview({ report, language, languageOptions = JYOTISHA_RE
           <div className="mt-3"><h5 className="text-xs font-semibold text-maroon-900">{copy.yoginiAntardashas}</h5><p className="mt-1 text-[11px] leading-relaxed text-earth-700">{copy.yoginiFormula}</p><div className="mt-2 overflow-x-auto"><table className="w-full min-w-[24rem] text-left text-xs"><thead><tr className="border-b border-gold-500/30 text-maroon-900"><th className="py-2">{copy.dashaAntar}</th><th>{copy.yoginiYears}</th></tr></thead><tbody className="divide-y divide-gold-500/15">{report.yoginiDasha.birthMahadashaAntardashas.map((period) => <tr key={period.lord}><th className="py-2 font-semibold">{period.lord}</th><td>{period.durationYears}</td></tr>)}</tbody></table></div></div>
         </div>}
       </section>}
+      {report.ashtottariDasha && <section className="rounded-xl border border-gold-500/20 bg-white/70 p-4" aria-label={copy.ashtottariTitle}>
+        <h3 className="font-semibold text-maroon-900">{copy.ashtottariTitle}</h3>
+        <p className="mt-1 text-xs leading-relaxed text-earth-700">{report.ashtottariDasha.status === 'available' ? copy.ashtottariDisclosure : copy.ashtottariEligibilityUnavailable}</p>
+        {report.ashtottariDasha.status === 'available' && <>
+          <dl className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="rounded-lg bg-ivory-100 p-3"><dt className="text-[11px] text-earth-600">{copy.ashtottariNakshatra}</dt><dd className="mt-1 text-sm font-semibold text-earth-900">{report.ashtottariDasha.birthNakshatraName}</dd></div>
+            <div className="rounded-lg bg-ivory-100 p-3"><dt className="text-[11px] text-earth-600">{copy.ashtottariBirthLord}</dt><dd className="mt-1 text-sm font-semibold text-earth-900">{report.ashtottariDasha.birthMahadashaLord} · {report.ashtottariDasha.birthMahadashaYears} {copy.ashtottariYears}</dd></div>
+            <div className="rounded-lg bg-ivory-100 p-3"><dt className="text-[11px] text-earth-600">{copy.ashtottariElapsed}</dt><dd className="mt-1 text-sm font-semibold text-earth-900">{report.ashtottariDasha.birthMahadashaElapsedYears}</dd></div>
+            <div className="rounded-lg bg-ivory-100 p-3"><dt className="text-[11px] text-earth-600">{copy.ashtottariBalance}</dt><dd className="mt-1 text-sm font-semibold text-earth-900">{report.ashtottariDasha.birthMahadashaBalanceYears}</dd></div>
+          </dl>
+          <div className="mt-3"><h4 className="text-xs font-semibold text-maroon-900">{copy.ashtottariSequence}</h4><ol className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">{report.ashtottariDasha.mahadashaSequence.map((period, index) => <li key={period.lord} className="rounded-lg bg-ivory-100 p-3 text-xs"><strong className="text-earth-900">{index + 1}. {period.lord}</strong><span className="ml-2 text-earth-700">{period.years} {copy.ashtottariYears}</span></li>)}</ol></div>
+          <div className="mt-3"><h4 className="text-xs font-semibold text-maroon-900">{copy.ashtottariAntardashas}</h4><p className="mt-1 text-[11px] leading-relaxed text-earth-700">{copy.ashtottariFormula}</p><div className="mt-2 overflow-x-auto"><table className="w-full min-w-[24rem] text-left text-xs"><thead><tr className="border-b border-gold-500/30 text-maroon-900"><th className="py-2">{copy.dashaAntar}</th><th>{copy.ashtottariYears}</th></tr></thead><tbody className="divide-y divide-gold-500/15">{report.ashtottariDasha.birthMahadashaAntardashas.map((period) => <tr key={period.lord}><th className="py-2 font-semibold">{period.lord}</th><td>{period.durationYears}</td></tr>)}</tbody></table></div></div>
+        </>}
+      </section>}
       {report.currentTransitSnapshot && <section className="rounded-xl border border-gold-500/20 bg-white/70 p-4">
         <h3 className="font-semibold text-maroon-900">{copy.section7}</h3>
         <p className="mt-1 text-xs leading-relaxed text-earth-700">{copy.transitDisclosure}</p>

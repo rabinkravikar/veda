@@ -266,12 +266,15 @@ test('saved Vimshottari timelines persist under access and are re-filtered witho
     const created = (await createdResponse.json()).data;
     const savedTimeline = created.featureData.vimshottariDasha.ageIndexedTimeline;
     const savedYogini = created.featureData.yoginiDasha;
+    const savedAshtottari = created.featureData.ashtottariDasha;
     assert.ok(savedYogini && savedYogini.birthMahadashaAntardashas.length === 8);
+    assert.ok(savedAshtottari && ['available', 'not_applicable'].includes(savedAshtottari.status));
     assert.equal(savedTimeline.periods.length, 10);
     assert.equal(savedTimeline.horizonAgeYears, 120);
     const storedReport = memoryStore.jyotishaReports.find((record) => record._id === created._id);
     assert.ok(storedReport.featureData.vimshottariDasha.ageIndexedTimeline, 'the original snapshot remains stored');
     assert.deepEqual(storedReport.featureData.yoginiDasha, savedYogini, 'the same saved snapshot contains Yogini facts');
+    assert.deepEqual(storedReport.featureData.ashtottariDasha, savedAshtottari, 'the same saved snapshot contains versioned Ashtottari facts');
 
     memoryStore.jyotishaConfigs[0].featureAccess.vimshottariDasha = 'disabled';
     const restrictedSingle = await send(`/users/jyotisha-reports/${created._id}`, { token });
@@ -279,22 +282,26 @@ test('saved Vimshottari timelines persist under access and are re-filtered witho
     const restrictedSingleData = (await restrictedSingle.json()).data.featureData;
     assert.equal(restrictedSingleData.vimshottariDasha, undefined);
     assert.equal(restrictedSingleData.yoginiDasha, undefined);
+    assert.equal(restrictedSingleData.ashtottariDasha, undefined);
     const restrictedList = await send('/users/jyotisha-reports', { token });
     const restrictedListData = (await restrictedList.json()).data[0].featureData;
     assert.equal(restrictedListData.vimshottariDasha, undefined);
     assert.equal(restrictedListData.yoginiDasha, undefined);
+    assert.equal(restrictedListData.ashtottariDasha, undefined);
 
     memoryStore.jyotishaConfigs[0].featureAccess.vimshottariDasha = 'free';
     const restored = await send(`/users/jyotisha-reports/${created._id}`, { token });
     const restoredData = (await restored.json()).data.featureData;
     assert.deepEqual(restoredData.vimshottariDasha.ageIndexedTimeline, savedTimeline);
     assert.deepEqual(restoredData.yoginiDasha, savedYogini);
+    assert.deepEqual(restoredData.ashtottariDasha, savedAshtottari);
 
     memoryStore.jyotishaConfigs[0].featureAccess.vimshottariDasha = 'paid';
     const paidOnly = await send(`/users/jyotisha-reports/${created._id}`, { token });
     const paidOnlyData = (await paidOnly.json()).data.featureData;
     assert.equal(paidOnlyData.vimshottariDasha, undefined);
     assert.equal(paidOnlyData.yoginiDasha, undefined);
+    assert.equal(paidOnlyData.ashtottariDasha, undefined);
     assert.ok(storedReport.featureData.vimshottariDasha.ageIndexedTimeline, 'access filtering never deletes the saved Dasha data');
   } finally {
     memoryStore.users.splice(0, memoryStore.users.length, ...previousUsers);
