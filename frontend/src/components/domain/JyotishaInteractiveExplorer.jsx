@@ -19,6 +19,7 @@ import {
   getAgeIndexedDashaTimeline,
   getExplorerSelectorData,
   getReturnedChartSelection,
+  getReturnedPlanetDivision,
   getReturnedSignSelection,
   getTransitHouseProjection,
   getTransitNatalSameSignComparison,
@@ -47,6 +48,12 @@ const CHARA_DASHA_COPY = Object.freeze({
 
 function SelectableLabel({ children, label, onClick, selected = false }) {
   return <button type="button" aria-label={label} aria-pressed={selected} onClick={onClick} className={`min-h-[44px] rounded-md px-2 py-2 text-left underline decoration-dotted underline-offset-2 hover:bg-gold-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-maroon-700 ${selected ? 'bg-gold-100 font-bold text-maroon-900' : 'text-earth-800'}`}>{children}</button>;
+}
+
+function ReturnedPlanetChartLink({ featureData, planet, onOpenPlanet, selected = false, children }) {
+  const targetDivision = getReturnedPlanetDivision(featureData, planet?.name);
+  if (!targetDivision) return <span className="rounded-md bg-ivory-100 px-2 py-2 text-xs text-earth-600" aria-label={`${planet?.name || 'Planet'}: no returned chart placement`}>{children}<span className="ml-1">· No returned chart placement</span></span>;
+  return <SelectableLabel label={`Open ${planet.name} in ${targetDivision} chart`} selected={selected} onClick={() => onOpenPlanet(planet.name, targetDivision)}>{children}</SelectableLabel>;
 }
 
 function ExplorerSelectorButton({ children, label, selected = false, onClick }) {
@@ -137,7 +144,7 @@ function PlanetDetails({ featureData, selection, onSelect, onOpenPlanet, savedSn
 
     {featureData?.vimshottariDasha && <div><h4 className="text-sm font-bold text-maroon-900">{dashaText('currentSnapshotTitle', language)}{details.currentDashaRoles.length ? ` · ${details.planetName}` : ''}</h4>{details.currentDashaSnapshotStatus === 'valid' && <p className="mt-1 text-[10px] leading-relaxed text-earth-600">{dashaText('currentSnapshotAsOf', language)}: {displayValue(details.currentDashaAsOf)}. {dashaText('currentSnapshotDisclosure', language)}</p>}{details.currentDashaSnapshotStatus === 'stale' && <p className="mt-1 text-[10px] leading-relaxed text-amber-900">{dashaText('currentSnapshotStale', language)}</p>}{details.currentDashaSnapshotStatus === 'unverifiable' && <p className="mt-1 text-[10px] leading-relaxed text-amber-900">{dashaText('currentSnapshotUnverifiable', language)}</p>}{details.currentDashaSnapshotStatus === 'unavailable' && <p className="mt-1 text-[10px] leading-relaxed text-amber-900">{dashaText('currentSnapshotUnavailable', language)}</p>}{details.currentDashaRoles.length > 0 && <>{!exactDashaDatesAvailable && <p className="mt-1 text-[10px] leading-relaxed text-amber-900">{dashaText('datesWithheld', language)}</p>}<div className="mt-2 flex flex-wrap gap-2">{details.currentDashaRoles.map(({ level, period }) => <span key={level} className="rounded-lg bg-ivory-100 px-3 py-2 text-xs"><strong>{level}:</strong> {period.lord}{exactDashaDatesAvailable ? ` · ${displayValue(period.start)} – ${displayValue(period.end)}` : ''}</span>)}</div></>}</div>}
 
-    {details.planetsInSameNakshatra.length > 0 && <div><h4 className="text-sm font-bold text-maroon-900">Planets returned in {natal?.nakshatra || 'the same Nakshatra'}</h4><div className="mt-2 flex flex-wrap gap-2">{details.planetsInSameNakshatra.map((planet) => <SelectableLabel key={planet.name} label={`Open ${planet.name} details`} selected={planet.name === details.planetName} onClick={() => onSelect({ type: 'planet', planet: planet.name })}>{planet.name} · Pada {displayValue(planet.pada)}</SelectableLabel>)}</div><p className="mt-1 text-[10px] text-earth-600">This lists equal Nakshatra labels returned by the server; it does not infer a relationship or interpretation.</p></div>}
+    {details.planetsInSameNakshatra.length > 0 && <div><h4 className="text-sm font-bold text-maroon-900">Planets returned in {natal?.nakshatra || 'the same Nakshatra'}</h4><div className="mt-2 flex flex-wrap gap-2">{details.planetsInSameNakshatra.map((planet) => <ReturnedPlanetChartLink key={planet.name} featureData={featureData} planet={planet} onOpenPlanet={onOpenPlanet} selected={planet.name === details.planetName}>{planet.name} · Pada {displayValue(planet.pada)}</ReturnedPlanetChartLink>)}</div><p className="mt-1 text-[10px] text-earth-600">This lists equal Nakshatra labels returned by the server; it does not infer a relationship or interpretation.</p></div>}
   </div>;
 }
 
@@ -155,10 +162,10 @@ function LinkedSignDetails({ featureData, selection, onOpenPlanet, onOpenHouse }
   </div>;
 }
 
-function NakshatraDetails({ featureData, selection, onSelect }) {
+function NakshatraDetails({ featureData, selection, onOpenPlanet }) {
   const details = getNakshatraData(featureData, selection.nakshatra);
   return <div className="space-y-3"><p className="text-xs text-earth-700">Nakshatra: <strong>{details.nakshatra}</strong>{details.markers.length ? ` · also returned for ${details.markers.join(' and ')}` : ''}</p>
-    {details.planets.length ? <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">{details.planets.map((planet) => <article key={planet.name} className="rounded-lg bg-ivory-100 p-3"><SelectableLabel label={`Open ${planet.name} chart links`} onClick={() => onSelect({ type: 'planet', planet: planet.name })}>{planet.name}</SelectableLabel><p className="mt-1 text-xs text-earth-700">{displayValue(planet.sign)} · {degrees(planet.degreeInSign, 3)} · Pada {displayValue(planet.pada)}</p></article>)}</div> : <p className="text-xs text-earth-700">No planets in this Nakshatra were returned under the current access settings.</p>}
+    {details.planets.length ? <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">{details.planets.map((planet) => <article key={planet.name} className="rounded-lg bg-ivory-100 p-3"><ReturnedPlanetChartLink featureData={featureData} planet={planet} onOpenPlanet={onOpenPlanet}>{planet.name}</ReturnedPlanetChartLink><p className="mt-1 text-xs text-earth-700">{displayValue(planet.sign)} · {degrees(planet.degreeInSign, 3)} · Pada {displayValue(planet.pada)}</p></article>)}</div> : <p className="text-xs text-earth-700">No planets in this Nakshatra were returned under the current access settings.</p>}
   </div>;
 }
 
@@ -451,7 +458,7 @@ export default function JyotishaInteractiveExplorer({ featureData, engine, calcu
         {selection?.type === 'planet' && <div className="mt-3"><PlanetDetails featureData={featureData} selection={selection} onSelect={setSelection} onOpenPlanet={openPlanetInExplorer} savedSnapshot={savedSnapshot} exactDashaDatesAvailable={exactDashaDatesAvailable} language={language} /></div>}
         {selection?.type === 'house' && <div className="mt-3"><LinkedHouseDetails featureData={featureData} selection={selection} onOpenPlanet={openPlanetInExplorer} onOpenSign={openSignInExplorer} /></div>}
         {selection?.type === 'sign' && <div className="mt-3"><LinkedSignDetails featureData={featureData} selection={selection} onOpenPlanet={openPlanetInExplorer} onOpenHouse={openHouseInExplorer} /></div>}
-        {selection?.type === 'nakshatra' && <div className="mt-3"><NakshatraDetails featureData={featureData} selection={selection} onSelect={setSelection} /></div>}
+        {selection?.type === 'nakshatra' && <div className="mt-3"><NakshatraDetails featureData={featureData} selection={selection} onOpenPlanet={openPlanetInExplorer} /></div>}
         <JyotishaClassicalQueryReference featureData={featureData} selection={selection} language={language} premiumPredictionsAvailable={premiumPredictionsAvailable} />
         <JyotishaKnowledgeLinks selection={selection} featureData={featureData} currentChart={currentChart} division={division} language={language} />
       </div>

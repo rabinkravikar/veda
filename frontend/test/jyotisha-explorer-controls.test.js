@@ -50,6 +50,18 @@ test('linked house/sign detail buttons open the exact returned chart cell', asyn
   assert.match(source, /const openSignInExplorer = \(sign, targetDivision = 'D1'\) => \{[\s\S]*?const targetSelection = getReturnedSignSelection\(chart, sign\);[\s\S]*?if \(!targetSelection\) return;[\s\S]*?setDivision\(targetDivision\);[\s\S]*?setSelection\(targetSelection\);/);
 });
 
+test('Nakshatra and same-Nakshatra planet links open only a chart with that returned planet', async () => {
+  const source = await readFile(explorer, 'utf8');
+  assert.match(source, /function ReturnedPlanetChartLink\(\{ featureData, planet, onOpenPlanet, selected = false, children \}\)/);
+  assert.match(source, /const targetDivision = getReturnedPlanetDivision\(featureData, planet\?\.name\);/);
+  assert.match(source, /if \(!targetDivision\) return <span[\s\S]*?No returned chart placement/);
+  assert.match(source, /label=\{`Open \$\{planet\.name\} in \$\{targetDivision\} chart`\} selected=\{selected\} onClick=\{\(\) => onOpenPlanet\(planet\.name, targetDivision\)\}/);
+  assert.match(source, /details\.planetsInSameNakshatra\.map\(\(planet\) => <ReturnedPlanetChartLink key=\{planet\.name\} featureData=\{featureData\} planet=\{planet\} onOpenPlanet=\{onOpenPlanet\} selected=\{planet\.name === details\.planetName\}/);
+  assert.match(source, /details\.planets\.map\(\(planet\) => <article key=\{planet\.name\} className="rounded-lg bg-ivory-100 p-3"><ReturnedPlanetChartLink featureData=\{featureData\} planet=\{planet\} onOpenPlanet=\{onOpenPlanet\}>\{planet\.name\}<\/ReturnedPlanetChartLink>/);
+  assert.match(source, /function NakshatraDetails\(\{ featureData, selection, onOpenPlanet \}\)/);
+  assert.match(source, /NakshatraDetails featureData=\{featureData\} selection=\{selection\} onOpenPlanet=\{openPlanetInExplorer\}/);
+});
+
 test('interactive explorer validates transit snapshots and displays house counts only from the validated projection', async () => {
   const source = await readFile(explorer, 'utf8');
   assert.match(source, /buildValidatedCurrentTransitSnapshot\(featureData\?\.currentTransits, \{ includeMotion: true \}\)/);

@@ -65,6 +65,14 @@ export const getReturnedVargaCharts = (featureData) => {
   return DIVISION_ORDER.flatMap((division) => byDivision.has(division) ? [byDivision.get(division)] : []);
 };
 
+export const getReturnedPlanetDivision = (featureData, planetName) => {
+  if (typeof planetName !== 'string' || !planetName.trim()) return null;
+  const matchingCharts = getReturnedVargaCharts(featureData).filter((chart) =>
+    (Array.isArray(chart.placements) && chart.placements.some((placement) => placement?.planet === planetName))
+    || chart.houses.some((house) => Array.isArray(house?.planets) && house.planets.includes(planetName)));
+  return matchingCharts.find((chart) => chart.division === 'D1')?.division || matchingCharts[0]?.division || null;
+};
+
 export const getExplorerSelectorData = (featureData) => {
   const charts = getReturnedVargaCharts(featureData);
   const positions = Array.isArray(featureData?.planetaryPositions) ? featureData.planetaryPositions : [];

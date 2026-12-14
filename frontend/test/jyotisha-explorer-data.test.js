@@ -8,6 +8,7 @@ import {
   getLinkedSignData,
   getNakshatraData,
   getReturnedChartSelection,
+  getReturnedPlanetDivision,
   getReturnedSignSelection,
   getReturnedVargaCharts,
   getTransitHouseProjection,
@@ -128,6 +129,17 @@ const fullAgeTimelineFixture = (elapsedBeforeBirthYears = 2) => {
 test('explorer returns only server-provided divisional charts in standard order and ignores duplicates or unknown divisions', () => {
   assert.deepEqual(getReturnedVargaCharts(fixture).map((chart) => chart.division), ['D1', 'D2', 'D9']);
   assert.deepEqual(getReturnedVargaCharts({}).map((chart) => chart.division), []);
+});
+
+test('Nakshatra planet chart links prefer returned D1 and otherwise require a matching returned Varga', () => {
+  assert.equal(getReturnedPlanetDivision(fixture, 'Mars'), 'D1');
+  assert.equal(getReturnedPlanetDivision({ d9Chart: fixture.d9Chart }, 'Mars'), 'D9');
+  assert.equal(getReturnedPlanetDivision({
+    planetaryPositions: fixture.planetaryPositions,
+    d1Chart: { division: 'D1', houses: [{ house: 1, planets: [] }], placements: [] },
+  }, 'Mars'), null);
+  assert.equal(getReturnedPlanetDivision(fixture, 'Pluto'), null);
+  assert.equal(getReturnedPlanetDivision(fixture, ''), null);
 });
 
 test('direct selector options contain only returned items and link each item to an actual returned chart', () => {
