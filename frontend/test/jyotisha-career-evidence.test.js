@@ -848,12 +848,14 @@ test('rendered career and topic narratives require confirmed premium access whil
       vite.ssrLoadModule('/src/components/domain/JyotishaTopicOutlooks.jsx'),
     ]);
     const evidence = buildJyotishaCareerEvidence(validData());
+    const missingKarakasEvidence = { ...evidence, charaKarakas: [] };
     const topicData = validData();
     topicData.vimshottariDasha.current.antardasha.lord = 'Venus';
     const outlooks = buildJyotishaTopicOutlooks(topicData);
     const render = (Component, props) => renderToStaticMarkup(React.createElement(Component, props));
     const common = { language: 'en', premiumPredictionAccessChecked: true };
     const authorizedCareer = render(CareerPanel, { evidence, ...common, premiumPredictionsAvailable: true });
+    const unavailableKarakaFacts = render(CareerPanel, { evidence: missingKarakasEvidence, ...common, premiumPredictionsAvailable: true });
     const authorizedCareerNepali = render(CareerPanel, { evidence, ...common, language: 'ne', premiumPredictionsAvailable: true });
     const deniedCareer = render(CareerPanel, { evidence, ...common, premiumPredictionsAvailable: false });
     const unverifiedCareer = render(CareerPanel, { evidence, ...common, premiumPredictionAccessChecked: false, premiumPredictionsAvailable: false });
@@ -863,6 +865,10 @@ test('rendered career and topic narratives require confirmed premium access whil
     const unverifiedTopics = render(TopicPanel, { outlooks, ...common, premiumPredictionAccessChecked: false, premiumPredictionsAvailable: false });
 
     assert.match(authorizedCareer, /Jupiter is in Simha/);
+    assert.match(unavailableKarakaFacts, /id="career-evidence-karakas"/);
+    assert.match(unavailableKarakaFacts, /A validated seven-graha numeric ranking is not available/);
+    assert.match(unavailableKarakaFacts, /Atmakaraka/);
+    assert.match(unavailableKarakaFacts, /Unavailable/);
     assert.match(authorizedCareer, /Returned chart and Dasha facts/);
     assert.match(authorizedCareer, /Conditional interpretation · D1 links only/);
     assert.match(authorizedCareer, /Context only · not an independent trigger/);

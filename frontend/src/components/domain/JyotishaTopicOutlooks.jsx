@@ -26,6 +26,8 @@ const COPY = Object.freeze({
   context: { en: 'D1 activation rule', ne: 'D1 सक्रियता नियम' },
   varga: { en: 'Context only · divisional-chart evidence', ne: 'सन्दर्भ मात्र · वर्ग कुण्डली तथ्य' },
   career: { en: 'Career and work', ne: 'करियर र काम' },
+  careerKarakas: { en: 'Atmakaraka / Amatyakaraka numeric evidence', ne: 'आत्मकारक / अमात्यकारक संख्यात्मक प्रमाण' },
+  moonNakshatra: { en: 'Returned Moon Nakshatra reference', ne: 'प्राप्त चन्द्र नक्षत्र सन्दर्भ' },
   questionTitle: { en: 'Route a question to an existing topic', ne: 'प्रश्नलाई विद्यमान विषयमा मिलाउनुहोस्' },
   questionLabel: { en: 'Ask one question about a supported theme', ne: 'समर्थित विषयबारे एउटा प्रश्न लेख्नुहोस्' },
   questionPlaceholder: { en: 'For example: What does my career outlook cover?', ne: 'उदाहरण: मेरो करियरको पठनले के समेट्छ?' },
@@ -33,14 +35,21 @@ const COPY = Object.freeze({
   routingDisclosure: { en: 'A fixed keyword list routes text locally in this browser. The question is not sent to a server or AI and does not change chart calculations.', ne: 'निश्चित शब्दसूचीले यही ब्राउजरमा प्रश्नको विषय मिलाउँछ। प्रश्न सर्भर वा AI मा पठाइँदैन र यसले कुण्डली गणना बदल्दैन।' },
   routeEmpty: { en: 'Enter a question to check its topic.', ne: 'विषय मिलाउन प्रश्न लेख्नुहोस्।' },
   routeSupported: { en: 'Matched existing topic:', ne: 'विद्यमान विषयसँग मिल्यो:' },
+  routeSupportedFactor: { en: 'Matched returned chart evidence:', ne: 'प्राप्त कुण्डली प्रमाणसँग मिल्यो:' },
   routeSupportedLimit: { en: 'Only that topic’s existing conditional outlook is shown if its validated evidence is available. No event or date prediction is added.', ne: 'मान्य प्रमाण उपलब्ध भएमा त्यसै विषयको विद्यमान सशर्त पठन मात्र देखाइन्छ। कुनै घटना वा मितिको भविष्यवाणी थपिँदैन।' },
-  routeAmbiguous: { en: 'This question matches more than one supported topic. Choose which one to focus on; none is selected automatically.', ne: 'यो प्रश्न एकभन्दा बढी समर्थित विषयसँग मिल्छ। कुन विषयमा केन्द्रित हुने छान्नुहोस्; कुनै विषय आफैँ चयन हुँदैन।' },
-  routeUnsupportedScope: { en: 'This asks for a specific event, outcome, advice, or timing that these outlooks do not calculate. No such prediction is produced. A matched broad theme can be opened below, but it will not answer that specific request.', ne: 'यो पठनले गणना नगर्ने विशेष घटना, परिणाम, सल्लाह वा समय सोधिएको छ। यस्तो भविष्यवाणी बनाइँदैन। तल मिलेको व्यापक विषय खोल्न सकिन्छ, तर त्यसले सो विशेष प्रश्नको उत्तर दिँदैन।' },
+  factorDisclosure: { en: 'This opens only returned numeric role facts or a validated Nakshatra-lord source reference; no personal trait, interpretation, or outcome is added.', ne: 'यसले प्राप्त संख्यात्मक भूमिका तथ्य वा मान्य नक्षत्र-स्वामी स्रोत-सन्दर्भ मात्र खोल्छ; व्यक्तिगत गुण, व्याख्या वा परिणाम थपिँदैन।' },
+  routeAmbiguous: { en: 'This question matches more than one supported topic or evidence target. Choose what to focus on; none is selected automatically.', ne: 'यो प्रश्न एकभन्दा बढी समर्थित विषय वा प्रमाण लक्ष्यसँग मिल्छ। कुनमा केन्द्रित हुने छान्नुहोस्; कुनै पनि आफैँ चयन हुँदैन।' },
+  routeUnsupportedScope: { en: 'This asks for a specific event, outcome, advice, or timing that these outlooks do not calculate. No such prediction is produced. If a broad topic also matched, it can be opened below, but it will not answer that specific request.', ne: 'यो पठनले गणना नगर्ने विशेष घटना, परिणाम, सल्लाह वा समय सोधिएको छ। यस्तो भविष्यवाणी बनाइँदैन। व्यापक विषय पनि मिलेमा तल खोल्न सकिन्छ, तर त्यसले सो विशेष प्रश्नको उत्तर दिँदैन।' },
+  routeFactorUnavailable: { en: 'The requested chart-factor reference is unavailable in this report view, so nothing was routed. No value was inferred.', ne: 'अनुरोधित कुण्डली-तत्त्व सन्दर्भ यस प्रतिवेदन दृश्यमा उपलब्ध छैन, त्यसैले कुनै मार्ग निर्धारण भएन। कुनै मान अनुमान गरिएको छैन।' },
   routeUnsupported: { en: 'No existing supported topic matched this question. No interpretation was routed; choose a supported topic or browse the available themes.', ne: 'यो प्रश्न कुनै विद्यमान समर्थित विषयसँग मिलेन। कुनै व्याख्या मार्गित गरिएको छैन; समर्थित विषय छान्नुहोस् वा उपलब्ध विषयहरू हेर्नुहोस्।' },
   routeTooLong: { en: 'Keep the question to 500 characters or fewer so it can be checked locally.', ne: 'स्थानीय रूपमा जाँच्न प्रश्न ५०० अक्षर वा कम राख्नुहोस्।' },
   chooseBroadTheme: { en: 'Choose a broad theme to view its existing conditional evidence only:', ne: 'विद्यमान सशर्त प्रमाण मात्र हेर्न व्यापक विषय छान्नुहोस्:' },
+  chooseSupportedTarget: { en: 'Choose one supported topic or returned evidence target; no choice is made automatically:', ne: 'एउटा समर्थित विषय वा प्राप्त प्रमाण लक्ष्य छान्नुहोस्; कुनै विकल्प आफैँ चयन हुँदैन:' },
   selectedTheme: { en: 'Selected broad theme:', ne: 'छानिएको व्यापक विषय:' },
+  selectedEvidenceTarget: { en: 'Selected evidence target:', ne: 'छानिएको प्रमाण लक्ष्य:' },
   openCareer: { en: 'Open career evidence and outlook', ne: 'करियर प्रमाण र पठन खोल्नुहोस्' },
+  openCareerKarakas: { en: 'Open returned Atmakaraka / Amatyakaraka numeric facts', ne: 'प्राप्त आत्मकारक / अमात्यकारक संख्यात्मक तथ्य खोल्नुहोस्' },
+  openMoonNakshatra: { en: 'Open returned Moon Nakshatra in the explorer', ne: 'प्राप्त चन्द्र नक्षत्र एक्सप्लोररमा खोल्नुहोस्' },
   showAllThemes: { en: 'Show all supported topic outlooks', ne: 'सबै समर्थित विषय पठन देखाउनुहोस्' },
   sources: { en: 'Classical source references', ne: 'शास्त्रीय स्रोत सन्दर्भ' },
   remedyTitle: { en: 'BPHS Graha Shanti text reference · premium only', ne: 'BPHS ग्रहशान्ति पाठ-सन्दर्भ · प्रिमियम-मात्र' },
@@ -59,12 +68,15 @@ const COPY = Object.freeze({
 const text = (value, language) => localizeReportText(value, language);
 const routeMessageKey = (route) => {
   if (route.status === 'empty') return 'routeEmpty';
+  if (route.status === 'supported' && !route.topicKeys?.length) return 'routeSupportedFactor';
   if (route.status === 'supported') return 'routeSupported';
   if (route.status === 'ambiguous') return 'routeAmbiguous';
   if (route.reason === 'specific_outcome_or_timing') return 'routeUnsupportedScope';
+  if (route.reason === 'chart_factor_unavailable') return 'routeFactorUnavailable';
   if (route.reason === 'question_too_long') return 'routeTooLong';
   return 'routeUnsupported';
 };
+const CHART_FACTOR_LABEL_KEYS = Object.freeze({ career_karakas: 'careerKarakas', moon_nakshatra: 'moonNakshatra' });
 const GRAHA_SHANTI_REFERENCES = Object.freeze([
   { graha: { en: 'Sun', ne: 'सूर्य' }, opening: 'ākṛṣṇena', count: '7,000' },
   { graha: { en: 'Moon', ne: 'चन्द्र' }, opening: 'imaṃ devā', count: '11,000' },
@@ -96,31 +108,43 @@ function TopicCard({ outlook, title, language }) {
   </article>;
 }
 
-export default function JyotishaTopicOutlooks({ outlooks, language = 'en_ne', premiumPredictionsAvailable = false, premiumPredictionAccessChecked = false }) {
+export default function JyotishaTopicOutlooks({ outlooks, language = 'en_ne', premiumPredictionsAvailable = false, premiumPredictionAccessChecked = false, currentMoonNakshatra = null, onOpenNakshatra = null }) {
   const [question, setQuestion] = React.useState('');
   const [questionRoute, setQuestionRoute] = React.useState(null);
   const [focusedTopicKey, setFocusedTopicKey] = React.useState(null);
+  const [focusedChartFactorKey, setFocusedChartFactorKey] = React.useState(null);
+  const availableChartFactors = ['career_karakas', ...(currentMoonNakshatra && typeof onOpenNakshatra === 'function' ? ['moon_nakshatra'] : [])];
   const pratyantardashaContext = Object.values(outlooks || {}).find((outlook) => outlook?.status === 'available')?.pratyantardashaContext;
   const candidateKeys = (questionRoute?.topicKeys || []).filter((key) => JYOTISHA_QUESTION_TOPIC_KEYS.includes(key));
-  const needsTopicChoice = questionRoute?.status === 'ambiguous'
-    || (questionRoute?.reason === 'specific_outcome_or_timing' && candidateKeys.length > 0);
+  const candidateChartFactorKeys = (questionRoute?.chartFactorKeys || []).filter((key) => Object.hasOwn(CHART_FACTOR_LABEL_KEYS, key));
+  const candidateTargets = questionRoute?.status === 'ambiguous'
+    ? [...candidateKeys.map((key) => ({ type: 'topic', key })), ...candidateChartFactorKeys.map((key) => ({ type: 'chart_factor', key }))]
+    : questionRoute?.reason === 'specific_outcome_or_timing' ? candidateKeys.map((key) => ({ type: 'topic', key })) : [];
+  const needsTargetChoice = candidateTargets.length > 0;
   const visibleTopicKeys = getVisibleJyotishaTopicCardKeys(questionRoute, focusedTopicKey);
 
+  const selectTarget = (target) => {
+    setFocusedTopicKey(target.type === 'topic' ? target.key : null);
+    setFocusedChartFactorKey(target.type === 'chart_factor' ? target.key : null);
+  };
   const handleRouteQuestion = (event) => {
     event.preventDefault();
-    const nextRoute = routeJyotishaQuestion(question);
+    const nextRoute = routeJyotishaQuestion(question, { availableChartFactors });
     setQuestionRoute(nextRoute);
-    setFocusedTopicKey(nextRoute.status === 'supported' ? nextRoute.topicKeys[0] : null);
+    setFocusedTopicKey(nextRoute.status === 'supported' && nextRoute.topicKeys.length === 1 ? nextRoute.topicKeys[0] : null);
+    setFocusedChartFactorKey(nextRoute.status === 'supported' && nextRoute.chartFactorKeys?.length === 1 ? nextRoute.chartFactorKeys[0] : null);
   };
   const handleQuestionChange = (event) => {
     setQuestion(event.target.value);
     setQuestionRoute(null);
     setFocusedTopicKey(null);
+    setFocusedChartFactorKey(null);
   };
   const showAllThemes = () => {
     setQuestion('');
     setQuestionRoute(null);
     setFocusedTopicKey(null);
+    setFocusedChartFactorKey(null);
   };
 
   if (!premiumPredictionsAvailable) return <section id="jyotisha-topic-outlooks" className="rounded-xl border border-maroon-800/20 bg-ivory-50/80 p-4 sm:p-5" aria-label={text(COPY.title, language)}>
@@ -142,13 +166,21 @@ export default function JyotishaTopicOutlooks({ outlooks, language = 'en_ne', pr
       </div>
       <p className="mt-2 text-[10px] leading-relaxed text-earth-600">{text(COPY.routingDisclosure, language)}</p>
       {questionRoute && <div role="status" aria-live="polite" className="mt-3 rounded-lg bg-ivory-100 p-3 text-xs leading-relaxed text-earth-800">
-        <p>{text(COPY[routeMessageKey(questionRoute)], language)} {questionRoute.status === 'supported' && <strong>{text(COPY[questionRoute.topicKeys[0]], language)}</strong>}</p>
-        {questionRoute.status === 'supported' && <p className="mt-1">{text(COPY.routeSupportedLimit, language)}</p>}
+        <p>{text(COPY[routeMessageKey(questionRoute)], language)} {questionRoute.status === 'supported' && <strong>{text(COPY[questionRoute.topicKeys[0] || CHART_FACTOR_LABEL_KEYS[questionRoute.chartFactorKeys?.[0]]], language)}</strong>}</p>
+        {questionRoute.status === 'supported' && questionRoute.topicKeys.length > 0 && <p className="mt-1">{text(COPY.routeSupportedLimit, language)}</p>}
+        {questionRoute.status === 'supported' && questionRoute.chartFactorKeys?.length > 0 && <p className="mt-1">{text(COPY.factorDisclosure, language)}</p>}
         {questionRoute.status === 'unsupported' && questionRoute.reason === 'specific_outcome_or_timing' && <p className="mt-1">{text(COPY.chooseBroadTheme, language)}</p>}
-        {questionRoute.status === 'ambiguous' && <p className="mt-1">{text(COPY.chooseBroadTheme, language)}</p>}
-        {needsTopicChoice && <div className="mt-2 flex flex-wrap gap-2">{candidateKeys.map((key) => <button key={key} type="button" aria-pressed={focusedTopicKey === key} onClick={() => setFocusedTopicKey(key)} className={`min-h-[44px] rounded-lg border border-gold-500/40 px-3 py-2 text-xs font-semibold text-maroon-800 hover:bg-gold-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-maroon-700 ${focusedTopicKey === key ? 'bg-gold-100' : 'bg-white'}`}>{text(COPY[key], language)}</button>)}</div>}
+        {questionRoute.status === 'ambiguous' && <p className="mt-1">{text(COPY.chooseSupportedTarget, language)}</p>}
+        {needsTargetChoice && <div className="mt-2 flex flex-wrap gap-2">{candidateTargets.map((target) => {
+          const selected = target.type === 'topic' ? focusedTopicKey === target.key : focusedChartFactorKey === target.key;
+          const labelKey = target.type === 'topic' ? target.key : CHART_FACTOR_LABEL_KEYS[target.key];
+          return <button key={`${target.type}:${target.key}`} type="button" aria-pressed={selected} onClick={() => selectTarget(target)} className={`min-h-[44px] rounded-lg border border-gold-500/40 px-3 py-2 text-xs font-semibold text-maroon-800 hover:bg-gold-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-maroon-700 ${selected ? 'bg-gold-100' : 'bg-white'}`}>{text(COPY[labelKey], language)}</button>;
+        })}</div>}
         {focusedTopicKey && questionRoute.status !== 'supported' && <p className="mt-2"><strong>{text(COPY.selectedTheme, language)}</strong> {text(COPY[focusedTopicKey], language)}</p>}
+        {focusedChartFactorKey && questionRoute.status !== 'supported' && <p className="mt-2"><strong>{text(COPY.selectedEvidenceTarget, language)}</strong> {text(COPY[CHART_FACTOR_LABEL_KEYS[focusedChartFactorKey]], language)}</p>}
         {focusedTopicKey === 'career' && <p className="mt-2"><a href="#jyotisha-career-evidence" className="font-semibold text-maroon-800 underline decoration-dotted underline-offset-2">{text(COPY.openCareer, language)}</a></p>}
+        {focusedChartFactorKey === 'career_karakas' && <p className="mt-2"><a href="#career-evidence-karakas" className="font-semibold text-maroon-800 underline decoration-dotted underline-offset-2">{text(COPY.openCareerKarakas, language)}</a></p>}
+        {focusedChartFactorKey === 'moon_nakshatra' && currentMoonNakshatra && typeof onOpenNakshatra === 'function' && <p className="mt-2"><a href="#jyotisha-interactive-explorer" onClick={() => onOpenNakshatra(currentMoonNakshatra)} className="font-semibold text-maroon-800 underline decoration-dotted underline-offset-2">{text(COPY.openMoonNakshatra, language)} · {currentMoonNakshatra}</a></p>}
       </div>}
     </form>
     <div className="grid gap-3 lg:grid-cols-2">

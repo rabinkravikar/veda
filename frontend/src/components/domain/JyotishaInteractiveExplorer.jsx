@@ -10,6 +10,7 @@ import { buildJyotishaCareerEvidence } from '../../utils/jyotisha-career-evidenc
 import { buildJyotishaRelationshipEvidence } from '../../utils/jyotisha-relationship-evidence.js';
 import { buildJyotishaTopicOutlooks } from '../../utils/jyotisha-topic-evidence.js';
 import JyotishaClassicalQueryReference from './JyotishaClassicalQueryReference.jsx';
+import { buildJyotishaQueryReference } from '../../utils/jyotisha-query-narratives.js';
 import { buildValidatedCurrentTransitSnapshot } from '../../utils/jyotisha-transit-snapshot.js';
 import { validateParashariCharaDashaSignOrder } from '../../../../shared/jyotisha-chara-dasha.js';
 import {
@@ -404,6 +405,13 @@ export default function JyotishaInteractiveExplorer({ featureData, engine, calcu
   const careerEvidence = useMemo(() => buildJyotishaCareerEvidence(featureData, { includeDashaOutlook: premiumPredictionsAvailable }), [featureData, premiumPredictionsAvailable]);
   const relationshipEvidence = useMemo(() => buildJyotishaRelationshipEvidence(featureData), [featureData]);
   const topicOutlooks = useMemo(() => premiumPredictionsAvailable ? buildJyotishaTopicOutlooks(featureData) : null, [featureData, premiumPredictionsAvailable]);
+  const routedMoonNakshatra = useMemo(() => {
+    if (!premiumPredictionsAvailable || !charts.length) return null;
+    const nakshatra = selectorData.nakshatras.find((item) => item.moon)?.name;
+    if (!nakshatra) return null;
+    const reference = buildJyotishaQueryReference(featureData, { type: 'nakshatra', nakshatra }, { premiumPredictionsAvailable });
+    return reference?.type === 'nakshatra' && reference.subject === nakshatra ? nakshatra : null;
+  }, [charts, featureData, premiumPredictionsAvailable, selectorData]);
   const displayOrder = useMemo(() => Array.isArray(featureData?.planetaryPositions)
     ? [...featureData.planetaryPositions].sort((left, right) => PLANET_ORDER.indexOf(left.name) - PLANET_ORDER.indexOf(right.name))
     : [], [featureData]);
@@ -438,7 +446,7 @@ export default function JyotishaInteractiveExplorer({ featureData, engine, calcu
     <JyotishaRelationshipEvidence evidence={relationshipEvidence} selection={selection} onOpenHouse={openHouseInExplorer} onOpenPlanet={openPlanetInExplorer} onOpenDivision={openDivisionInExplorer} savedSnapshot={savedSnapshot} exactDashaDatesAvailable={exactDashaDatesAvailable} language={language} />
   </div>;
 
-  return <section className="sacred-manuscript-card space-y-5 rounded-2xl p-5 sm:p-6" aria-label="Interactive Jyotisha chart exploration">
+  return <section id="jyotisha-interactive-explorer" className="sacred-manuscript-card space-y-5 rounded-2xl p-5 sm:p-6" aria-label="Interactive Jyotisha chart exploration">
     <div><h2 className="font-sacred text-2xl font-bold text-maroon-900">Interactive chart exploration</h2><p className="mt-1 text-xs leading-relaxed text-earth-700">{localizedCopy({ en: 'Select a house, sign, planet or Nakshatra to follow returned links across available divisional charts and transit snapshots. Career, family/home, travel, education, wealth, and relationship sections show limited, source-linked, non-AI Dasha themes only with server-confirmed premium access and validated inputs. Travel uses current-lord D1 House 3/7/9/10 links and Rashi/Nakshatra/Pada facts only; no varga, specific trip, date, or destination is forecast. Family/home uses only D1 House 2/4 links; the relationship theme uses D1 House 7/seventh-from-Venus links and D9 context only. No family status, parent health, property transaction, relationship status, marriage timing, event, result, or date is forecast.', ne: 'भाव, राशि, ग्रह वा नक्षत्र छानेर उपलब्ध वर्ग कुण्डली र गोचर स्न्यापसटमा प्राप्त सम्बन्धित तथ्य हेर्नुहोस्। करियर, परिवार/घर, यात्रा, शिक्षा, धन र सम्बन्धका खण्डमा सर्भरले प्रिमियम पहुँच पुष्टि गरेपछि र इनपुट मान्य हुँदा मात्र सीमित, स्रोत-सन्दर्भित, AI-विहीन दशा विषय देखिन्छन्। यात्रामा हालका स्वामीका D1 भाव ३/७/९/१० सम्बन्ध र राशि/नक्षत्र/पाद तथ्य मात्र प्रयोग हुन्छन्; कुनै वर्ग कुण्डली, विशेष यात्रा, मिति वा गन्तव्य भविष्यवाणी हुँदैन। परिवार/घरमा D1 भाव २/४ मात्र प्रयोग हुन्छ; सम्बन्ध विषयमा D1 भाव ७/शुक्रबाट सातौँ भावका सम्बन्ध र D9 सन्दर्भ मात्र प्रयोग हुन्छ। परिवारको अवस्था, अभिभावकको स्वास्थ्य, सम्पत्ति कारोबार, सम्बन्धको अवस्था, विवाह समय, घटना, नतिजा वा मिति भविष्यवाणी गरिँदैन।' }, language)}</p></div>
     <nav aria-label="Quick links to Jyotisha evidence" className="flex flex-wrap gap-2">
       <a href="#jyotisha-career-evidence" className="flex min-h-[44px] items-center rounded-lg border border-gold-500/35 bg-white px-3 py-2 text-xs font-semibold text-maroon-800 underline-offset-2 hover:bg-gold-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-maroon-700">Career evidence &amp; Dasha outlook</a>
@@ -485,7 +493,7 @@ export default function JyotishaInteractiveExplorer({ featureData, engine, calcu
     </div>
 
     <JyotishaCareerEvidence evidence={careerEvidence} selection={selection} onOpenHouse={openHouseInExplorer} onOpenPlanet={openPlanetInExplorer} onOpenNakshatra={(nakshatra) => setSelection({ type: 'nakshatra', nakshatra })} onOpenDivision={openDivisionInExplorer} savedSnapshot={savedSnapshot} exactDashaDatesAvailable={exactDashaDatesAvailable} language={language} premiumPredictionsAvailable={premiumPredictionsAvailable} premiumPredictionAccessChecked={premiumPredictionAccessChecked} />
-    <JyotishaTopicOutlooks outlooks={topicOutlooks} language={language} premiumPredictionsAvailable={premiumPredictionsAvailable} premiumPredictionAccessChecked={premiumPredictionAccessChecked} />
+    <JyotishaTopicOutlooks outlooks={topicOutlooks} language={language} premiumPredictionsAvailable={premiumPredictionsAvailable} premiumPredictionAccessChecked={premiumPredictionAccessChecked} currentMoonNakshatra={routedMoonNakshatra} onOpenNakshatra={(nakshatra) => setSelection({ type: 'nakshatra', nakshatra })} />
     <JyotishaRelationshipEvidence evidence={relationshipEvidence} selection={selection} onOpenHouse={openHouseInExplorer} onOpenPlanet={openPlanetInExplorer} onOpenDivision={openDivisionInExplorer} savedSnapshot={savedSnapshot} exactDashaDatesAvailable={exactDashaDatesAvailable} language={language} />
 
     {displayOrder.length > 0 && <div><h3 className="font-semibold text-maroon-900">Returned natal planets · select a planet or Nakshatra</h3><div className="mt-2 overflow-x-auto rounded-lg border border-gold-500/20"><table className="w-full min-w-[42rem] text-left text-xs"><thead className="bg-ivory-100"><tr><th className="p-2">Graha</th><th className="p-2">Rashi / degree</th><th className="p-2">House</th><th className="p-2">Nakshatra</th><th className="p-2">Pada</th></tr></thead><tbody className="divide-y divide-gold-500/15">{displayOrder.map((planet) => {
