@@ -3,7 +3,7 @@ import { after, before, test } from 'node:test';
 import app from '../src/app.js';
 import { BS_DATE_CONVERTER, computePanchangaForDate, computePanchangaRange, isValidGregorianDate, resolveKundaliBirthDate } from '../src/services/calendar.service.js';
 import { calculateParashariVargaPosition, calculateVedicKundali, JYOTISHA_CALCULATION_MANIFEST, SHODASHAVARGA_DIVISIONS } from '../src/services/jyotisha.service.js';
-import { getSiderealDailyMotion, getSiderealLongitudes, getTropicalLongitudes, localDateTimeToUtc, normalizeLocation } from '../src/services/astronomy.service.js';
+import { getLahiriAyanamshaDegrees, getSiderealDailyMotion, getSiderealLongitudes, getTropicalLongitudes, localDateTimeToUtc, normalizeLocation } from '../src/services/astronomy.service.js';
 import { getAgeIndexedDashaTimeline } from '../../frontend/src/utils/jyotisha-explorer-data.js';
 import { memoryStore } from '../src/utils/seedData.js';
 import { signAccessToken } from './helpers/auth.js';
@@ -142,6 +142,37 @@ test('tropical Moon longitude stays within 0.003 degrees of JPL Horizons DE441 r
       `JPL DE441 Moon longitude at JD(UT) ${reference.jdUt}: expected ${reference.longitude}°, got ${actual}° (difference ${difference}°)`,
     );
   }
+});
+
+// The official Swiss Ephemeris manual's "Mean ayanamshas in IAE" section
+// gives IAE values for swetest -nonut -sid1 -sidbit8192 (mean Lahiri, original
+// IAU 1976 precession): 1 Jan 1989 = 23°42'12.34" and 1 Jan 1990 = 23°43'02.62".
+// The manual's Swiss results differ from those published IAE values by 0.04"
+// and 0.01" respectively. Its TT/UTC label difference is below 0.001" here.
+// This is a two-epoch mean-offset spot check, not certification across dates.
+test('linear mean Lahiri offset matches two published IAE reference epochs within 0.05 arcseconds', () => {
+  const spotCheck = JYOTISHA_CALCULATION_MANIFEST.validation.componentReferenceSpotChecks.lahiriMeanAyanamsha;
+  const references = [
+    { date: '1989-01-01', instant: '1989-01-01T00:00:00.000Z', jdReference: 2447527.5, degrees: 23 + 42 / 60 + 12.34 / 3600 },
+    { date: '1990-01-01', instant: '1990-01-01T00:00:00.000Z', jdReference: 2447892.5, degrees: 23 + 43 / 60 + 2.62 / 3600 },
+  ];
+  assert.deepEqual(spotCheck.epochs, references.map(({ date }) => date));
+  assert.equal(spotCheck.comparisonToleranceArcseconds, 0.05);
+  assert.equal(spotCheck.certifiedAcrossSupportedDateRange, false);
+  assert.equal(JYOTISHA_CALCULATION_MANIFEST.validation.independentlyComparedToProfessionalEphemeris, false);
+  assert.equal(JYOTISHA_CALCULATION_MANIFEST.validation.professionalEphemerisCertified, false);
+
+  let maximumDifferenceArcseconds = 0;
+  for (const reference of references) {
+    const actual = getLahiriAyanamshaDegrees(new Date(reference.instant));
+    const differenceArcseconds = (((actual - reference.degrees + 540) % 360) - 180) * 3600;
+    maximumDifferenceArcseconds = Math.max(maximumDifferenceArcseconds, Math.abs(differenceArcseconds));
+    assert.ok(
+      Math.abs(differenceArcseconds) <= spotCheck.comparisonToleranceArcseconds,
+      `IAE mean Lahiri at JD ${reference.jdReference}: expected ${reference.degrees}°, got ${actual}° (difference ${differenceArcseconds} arcsec)`,
+    );
+  }
+  assert.ok(maximumDifferenceArcseconds <= spotCheck.maxObservedDifferenceArcseconds);
 });
 
 test('sidereal daily motion classifies direct and retrograde positions from a centered 24-hour sample', () => {

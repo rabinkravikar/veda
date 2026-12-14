@@ -68,7 +68,7 @@ export const JYOTISHA_CALCULATION_MANIFEST = Object.freeze({
   },
   conventions: {
     calculationMethod: 'drik_local_approximation',
-    ayanamsha: 'Lahiri / Chitrapaksha linear approximation anchored at J2000',
+    ayanamsha: 'Lahiri / Chitrapaksha linear mean (no-nutation) approximation anchored at J2000',
     planetaryMotion: 'Centered 24-hour difference of locally calculated sidereal longitudes',
     lunarNodes: 'Mean lunar node for Rahu; Ketu exactly opposite',
     combustion: {
@@ -97,6 +97,16 @@ export const JYOTISHA_CALCULATION_MANIFEST = Object.freeze({
     independentlyComparedToProfessionalEphemeris: false,
     professionalEphemerisCertified: false,
     personalizedPredictionsGenerated: false,
+    componentReferenceSpotChecks: {
+      lahiriMeanAyanamsha: {
+        source: 'Indian Astronomical Ephemeris mean-Lahiri values reproduced in the Swiss Ephemeris documentation',
+        sourceUrl: 'https://www.astro.com/swisseph/doc/swisseph3.htm',
+        epochs: ['1989-01-01', '1990-01-01'],
+        maxObservedDifferenceArcseconds: 0.026,
+        comparisonToleranceArcseconds: 0.05,
+        certifiedAcrossSupportedDateRange: false,
+      },
+    },
   },
 });
 const EXTENDED_VARGA_DIVISIONS = SHODASHAVARGA_DIVISIONS.filter((division) => ![1, 9, 10].includes(division));
