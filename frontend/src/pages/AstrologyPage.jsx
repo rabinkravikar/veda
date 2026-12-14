@@ -334,12 +334,17 @@ export default function AstrologyPage() {
   const [loadingGuestActivity, setLoadingGuestActivity] = useState(false);
 
   const refreshGuestActivity = async (credential) => {
-    if (!credential) { setGuestActivity([]); return; }
+    const requestOwnerGeneration = ownerGenerationRef.current;
+    if (!credential) {
+      if (requestOwnerGeneration === ownerGenerationRef.current) setGuestActivity([]);
+      return;
+    }
     try {
       const response = await authService.getMyGuestActivity(credential);
+      if (requestOwnerGeneration !== ownerGenerationRef.current) return;
       setGuestActivity(response.data?.items || []);
     } catch {
-      setGuestActivity([]);
+      if (requestOwnerGeneration === ownerGenerationRef.current) setGuestActivity([]);
     }
   };
 
@@ -362,6 +367,7 @@ export default function AstrologyPage() {
 
   useEffect(() => {
     let active = true;
+    const requestOwnerGeneration = ownerGenerationRef.current;
     const query = placeQuery.trim();
     if (locationProviderStatus?.status !== 'configured' || birth.birthLocationMode === 'verified' || !birth.birthCountryCode || query.length < 2) {
       setPlaceSuggestions([]);
@@ -369,18 +375,19 @@ export default function AstrologyPage() {
       return () => { active = false; };
     }
     const timeout = window.setTimeout(() => {
+      if (requestOwnerGeneration !== ownerGenerationRef.current) return;
       setPlaceSearchStatus('searching');
       setPlaceError('');
       contentService.searchJyotishaPlaces({ countryCode: birth.birthCountryCode, query })
         .then((response) => {
-          if (!active) return;
+          if (!active || requestOwnerGeneration !== ownerGenerationRef.current) return;
           const resultData = response.data || {};
           setPlaceSuggestions(resultData.items || []);
           setPlaceSearchStatus(resultData.status === 'ok' ? 'complete' : resultData.status || 'unavailable');
           if (resultData.status === 'not_configured') setPlaceError('GeoNames lookup needs a configured username. Enter the location manually; it will remain unverified.');
         })
         .catch((requestError) => {
-          if (!active) return;
+          if (!active || requestOwnerGeneration !== ownerGenerationRef.current) return;
           setPlaceSuggestions([]);
           setPlaceSearchStatus('unavailable');
           setPlaceError(requestError.message || 'Place suggestions are unavailable. Enter the location manually.');
@@ -391,12 +398,13 @@ export default function AstrologyPage() {
 
   useEffect(() => {
     let active = true;
+    const requestOwnerGeneration = ownerGenerationRef.current;
     setLoadingAccess(true);
     setSettingsError('');
     setAccessError('');
     setSettingsLoaded(false);
     Promise.allSettled([contentService.getJyotishaSettings(), contentService.getJyotishaAccess()]).then(([settingsResult, accessResult]) => {
-      if (!active) return;
+      if (!active || requestOwnerGeneration !== ownerGenerationRef.current) return;
       if (settingsResult.status === 'fulfilled') {
         const responseSettings = settingsResult.value.data;
         const validSettings = hasVerifiedJyotishaSettings(responseSettings);
@@ -418,14 +426,52 @@ export default function AstrologyPage() {
       setLoadingAccess(false);
     });
     return () => { active = false; };
-  }, [configurationAttempt]);
+  }, [configurationAttempt, userId]);
 
-  useEffect(() => {
+  React.useLayoutEffect(() => {
     let active = true;
     ownerGenerationRef.current += 1;
     chartSelectionGenerationRef.current += 1;
+    saveRequestRef.current += 1;
+    requestedReportHandled.current = '';
+    setBirth(EMPTY_BIRTH);
+    setCountrySearch('');
+    setPlaceQuery('');
+    setPlaceSuggestions([]);
+    setPlaceSearchStatus('idle');
+    setPlaceError('');
+    setResolvingPlaceId('');
+    setLayout('north_indian');
+    setResult(null);
+    setError('');
+    setSettings(null);
+    setSettingsLoaded(false);
+    setSettingsError('');
+    setAccess(null);
+    setAccessError('');
+    setLoadingAccess(true);
+    setCalculationInput(null);
+    setSavingChart(false);
+    setSavedChartId('');
+    setSaveMessage('');
+    setSavedKundalis([]);
+    setLoadingSavedKundalis(true);
     setOpeningSavedKundaliId('');
     setLoading(false);
+    setReportLanguage('en_ne');
+    setReportPdfLanguage('en_ne');
+    setReportPrintPdfLanguage('en_ne');
+    setPdfMessage('');
+    setDownloadingPdf(false);
+    setPrintingPdf(false);
+    setReportDownloadState({});
+    setReportPrintState({});
+    setReportDownloadLanguage({});
+    setReportPrintLanguage({});
+    setSavedReport(null);
+    setGuestSession(null);
+    setGuestActivity([]);
+    setLoadingGuestActivity(false);
     if (!userId) {
       const storedGuestSession = getStoredGuestSession();
       setGuestSession(storedGuestSession);
@@ -446,24 +492,27 @@ export default function AstrologyPage() {
       }
       setLoadingSavedKundalis(true);
       setLoadingGuestActivity(true);
+      const requestOwnerGeneration = ownerGenerationRef.current;
       authService.getMyGuestJyotishaReports(storedGuestSession.credential)
-        .then((response) => { if (active) setSavedKundalis(response.data || []); })
-        .catch((reason) => { if (active) setSaveMessage(reason.message || 'Guest Kundalis could not be loaded.'); })
-        .finally(() => { if (active) setLoadingSavedKundalis(false); });
+        .then((response) => { if (active && requestOwnerGeneration === ownerGenerationRef.current) setSavedKundalis(response.data || []); })
+        .catch((reason) => { if (active && requestOwnerGeneration === ownerGenerationRef.current) setSaveMessage(reason.message || 'Guest Kundalis could not be loaded.'); })
+        .finally(() => { if (active && requestOwnerGeneration === ownerGenerationRef.current) setLoadingSavedKundalis(false); });
       authService.getMyGuestActivity(storedGuestSession.credential)
-        .then((response) => { if (active) setGuestActivity(response.data?.items || []); })
-        .catch(() => { if (active) setGuestActivity([]); })
-        .finally(() => { if (active) setLoadingGuestActivity(false); });
+        .then((response) => { if (active && requestOwnerGeneration === ownerGenerationRef.current) setGuestActivity(response.data?.items || []); })
+        .catch(() => { if (active && requestOwnerGeneration === ownerGenerationRef.current) setGuestActivity([]); })
+        .finally(() => { if (active && requestOwnerGeneration === ownerGenerationRef.current) setLoadingGuestActivity(false); });
       return () => { active = false; };
     }
+    // Keep the stored guest credential: registration uses it to transfer guest reports into the account.
     setGuestSession(null);
     setGuestActivity([]);
     setLoadingGuestActivity(false);
     setLoadingSavedKundalis(true);
+    const requestOwnerGeneration = ownerGenerationRef.current;
     authService.getMyJyotishaReports()
-      .then((response) => { if (active) setSavedKundalis(response.data || []); })
-      .catch((reason) => { if (active) setSaveMessage(reason.message || 'Saved Kundalis could not be loaded.'); })
-      .finally(() => { if (active) setLoadingSavedKundalis(false); });
+      .then((response) => { if (active && requestOwnerGeneration === ownerGenerationRef.current) setSavedKundalis(response.data || []); })
+      .catch((reason) => { if (active && requestOwnerGeneration === ownerGenerationRef.current) setSaveMessage(reason.message || 'Saved Kundalis could not be loaded.'); })
+      .finally(() => { if (active && requestOwnerGeneration === ownerGenerationRef.current) setLoadingSavedKundalis(false); });
     return () => { active = false; };
   }, [userId]);
 
@@ -505,10 +554,12 @@ export default function AstrologyPage() {
     if (birth.birthLocationMode === 'verified') editLocationManually();
   };
   const choosePlace = async (suggestion) => {
+    const requestOwnerGeneration = ownerGenerationRef.current;
     setResolvingPlaceId(suggestion.id);
     setPlaceError('');
     try {
       const response = await contentService.resolveJyotishaPlace({ selectionToken: suggestion.selectionToken });
+      if (requestOwnerGeneration !== ownerGenerationRef.current) return;
       const selected = response.data?.item;
       if (response.data?.status !== 'ok' || !selected?.selectionToken) throw new Error('The place could not be resolved. Choose another suggestion or enter it manually.');
       setBirth((current) => ({
@@ -529,10 +580,12 @@ export default function AstrologyPage() {
       setPlaceSuggestions([]);
       setPlaceSearchStatus('selected');
     } catch (requestError) {
-      setPlaceError(requestError.message || 'The place could not be resolved. Enter it manually.');
-      setPlaceSearchStatus('unavailable');
+      if (requestOwnerGeneration === ownerGenerationRef.current) {
+        setPlaceError(requestError.message || 'The place could not be resolved. Enter it manually.');
+        setPlaceSearchStatus('unavailable');
+      }
     } finally {
-      setResolvingPlaceId('');
+      if (requestOwnerGeneration === ownerGenerationRef.current) setResolvingPlaceId('');
     }
   };
 
@@ -577,6 +630,7 @@ export default function AstrologyPage() {
         let activeGuestSession = getStoredGuestSession();
         if (!activeGuestSession?.credential) {
           const sessionResponse = await authService.createGuestSession();
+          if (ownerGeneration !== ownerGenerationRef.current) return;
           const issued = sessionResponse.data;
           activeGuestSession = { guestId: issued.guestId, credential: issued.credential, expiresAt: issued.expiresAt };
           localStorage.setItem(GUEST_SESSION_STORAGE_KEY, JSON.stringify(activeGuestSession));
@@ -608,6 +662,7 @@ export default function AstrologyPage() {
 
   const handleChartLayoutChange = (nextLayout) => {
     if (!['north_indian', 'south_indian'].includes(nextLayout)) return;
+    const requestOwnerGeneration = ownerGenerationRef.current;
     setLayout(nextLayout);
     if (!savedReport?._id) return;
     if (isAssignedReport(savedReport)) {
@@ -622,8 +677,10 @@ export default function AstrologyPage() {
     }
     setSaveMessage('Saving the chart display layout…');
     const update = async () => {
+      if (requestOwnerGeneration !== ownerGenerationRef.current) return;
       if (user) await authService.updateMyJyotishaReportLayout(reportId, nextLayout);
       else await authService.updateMyGuestJyotishaReportLayout(guestCredential, reportId, nextLayout);
+      if (requestOwnerGeneration !== ownerGenerationRef.current) return;
       setSavedReport((current) => current && String(current._id) === reportId
         ? { ...current, chartLayout: nextLayout, input: { ...(current.input || {}), chartLayout: nextLayout } }
         : current);
@@ -635,7 +692,9 @@ export default function AstrologyPage() {
     const queuedUpdate = layoutUpdateQueue.current.catch(() => undefined).then(update);
     layoutUpdateQueue.current = queuedUpdate;
     void queuedUpdate.catch((requestError) => {
-      setSaveMessage(`The layout changed for this view but could not be saved. ${requestError.message || ''}`.trim());
+      if (requestOwnerGeneration === ownerGenerationRef.current) {
+        setSaveMessage(`The layout changed for this view but could not be saved. ${requestError.message || ''}`.trim());
+      }
     });
   };
 
@@ -719,6 +778,7 @@ export default function AstrologyPage() {
 
   const downloadListedReport = async (report) => {
     const id = String(report?._id || '');
+    const requestOwnerGeneration = ownerGenerationRef.current;
     const guestCredential = guestSession?.credential || getStoredGuestSession()?.credential;
     const languages = reportLanguages(report);
     const language = selectAllowedReportLanguage(reportDownloadLanguage[id], languages, 'en_ne');
@@ -733,6 +793,7 @@ export default function AstrologyPage() {
       const blob = user
         ? await authService.downloadMyJyotishaReportPdf(id, language)
         : await authService.downloadMyGuestJyotishaReportPdf(guestCredential, id, language);
+      if (requestOwnerGeneration !== ownerGenerationRef.current) return;
       const objectUrl = URL.createObjectURL(blob);
       const anchor = document.createElement('a');
       anchor.href = objectUrl;
@@ -743,14 +804,15 @@ export default function AstrologyPage() {
       window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
       setSaveMessage('The report PDF was downloaded using its assigned fields and language.');
     } catch (requestError) {
-      setSaveMessage(requestError.message || 'The assigned report PDF could not be downloaded.');
+      if (requestOwnerGeneration === ownerGenerationRef.current) setSaveMessage(requestError.message || 'The assigned report PDF could not be downloaded.');
     } finally {
-      setReportDownloadState((current) => ({ ...current, [id]: '' }));
+      if (requestOwnerGeneration === ownerGenerationRef.current) setReportDownloadState((current) => ({ ...current, [id]: '' }));
     }
   };
 
   const printListedReport = async (report) => {
     const id = String(report?._id || '');
+    const requestOwnerGeneration = ownerGenerationRef.current;
     const guestCredential = guestSession?.credential || getStoredGuestSession()?.credential;
     const languages = reportLanguages(report);
     const language = selectAllowedReportLanguage(reportPrintLanguage[id], languages, 'en_ne');
@@ -763,14 +825,19 @@ export default function AstrologyPage() {
     setReportPrintState((current) => ({ ...current, [id]: 'loading' }));
     setSaveMessage('');
     try {
-      await openJyotishaPdfForPrinting(() => user
-        ? authService.printMyJyotishaReportPdf(id, language)
-        : authService.printMyGuestJyotishaReportPdf(guestCredential, id, language));
+      await openJyotishaPdfForPrinting(async () => {
+        const response = user
+          ? await authService.printMyJyotishaReportPdf(id, language)
+          : await authService.printMyGuestJyotishaReportPdf(guestCredential, id, language);
+        if (requestOwnerGeneration !== ownerGenerationRef.current) throw new Error('The account changed while the report PDF was loading.');
+        return response;
+      });
+      if (requestOwnerGeneration !== ownerGenerationRef.current) return;
       setSaveMessage('A print-ready PDF opened in a new tab using its assigned fields and language.');
     } catch (requestError) {
-      setSaveMessage(requestError.message || 'The assigned report PDF could not be opened for printing.');
+      if (requestOwnerGeneration === ownerGenerationRef.current) setSaveMessage(requestError.message || 'The assigned report PDF could not be opened for printing.');
     } finally {
-      setReportPrintState((current) => ({ ...current, [id]: '' }));
+      if (requestOwnerGeneration === ownerGenerationRef.current) setReportPrintState((current) => ({ ...current, [id]: '' }));
     }
   };
 
@@ -784,6 +851,7 @@ export default function AstrologyPage() {
   const premiumPredictionAccessChecked = hasVerifiedPremiumPredictionAccess(access);
   const reportPreview = useMemo(() => result ? buildJyotishaReportPreview(reportData, savedReport?.engine || result.engine, savedReport?.createdAt || result.reportGeneratedAt, reportCapabilitySnapshot, calculationManifest) : null, [reportData, result, savedReport, reportCapabilitySnapshot, calculationManifest]);
   const downloadServerPdf = async () => {
+    const requestOwnerGeneration = ownerGenerationRef.current;
     const guestCredential = guestSession?.credential || getStoredGuestSession()?.credential;
     const languages = reportLanguages(savedReport);
     const language = selectAllowedReportLanguage(reportPdfLanguage, languages, 'en_ne');
@@ -805,6 +873,7 @@ export default function AstrologyPage() {
       const blob = user
         ? await authService.downloadMyJyotishaReportPdf(savedChartId, language)
         : await authService.downloadMyGuestJyotishaReportPdf(guestCredential, savedChartId, language);
+      if (requestOwnerGeneration !== ownerGenerationRef.current) return;
       const objectUrl = URL.createObjectURL(blob);
       const anchor = document.createElement('a');
       const safeId = savedChartId.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 60) || 'saved';
@@ -818,6 +887,7 @@ export default function AstrologyPage() {
         ? 'Server-generated PDF downloaded using current Master Admin field settings and your current access.'
         : 'Server-generated PDF downloaded using the fields assigned to this guest session.');
     } catch (requestError) {
+      if (requestOwnerGeneration !== ownerGenerationRef.current) return;
       const message = requestError.statusCode === 401
         ? (user ? 'Sign in again to download this private report.' : 'This guest credential is invalid or has been converted.')
         : requestError.statusCode === 410
@@ -831,10 +901,11 @@ export default function AstrologyPage() {
               : requestError.message || 'The server could not generate this PDF.';
       setPdfMessage(message);
     } finally {
-      setDownloadingPdf(false);
+      if (requestOwnerGeneration === ownerGenerationRef.current) setDownloadingPdf(false);
     }
   };
   const printServerPdf = async () => {
+    const requestOwnerGeneration = ownerGenerationRef.current;
     const guestCredential = guestSession?.credential || getStoredGuestSession()?.credential;
     const languages = reportLanguages(savedReport);
     const language = selectAllowedReportLanguage(reportPrintPdfLanguage, languages, 'en_ne');
@@ -857,14 +928,19 @@ export default function AstrologyPage() {
     setPrintingPdf(true);
     setPdfMessage('');
     try {
-      await openJyotishaPdfForPrinting(() => user
-        ? authService.printMyJyotishaReportPdf(savedChartId, language)
-        : authService.printMyGuestJyotishaReportPdf(guestCredential, savedChartId, language));
+      await openJyotishaPdfForPrinting(async () => {
+        const response = user
+          ? await authService.printMyJyotishaReportPdf(savedChartId, language)
+          : await authService.printMyGuestJyotishaReportPdf(guestCredential, savedChartId, language);
+        if (requestOwnerGeneration !== ownerGenerationRef.current) throw new Error('The account changed while the report PDF was loading.');
+        return response;
+      });
+      if (requestOwnerGeneration !== ownerGenerationRef.current) return;
       setPdfMessage('A print-ready PDF opened in a new tab using the fields assigned to this report.');
     } catch (requestError) {
-      setPdfMessage(requestError.message || 'The server could not open this report for printing.');
+      if (requestOwnerGeneration === ownerGenerationRef.current) setPdfMessage(requestError.message || 'The server could not open this report for printing.');
     } finally {
-      setPrintingPdf(false);
+      if (requestOwnerGeneration === ownerGenerationRef.current) setPrintingPdf(false);
     }
   };
   const d1 = data.d1Chart;
