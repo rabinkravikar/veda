@@ -334,6 +334,8 @@ test('Jyotisha API keeps basic fields public and never lets admin assignments ma
     assert.equal(chartFacts.text, `Server-calculated chart facts: Lagna ${basic.featureData.birthSummary.lagna.sign}; Moon Rashi ${basic.featureData.birthSummary.moonRashi}; Birth Moon Nakshatra ${basic.featureData.birthSummary.moonNakshatra.name}.`);
     assert.doesNotMatch(chartFacts.text, /associates|qualities|themes|prediction|advice/i);
     assert.ok(basic.featureData.planetaryPositions);
+    assert.match(basic.featureData.planetaryDignityConvention, /sign\/degree categories only; not an overall strength, affliction, or prediction assessment/);
+    assert.ok(basic.featureData.planetaryPositions.every((planet) => typeof planet.dignity === 'string'));
     assert.ok(basic.featureData.planetaryPositions.every((planet) => Number.isFinite(planet.dailyMotionDegPerDay)
       && ['direct', 'retrograde'].includes(planet.motionDirection)));
     assert.ok(basic.featureData.d1Chart);

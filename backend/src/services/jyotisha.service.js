@@ -13,6 +13,7 @@ import {
   roundTo,
 } from './astronomy.service.js';
 import { ASHTAKAVARGA_PLANETS, calculateAshtakavargaFromSignIndices } from './ashtakavarga.service.js';
+import { classifyParashariSignDignity } from '../../../shared/jyotisha-planetary-dignity.js';
 
 export const RASHIS = ['Mesha', 'Vrishabha', 'Mithuna', 'Karka', 'Simha', 'Kanya', 'Tula', 'Vrischika', 'Dhanu', 'Makara', 'Kumbha', 'Meena'];
 export const RASHI_LORDS = ['Mars', 'Venus', 'Mercury', 'Moon', 'Sun', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Saturn', 'Jupiter'];
@@ -333,17 +334,21 @@ const makeChartFactsSummary = (lagna, moonRashi, nakshatra) => ({
 const planetMetadata = (name, longitude) => {
   const signIndex = Math.floor(mod(longitude, 360) / 30);
   const nakshatra = nakshatraAt(longitude);
+  const sign = RASHIS[signIndex];
+  const degreeInSign = roundTo(mod(longitude, 30), 3);
+  const normalizedLongitude = roundTo(mod(longitude, 360), 5);
   return {
     name,
-    longitude: roundTo(mod(longitude, 360), 5),
+    longitude: normalizedLongitude,
     signIndex,
-    sign: RASHIS[signIndex],
-    degreeInSign: roundTo(mod(longitude, 30), 3),
+    sign,
+    degreeInSign,
     signLord: RASHI_LORDS[signIndex],
     nakshatra: nakshatra.name,
     nakshatraIndex: nakshatra.index + 1,
     pada: nakshatra.pada,
     nakshatraLord: nakshatra.lord,
+    dignity: classifyParashariSignDignity({ name, sign, degreeInSign, longitude: normalizedLongitude }),
   };
 };
 
@@ -427,6 +432,7 @@ export const calculateVedicKundali = (input, now = new Date()) => {
       moonNakshatra: moon ? { name: moon.nakshatra, pada: moon.pada, lord: moon.nakshatraLord } : null,
     },
     planetaryPositions: chartPlanets,
+    planetaryDignityConvention: 'BPHS Chapter 3 sign/degree categories only; not an overall strength, affliction, or prediction assessment. Rahu and Ketu are outside this seven-graha scheme.',
     ashtakavarga: { ...ashtakavarga, signOrder: RASHIS },
     d1Chart: d1,
     d9Chart: chartForDivision(9, lagnaLongitude, planets),

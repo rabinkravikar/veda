@@ -72,6 +72,7 @@ export const postCalculateJyotisha = asyncHandler(async (req, res) => {
     featureData.planetaryPositions = visible('bhavaAndGrahaDrishti')
       ? source.planetaryPositions
       : source.planetaryPositions.map(({ house, ...planet }) => planet);
+    featureData.planetaryDignityConvention = source.planetaryDignityConvention;
   }
   if (visible('d1Chart')) featureData.d1Chart = source.d1Chart;
   if (visible('d9Chart')) featureData.d9Chart = source.d9Chart;

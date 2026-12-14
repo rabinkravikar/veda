@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { classifyParashariSignDignity } from '../../shared/jyotisha-planetary-dignity.js';
+import { calculateVedicKundali } from '../src/services/jyotisha.service.js';
 
 const dignity = (name, sign, degreeInSign = 10, longitude) => classifyParashariSignDignity({ name, sign, degreeInSign, longitude });
 
@@ -51,4 +52,38 @@ test('dignity projection rejects malformed signs/degrees and omits nodes from th
   assert.equal(classifyParashariSignDignity({ name: 'Sun', sign: 'Simha' }), 'degree_required', 'degree-dependent sign zones are not guessed');
   assert.equal(dignity('Rahu', 'Mesha'), 'not_in_seven_graha_scheme');
   assert.equal(dignity('Ketu', 'Tula'), 'not_in_seven_graha_scheme');
+});
+
+test('local Kundali positions expose bounded dignity categories for classical grahas and explicit node status', () => {
+  const data = calculateVedicKundali({
+    dateOfBirth: '1996-04-14',
+    exactBirthTime: '07:30',
+    birthCountry: 'Nepal',
+    birthCity: 'Kathmandu',
+    latitude: 27.7172,
+    longitude: 85.324,
+    elevationMeters: 1400,
+    timeZone: 'Asia/Kathmandu',
+  }, new Date('2026-12-08T00:00:00.000Z')).featureData;
+  const positions = data.planetaryPositions;
+  const classicalGrahas = new Set(['Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn']);
+  const categories = new Set(['exaltation_sign', 'debilitation_sign', 'moolatrikona', 'own_sign', 'unclassified_sign']);
+
+  assert.equal(positions.length, 9);
+  assert.match(data.planetaryDignityConvention, /sign\/degree categories only; not an overall strength, affliction, or prediction assessment/);
+  for (const planet of positions) {
+    const expected = classifyParashariSignDignity({
+      name: planet.name,
+      sign: planet.sign,
+      degreeInSign: planet.degreeInSign,
+      longitude: planet.longitude,
+    });
+    assert.equal(planet.dignity, expected, `${planet.name} uses its returned sign/degree data`);
+    if (classicalGrahas.has(planet.name)) {
+      assert.ok(categories.has(planet.dignity), `${planet.name} has a bounded category`);
+    } else {
+      assert.ok(['Rahu', 'Ketu'].includes(planet.name), `unexpected planetary position ${planet.name}`);
+      assert.equal(planet.dignity, 'not_in_seven_graha_scheme', `${planet.name} is explicitly non-applicable`);
+    }
+  }
 });
