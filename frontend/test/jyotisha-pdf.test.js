@@ -114,7 +114,8 @@ test('PDF renderer escapes user-provided values and identifies browser Save as P
 
 test('PDF renders the complete access-enabled nested age timeline and falls back safely for invalid timezones', () => {
   const featureData = dashaFeatureData();
-  const html = buildJyotishaPdfHtml({ featureData, pdfContent: { vimshottariDasha: true, timezone: false } });
+  const calculationManifest = { validation: { professionalEphemerisCertified: true } };
+  const html = buildJyotishaPdfHtml({ featureData, calculationManifest, pdfContent: { vimshottariDasha: true, timezone: false } });
   assert.match(html, /<section class="dasha-timeline"><h2>Age-indexed Vimshottari timeline · birth to age 120/);
   assert.match(html, /Mahadasha/);
   assert.match(html, /Antardasha/);
@@ -133,6 +134,29 @@ test('PDF renders the complete access-enabled nested age timeline and falls back
 
   const badTimezone = dashaFeatureData();
   badTimezone.birthSummary.timeZone = 'Mars/Olympus';
-  const fallback = buildJyotishaPdfHtml({ featureData: badTimezone, pdfContent: { vimshottariDasha: true } });
+  const fallback = buildJyotishaPdfHtml({ featureData: badTimezone, calculationManifest, pdfContent: { vimshottariDasha: true } });
   assert.match(fallback, /Local period \(UTC\)/);
+});
+
+test('PDF withholds every exact Dasha boundary unless the manifest is strictly certified', () => {
+  const featureData = dashaFeatureData();
+  featureData.vimshottariDasha.current = {
+    mahadasha: { lord: 'Venus', start: '2025-01-01T00:00:00.000Z', end: '2045-01-01T00:00:00.000Z' },
+  };
+  const hidden = buildJyotishaPdfHtml({ featureData, pdfContent: { vimshottariDasha: true } });
+  assert.match(hidden, /Exact Dasha date boundaries are hidden/);
+  assert.match(hidden, /Venus/);
+  assert.match(hidden, /Age range/);
+  assert.doesNotMatch(hidden, /Local period \(/);
+  assert.doesNotMatch(hidden, /2025-01-01T00:00:00\.000Z|2045-01-01T00:00:00\.000Z/);
+  assert.doesNotMatch(hidden, /\d{2}:\d{2}:\d{2}/);
+
+  const certified = buildJyotishaPdfHtml({
+    featureData,
+    calculationManifest: { validation: { professionalEphemerisCertified: true } },
+    pdfContent: { vimshottariDasha: true },
+  });
+  assert.match(certified, /2025-01-01T00:00:00\.000Z/);
+  assert.match(certified, /Local period \(Asia\/Kathmandu\)/);
+  assert.doesNotMatch(certified, /Exact Dasha date boundaries are hidden/);
 });

@@ -16,6 +16,7 @@ import {
   getReturnedChartSelection,
   getNakshatraData,
 } from '../../utils/jyotisha-explorer-data.js';
+import { hasProfessionalEphemerisCertification } from '../../utils/jyotisha-certification.js';
 
 const PLANET_ORDER = ['Sun', 'Moon', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Rahu', 'Ketu'];
 const displayValue = (value) => value === undefined || value === null || value === '' ? 'Not returned' : String(value);
@@ -62,7 +63,7 @@ function InteractiveChart({ chart, layout, selection, onSelect }) {
   </svg>;
 }
 
-function PlanetDetails({ featureData, selection, onSelect, savedSnapshot }) {
+function PlanetDetails({ featureData, selection, onSelect, savedSnapshot, exactDashaDatesAvailable = false, language = 'en_ne' }) {
   const details = getLinkedPlanetData(featureData, selection.planet);
   if (!details) return <p className="text-xs text-earth-700">Select a planet from the returned chart to inspect its connected values.</p>;
   const natal = details.natal;
@@ -86,7 +87,7 @@ function PlanetDetails({ featureData, selection, onSelect, savedSnapshot }) {
       {details.transit ? <div className="mt-2 rounded-lg bg-ivory-100 p-3 text-xs"><p><strong>{details.planetName}:</strong> {degrees(details.transit.longitude)} · {displayValue(details.transit.sign)} · {degrees(details.transit.degreeInSign, 3)} · {displayValue(details.transit.motionDirection)}</p><p className="mt-1 text-[10px] text-earth-600">{savedSnapshot ? 'Saved calculation time' : 'Server snapshot time'}: {displayValue(transitTimestamp)}. {savedSnapshot ? 'This is the saved chart’s transit snapshot and may not reflect current positions.' : 'This is a current sky position only.'} No transit house, timing window, or personal outcome is inferred.</p></div> : <p className="mt-2 rounded-lg bg-amber-50 p-3 text-xs text-amber-950">A current transit position for this planet was not returned under the current access settings.</p>}
     </div>
 
-    {details.currentDashaRoles.length > 0 && <div><h4 className="text-sm font-bold text-maroon-900">{savedSnapshot ? 'Vimshottari periods returned at calculation time' : 'Current returned Vimshottari periods'} featuring {details.planetName}</h4><div className="mt-2 flex flex-wrap gap-2">{details.currentDashaRoles.map(({ level, period }) => <span key={level} className="rounded-lg bg-ivory-100 px-3 py-2 text-xs"><strong>{level}:</strong> {period.lord} · {displayValue(period.start)} – {displayValue(period.end)}</span>)}</div></div>}
+    {details.currentDashaRoles.length > 0 && <div><h4 className="text-sm font-bold text-maroon-900">{savedSnapshot ? 'Vimshottari periods returned at calculation time' : 'Current returned Vimshottari periods'} featuring {details.planetName}</h4>{!exactDashaDatesAvailable && <p className="mt-1 text-[10px] leading-relaxed text-amber-900">{dashaText('datesWithheld', language)}</p>}<div className="mt-2 flex flex-wrap gap-2">{details.currentDashaRoles.map(({ level, period }) => <span key={level} className="rounded-lg bg-ivory-100 px-3 py-2 text-xs"><strong>{level}:</strong> {period.lord}{exactDashaDatesAvailable ? ` · ${displayValue(period.start)} – ${displayValue(period.end)}` : ''}</span>)}</div></div>}
 
     {details.planetsInSameNakshatra.length > 0 && <div><h4 className="text-sm font-bold text-maroon-900">Planets returned in {natal?.nakshatra || 'the same Nakshatra'}</h4><div className="mt-2 flex flex-wrap gap-2">{details.planetsInSameNakshatra.map((planet) => <SelectableLabel key={planet.name} label={`Open ${planet.name} details`} selected={planet.name === details.planetName} onClick={() => onSelect({ type: 'planet', planet: planet.name })}>{planet.name} · Pada {displayValue(planet.pada)}</SelectableLabel>)}</div><p className="mt-1 text-[10px] text-earth-600">This lists equal Nakshatra labels returned by the server; it does not infer a relationship or interpretation.</p></div>}
   </div>;
@@ -191,7 +192,7 @@ function JyotishaKnowledgeLinks({ selection, featureData, currentChart, division
 
 const DASHA_TIMELINE_COPY = Object.freeze({
   title: { en: 'Age-indexed Vimshottari timeline · birth to age 120', ne: 'उमेरअनुसार विम्शोत्तरी समयरेखा · जन्मदेखि १२० वर्षसम्म' },
-  intro: { en: 'Expand a Mahadasha, Antardasha, or Pratyantardasha to see its calculated dates and age range. Select its lord to inspect only the chart placements returned by the server.', ne: 'महादशा, अन्तर्दशा वा प्रत्यन्तर्दशा खोल्दा गणना गरिएका मिति र उमेर-दायरा हेर्नुहोस्। त्यसको स्वामी छान्दा सर्भरबाट प्राप्त कुण्डलीका स्थिति मात्र हेर्न सकिन्छ।' },
+  intro: { en: 'Expand a Mahadasha, Antardasha, or Pratyantardasha to see its calculated age range. Exact date boundaries appear only when professional-ephemeris certification is recorded. Select its lord to inspect only the chart placements returned by the server.', ne: 'महादशा, अन्तर्दशा वा प्रत्यन्तर्दशा खोल्दा गणना गरिएको उमेर-दायरा हेर्नुहोस्। व्यावसायिक इफेमेरिस प्रमाणीकरण अभिलेख भएमा मात्र ठ्याक्कै मिति सीमा देखाइन्छ। त्यसको स्वामी छान्दा सर्भरबाट प्राप्त कुण्डलीका स्थिति मात्र हेर्न सकिन्छ।' },
   ageBasis: { en: 'Age is elapsed time from the exact birth instant in 365.2425-day calculation years; it is not rounded to birthdays.', ne: 'उमेर जन्मको ठ्याक्कै समयदेखि ३६५.२४२५-दिनका गणना-वर्षमा बितेको समय हो; जन्मदिनअनुसार उमेर गोलाइ गरिएको होइन।' },
   levelMaha: { en: 'Mahadasha', ne: 'महादशा' },
   levelAntar: { en: 'Antardasha', ne: 'अन्तर्दशा' },
@@ -202,7 +203,8 @@ const DASHA_TIMELINE_COPY = Object.freeze({
   beyondHorizon: { en: 'continues beyond age 120', ne: '१२० वर्षपछि पनि जारी' },
   unavailable: { en: 'No complete age-indexed timeline was returned for this chart. Older saved snapshots may need a new calculation.', ne: 'यस कुण्डलीका लागि पूर्ण उमेरअनुसारको समयरेखा प्राप्त भएन। पुराना सुरक्षित स्न्यापसटमा नयाँ गणना आवश्यक पर्न सक्छ।' },
   boundary: { en: 'Calculated period boundary', ne: 'गणना गरिएको अवधि सीमा' },
-  notPrediction: { en: 'Timing values only. No life-event, subject-specific outcome, or advice is inferred. The local astronomical calculation is not ephemeris-certified.', ne: 'अवधिको समय मात्र। जीवन-घटना, विषयगत परिणाम वा सल्लाह अनुमान गरिएको छैन। स्थानीय खगोलीय गणना प्रमाणित इफेमेरिस होइन।' },
+  datesWithheld: { en: 'Exact Dasha date boundaries are hidden because this calculation is not independently ephemeris-certified.', ne: 'यो गणना स्वतन्त्र रूपमा इफेमेरिस प्रमाणित नभएकाले दशाका ठ्याक्कै मिति सीमाहरू लुकाइएका छन्।' },
+  notPrediction: { en: 'Timing values only. No life-event, subject-specific outcome, or advice is inferred.', ne: 'अवधिको समय मात्र। जीवन-घटना, विषयगत परिणाम वा सल्लाह अनुमान गरिएको छैन।' },
 });
 
 const dashaText = (key, language) => {
@@ -213,7 +215,7 @@ const dashaText = (key, language) => {
   return value.en;
 };
 
-function DashaTimeline({ featureData, timeline, language, selection, onSelectLord }) {
+function DashaTimeline({ featureData, timeline, language, selection, onSelectLord, exactDashaDatesAvailable = false }) {
   const timezone = featureData?.birthSummary?.timeZone || 'UTC';
   const dateFormatter = useMemo(() => {
     const options = { timeZone: timezone, year: 'numeric', month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true };
@@ -227,21 +229,25 @@ function DashaTimeline({ featureData, timeline, language, selection, onSelectLor
   if (!timeline) return <section id="age-indexed-vimshottari" className="rounded-xl border border-amber-300 bg-amber-50 p-4" aria-label="Age-indexed Vimshottari timeline"><h3 className="font-semibold text-amber-950">{dashaText('title', language)}</h3><p className="mt-2 text-xs text-amber-950">{dashaText('unavailable', language)}</p></section>;
   const ageRange = (period) => `${period.ageStartYears.toFixed(2)}–${period.ageEndYears.toFixed(2)} ${dashaText('years', language)}`;
   const dateRange = (period) => `${dateFormatter.format(new Date(period.start))} – ${dateFormatter.format(new Date(period.end))}`;
+  const Boundary = ({ period, className }) => exactDashaDatesAvailable
+    ? <span className={className}>{dashaText('boundary', language)}: {dateRange(period)}</span>
+    : null;
   const LordButton = ({ lord }) => <button type="button" onClick={() => onSelectLord(lord)} className={`rounded-md border px-2.5 py-1.5 text-left text-xs font-semibold ${selection?.type === 'planet' && selection.planet === lord ? 'border-maroon-800 bg-gold-100 text-maroon-900' : 'border-gold-500/30 bg-white text-maroon-800 hover:bg-gold-100'}`}>{lord} · {dashaText('openChart', language)}</button>;
 
   return <section id="age-indexed-vimshottari" className="rounded-xl border border-gold-500/25 bg-white/70 p-4" aria-label="Age-indexed Vimshottari timeline">
     <h3 className="font-semibold text-maroon-900">{dashaText('title', language)}</h3>
     <p className="mt-1 text-xs leading-relaxed text-earth-700">{dashaText('intro', language)}</p>
+    {!exactDashaDatesAvailable && <p className="mt-1 text-[10px] leading-relaxed text-amber-900">{dashaText('datesWithheld', language)}</p>}
     <p className="mt-1 text-[10px] leading-relaxed text-earth-600">{dashaText('ageBasis', language)}</p>
     <div className="mt-3 space-y-2">
       {timeline.periods.map((period, index) => <details key={`${period.lord}-${period.start}`} className="rounded-lg border border-gold-500/20 bg-ivory-50 p-3">
-        <summary className="cursor-pointer list-inside text-xs font-semibold text-maroon-900">{index + 1}. {dashaText('levelMaha', language)} · {period.lord} · {ageRange(period)}{period.startsBeforeBirth ? ` · ${dashaText('birthRunning', language)}` : ''}{period.endsAfterHorizon ? ` · ${dashaText('beyondHorizon', language)}` : ''}<span className="mt-1 block pl-4 text-[10px] font-normal text-earth-700">{dashaText('boundary', language)}: {dateRange(period)}</span></summary>
+        <summary className="cursor-pointer list-inside text-xs font-semibold text-maroon-900">{index + 1}. {dashaText('levelMaha', language)} · {period.lord} · {ageRange(period)}{period.startsBeforeBirth ? ` · ${dashaText('birthRunning', language)}` : ''}{period.endsAfterHorizon ? ` · ${dashaText('beyondHorizon', language)}` : ''}<Boundary period={period} className="mt-1 block pl-4 text-[10px] font-normal text-earth-700" /></summary>
         <div className="mt-3 space-y-2 pl-3">
           <LordButton lord={period.lord} />
           {period.antardashas.map((antar) => <details key={`${antar.lord}-${antar.start}`} className="rounded-lg border border-gold-500/20 bg-white p-3">
-            <summary className="cursor-pointer list-inside text-xs font-semibold text-earth-900">{dashaText('levelAntar', language)} · {antar.lord} · {ageRange(antar)}<span className="mt-1 block pl-4 text-[10px] font-normal text-earth-600">{dateRange(antar)}</span></summary>
+            <summary className="cursor-pointer list-inside text-xs font-semibold text-earth-900">{dashaText('levelAntar', language)} · {antar.lord} · {ageRange(antar)}<Boundary period={antar} className="mt-1 block pl-4 text-[10px] font-normal text-earth-600" /></summary>
             <div className="mt-2 space-y-2 pl-3"><LordButton lord={antar.lord} />
-              <ul className="space-y-1">{antar.pratyantardashas.map((sub) => <li key={`${sub.lord}-${sub.start}`} className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-ivory-100 p-2 text-[10px]"><span>{dashaText('levelPratyantar', language)} · {sub.lord} · {ageRange(sub)}<span className="mt-0.5 block text-earth-600">{dateRange(sub)}</span></span><LordButton lord={sub.lord} /></li>)}</ul>
+              <ul className="space-y-1">{antar.pratyantardashas.map((sub) => <li key={`${sub.lord}-${sub.start}`} className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-ivory-100 p-2 text-[10px]"><span>{dashaText('levelPratyantar', language)} · {sub.lord} · {ageRange(sub)}<Boundary period={sub} className="mt-0.5 block text-earth-600" /></span><LordButton lord={sub.lord} /></li>)}</ul>
             </div>
           </details>)}
         </div>
@@ -251,7 +257,7 @@ function DashaTimeline({ featureData, timeline, language, selection, onSelectLor
   </section>;
 }
 
-export default function JyotishaInteractiveExplorer({ featureData, engine, chartLayout, onChartLayoutChange, savedSnapshot = false, language = 'en_ne' }) {
+export default function JyotishaInteractiveExplorer({ featureData, engine, calculationManifest = null, chartLayout, onChartLayoutChange, savedSnapshot = false, language = 'en_ne' }) {
   const selectorData = useMemo(() => getExplorerSelectorData(featureData), [featureData]);
   const charts = selectorData.charts;
   const [division, setDivision] = useState('D1');
@@ -273,6 +279,7 @@ export default function JyotishaInteractiveExplorer({ featureData, engine, chart
   const selectLayout = (value) => onChartLayoutChange ? onChartLayoutChange(value) : setInternalLayout(value);
   const currentNakshatra = featureData?.birthSummary?.moonNakshatra?.name;
   const transit = featureData?.currentTransits;
+  const exactDashaDatesAvailable = hasProfessionalEphemerisCertification(calculationManifest);
   const dashaTimeline = useMemo(() => getAgeIndexedDashaTimeline(featureData), [featureData]);
   const careerEvidence = useMemo(() => buildJyotishaCareerEvidence(featureData), [featureData]);
   const relationshipEvidence = useMemo(() => buildJyotishaRelationshipEvidence(featureData), [featureData]);
@@ -296,7 +303,11 @@ export default function JyotishaInteractiveExplorer({ featureData, engine, chart
     setSelection(getReturnedChartSelection(chart));
   };
 
-  if (!charts.length) return <div className="space-y-4"><section className="sacred-manuscript-card rounded-2xl p-5"><h2 className="font-sacred text-xl font-bold text-maroon-900">Interactive chart exploration</h2><p className="mt-2 text-xs text-earth-700">No divisional chart layout was returned under the current server-side feature access. No chart has been inferred.</p></section><JyotishaCareerEvidence evidence={careerEvidence} selection={selection} onOpenHouse={openHouseInExplorer} onOpenPlanet={openPlanetInExplorer} onOpenNakshatra={(nakshatra) => setSelection({ type: 'nakshatra', nakshatra })} onOpenDivision={openDivisionInExplorer} savedSnapshot={savedSnapshot} language={language} /><JyotishaRelationshipEvidence evidence={relationshipEvidence} selection={selection} onOpenHouse={openHouseInExplorer} onOpenPlanet={openPlanetInExplorer} onOpenDivision={openDivisionInExplorer} savedSnapshot={savedSnapshot} language={language} /></div>;
+  if (!charts.length) return <div className="space-y-4">
+    <section className="sacred-manuscript-card rounded-2xl p-5"><h2 className="font-sacred text-xl font-bold text-maroon-900">Interactive chart exploration</h2><p className="mt-2 text-xs text-earth-700">No divisional chart layout was returned under the current server-side feature access. No chart has been inferred.</p></section>
+    <JyotishaCareerEvidence evidence={careerEvidence} selection={selection} onOpenHouse={openHouseInExplorer} onOpenPlanet={openPlanetInExplorer} onOpenNakshatra={(nakshatra) => setSelection({ type: 'nakshatra', nakshatra })} onOpenDivision={openDivisionInExplorer} savedSnapshot={savedSnapshot} exactDashaDatesAvailable={exactDashaDatesAvailable} language={language} />
+    <JyotishaRelationshipEvidence evidence={relationshipEvidence} selection={selection} onOpenHouse={openHouseInExplorer} onOpenPlanet={openPlanetInExplorer} onOpenDivision={openDivisionInExplorer} savedSnapshot={savedSnapshot} exactDashaDatesAvailable={exactDashaDatesAvailable} language={language} />
+  </div>;
 
   return <section className="sacred-manuscript-card space-y-5 rounded-2xl p-5 sm:p-6" aria-label="Interactive Jyotisha chart exploration">
     <div><h2 className="font-sacred text-2xl font-bold text-maroon-900">Interactive chart exploration</h2><p className="mt-1 text-xs leading-relaxed text-earth-700">Select a house, sign, planet or Nakshatra to follow its returned links across available divisional charts and the current or saved transit snapshot. This is a separate exploration view, not a report or prediction.</p></div>
@@ -331,7 +342,7 @@ export default function JyotishaInteractiveExplorer({ featureData, engine, chart
       <div className="min-w-0 rounded-xl border border-gold-500/25 bg-white/60 p-4">
         <h3 className="font-semibold text-maroon-900">Connected details</h3>
         {!selection && <p className="mt-2 text-xs text-earth-700">Select a returned item in the chart.</p>}
-        {selection?.type === 'planet' && <div className="mt-3"><PlanetDetails featureData={featureData} selection={selection} onSelect={setSelection} savedSnapshot={savedSnapshot} /></div>}
+        {selection?.type === 'planet' && <div className="mt-3"><PlanetDetails featureData={featureData} selection={selection} onSelect={setSelection} savedSnapshot={savedSnapshot} exactDashaDatesAvailable={exactDashaDatesAvailable} language={language} /></div>}
         {selection?.type === 'house' && <div className="mt-3"><LinkedHouseDetails featureData={featureData} selection={selection} onSelect={setSelection} /></div>}
         {selection?.type === 'sign' && <div className="mt-3"><LinkedSignDetails featureData={featureData} selection={selection} onSelect={setSelection} /></div>}
         {selection?.type === 'nakshatra' && <div className="mt-3"><NakshatraDetails featureData={featureData} selection={selection} onSelect={setSelection} /></div>}
@@ -339,8 +350,8 @@ export default function JyotishaInteractiveExplorer({ featureData, engine, chart
       </div>
     </div>
 
-    <JyotishaCareerEvidence evidence={careerEvidence} selection={selection} onOpenHouse={openHouseInExplorer} onOpenPlanet={openPlanetInExplorer} onOpenNakshatra={(nakshatra) => setSelection({ type: 'nakshatra', nakshatra })} onOpenDivision={openDivisionInExplorer} savedSnapshot={savedSnapshot} language={language} />
-    <JyotishaRelationshipEvidence evidence={relationshipEvidence} selection={selection} onOpenHouse={openHouseInExplorer} onOpenPlanet={openPlanetInExplorer} onOpenDivision={openDivisionInExplorer} savedSnapshot={savedSnapshot} language={language} />
+    <JyotishaCareerEvidence evidence={careerEvidence} selection={selection} onOpenHouse={openHouseInExplorer} onOpenPlanet={openPlanetInExplorer} onOpenNakshatra={(nakshatra) => setSelection({ type: 'nakshatra', nakshatra })} onOpenDivision={openDivisionInExplorer} savedSnapshot={savedSnapshot} exactDashaDatesAvailable={exactDashaDatesAvailable} language={language} />
+    <JyotishaRelationshipEvidence evidence={relationshipEvidence} selection={selection} onOpenHouse={openHouseInExplorer} onOpenPlanet={openPlanetInExplorer} onOpenDivision={openDivisionInExplorer} savedSnapshot={savedSnapshot} exactDashaDatesAvailable={exactDashaDatesAvailable} language={language} />
 
     {displayOrder.length > 0 && <div><h3 className="font-semibold text-maroon-900">Returned natal planets · select a planet or Nakshatra</h3><div className="mt-2 overflow-x-auto rounded-lg border border-gold-500/20"><table className="w-full min-w-[42rem] text-left text-xs"><thead className="bg-ivory-100"><tr><th className="p-2">Graha</th><th className="p-2">Rashi / degree</th><th className="p-2">House</th><th className="p-2">Nakshatra</th><th className="p-2">Pada</th></tr></thead><tbody className="divide-y divide-gold-500/15">{displayOrder.map((planet) => <tr key={planet.name}><td className="p-2"><SelectableLabel label={`Explore ${planet.name}`} selected={selection?.type === 'planet' && selection.planet === planet.name} onClick={() => selectPlanet(planet.name)}>{planet.name}</SelectableLabel></td><td className="p-2">{displayValue(planet.sign)} · {degrees(planet.degreeInSign, 3)}</td><td className="p-2">{displayValue(planet.house)}</td><td className="p-2"><SelectableLabel label={`Explore ${planet.nakshatra || 'unavailable Nakshatra'}`} onClick={() => planet.nakshatra && setSelection({ type: 'nakshatra', nakshatra: planet.nakshatra })}>{displayValue(planet.nakshatra)}</SelectableLabel></td><td className="p-2">{displayValue(planet.pada)}</td></tr>)}</tbody></table></div></div>}
 
@@ -348,7 +359,7 @@ export default function JyotishaInteractiveExplorer({ featureData, engine, chart
 
     {Array.isArray(transit?.positions) && transit.positions.length > 0 && <div><h3 className="font-semibold text-maroon-900">{savedSnapshot ? 'Saved transit snapshot' : 'Current transit snapshot'} · select a planet</h3><p className="mt-1 text-[10px] text-earth-600">{savedSnapshot ? 'Saved calculation snapshot from' : 'Server-calculated at'} {displayValue(transit.calculatedAt)}. Sidereal positions only; no transit-house placements or event/personal predictions are inferred.</p><div className="mt-2 overflow-x-auto rounded-lg border border-gold-500/20"><table className="w-full min-w-[36rem] text-left text-xs"><thead className="bg-ivory-100"><tr><th className="p-2">Graha</th><th className="p-2">Longitude</th><th className="p-2">Rashi</th><th className="p-2">Degree</th><th className="p-2">Motion</th></tr></thead><tbody className="divide-y divide-gold-500/15">{transit.positions.map((planet) => <tr key={planet.name}><td className="p-2"><SelectableLabel label={`Explore transit and natal ${planet.name}`} selected={selection?.type === 'planet' && selection.planet === planet.name} onClick={() => selectPlanet(planet.name)}>{planet.name}</SelectableLabel></td><td className="p-2">{degrees(planet.longitude)}</td><td className="p-2">{displayValue(planet.sign)}</td><td className="p-2">{degrees(planet.degreeInSign, 3)}</td><td className="p-2">{displayValue(planet.motionDirection)}</td></tr>)}</tbody></table></div></div>}
 
-    <DashaTimeline featureData={featureData} timeline={dashaTimeline} language={language} selection={selection} onSelectLord={(lord) => selectPlanet(lord, { division: currentChart?.division || 'D1' })} />
+    <DashaTimeline featureData={featureData} timeline={dashaTimeline} language={language} selection={selection} onSelectLord={(lord) => selectPlanet(lord, { division: currentChart?.division || 'D1' })} exactDashaDatesAvailable={exactDashaDatesAvailable} />
 
     <p className="border-t border-gold-500/20 pt-3 text-[10px] leading-relaxed text-earth-600">Only server-returned values are displayed. Current membership gates apply to each field; this view does not fetch other users' saved charts. The local Drik-style approximation is not ephemeris-certified. Detailed classical interpretations, validated strength analysis, transit-house relationships, predictions and remedies are not generated.</p>
   </section>;

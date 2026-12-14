@@ -21,7 +21,8 @@ const copy = Object.freeze({
   natalMissing: { en: 'Validated natal planetary details were not returned. Returned D1/D9 chart placements remain available where those charts were validated.', ne: 'प्रमाणित जन्मकालीन ग्रह विवरण प्राप्त भएन। प्रमाणित D1/D9 कुण्डली प्राप्त भएको ठाउँमा तिनका स्थिति उपलब्ध छन्।' },
   noKarakas: { en: 'A complete, validated seven-graha numeric ranking was not returned. No Darakaraka is assigned here.', ne: 'पूर्ण प्रमाणित सात-ग्रह संख्यात्मक क्रम प्राप्त भएन। यहाँ दारकारक निर्धारण गरिएको छैन।' },
   karakaLimit: { en: 'Seven-graha ranking from returned within-sign longitudes; Rahu and Ketu are excluded. This is a numeric role only, not a relationship interpretation.', ne: 'प्राप्त राशिभित्रका देशान्तरबाट सात ग्रहको क्रम; राहु र केतु समावेश छैनन्। यो संख्यात्मक भूमिका मात्र हो, सम्बन्धको व्याख्या होइन।' },
-  dashaLimit: { en: 'Dates and lords below are returned period values only. They do not identify marriage windows or relationship events. The local calculation is approximate and not ephemeris-certified.', ne: 'तलका मिति र स्वामी प्राप्त अवधि मान मात्र हुन्। यिनले विवाहको समय वा सम्बन्ध घटना पहिचान गर्दैनन्। स्थानीय गणना अनुमानित छ र प्रमाणित इफेमेरिस होइन।' },
+  dashaLimit: { en: 'Periods below are returned timing values only. They do not identify marriage windows or relationship events. Exact boundaries are shown only when independent professional-ephemeris certification is recorded.', ne: 'तलका अवधि प्राप्त समय मान मात्र हुन्। यिनले विवाहको समय वा सम्बन्ध घटना पहिचान गर्दैनन्। स्वतन्त्र व्यावसायिक इफेमेरिस प्रमाणीकरण अभिलेख हुँदा मात्र ठ्याक्कै सीमा देखाइन्छ।' },
+  datesWithheld: { en: 'Exact Dasha date boundaries are hidden because this calculation is not independently ephemeris-certified.', ne: 'यो गणना स्वतन्त्र रूपमा इफेमेरिस प्रमाणित नभएकाले दशाका ठ्याक्कै मिति सीमाहरू लुकाइएका छन्।' },
   noCurrentPeriod: { en: 'No current Vimshottari period was returned.', ne: 'हालको विम्शोत्तरी अवधि प्राप्त भएन।' },
   current: { en: 'Current returned periods', ne: 'हालका प्राप्त अवधि' },
   additional: { en: 'Additional returned Mahadasha periods', ne: 'थप प्राप्त महादशा अवधि' },
@@ -58,15 +59,15 @@ function ChartLink({ division, available, onOpen, language }) {
   </div>;
 }
 
-function PeriodCard({ label, period, onOpenPlanet, canNavigate }) {
+function PeriodCard({ label, period, onOpenPlanet, canNavigate, exactDashaDatesAvailable = false, language }) {
   if (!period) return null;
   return <article className="rounded-lg bg-ivory-100 p-3"><p className="text-[10px] text-earth-600">{label}</p>
     {canNavigate ? <EvidenceLink label={`Open ${period.lord} chart placements from ${label}`} onClick={() => onOpenPlanet(period.lord, 'D1')}>{period.lord}</EvidenceLink> : <span className="text-xs font-semibold text-maroon-900">{period.lord}</span>}
-    <p className="mt-1 break-words text-[10px] leading-relaxed text-earth-700">{period.start} – {period.end} UTC</p>
+    {exactDashaDatesAvailable ? <p className="mt-1 break-words text-[10px] leading-relaxed text-earth-700">{period.start} – {period.end} UTC</p> : <p className="mt-1 text-[10px] leading-relaxed text-amber-900">{t('datesWithheld', language)}</p>}
   </article>;
 }
 
-export default function JyotishaRelationshipEvidence({ evidence, selection, onOpenHouse, onOpenPlanet, onOpenDivision, savedSnapshot = false, language = 'en_ne' }) {
+export default function JyotishaRelationshipEvidence({ evidence, selection, onOpenHouse, onOpenPlanet, onOpenDivision, savedSnapshot = false, exactDashaDatesAvailable = false, language = 'en_ne' }) {
   const availableDivisions = new Set(evidence.charts.map((chart) => chart.division));
   const canNavigate = evidence.charts.length > 0;
   const current = evidence.dasha?.current;
@@ -111,8 +112,8 @@ export default function JyotishaRelationshipEvidence({ evidence, selection, onOp
     <section aria-labelledby="relationship-evidence-dasha" className="mt-4 border-t border-gold-500/20 pt-4">
       <h4 id="relationship-evidence-dasha" className="font-semibold text-maroon-900">{t('dasha', language)}</h4><p className="mt-1 text-[10px] leading-relaxed text-earth-600">{t('dashaLimit', language)}</p>
       {evidence.dasha ? <>
-        {currentPeriods.length ? <><p className="mt-2 text-xs font-semibold text-earth-800">{t('current', language)}</p><div className="mt-2 grid gap-2 sm:grid-cols-3">{currentPeriods.map(([label, period]) => <PeriodCard key={label} label={label} period={period} onOpenPlanet={onOpenPlanet} canNavigate={canNavigate} />)}</div></> : <p className="mt-2 text-xs text-earth-700">{t('noCurrentPeriod', language)}</p>}
-        {evidence.dasha.upcomingMahadashas.length > 0 && <><p className="mt-3 text-xs font-semibold text-earth-800">{t('additional', language)}</p><div className="mt-2 grid gap-2 sm:grid-cols-2">{evidence.dasha.upcomingMahadashas.map((period) => <PeriodCard key={`${period.lord}-${period.start}`} label="Mahadasha" period={period} onOpenPlanet={onOpenPlanet} canNavigate={canNavigate} />)}</div></>}
+        {currentPeriods.length ? <><p className="mt-2 text-xs font-semibold text-earth-800">{t('current', language)}</p><div className="mt-2 grid gap-2 sm:grid-cols-3">{currentPeriods.map(([label, period]) => <PeriodCard key={label} label={label} period={period} onOpenPlanet={onOpenPlanet} canNavigate={canNavigate} exactDashaDatesAvailable={exactDashaDatesAvailable} language={language} />)}</div></> : <p className="mt-2 text-xs text-earth-700">{t('noCurrentPeriod', language)}</p>}
+        {evidence.dasha.upcomingMahadashas.length > 0 && <><p className="mt-3 text-xs font-semibold text-earth-800">{t('additional', language)}</p><div className="mt-2 grid gap-2 sm:grid-cols-2">{evidence.dasha.upcomingMahadashas.map((period) => <PeriodCard key={`${period.lord}-${period.start}`} label="Mahadasha" period={period} onOpenPlanet={onOpenPlanet} canNavigate={canNavigate} exactDashaDatesAvailable={exactDashaDatesAvailable} language={language} />)}</div></>}
       </> : <p className="mt-2 rounded-lg bg-amber-50 p-3 text-xs text-amber-950">{t('notReturned', language)}</p>}
     </section>
 

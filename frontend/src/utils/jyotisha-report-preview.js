@@ -4,6 +4,7 @@ import {
   normalizeJyotishaReportCapabilitySnapshot,
 } from '../../../shared/jyotisha-report-capabilities.js';
 import { getAgeIndexedDashaTimeline } from './jyotisha-explorer-data.js';
+import { hasProfessionalEphemerisCertification } from './jyotisha-certification.js';
 
 export const JYOTISHA_REPORT_LANGUAGES = Object.freeze([
   { value: 'en_ne', label: 'English + नेपाली' },
@@ -29,7 +30,8 @@ const copy = Object.freeze({
   dashaAntar: { en: 'Antardasha', ne: 'अन्तर्दशा' },
   dashaPratyantar: { en: 'Pratyantardasha', ne: 'प्रत्यन्तर्दशा' },
   dashaRange: { en: 'Period boundary', ne: 'अवधि सीमा' },
-  dashaDisclosure: { en: 'These dates are copied from the server-returned local Vimshottari calculation using the stated approximate planetary positions and mean-node convention. They are not independently ephemeris-certified, and no life-event prediction is inferred. Other Dasha systems are not included.', ne: 'यी मिति सर्भरबाट प्राप्त स्थानीय विम्शोत्तरी गणनाबाट जस्ताको तस्तै लिइएका हुन्; यसमा उल्लेखित अनुमानित ग्रहस्थिति र मध्यम नोड परम्परा प्रयोग गरिएको छ। यी स्वतन्त्र रूपमा प्रमाणित खगोलीय गणना होइनन् र कुनै जीवन-घटना भविष्यवाणी गरिएको छैन। अन्य दशा प्रणाली समावेश छैनन्।' },
+  dashaDisclosure: { en: 'Dasha periods are server-returned timing values only. Exact date boundaries are shown only when the calculation manifest records professional-ephemeris certification. No life-event prediction is inferred; other Dasha systems are not included.', ne: 'दशा अवधि सर्भरबाट प्राप्त समय मान मात्र हुन्। गणना म्यानिफेस्टमा व्यावसायिक इफेमेरिस प्रमाणीकरण स्पष्ट रूपमा अभिलेख भएमा मात्र ठ्याक्कै मिति सीमा देखाइन्छ। कुनै जीवन-घटना भविष्यवाणी गरिएको छैन; अन्य दशा प्रणाली समावेश छैनन्।' },
+  dashaDatesWithheld: { en: 'Exact Dasha date boundaries are hidden because this calculation is not independently ephemeris-certified.', ne: 'यो गणना स्वतन्त्र रूपमा इफेमेरिस प्रमाणित नभएकाले दशाका ठ्याक्कै मिति सीमाहरू लुकाइएका छन्।' },
   section7: { en: 'Section 7 · Current sidereal transit snapshot', ne: 'खण्ड ७ · हालको सायन गोचर स्न्यापसट' },
   transitAsOf: { en: 'Server calculation time', ne: 'सर्भर गणना समय' },
   transitDisclosure: { en: 'Current sidereal sky positions only, copied from the server-returned snapshot. The local Drik-style astronomical approximation is not ephemeris-certified. No transit windows, event timing, or personal outcome predictions are inferred.', ne: 'सर्भरबाट प्राप्त स्न्यापसटबाट लिइएका हालका सायन आकाशीय स्थिति मात्र। स्थानीय द्रिक-शैली खगोलीय अनुमान प्रमाणित इफेमेरिस होइन। कुनै गोचर अवधि, घटना समय वा व्यक्तिगत परिणाम भविष्यवाणी गरिएको छैन।' },
@@ -413,7 +415,7 @@ export const getJyotishaReportCopy = (language = 'en_ne') => Object.fromEntries(
   Object.entries(copy).map(([key, value]) => [key, localizeReportText(value, language)]),
 );
 
-export const buildJyotishaReportPreview = (featureData, engine, generatedAt = new Date().toISOString(), capabilitySnapshot) => {
+export const buildJyotishaReportPreview = (featureData, engine, generatedAt = new Date().toISOString(), capabilitySnapshot, calculationManifest) => {
   const summary = featureData?.birthSummary || {};
   const divisionalCharts = buildDivisionalChartPreviews(featureData);
   const d1 = divisionalCharts.find((chart) => chart.division === 'D1');
@@ -425,6 +427,7 @@ export const buildJyotishaReportPreview = (featureData, engine, generatedAt = ne
     : null;
   const charaKarakas = buildCharaKarakasPreview(featureData?.planetaryPositions, d1);
   const vimshottariDasha = buildVimshottariPreview(featureData?.vimshottariDasha);
+  const dashaDatesAvailable = hasProfessionalEphemerisCertification(calculationManifest);
   const currentTransitSnapshot = buildCurrentTransitSnapshot(featureData?.currentTransits);
   const coordinates = summary.coordinates && Number.isFinite(summary.coordinates.latitude) && Number.isFinite(summary.coordinates.longitude)
     ? { latitude: summary.coordinates.latitude, longitude: summary.coordinates.longitude }
@@ -469,6 +472,7 @@ export const buildJyotishaReportPreview = (featureData, engine, generatedAt = ne
     divisionalChartAvailability: { count: divisionalCharts.length, total: VARGA_ORDER.length, complete: divisionalCharts.length === VARGA_ORDER.length },
     planetaryPositions,
     vimshottariDasha,
+    dashaDatesAvailable,
     charaKarakas,
     currentTransitSnapshot,
     ashtakavarga: buildAshtakavargaPreview(featureData?.ashtakavarga),

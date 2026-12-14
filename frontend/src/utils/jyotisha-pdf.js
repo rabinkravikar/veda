@@ -1,4 +1,5 @@
 import { getAgeIndexedDashaTimeline, getReturnedVargaCharts } from './jyotisha-explorer-data.js';
+import { hasProfessionalEphemerisCertification } from './jyotisha-certification.js';
 
 const LABELS = Object.freeze({
   birthName: 'Name', birthDateAd: 'Birth date · Gregorian / AD', birthDateBs: 'Birth date · Bikram Sambat / BS',
@@ -18,7 +19,8 @@ const row = (label, value) => present(value) ? `<tr><th>${esc(label)}</th><td>${
 const section = (title, body, className = '') => body ? `<section${className ? ` class="${esc(className)}"` : ''}><h2>${esc(title)}</h2>${body}</section>` : '';
 const table = (headers, rows) => rows.length ? `<div class="table-wrap"><table><thead><tr>${headers.map((header) => `<th>${esc(header)}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>` : '';
 
-export const buildJyotishaPdfHtml = ({ featureData = {}, engine = {}, pdfContent = {}, generatedAt, reportId, savedSnapshot = false } = {}) => {
+export const buildJyotishaPdfHtml = ({ featureData = {}, engine = {}, calculationManifest = null, pdfContent = {}, generatedAt, reportId, savedSnapshot = false } = {}) => {
+  const exactDashaDatesAvailable = hasProfessionalEphemerisCertification(calculationManifest);
   const birth = featureData.birthSummary || {};
   const birthRows = [
     ['birthName', birth.name],
@@ -76,28 +78,32 @@ export const buildJyotishaPdfHtml = ({ featureData = {}, engine = {}, pdfContent
   const dasha = featureData.vimshottariDasha;
   const dashaRows = [];
   let ageTimelineSection = '';
+  let dashaDateDisclosure = '';
   if (dasha && enabled(pdfContent, 'vimshottariDasha')) {
+    if (!exactDashaDatesAvailable) dashaDateDisclosure = '<p class="caption">Exact Dasha date boundaries are hidden because this calculation is not independently ephemeris-certified.</p>';
     if (dasha.birthMahadashaLord) dashaRows.push(row('Birth Mahadasha lord', dasha.birthMahadashaLord));
     if (present(dasha.birthMahadashaBalanceYears)) dashaRows.push(row('Birth balance (years)', dasha.birthMahadashaBalanceYears));
     for (const [label, stack] of [['Period at birth', dasha.atBirth], ['Period at calculation time', dasha.current]]) {
-      for (const [level, period] of Object.entries(stack || {})) dashaRows.push(row(`${label} · ${level}`, period?.lord ? `${period.lord} · ${period.start || ''} – ${period.end || ''}` : ''));
+      for (const [level, period] of Object.entries(stack || {})) dashaRows.push(row(`${label} · ${level}`, period?.lord ? `${period.lord}${exactDashaDatesAvailable ? ` · ${period.start || ''} – ${period.end || ''}` : ''}` : ''));
     }
     const timeline = getAgeIndexedDashaTimeline(featureData);
     if (timeline) {
       const timezone = featureData.birthSummary?.timeZone || 'UTC';
       let displayTimezone = timezone;
       let dateFormatter;
-      try {
-        dateFormatter = new Intl.DateTimeFormat('en-GB', { timeZone: timezone, year: 'numeric', month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
-      } catch {
-        displayTimezone = 'UTC';
-        dateFormatter = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', year: 'numeric', month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
+      if (exactDashaDatesAvailable) {
+        try {
+          dateFormatter = new Intl.DateTimeFormat('en-GB', { timeZone: timezone, year: 'numeric', month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
+        } catch {
+          displayTimezone = 'UTC';
+          dateFormatter = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', year: 'numeric', month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
+        }
       }
       const timelineRows = [];
       const addTimelineRow = (level, period, parents = '') => {
         const ageRange = `${period.ageStartYears.toFixed(2)}–${period.ageEndYears.toFixed(2)} years${period.startsBeforeBirth ? ' · running at birth' : ''}${period.endsAfterHorizon ? ' · continues beyond age 120' : ''}`;
-        const dates = `${dateFormatter.format(new Date(period.start))} – ${dateFormatter.format(new Date(period.end))}`;
-        timelineRows.push(`<tr><td>${esc(level)}</td><th>${esc(period.lord)}</th><td>${esc(parents)}</td><td>${esc(ageRange)}</td><td>${esc(dates)}</td></tr>`);
+        const dates = exactDashaDatesAvailable ? `${dateFormatter.format(new Date(period.start))} – ${dateFormatter.format(new Date(period.end))}` : '';
+        timelineRows.push(`<tr><td>${esc(level)}</td><th>${esc(period.lord)}</th><td>${esc(parents)}</td><td>${esc(ageRange)}</td>${exactDashaDatesAvailable ? `<td>${esc(dates)}</td>` : ''}</tr>`);
       };
       for (const maha of timeline.periods) {
         addTimelineRow('Mahadasha', maha);
@@ -106,10 +112,11 @@ export const buildJyotishaPdfHtml = ({ featureData = {}, engine = {}, pdfContent
           for (const pratyantar of antar.pratyantardashas) addTimelineRow('Pratyantardasha', pratyantar, `${maha.lord} / ${antar.lord}`);
         }
       }
-      ageTimelineSection = section('Age-indexed Vimshottari timeline · birth to age 120', `<p class="caption">Age is elapsed time from the exact birth instant in 365.2425-day calculation years. Timing values only; no life-event outcome is inferred. ${esc(dasha.calculationConvention || '')}</p>${table(['Level', 'Lord', 'Mahadasha / Antardasha', 'Age range', `Local period (${displayTimezone})`], timelineRows)}`, 'dasha-timeline');
+      const timelineHeaders = ['Level', 'Lord', 'Mahadasha / Antardasha', 'Age range', ...(exactDashaDatesAvailable ? [`Local period (${displayTimezone})`] : [])];
+      ageTimelineSection = section('Age-indexed Vimshottari timeline · birth to age 120', `<p class="caption">Age is elapsed time from the exact birth instant in 365.2425-day calculation years. Timing values only; no life-event outcome is inferred. ${esc(dasha.calculationConvention || '')}</p>${table(timelineHeaders, timelineRows)}`, 'dasha-timeline');
     }
   }
-  const dashaSection = section('Returned Vimshottari periods', `${dashaRows.length ? `<table class="key-values"><tbody>${dashaRows.join('')}</tbody></table>` : ''}${ageTimelineSection}`);
+  const dashaSection = section('Returned Vimshottari periods', `${dashaDateDisclosure}${dashaRows.length ? `<table class="key-values"><tbody>${dashaRows.join('')}</tbody></table>` : ''}${ageTimelineSection}`);
 
   const ashtakavarga = featureData.ashtakavarga;
   const bavRows = ashtakavarga?.bhinnaAshtakavarga && Array.isArray(ashtakavarga.signOrder)

@@ -331,7 +331,7 @@ test('Section 4 shows only canonical, nested server-returned Vimshottari periods
   assert.deepEqual(report.vimshottariDasha.upcomingMahadashas.map(({ lord }) => lord), ['Rahu', 'Jupiter']);
   assert.equal('extra' in report.vimshottariDasha, false);
   assert.equal(report.unavailableSections.some((section) => section.number === 4), false);
-  assert.ok(getJyotishaReportCopy('en').dashaDisclosure.includes('not independently ephemeris-certified'));
+  assert.ok(getJyotishaReportCopy('en').dashaDisclosure.includes('professional-ephemeris certification'));
 
   const overlapping = structuredClone(dasha);
   overlapping.current.pratyantardasha.end = '2028-06-01T00:00:00.000Z';
@@ -529,4 +529,21 @@ test('language choices and common labels are present for English, Nepali, and bi
     assert.ok(copy.retrograde);
   }
   assert.equal(JYOTISHA_REPORT_UNAVAILABLE_SECTIONS.length, 10);
+});
+
+test('report preview enables exact Dasha boundaries only for an explicitly certified calculation manifest', () => {
+  const featureData = calculateVedicKundali({
+    dateOfBirth: '1996-04-14', exactBirthTime: '07:30', birthCountry: 'Nepal', birthCity: 'Kathmandu',
+    latitude: 27.7172, longitude: 85.324, elevationMeters: 1400, timeZone: 'Asia/Kathmandu',
+  }, new Date('2026-12-08T00:00:00.000Z')).featureData;
+  const preview = (calculationManifest) => buildJyotishaReportPreview(featureData, {}, '2026-12-08T12:00:00.000Z', undefined, calculationManifest);
+
+  for (const calculationManifest of [null, {}, { validation: { professionalEphemerisCertified: false } }, { validation: { professionalEphemerisCertified: 'true' } }]) {
+    const report = preview(calculationManifest);
+    assert.ok(report.vimshottariDasha);
+    assert.equal(report.dashaDatesAvailable, false);
+  }
+
+  const certified = preview({ validation: { professionalEphemerisCertified: true } });
+  assert.equal(certified.dashaDatesAvailable, true);
 });
