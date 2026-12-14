@@ -1,4 +1,10 @@
+import { VIMSHOTTARI_CYCLE_YEARS, VIMSHOTTARI_YEARS } from './vimshottari-dasha.js';
+
 const DASHA_LORDS = new Set(['Ketu', 'Venus', 'Sun', 'Moon', 'Mars', 'Rahu', 'Jupiter', 'Saturn', 'Mercury']);
+const DASHA_YEAR_DAYS = 365.2425;
+const DASHA_YEAR_MS = DASHA_YEAR_DAYS * 86400000;
+const DURATION_ROUNDING_TOLERANCE_MS = 2;
+const LOCAL_CONVENTION_PREFIX = `Vimshottari ${VIMSHOTTARI_CYCLE_YEARS}-year cycle; year = ${DASHA_YEAR_DAYS} days;`;
 
 export const canonicalDashaTimestampMs = (value) => {
   if (typeof value !== 'string') return null;
@@ -12,14 +18,21 @@ const canonicalPeriod = (period) => {
   const startMs = canonicalDashaTimestampMs(period.start);
   const endMs = canonicalDashaTimestampMs(period.end);
   if (startMs === null || endMs === null || endMs <= startMs) return null;
-  return { startMs, endMs };
+  return { lord: period.lord, startMs, endMs };
 };
 
 const contains = (period, instantMs) => instantMs >= period.startMs && instantMs < period.endMs;
+const durationMatches = (period, expectedMs) => Math.abs((period.endMs - period.startMs) - expectedMs) <= DURATION_ROUNDING_TOLERANCE_MS;
+
+const hasConsistentLocalDurations = ([maha, antar, pratyantar]) =>
+  durationMatches(maha, VIMSHOTTARI_YEARS[maha.lord] * DASHA_YEAR_MS)
+  && durationMatches(antar, VIMSHOTTARI_YEARS[maha.lord] * VIMSHOTTARI_YEARS[antar.lord] / VIMSHOTTARI_CYCLE_YEARS * DASHA_YEAR_MS)
+  && durationMatches(pratyantar, (antar.endMs - antar.startMs) * VIMSHOTTARI_YEARS[pratyantar.lord] / VIMSHOTTARI_CYCLE_YEARS);
 
 /**
- * Checks provenance and internal time-range consistency only. A passing result is
- * not ephemeris certification, a claim of astronomical accuracy, or prediction eligibility.
+ * Checks provenance and internal time-range consistency only. For the identified local
+ * convention it also checks deterministic period durations. A passing result is not
+ * ephemeris certification, a claim of astronomical accuracy, or prediction eligibility.
  */
 export const inspectVimshottariDashaSnapshot = (dasha, now = new Date()) => {
   const asOfMs = canonicalDashaTimestampMs(dasha?.asOf);
@@ -49,6 +62,11 @@ export const inspectVimshottariDashaSnapshot = (dasha, now = new Date()) => {
   if (antar.startMs < maha.startMs || antar.endMs > maha.endMs
     || pratyantar.startMs < antar.startMs || pratyantar.endMs > antar.endMs) {
     return { status: 'unverifiable', reason: 'invalid_period_nesting', asOf };
+  }
+  if (typeof dasha.calculationConvention === 'string'
+    && dasha.calculationConvention.startsWith(LOCAL_CONVENTION_PREFIX)
+    && !hasConsistentLocalDurations(stack)) {
+    return { status: 'unverifiable', reason: 'invalid_period_durations', asOf };
   }
   if (stack.some((period) => !contains(period, asOfMs))) {
     return { status: 'unverifiable', reason: 'timestamp_outside_periods', asOf };

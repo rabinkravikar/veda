@@ -13,6 +13,7 @@ import { calculateYoginiDashaFacts } from '../../shared/yogini-dasha.js';
 import { calculateAshtottariDashaFacts, LEGACY_ASHTOTTARI_DASHA_RULE_VERSION } from '../../shared/ashtottari-dasha.js';
 import { buildParashariDignityFacts } from '../../shared/jyotisha-planetary-dignity.js';
 import { calculateParashariCharaDashaSignOrder } from '../../shared/jyotisha-chara-dasha.js';
+import { VIMSHOTTARI_CYCLE_YEARS, VIMSHOTTARI_YEARS } from '../../shared/vimshottari-dasha.js';
 
 const chartSignOrder = ['Mesha', 'Vrishabha', 'Mithuna', 'Karka', 'Simha', 'Kanya', 'Tula', 'Vrischika', 'Dhanu', 'Makara', 'Kumbha', 'Meena'];
 const chartPlanetOrder = ['Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn', 'Rahu', 'Ketu'];
@@ -559,6 +560,58 @@ test('Section 4 shows only canonical, nested server-returned Vimshottari periods
   const malformedDate = structuredClone(dasha);
   malformedDate.atBirth.mahadasha.start = '1996-01-01';
   assert.equal(buildJyotishaReportPreview({ vimshottariDasha: malformedDate }, {}, dasha.asOf, undefined, undefined, new Date(dasha.asOf)).vimshottariDasha, null);
+});
+
+test('report current Dasha checks local period durations while preserving legacy snapshots without the convention', () => {
+  const yearMs = 365.2425 * 86400000;
+  const startMs = Date.parse('2020-01-01T00:00:00.000Z');
+  const mahaLord = 'Rahu';
+  const antarLord = 'Mercury';
+  const pratyantarLord = 'Venus';
+  const mahaEndMs = startMs + VIMSHOTTARI_YEARS[mahaLord] * yearMs;
+  const antarEndMs = startMs + VIMSHOTTARI_YEARS[mahaLord] * VIMSHOTTARI_YEARS[antarLord] / VIMSHOTTARI_CYCLE_YEARS * yearMs;
+  const pratyantarEndMs = startMs + (antarEndMs - startMs) * VIMSHOTTARI_YEARS[pratyantarLord] / VIMSHOTTARI_CYCLE_YEARS;
+  const period = (lord, start, end) => ({ lord, start: new Date(start).toISOString(), end: new Date(end).toISOString() });
+  const asOf = new Date(startMs + 86400000).toISOString();
+  const dasha = {
+    asOf,
+    calculationConvention: `Vimshottari ${VIMSHOTTARI_CYCLE_YEARS}-year cycle; year = 365.2425 days; local approximation.`,
+    birthMahadashaLord: 'Ketu',
+    birthMahadashaBalanceYears: 5,
+    atBirth: {
+      mahadasha: period('Ketu', Date.parse('1996-01-01T00:00:00.000Z'), Date.parse('2003-01-01T00:00:00.000Z')),
+      antardasha: period('Ketu', Date.parse('1996-01-01T00:00:00.000Z'), Date.parse('1996-02-01T00:00:00.000Z')),
+      pratyantardasha: period('Ketu', Date.parse('1996-01-01T00:00:00.000Z'), Date.parse('1996-01-02T00:00:00.000Z')),
+    },
+    current: {
+      mahadasha: period(mahaLord, startMs, mahaEndMs),
+      antardasha: period(antarLord, startMs, antarEndMs),
+      pratyantardasha: period(pratyantarLord, startMs, pratyantarEndMs),
+    },
+    upcomingMahadashas: [],
+  };
+  const preview = (snapshot) => buildJyotishaReportPreview(
+    { vimshottariDasha: snapshot }, {}, snapshot.asOf, undefined, undefined, new Date(snapshot.asOf),
+  ).vimshottariDasha;
+
+  assert.equal(preview(dasha).currentSnapshotStatus, 'valid');
+
+  const oneMillisecondRounding = structuredClone(dasha);
+  oneMillisecondRounding.current.mahadasha.end = new Date(Date.parse(oneMillisecondRounding.current.mahadasha.end) + 1).toISOString();
+  assert.equal(preview(oneMillisecondRounding).currentSnapshotStatus, 'valid', 'small serialized-boundary rounding remains within tolerance');
+
+  for (const level of ['mahadasha', 'antardasha', 'pratyantardasha']) {
+    const tampered = structuredClone(dasha);
+    tampered.current[level].end = new Date(Date.parse(tampered.current[level].end) + 1000).toISOString();
+    assert.equal(preview(tampered).currentSnapshotStatus, 'unverifiable', `${level} duration conflicts with the declared local convention`);
+    assert.equal(preview(tampered).currentSnapshotReason, 'invalid_period_durations');
+    assert.equal(preview(tampered).current, null);
+  }
+
+  const legacy = structuredClone(dasha);
+  delete legacy.calculationConvention;
+  legacy.current.mahadasha.end = new Date(Date.parse(legacy.current.mahadasha.end) + 86400000).toISOString();
+  assert.equal(preview(legacy).currentSnapshotStatus, 'valid', 'legacy snapshots without an explicit convention retain the prior checks');
 });
 
 test('report timeline availability follows returned Moon Nakshatra identity while preserving legacy metadata', () => {
