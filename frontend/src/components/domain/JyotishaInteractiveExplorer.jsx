@@ -103,7 +103,7 @@ function InteractiveChart({ chart, layout, selection, onSelect }) {
   </svg>;
 }
 
-function PlanetDetails({ featureData, selection, onSelect, savedSnapshot, exactDashaDatesAvailable = false, language = 'en_ne' }) {
+function PlanetDetails({ featureData, selection, onSelect, onOpenPlanet, savedSnapshot, exactDashaDatesAvailable = false, language = 'en_ne' }) {
   const details = getLinkedPlanetData(featureData, selection.planet);
   if (!details) return <p className="text-xs text-earth-700">Select a planet from the returned chart to inspect its connected values.</p>;
   const natal = details.natal;
@@ -120,7 +120,7 @@ function PlanetDetails({ featureData, selection, onSelect, savedSnapshot, exactD
     </div>
 
     <div><h4 className="text-sm font-bold text-maroon-900">Same planet across returned divisional charts</h4>
-      {details.chartPlacements.length ? <div className="mt-2 overflow-x-auto rounded-lg border border-gold-500/20"><table className="w-full min-w-[38rem] text-left text-xs"><thead className="bg-ivory-100"><tr><th className="p-2">Chart</th><th className="p-2">Returned sign</th><th className="p-2">Varga degree</th><th className="p-2">House</th><th className="p-2">Segment</th></tr></thead><tbody className="divide-y divide-gold-500/15">{details.chartPlacements.map(({ division, placement, house }) => <tr key={division}><td className="p-2 font-semibold">{division}</td><td className="p-2">{displayValue(placement?.sign || house?.sign)}</td><td className="p-2">{degrees(placement?.degreeInVarga, 6)}</td><td className="p-2">{displayValue(house?.house)}</td><td className="p-2">{placement?.vargaSegment ? `#${displayValue(placement.vargaSegment.number)} · ${displayValue(placement.vargaSegment.startDegree)}–${displayValue(placement.vargaSegment.endDegree)}°` : 'Not returned'}</td></tr>)}</tbody></table></div> : <p className="mt-2 text-xs text-earth-700">No divisional placements for this planet were returned.</p>}
+      {details.chartPlacements.length ? <div className="mt-2 overflow-x-auto rounded-lg border border-gold-500/20"><table className="w-full min-w-[38rem] text-left text-xs"><thead className="bg-ivory-100"><tr><th className="p-2">Chart</th><th className="p-2">Returned sign</th><th className="p-2">Varga degree</th><th className="p-2">House</th><th className="p-2">Segment</th></tr></thead><tbody className="divide-y divide-gold-500/15">{details.chartPlacements.map(({ division, placement, house }) => <tr key={division}><td className="p-2 font-semibold"><SelectableLabel label={`Open ${details.planetName} in ${division} chart`} selected={selection?.type === 'planet' && selection.division === division} onClick={() => onOpenPlanet(details.planetName, division)}>{division}</SelectableLabel></td><td className="p-2">{displayValue(placement?.sign || house?.sign)}</td><td className="p-2">{degrees(placement?.degreeInVarga, 6)}</td><td className="p-2">{displayValue(house?.house)}</td><td className="p-2">{placement?.vargaSegment ? `#${displayValue(placement.vargaSegment.number)} · ${displayValue(placement.vargaSegment.startDegree)}–${displayValue(placement.vargaSegment.endDegree)}°` : 'Not returned'}</td></tr>)}</tbody></table></div> : <p className="mt-2 text-xs text-earth-700">No divisional placements for this planet were returned.</p>}
     </div>
 
     <div><h4 className="text-sm font-bold text-maroon-900">{savedSnapshot ? 'Saved transit snapshot' : 'Current transit'} · same planet</h4>
@@ -440,7 +440,7 @@ export default function JyotishaInteractiveExplorer({ featureData, engine, calcu
       <div className="min-w-0 rounded-xl border border-gold-500/25 bg-white/60 p-4">
         <h3 className="font-semibold text-maroon-900">Connected details</h3>
         {!selection && <p className="mt-2 text-xs text-earth-700">Select a returned item in the chart.</p>}
-        {selection?.type === 'planet' && <div className="mt-3"><PlanetDetails featureData={featureData} selection={selection} onSelect={setSelection} savedSnapshot={savedSnapshot} exactDashaDatesAvailable={exactDashaDatesAvailable} language={language} /></div>}
+        {selection?.type === 'planet' && <div className="mt-3"><PlanetDetails featureData={featureData} selection={selection} onSelect={setSelection} onOpenPlanet={openPlanetInExplorer} savedSnapshot={savedSnapshot} exactDashaDatesAvailable={exactDashaDatesAvailable} language={language} /></div>}
         {selection?.type === 'house' && <div className="mt-3"><LinkedHouseDetails featureData={featureData} selection={selection} onSelect={setSelection} /></div>}
         {selection?.type === 'sign' && <div className="mt-3"><LinkedSignDetails featureData={featureData} selection={selection} onSelect={setSelection} /></div>}
         {selection?.type === 'nakshatra' && <div className="mt-3"><NakshatraDetails featureData={featureData} selection={selection} onSelect={setSelection} /></div>}

@@ -24,6 +24,15 @@ test('interactive explorer exposes touch-sized selectors and direct links to ret
   assert.match(source, /href="#jyotisha-relationship-evidence"/);
 });
 
+test('planet detail Varga rows open the same planet in each returned divisional chart', async () => {
+  const source = await readFile(explorer, 'utf8');
+  assert.match(source, /function PlanetDetails\(\{ featureData, selection, onSelect, onOpenPlanet,/);
+  assert.match(source, /label=\{`Open \$\{details\.planetName\} in \$\{division\} chart`\}/);
+  assert.match(source, /selected=\{selection\?\.type === 'planet' && selection\.division === division\}/);
+  assert.match(source, /onClick=\{\(\) => onOpenPlanet\(details\.planetName, division\)\}/);
+  assert.match(source, /onOpenPlanet=\{openPlanetInExplorer\}/);
+});
+
 test('interactive explorer validates transit snapshots and displays house counts only from the validated projection', async () => {
   const source = await readFile(explorer, 'utf8');
   assert.match(source, /buildValidatedCurrentTransitSnapshot\(featureData\?\.currentTransits, \{ includeMotion: true \}\)/);
