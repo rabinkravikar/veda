@@ -7,6 +7,7 @@ import {
   getLinkedPlanetData,
   getLinkedSignData,
   getNakshatraData,
+  getReturnedPlanetChartCell,
   getReturnedNatalPlanetCell,
   getReturnedChartSelection,
   getReturnedPlanetDivision,
@@ -160,6 +161,30 @@ test('natal Rashi and house links require an exact returned D1 cell containing t
   missingD1Planet.d1Chart.houses[0].planets = ['Moon'];
   assert.equal(getReturnedNatalPlanetCell(missingD1Planet, 'Mars'), null);
   assert.equal(getReturnedNatalPlanetCell(fixture, ''), null);
+});
+
+test('Varga sign/house link target requires one matching returned cell and no conflicting placement', () => {
+  assert.deepEqual(getReturnedPlanetChartCell(fixture, 'Mars', 'D1'), { division: 'D1', house: 1, sign: 'Mesha' });
+  assert.deepEqual(getReturnedPlanetChartCell(fixture, 'Mars', 'D9'), { division: 'D9', house: 7, sign: 'Tula' });
+  assert.equal(getReturnedPlanetChartCell(fixture, 'Mars', 'D4'), null);
+  assert.equal(getReturnedPlanetChartCell(fixture, 'Pluto', 'D9'), null);
+  assert.equal(getReturnedPlanetChartCell(fixture, '', 'D9'), null);
+
+  const noPlacementArray = structuredClone(fixture);
+  delete noPlacementArray.d9Chart.placements;
+  assert.deepEqual(getReturnedPlanetChartCell(noPlacementArray, 'Mars', 'D9'), { division: 'D9', house: 7, sign: 'Tula' });
+
+  const conflictingSign = structuredClone(fixture);
+  conflictingSign.d9Chart.placements[0].sign = 'Mesha';
+  assert.equal(getReturnedPlanetChartCell(conflictingSign, 'Mars', 'D9'), null);
+
+  const conflictingHouse = structuredClone(fixture);
+  conflictingHouse.d9Chart.placements[0].house = 8;
+  assert.equal(getReturnedPlanetChartCell(conflictingHouse, 'Mars', 'D9'), null);
+
+  const duplicateCell = structuredClone(fixture);
+  duplicateCell.d9Chart.houses.push({ house: 8, sign: 'Vrischika', planets: ['Mars'] });
+  assert.equal(getReturnedPlanetChartCell(duplicateCell, 'Mars', 'D9'), null);
 });
 
 test('direct selector options contain only returned items and link each item to an actual returned chart', () => {

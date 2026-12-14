@@ -73,6 +73,27 @@ export const getReturnedPlanetDivision = (featureData, planetName) => {
   return matchingCharts.find((chart) => chart.division === 'D1')?.division || matchingCharts[0]?.division || null;
 };
 
+export const getReturnedPlanetChartCell = (featureData, planetName, division) => {
+  if (typeof planetName !== 'string' || !planetName.trim() || typeof division !== 'string') return null;
+  const chart = getReturnedVargaCharts(featureData).find((item) => item.division === division);
+  if (!chart) return null;
+  const matchingHouses = chart.houses.filter((house) => Array.isArray(house?.planets) && house.planets.includes(planetName));
+  if (matchingHouses.length !== 1) return null;
+  const cell = matchingHouses[0];
+  if (!Number.isInteger(cell.house) || cell.house < 1 || cell.house > 12
+    || typeof cell.sign !== 'string' || !cell.sign.trim()) return null;
+  const matchingPlacements = Array.isArray(chart.placements)
+    ? chart.placements.filter((placement) => placement?.planet === planetName)
+    : [];
+  if (matchingPlacements.length > 1) return null;
+  const placement = matchingPlacements[0];
+  if (placement?.sign != null && placement.sign !== ''
+    && (typeof placement.sign !== 'string' || placement.sign !== cell.sign)) return null;
+  if (placement?.house != null && placement.house !== ''
+    && (!Number.isInteger(placement.house) || placement.house !== cell.house)) return null;
+  return { division, house: cell.house, sign: cell.sign };
+};
+
 export const getReturnedNatalPlanetCell = (featureData, planetName) => {
   if (typeof planetName !== 'string' || !planetName.trim()) return null;
   const natal = Array.isArray(featureData?.planetaryPositions)
@@ -80,12 +101,8 @@ export const getReturnedNatalPlanetCell = (featureData, planetName) => {
     : null;
   if (!natal || typeof natal.sign !== 'string' || !natal.sign.trim()
     || !Number.isInteger(natal.house) || natal.house < 1 || natal.house > 12) return null;
-  const d1Chart = getReturnedVargaCharts(featureData).find((chart) => chart.division === 'D1');
-  const cell = d1Chart?.houses.find((house) => house?.house === natal.house
-    && house?.sign === natal.sign
-    && Array.isArray(house?.planets)
-    && house.planets.includes(planetName));
-  return cell ? { division: 'D1', house: cell.house, sign: cell.sign } : null;
+  const cell = getReturnedPlanetChartCell(featureData, planetName, 'D1');
+  return cell?.house === natal.house && cell.sign === natal.sign ? cell : null;
 };
 
 export const getExplorerSelectorData = (featureData) => {

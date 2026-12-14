@@ -33,6 +33,15 @@ test('planet detail Varga rows open the same planet in each returned divisional 
   assert.match(source, /onOpenPlanet=\{openPlanetInExplorer\}/);
 });
 
+test('Varga sign and house values link only through the corroborated planet chart cell', async () => {
+  const source = await readFile(explorer, 'utf8');
+  assert.match(source, /function PlanetDetails\(\{ featureData, selection, onSelect, onOpenPlanet, onOpenSign, onOpenHouse,/);
+  assert.match(source, /const returnedCell = getReturnedPlanetChartCell\(featureData, details\.planetName, division\);/);
+  assert.match(source, /returnedCell \? <SelectableLabel label=\{`Open \$\{details\.planetName\} Rashi \$\{returnedCell\.sign\} in \$\{division\} chart`\}[^>]*onClick=\{\(\) => onOpenSign\(returnedCell\.sign, division\)\}/);
+  assert.match(source, /returnedCell \? <SelectableLabel label=\{`Open House \$\{returnedCell\.house\} containing \$\{details\.planetName\} in \$\{division\} chart`\}[^>]*onClick=\{\(\) => onOpenHouse\(returnedCell\.house, division\)\}/);
+  assert.match(source, /onOpenSign=\{openSignInExplorer\} onOpenHouse=\{openHouseInExplorer\}/);
+});
+
 test('linked house/sign planet selections open their returned division in the main chart', async () => {
   const source = await readFile(explorer, 'utf8');
   assert.match(source, /function LinkedHouseDetails\(\{ featureData, selection, onOpenPlanet, onOpenSign \}\)/);
