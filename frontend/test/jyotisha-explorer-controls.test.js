@@ -90,6 +90,15 @@ test('interactive explorer validates transit snapshots and displays house counts
   assert.doesNotMatch(source, /const transit = featureData\?\.currentTransits;/);
 });
 
+test('Dasha timeline lord links open a returned placement and stay non-clickable when absent', async () => {
+  const source = await readFile(explorer, 'utf8');
+  assert.match(source, /function DashaTimeline\(\{ featureData, timeline, language, selection, onSelectLord,/);
+  assert.match(source, /const targetDivision = getReturnedPlanetDivision\(featureData, lord\);/);
+  assert.match(source, /if \(!targetDivision\) return <span[\s\S]*?No returned chart placement/);
+  assert.match(source, /aria-label=\{`Open \$\{lord\} in \$\{targetDivision\} chart`\} onClick=\{\(\) => onSelectLord\(lord, targetDivision\)\}/);
+  assert.match(source, /onSelectLord=\{\(lord, targetDivision\) => openPlanetInExplorer\(lord, targetDivision\)\}/);
+});
+
 test('report Dasha section links to the full timeline only when the validated timeline and explorer are available', async () => {
   const source = await readFile(astrologyPage, 'utf8');
   assert.match(source, /report\.vimshottariDasha\.ageIndexedTimelineAvailable && showDashaTimelineLink/);

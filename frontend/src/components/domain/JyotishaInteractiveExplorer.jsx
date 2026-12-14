@@ -331,7 +331,11 @@ function DashaTimeline({ featureData, timeline, language, selection, onSelectLor
   const Boundary = ({ period, className }) => exactDashaDatesAvailable
     ? <span className={className}>{dashaText('boundary', language)}: {dateRange(period)}</span>
     : null;
-  const LordButton = ({ lord }) => <button type="button" onClick={() => onSelectLord(lord)} className={`rounded-md border px-2.5 py-1.5 text-left text-xs font-semibold ${selection?.type === 'planet' && selection.planet === lord ? 'border-maroon-800 bg-gold-100 text-maroon-900' : 'border-gold-500/30 bg-white text-maroon-800 hover:bg-gold-100'}`}>{lord} · {dashaText('openChart', language)}</button>;
+  const LordButton = ({ lord }) => {
+    const targetDivision = getReturnedPlanetDivision(featureData, lord);
+    if (!targetDivision) return <span className="rounded-md bg-ivory-100 px-2.5 py-1.5 text-left text-xs text-earth-600" aria-label={`${lord}: no returned chart placement`}>{lord}<span className="ml-1">· No returned chart placement</span></span>;
+    return <button type="button" aria-label={`Open ${lord} in ${targetDivision} chart`} onClick={() => onSelectLord(lord, targetDivision)} className={`min-h-[44px] rounded-md border px-2.5 py-1.5 text-left text-xs font-semibold ${selection?.type === 'planet' && selection.planet === lord && selection.division === targetDivision ? 'border-maroon-800 bg-gold-100 text-maroon-900' : 'border-gold-500/30 bg-white text-maroon-800 hover:bg-gold-100'}`}>{lord} · {dashaText('openChart', language)}</button>;
+  };
 
   return <section id="age-indexed-vimshottari" className="rounded-xl border border-gold-500/25 bg-white/70 p-4" aria-label="Age-indexed Vimshottari timeline">
     <h3 className="font-semibold text-maroon-900">{dashaText('title', language)}</h3>
@@ -495,7 +499,7 @@ export default function JyotishaInteractiveExplorer({ featureData, engine, calcu
     </section>}
 
     <CharaDashaSignOrder featureData={featureData} language={language} />
-    <DashaTimeline featureData={featureData} timeline={dashaTimeline} language={language} selection={selection} onSelectLord={(lord) => selectPlanet(lord, { division: currentChart?.division || 'D1' })} exactDashaDatesAvailable={exactDashaDatesAvailable} />
+    <DashaTimeline featureData={featureData} timeline={dashaTimeline} language={language} selection={selection} onSelectLord={(lord, targetDivision) => openPlanetInExplorer(lord, targetDivision)} exactDashaDatesAvailable={exactDashaDatesAvailable} />
 
     <p className="border-t border-gold-500/20 pt-3 text-[10px] leading-relaxed text-earth-600">Only server-returned values are displayed. Current membership gates apply to each field; this view does not fetch other users' saved charts. The local Drik-style approximation is not ephemeris-certified. Whole-sign transit house numbers are counted only when D1 Lagna/Moon signs and the transit snapshot pass validation. Classical transit aspects, timing windows, predictions and remedies are not generated.</p>
   </section>;
