@@ -139,6 +139,8 @@ const TOPICS = Object.freeze({
   }),
 });
 
+export const JYOTISHA_TOPIC_OUTLOOK_KEYS = Object.freeze(Object.keys(TOPICS));
+
 const uniqueHouseForPlanet = (chart, planet) => {
   const matches = chart?.houses?.filter((house) => Array.isArray(house.planets) && house.planets.includes(planet)) || [];
   return matches.length === 1 ? matches[0] : null;

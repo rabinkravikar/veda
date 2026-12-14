@@ -883,9 +883,12 @@ test('rendered career and topic narratives require confirmed premium access whil
     assert.match(authorizedTopics, /Conditional interpretation · D1 links only/);
     assert.match(authorizedTopics, /D1 activation rule/);
     assert.match(authorizedTopics, /Context only · divisional-chart evidence/);
+    assert.match(authorizedTopics, /id="jyotisha-topic-question"/);
+    assert.match(authorizedTopics, /fixed keyword list routes text locally/);
     assert.match(authorizedTopicsNepali, /प्राप्त कुण्डली तथा दशा तथ्य/);
     assert.match(authorizedTopicsNepali, /सशर्त व्याख्या · D1 सम्बन्ध मात्र/);
     assert.match(authorizedTopicsNepali, /D1 सक्रियता नियम/);
+    assert.match(authorizedTopicsNepali, /निश्चित शब्दसूचीले यही ब्राउजरमा प्रश्नको विषय मिलाउँछ/);
     const topicFactsBlock = authorizedTopics.match(/<p[^>]*><strong>Returned chart and Dasha facts:\s*<\/strong>\s*([\s\S]*?)<\/p>/)?.[1] || '';
     const topicInterpretationBlock = authorizedTopics.match(/<p[^>]*><strong>Conditional interpretation · D1 links only:\s*<\/strong>\s*([\s\S]*?)<\/p>/)?.[1] || '';
     assert.ok(topicFactsBlock && topicInterpretationBlock, 'topic facts and interpretation each render in their own labeled paragraph');
@@ -916,6 +919,7 @@ test('rendered career and topic narratives require confirmed premium access whil
     assert.doesNotMatch(deniedCareer, /Pratyantardasha context only/);
     assert.doesNotMatch(deniedTopics, /Jupiter occupies D1 House 5/);
     assert.doesNotMatch(deniedTopics, /Returned chart and Dasha facts|Conditional interpretation · D1 links only/);
+    assert.doesNotMatch(deniedTopics, /jyotisha-topic-question|fixed keyword list routes text locally/);
     assert.doesNotMatch(deniedTopics, /Travel and distant residence|conditional emphasis on journey, pilgrimage, and foreign-residence themes/);
     assert.doesNotMatch(deniedTopics, /Dharma and spiritual practice · D1 fifth\/ninth-house links|conditional emphasis on mantra, dharma, and pilgrimage themes/);
     assert.doesNotMatch(deniedTopics, /BPHS Graha Shanti text reference|ākṛṣṇena|7,000/);
@@ -927,6 +931,7 @@ test('rendered career and topic narratives require confirmed premium access whil
     assert.match(deniedTopics, /An active, payment-verified premium membership is required/);
     assert.match(unverifiedCareer, /Premium access has not been confirmed by the server/);
     assert.match(unverifiedTopics, /Premium access has not been confirmed by the server/);
+    assert.doesNotMatch(unverifiedTopics, /jyotisha-topic-question|fixed keyword list routes text locally/);
     assert.doesNotMatch(unverifiedTopics, /Travel and distant residence|conditional emphasis on journey, pilgrimage, and foreign-residence themes/);
     assert.doesNotMatch(unverifiedTopics, /Dharma and spiritual practice · D1 fifth\/ninth-house links|conditional emphasis on mantra, dharma, and pilgrimage themes/);
     assert.doesNotMatch(unverifiedTopics, /BPHS Graha Shanti text reference|ākṛṣṇena|7,000/);

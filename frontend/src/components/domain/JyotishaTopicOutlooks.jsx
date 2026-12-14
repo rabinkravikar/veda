@@ -1,6 +1,7 @@
 import React from 'react';
 import { localizeReportText } from '../../utils/jyotisha-report-preview.js';
 import JyotishaPremiumPredictionNotice from './JyotishaPremiumPredictionNotice.jsx';
+import { JYOTISHA_QUESTION_TOPIC_KEYS, getVisibleJyotishaTopicCardKeys, routeJyotishaQuestion } from '../../utils/jyotisha-question-routing.js';
 
 const COPY = Object.freeze({
   title: { en: 'Family, travel, dharma/spiritual practice, relationships, education, and wealth · premium-only conditional outlooks', ne: 'परिवार, यात्रा, धर्म/आध्यात्मिक अभ्यास, सम्बन्ध, शिक्षा र धन · प्रिमियम-मात्र सशर्त पठन' },
@@ -24,6 +25,23 @@ const COPY = Object.freeze({
   contextOnly: { en: 'Context only · not an independent trigger', ne: 'सन्दर्भ मात्र · स्वतन्त्र सक्रियकर्ता होइन' },
   context: { en: 'D1 activation rule', ne: 'D1 सक्रियता नियम' },
   varga: { en: 'Context only · divisional-chart evidence', ne: 'सन्दर्भ मात्र · वर्ग कुण्डली तथ्य' },
+  career: { en: 'Career and work', ne: 'करियर र काम' },
+  questionTitle: { en: 'Route a question to an existing topic', ne: 'प्रश्नलाई विद्यमान विषयमा मिलाउनुहोस्' },
+  questionLabel: { en: 'Ask one question about a supported theme', ne: 'समर्थित विषयबारे एउटा प्रश्न लेख्नुहोस्' },
+  questionPlaceholder: { en: 'For example: What does my career outlook cover?', ne: 'उदाहरण: मेरो करियरको पठनले के समेट्छ?' },
+  routeButton: { en: 'Check supported theme', ne: 'समर्थित विषय जाँच्नुहोस्' },
+  routingDisclosure: { en: 'A fixed keyword list routes text locally in this browser. The question is not sent to a server or AI and does not change chart calculations.', ne: 'निश्चित शब्दसूचीले यही ब्राउजरमा प्रश्नको विषय मिलाउँछ। प्रश्न सर्भर वा AI मा पठाइँदैन र यसले कुण्डली गणना बदल्दैन।' },
+  routeEmpty: { en: 'Enter a question to check its topic.', ne: 'विषय मिलाउन प्रश्न लेख्नुहोस्।' },
+  routeSupported: { en: 'Matched existing topic:', ne: 'विद्यमान विषयसँग मिल्यो:' },
+  routeSupportedLimit: { en: 'Only that topic’s existing conditional outlook is shown if its validated evidence is available. No event or date prediction is added.', ne: 'मान्य प्रमाण उपलब्ध भएमा त्यसै विषयको विद्यमान सशर्त पठन मात्र देखाइन्छ। कुनै घटना वा मितिको भविष्यवाणी थपिँदैन।' },
+  routeAmbiguous: { en: 'This question matches more than one supported topic. Choose which one to focus on; none is selected automatically.', ne: 'यो प्रश्न एकभन्दा बढी समर्थित विषयसँग मिल्छ। कुन विषयमा केन्द्रित हुने छान्नुहोस्; कुनै विषय आफैँ चयन हुँदैन।' },
+  routeUnsupportedScope: { en: 'This asks for a specific event, outcome, advice, or timing that these outlooks do not calculate. No such prediction is produced. A matched broad theme can be opened below, but it will not answer that specific request.', ne: 'यो पठनले गणना नगर्ने विशेष घटना, परिणाम, सल्लाह वा समय सोधिएको छ। यस्तो भविष्यवाणी बनाइँदैन। तल मिलेको व्यापक विषय खोल्न सकिन्छ, तर त्यसले सो विशेष प्रश्नको उत्तर दिँदैन।' },
+  routeUnsupported: { en: 'No existing supported topic matched this question. No interpretation was routed; choose a supported topic or browse the available themes.', ne: 'यो प्रश्न कुनै विद्यमान समर्थित विषयसँग मिलेन। कुनै व्याख्या मार्गित गरिएको छैन; समर्थित विषय छान्नुहोस् वा उपलब्ध विषयहरू हेर्नुहोस्।' },
+  routeTooLong: { en: 'Keep the question to 500 characters or fewer so it can be checked locally.', ne: 'स्थानीय रूपमा जाँच्न प्रश्न ५०० अक्षर वा कम राख्नुहोस्।' },
+  chooseBroadTheme: { en: 'Choose a broad theme to view its existing conditional evidence only:', ne: 'विद्यमान सशर्त प्रमाण मात्र हेर्न व्यापक विषय छान्नुहोस्:' },
+  selectedTheme: { en: 'Selected broad theme:', ne: 'छानिएको व्यापक विषय:' },
+  openCareer: { en: 'Open career evidence and outlook', ne: 'करियर प्रमाण र पठन खोल्नुहोस्' },
+  showAllThemes: { en: 'Show all supported topic outlooks', ne: 'सबै समर्थित विषय पठन देखाउनुहोस्' },
   sources: { en: 'Classical source references', ne: 'शास्त्रीय स्रोत सन्दर्भ' },
   remedyTitle: { en: 'BPHS Graha Shanti text reference · premium only', ne: 'BPHS ग्रहशान्ति पाठ-सन्दर्भ · प्रिमियम-मात्र' },
   remedyDisclosure: {
@@ -39,6 +57,14 @@ const COPY = Object.freeze({
 });
 
 const text = (value, language) => localizeReportText(value, language);
+const routeMessageKey = (route) => {
+  if (route.status === 'empty') return 'routeEmpty';
+  if (route.status === 'supported') return 'routeSupported';
+  if (route.status === 'ambiguous') return 'routeAmbiguous';
+  if (route.reason === 'specific_outcome_or_timing') return 'routeUnsupportedScope';
+  if (route.reason === 'question_too_long') return 'routeTooLong';
+  return 'routeUnsupported';
+};
 const GRAHA_SHANTI_REFERENCES = Object.freeze([
   { graha: { en: 'Sun', ne: 'सूर्य' }, opening: 'ākṛṣṇena', count: '7,000' },
   { graha: { en: 'Moon', ne: 'चन्द्र' }, opening: 'imaṃ devā', count: '11,000' },
@@ -71,7 +97,32 @@ function TopicCard({ outlook, title, language }) {
 }
 
 export default function JyotishaTopicOutlooks({ outlooks, language = 'en_ne', premiumPredictionsAvailable = false, premiumPredictionAccessChecked = false }) {
+  const [question, setQuestion] = React.useState('');
+  const [questionRoute, setQuestionRoute] = React.useState(null);
+  const [focusedTopicKey, setFocusedTopicKey] = React.useState(null);
   const pratyantardashaContext = Object.values(outlooks || {}).find((outlook) => outlook?.status === 'available')?.pratyantardashaContext;
+  const candidateKeys = (questionRoute?.topicKeys || []).filter((key) => JYOTISHA_QUESTION_TOPIC_KEYS.includes(key));
+  const needsTopicChoice = questionRoute?.status === 'ambiguous'
+    || (questionRoute?.reason === 'specific_outcome_or_timing' && candidateKeys.length > 0);
+  const visibleTopicKeys = getVisibleJyotishaTopicCardKeys(questionRoute, focusedTopicKey);
+
+  const handleRouteQuestion = (event) => {
+    event.preventDefault();
+    const nextRoute = routeJyotishaQuestion(question);
+    setQuestionRoute(nextRoute);
+    setFocusedTopicKey(nextRoute.status === 'supported' ? nextRoute.topicKeys[0] : null);
+  };
+  const handleQuestionChange = (event) => {
+    setQuestion(event.target.value);
+    setQuestionRoute(null);
+    setFocusedTopicKey(null);
+  };
+  const showAllThemes = () => {
+    setQuestion('');
+    setQuestionRoute(null);
+    setFocusedTopicKey(null);
+  };
+
   if (!premiumPredictionsAvailable) return <section id="jyotisha-topic-outlooks" className="rounded-xl border border-maroon-800/20 bg-ivory-50/80 p-4 sm:p-5" aria-label={text(COPY.title, language)}>
     <div className="mb-4"><h3 className="font-sacred text-xl font-bold text-maroon-900">{text(COPY.title, language)}</h3></div>
     <JyotishaPremiumPredictionNotice language={language} accessChecked={premiumPredictionAccessChecked} />
@@ -81,14 +132,29 @@ export default function JyotishaTopicOutlooks({ outlooks, language = 'en_ne', pr
     <div className="mb-4"><h3 className="font-sacred text-xl font-bold text-maroon-900">{text(COPY.title, language)}</h3><p className="mt-1 text-xs leading-relaxed text-earth-700">{text(COPY.intro, language)}</p></div>
     <p className="-mt-2 text-xs leading-relaxed text-earth-700">{text(COPY.spiritualityDisclosure, language)}</p>
     {pratyantardashaContext && <p className="text-[10px] leading-relaxed text-earth-700"><strong>{text(COPY.contextOnly, language)}:</strong> {text(pratyantardashaContext, language)}</p>}
+    <form onSubmit={handleRouteQuestion} className="mt-3 rounded-lg border border-gold-500/25 bg-white p-3">
+      <h4 className="text-sm font-semibold text-maroon-900">{text(COPY.questionTitle, language)}</h4>
+      <label htmlFor="jyotisha-topic-question" className="mt-2 block text-xs font-semibold text-earth-800">{text(COPY.questionLabel, language)}</label>
+      <textarea id="jyotisha-topic-question" value={question} onChange={handleQuestionChange} maxLength={500} rows={2} placeholder={text(COPY.questionPlaceholder, language)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm text-earth-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-maroon-700" />
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <button type="submit" className="min-h-[44px] rounded-lg bg-maroon-800 px-3 py-2 text-xs font-semibold text-white hover:bg-maroon-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-maroon-700">{text(COPY.routeButton, language)}</button>
+        {questionRoute && <button type="button" onClick={showAllThemes} className="min-h-[44px] rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-xs font-semibold text-maroon-800 hover:bg-gold-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-maroon-700">{text(COPY.showAllThemes, language)}</button>}
+      </div>
+      <p className="mt-2 text-[10px] leading-relaxed text-earth-600">{text(COPY.routingDisclosure, language)}</p>
+      {questionRoute && <div role="status" aria-live="polite" className="mt-3 rounded-lg bg-ivory-100 p-3 text-xs leading-relaxed text-earth-800">
+        <p>{text(COPY[routeMessageKey(questionRoute)], language)} {questionRoute.status === 'supported' && <strong>{text(COPY[questionRoute.topicKeys[0]], language)}</strong>}</p>
+        {questionRoute.status === 'supported' && <p className="mt-1">{text(COPY.routeSupportedLimit, language)}</p>}
+        {questionRoute.status === 'unsupported' && questionRoute.reason === 'specific_outcome_or_timing' && <p className="mt-1">{text(COPY.chooseBroadTheme, language)}</p>}
+        {questionRoute.status === 'ambiguous' && <p className="mt-1">{text(COPY.chooseBroadTheme, language)}</p>}
+        {needsTopicChoice && <div className="mt-2 flex flex-wrap gap-2">{candidateKeys.map((key) => <button key={key} type="button" aria-pressed={focusedTopicKey === key} onClick={() => setFocusedTopicKey(key)} className={`min-h-[44px] rounded-lg border border-gold-500/40 px-3 py-2 text-xs font-semibold text-maroon-800 hover:bg-gold-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-maroon-700 ${focusedTopicKey === key ? 'bg-gold-100' : 'bg-white'}`}>{text(COPY[key], language)}</button>)}</div>}
+        {focusedTopicKey && questionRoute.status !== 'supported' && <p className="mt-2"><strong>{text(COPY.selectedTheme, language)}</strong> {text(COPY[focusedTopicKey], language)}</p>}
+        {focusedTopicKey === 'career' && <p className="mt-2"><a href="#jyotisha-career-evidence" className="font-semibold text-maroon-800 underline decoration-dotted underline-offset-2">{text(COPY.openCareer, language)}</a></p>}
+      </div>}
+    </form>
     <div className="grid gap-3 lg:grid-cols-2">
-      <TopicCard outlook={outlooks?.family} title={COPY.family} language={language} />
-      <TopicCard outlook={outlooks?.travel} title={COPY.travel} language={language} />
-      <TopicCard outlook={outlooks?.spirituality} title={COPY.spirituality} language={language} />
-      <TopicCard outlook={outlooks?.relationship} title={COPY.relationship} language={language} />
-      <TopicCard outlook={outlooks?.education} title={COPY.education} language={language} />
-      <TopicCard outlook={outlooks?.wealth} title={COPY.wealth} language={language} />
-      <aside className="rounded-xl border border-gold-500/30 bg-white p-4 lg:col-span-2" aria-label={text(COPY.remedyTitle, language)}>
+      {focusedTopicKey === 'career' && <article className="rounded-xl border border-gold-500/30 bg-white p-4 lg:col-span-2"><h4 className="font-semibold text-maroon-900">{text(COPY.career, language)}</h4><p className="mt-2 text-xs leading-relaxed text-earth-700">{text(COPY.routeSupportedLimit, language)}</p><a href="#jyotisha-career-evidence" className="mt-2 inline-block font-semibold text-maroon-800 underline decoration-dotted underline-offset-2">{text(COPY.openCareer, language)}</a></article>}
+      {visibleTopicKeys.map((key) => <TopicCard key={key} outlook={outlooks?.[key]} title={COPY[key]} language={language} />)}
+      {(!questionRoute || questionRoute.status === 'empty') && <aside className="rounded-xl border border-gold-500/30 bg-white p-4 lg:col-span-2" aria-label={text(COPY.remedyTitle, language)}>
         <h4 className="font-semibold text-maroon-900">{text(COPY.remedyTitle, language)}</h4>
         <p className="mt-2 text-xs leading-relaxed text-earth-700">{text(COPY.remedyDisclosure, language)}</p>
         <div className="mt-3 overflow-x-auto rounded-lg border border-gold-500/20">
@@ -111,7 +177,7 @@ export default function JyotishaTopicOutlooks({ outlooks, language = 'en_ne', pr
           <li><a href="https://enjoylearningsanskrit.com/scriptures/parashara/chapter-84/" target="_blank" rel="noreferrer" className="text-maroon-800 underline decoration-dotted underline-offset-2">{text(COPY.remedyPrimarySource, language)}</a></li>
           <li><a href="https://vedicpupil.in/library/books/brihat-parashara-hora-shastra/chapter-84" target="_blank" rel="noreferrer" className="text-maroon-800 underline decoration-dotted underline-offset-2">{text(COPY.remedyCrossSource, language)}</a></li>
         </ul>
-      </aside>
+      </aside>}
     </div>
   </section>;
 }
