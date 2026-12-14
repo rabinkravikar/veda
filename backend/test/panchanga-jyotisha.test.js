@@ -294,11 +294,32 @@ test('Jyotisha API keeps basic fields public and never lets admin assignments ma
   const master = tokenFor('jyotisha-master', 'super_admin');
   const ordinaryAdmin = tokenFor('jyotisha-admin', 'admin');
   const freeUser = tokenFor('jyotisha-free-user');
+  const premiumUser = tokenFor('jyotisha-premium-user');
+  const pendingPremiumUser = tokenFor('jyotisha-pending-premium-user');
+  const expiredPremiumUser = tokenFor('jyotisha-expired-premium-user');
 
   try {
+    memoryStore.memberships.push(
+      { _id: 'jyotisha-premium-membership-fixture', user: 'jyotisha-premium-user', planSlug: 'premium-annual', status: 'active', paymentStatus: 'paid', expiresAt: '2099-01-01T00:00:00.000Z' },
+      { _id: 'jyotisha-pending-membership-fixture', user: 'jyotisha-pending-premium-user', planSlug: 'premium-annual', status: 'active', paymentStatus: 'pending', expiresAt: '2099-01-01T00:00:00.000Z' },
+      { _id: 'jyotisha-expired-membership-fixture', user: 'jyotisha-expired-premium-user', planSlug: 'premium-annual', status: 'active', paymentStatus: 'paid', expiresAt: '2000-01-01T00:00:00.000Z' },
+    );
+
     const accessResponse = await send('/jyotisha/access');
     assert.equal(accessResponse.status, 200);
     const access = (await accessResponse.json()).data;
+    assert.equal(access.premiumPredictionOutlooks.available, false, 'unauthenticated visitors cannot see detailed Dasha narratives');
+    assert.equal(access.premiumPredictionOutlooks.requiredEntitlement, 'premium');
+    const freeAccessResponse = await send('/jyotisha/access', { token: freeUser });
+    assert.equal((await freeAccessResponse.json()).data.premiumPredictionOutlooks.available, false);
+    const pendingAccessResponse = await send('/jyotisha/access', { token: pendingPremiumUser });
+    assert.equal((await pendingAccessResponse.json()).data.premiumPredictionOutlooks.available, false, 'pending payment is not a premium entitlement');
+    const expiredAccessResponse = await send('/jyotisha/access', { token: expiredPremiumUser });
+    assert.equal((await expiredAccessResponse.json()).data.premiumPredictionOutlooks.available, false, 'expired premium membership is not an entitlement');
+    const premiumAccessResponse = await send('/jyotisha/access', { token: premiumUser });
+    assert.equal((await premiumAccessResponse.json()).data.premiumPredictionOutlooks.available, true, 'current payment-verified premium membership authorizes detailed Dasha narratives');
+    const adminAccessResponse = await send('/jyotisha/access', { token: master });
+    assert.equal((await adminAccessResponse.json()).data.premiumPredictionOutlooks.available, true, 'existing privileged access behavior is preserved');
     assert.equal(access.features.basicKundali.available, true);
     assert.equal(access.features.d1Chart.available, true);
     assert.equal(access.features.d9Chart.available, false);

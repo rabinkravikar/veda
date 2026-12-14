@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { createServer } from 'vite';
+import { fileURLToPath } from 'node:url';
 import { buildJyotishaCareerEvidence, CAREER_EVIDENCE_HOUSES } from '../src/utils/jyotisha-career-evidence.js';
+import { buildJyotishaTopicOutlooks } from '../src/utils/jyotisha-topic-evidence.js';
+import { canViewPremiumPredictionOutlooks, hasVerifiedPremiumPredictionAccess } from '../src/utils/jyotisha-report-access.js';
 import { projectAssignedJyotishaReportView } from '../../backend/src/services/jyotisha-report-projection.service.js';
 import { calculateYoginiDashaFacts } from '../../shared/yogini-dasha.js';
 
@@ -155,6 +161,13 @@ test('career Dasha outlook names returned lords, Rashi/Nakshatra, D1 links, and 
   assert.doesNotMatch(outlook.summary.en, /will (?:get|be|receive)|guaranteed|on \d{4}-\d{2}-\d{2}/i);
 });
 
+test('career evidence can skip detailed narrative construction without removing numeric Dasha facts', () => {
+  const evidence = buildJyotishaCareerEvidence(validData(), { includeDashaOutlook: false });
+  assert.equal(evidence.dashaOutlook, null);
+  assert.equal(evidence.dasha.current.mahadasha.lord, 'Jupiter');
+  assert.equal(evidence.dasha.current.antardasha.lord, 'Mars');
+});
+
 test('career outlook fails closed when D1, current Vimshottari, or period-lord Rashi/Nakshatra facts are missing', () => {
   const noD1 = validData();
   delete noD1.d1Chart;
@@ -252,6 +265,98 @@ test('unreturned or malformed optional charts, Dasha, and transit stay unavailab
   assert.equal(evidence.yogaStatus.startsWith('Not calculated'), true);
 });
 
+test('education and wealth outlooks use current Vimshottari lords with relevant D1 links and keep D24/D2 contextual', () => {
+  const data = validData();
+  data.extendedDivisionalCharts = [chartFor('D2', 2), chartFor('D24', 4)];
+  data.vimshottariDasha.current.antardasha.lord = 'Venus';
+  const outlooks = buildJyotishaTopicOutlooks(data);
+
+  assert.equal(outlooks.education.status, 'available');
+  assert.equal(outlooks.education.stack, 'Jupiter / Venus');
+  assert.match(outlooks.education.summary.en, /Jupiter occupies D1 House 5/);
+  assert.match(outlooks.education.summary.en, /conditional emphasis on learning or study/);
+  assert.match(outlooks.education.divisionalContext.en, /D24 learning context only/);
+  assert.match(outlooks.education.divisionalContext.en, /not an independent Dasha trigger/);
+  assert.match(outlooks.education.disclosure.en, /non-AI conditional/);
+  assert.match(outlooks.education.disclosure.en, /not an event, date, academic-result/);
+  assert.match(outlooks.education.summary.ne, /सशर्त जोडका रूपमा/);
+  assert.ok(outlooks.education.sources.some(({ label }) => label.en.includes('D24 and learning')));
+
+  assert.equal(outlooks.wealth.status, 'available');
+  assert.match(outlooks.wealth.summary.en, /Venus rules D1 House 2/);
+  assert.match(outlooks.wealth.summary.en, /conditional emphasis on resources and gains/);
+  assert.match(outlooks.wealth.divisionalContext.en, /D2 resource context only/);
+  assert.match(outlooks.wealth.divisionalContext.en, /not an independent Dasha trigger/);
+  assert.match(outlooks.wealth.disclosure.en, /money-amount, or financial-advice forecast/);
+  assert.ok(outlooks.wealth.sources.some(({ label }) => label.en.includes('Saravali Chapter 33, verse 82')));
+  assert.doesNotMatch(JSON.stringify(outlooks), /guaranteed|will receive|financial advice is/);
+});
+
+test('topic outlooks fail closed for missing D1, current Dasha, period-lord facts, and contradictory D1 placement', () => {
+  const noD1 = validData();
+  delete noD1.d1Chart;
+  assert.equal(buildJyotishaTopicOutlooks(noD1).education.status, 'insufficient_data');
+  assert.equal(buildJyotishaTopicOutlooks(noD1).wealth.status, 'insufficient_data');
+
+  const noCurrent = validData();
+  noCurrent.vimshottariDasha.current = null;
+  assert.equal(buildJyotishaTopicOutlooks(noCurrent).education.status, 'insufficient_data');
+
+  const noNakshatra = validData();
+  delete noNakshatra.planetaryPositions.find(({ name }) => name === 'Jupiter').nakshatra;
+  assert.equal(buildJyotishaTopicOutlooks(noNakshatra).wealth.status, 'insufficient_data');
+
+  const conflict = validData();
+  conflict.planetaryPositions.find(({ name }) => name === 'Jupiter').house = 4;
+  assert.equal(buildJyotishaTopicOutlooks(conflict).education.status, 'contradictory_data');
+  assert.match(buildJyotishaTopicOutlooks(conflict).education.reason.en, /placement and planetary position disagree/);
+});
+
+test('optional D2/D24 placements cannot activate wealth or learning themes without the corresponding D1 links', () => {
+  const data = validData();
+  data.extendedDivisionalCharts = [chartFor('D2', 2), chartFor('D24', 4)];
+  data.vimshottariDasha.current.mahadasha.lord = 'Ketu';
+  data.vimshottariDasha.current.antardasha.lord = 'Rahu';
+  const outlooks = buildJyotishaTopicOutlooks(data);
+
+  assert.equal(outlooks.education.status, 'available');
+  assert.match(outlooks.education.summary.en, /do not connect either current period lord/);
+  assert.match(outlooks.education.divisionalContext.en, /D24 learning context only/);
+  assert.doesNotMatch(outlooks.education.summary.en, /conditional emphasis on learning or study/);
+  assert.match(outlooks.wealth.summary.en, /do not connect either current period lord/);
+  assert.match(outlooks.wealth.divisionalContext.en, /D2 resource context only/);
+  assert.doesNotMatch(outlooks.wealth.summary.en, /conditional emphasis on resources and gains/);
+});
+
+test('education/wealth outlooks respect assigned chart, planet-property, and Dasha field projection', () => {
+  const data = validData();
+  data.extendedDivisionalCharts = [chartFor('D2', 2), chartFor('D24', 4)];
+  data.unassignedNarrative = 'FILTERED_TOPIC_CANARY';
+  const viewFields = ['chartD1', 'chartD2', 'chartD24', 'planetarySign', 'planetaryNakshatra', 'vimshottariDasha'];
+  const template = {
+    templateId: 'topic-fixture', version: 1, name: 'Topic fixture', viewFields,
+    printFields: [], permissions: { canDownload: false, canPrint: false },
+  };
+  const assignment = { viewFields, printFields: [], canView: true, canDownload: false, canPrint: false, languages: ['en_ne'] };
+  const source = { _id: 'topic-fixture-report', featureData: data };
+  const assigned = projectAssignedJyotishaReportView(source, assignment, template);
+  const outlooks = buildJyotishaTopicOutlooks(assigned.featureData);
+
+  assert.equal(outlooks.education.status, 'available');
+  assert.equal(outlooks.wealth.status, 'available');
+  assert.deepEqual(assigned.featureData.extendedDivisionalCharts.map(({ division }) => division), ['D2', 'D24']);
+  assert.equal(assigned.featureData.planetaryPositions[0].longitude, undefined);
+  assert.equal(assigned.featureData.d10Chart, undefined);
+  assert.doesNotMatch(JSON.stringify(outlooks), /FILTERED_TOPIC_CANARY/);
+
+  const withoutNakshatra = projectAssignedJyotishaReportView(source, {
+    ...assignment,
+    viewFields: viewFields.filter((field) => field !== 'planetaryNakshatra'),
+  }, template);
+  assert.equal(buildJyotishaTopicOutlooks(withoutNakshatra.featureData).education.status, 'insufficient_data');
+  assert.equal(buildJyotishaTopicOutlooks(withoutNakshatra.featureData).wealth.status, 'insufficient_data');
+});
+
 test('malformed D1 layout hides career houses and lords without fabricating replacement data', () => {
   const data = validData();
   data.d1Chart.houses[0].signIndex = 4;
@@ -260,4 +365,64 @@ test('malformed D1 layout hides career houses and lords without fabricating repl
   assert.deepEqual(evidence.houses, []);
   assert.equal(evidence.d9Available, true);
   assert.equal(evidence.d10Available, true);
+});
+
+test('premium narrative panels fail closed on missing or malformed access metadata', () => {
+  const verifiedPremium = { premiumPredictionOutlooks: { available: true, requiredEntitlement: 'premium' } };
+  const verifiedDenied = { premiumPredictionOutlooks: { available: false, requiredEntitlement: 'premium' } };
+  assert.equal(hasVerifiedPremiumPredictionAccess(verifiedPremium), true);
+  assert.equal(canViewPremiumPredictionOutlooks(verifiedPremium), true);
+  assert.equal(hasVerifiedPremiumPredictionAccess(verifiedDenied), true);
+  assert.equal(canViewPremiumPredictionOutlooks(verifiedDenied), false);
+
+  for (const malformed of [
+    null,
+    {},
+    { premiumPredictionOutlooks: {} },
+    { premiumPredictionOutlooks: { available: 'true', requiredEntitlement: 'premium' } },
+    { premiumPredictionOutlooks: { available: true } },
+    { premiumPredictionOutlooks: { available: true, requiredEntitlement: 'free' } },
+  ]) {
+    assert.equal(hasVerifiedPremiumPredictionAccess(malformed), false);
+    assert.equal(canViewPremiumPredictionOutlooks(malformed), false);
+  }
+});
+
+test('rendered career and topic narratives require confirmed premium access while numeric Dasha periods remain visible', async () => {
+  const vite = await createServer({
+    configFile: fileURLToPath(new URL('../vite.config.js', import.meta.url)),
+    root: fileURLToPath(new URL('..', import.meta.url)),
+    server: { middlewareMode: true },
+    appType: 'custom',
+    logLevel: 'silent',
+  });
+  try {
+    const [{ default: CareerPanel }, { default: TopicPanel }] = await Promise.all([
+      vite.ssrLoadModule('/src/components/domain/JyotishaCareerEvidence.jsx'),
+      vite.ssrLoadModule('/src/components/domain/JyotishaTopicOutlooks.jsx'),
+    ]);
+    const evidence = buildJyotishaCareerEvidence(validData());
+    const outlooks = buildJyotishaTopicOutlooks(validData());
+    const render = (Component, props) => renderToStaticMarkup(React.createElement(Component, props));
+    const common = { language: 'en', premiumPredictionAccessChecked: true };
+    const authorizedCareer = render(CareerPanel, { evidence, ...common, premiumPredictionsAvailable: true });
+    const deniedCareer = render(CareerPanel, { evidence, ...common, premiumPredictionsAvailable: false });
+    const unverifiedCareer = render(CareerPanel, { evidence, ...common, premiumPredictionAccessChecked: false, premiumPredictionsAvailable: false });
+    const authorizedTopics = render(TopicPanel, { outlooks, ...common, premiumPredictionsAvailable: true });
+    const deniedTopics = render(TopicPanel, { outlooks, ...common, premiumPredictionsAvailable: false });
+    const unverifiedTopics = render(TopicPanel, { outlooks, ...common, premiumPredictionAccessChecked: false, premiumPredictionsAvailable: false });
+
+    assert.match(authorizedCareer, /Jupiter is in Simha/);
+    assert.match(authorizedTopics, /Jupiter occupies D1 House 5/);
+    assert.doesNotMatch(deniedCareer, /Jupiter is in Simha/);
+    assert.doesNotMatch(deniedTopics, /Jupiter occupies D1 House 5/);
+    assert.match(deniedCareer, /An active, payment-verified premium membership is required/);
+    assert.match(deniedTopics, /An active, payment-verified premium membership is required/);
+    assert.match(unverifiedCareer, /Premium access has not been confirmed by the server/);
+    assert.match(unverifiedTopics, /Premium access has not been confirmed by the server/);
+    assert.match(deniedCareer, /Mahadasha/);
+    assert.match(deniedCareer, /Jupiter/);
+  } finally {
+    await vite.close();
+  }
 });

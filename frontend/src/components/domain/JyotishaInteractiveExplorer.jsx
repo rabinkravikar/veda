@@ -5,8 +5,10 @@ import { contentService } from '../../services/contentService.js';
 import { getJyotishaKnowledgeLinkQueries } from '../../utils/jyotisha-knowledge-links.js';
 import JyotishaCareerEvidence from './JyotishaCareerEvidence.jsx';
 import JyotishaRelationshipEvidence from './JyotishaRelationshipEvidence.jsx';
+import JyotishaTopicOutlooks from './JyotishaTopicOutlooks.jsx';
 import { buildJyotishaCareerEvidence } from '../../utils/jyotisha-career-evidence.js';
 import { buildJyotishaRelationshipEvidence } from '../../utils/jyotisha-relationship-evidence.js';
+import { buildJyotishaTopicOutlooks } from '../../utils/jyotisha-topic-evidence.js';
 import { buildValidatedCurrentTransitSnapshot } from '../../utils/jyotisha-transit-snapshot.js';
 import { validateParashariCharaDashaSignOrder } from '../../../../shared/jyotisha-chara-dasha.js';
 import {
@@ -339,7 +341,7 @@ function DashaTimeline({ featureData, timeline, language, selection, onSelectLor
   </section>;
 }
 
-export default function JyotishaInteractiveExplorer({ featureData, engine, calculationManifest = null, chartLayout, onChartLayoutChange, savedSnapshot = false, language = 'en_ne' }) {
+export default function JyotishaInteractiveExplorer({ featureData, engine, calculationManifest = null, chartLayout, onChartLayoutChange, savedSnapshot = false, language = 'en_ne', premiumPredictionsAvailable = false, premiumPredictionAccessChecked = false }) {
   const selectorData = useMemo(() => getExplorerSelectorData(featureData), [featureData]);
   const charts = selectorData.charts;
   const [division, setDivision] = useState('D1');
@@ -366,8 +368,9 @@ export default function JyotishaInteractiveExplorer({ featureData, engine, calcu
   const transitNatalSameSignComparison = useMemo(() => getTransitNatalSameSignComparison(featureData), [featureData]);
   const exactDashaDatesAvailable = hasProfessionalEphemerisCertification(calculationManifest);
   const dashaTimeline = useMemo(() => getAgeIndexedDashaTimeline(featureData), [featureData]);
-  const careerEvidence = useMemo(() => buildJyotishaCareerEvidence(featureData), [featureData]);
+  const careerEvidence = useMemo(() => buildJyotishaCareerEvidence(featureData, { includeDashaOutlook: premiumPredictionsAvailable }), [featureData, premiumPredictionsAvailable]);
   const relationshipEvidence = useMemo(() => buildJyotishaRelationshipEvidence(featureData), [featureData]);
+  const topicOutlooks = useMemo(() => premiumPredictionsAvailable ? buildJyotishaTopicOutlooks(featureData) : null, [featureData, premiumPredictionsAvailable]);
   const displayOrder = useMemo(() => Array.isArray(featureData?.planetaryPositions)
     ? [...featureData.planetaryPositions].sort((left, right) => PLANET_ORDER.indexOf(left.name) - PLANET_ORDER.indexOf(right.name))
     : [], [featureData]);
@@ -390,14 +393,16 @@ export default function JyotishaInteractiveExplorer({ featureData, engine, calcu
 
   if (!charts.length) return <div className="space-y-4">
     <section className="sacred-manuscript-card rounded-2xl p-5"><h2 className="font-sacred text-xl font-bold text-maroon-900">Interactive chart exploration</h2><p className="mt-2 text-xs text-earth-700">No divisional chart layout was returned under the current server-side feature access. No chart has been inferred.</p></section>
-    <JyotishaCareerEvidence evidence={careerEvidence} selection={selection} onOpenHouse={openHouseInExplorer} onOpenPlanet={openPlanetInExplorer} onOpenNakshatra={(nakshatra) => setSelection({ type: 'nakshatra', nakshatra })} onOpenDivision={openDivisionInExplorer} savedSnapshot={savedSnapshot} exactDashaDatesAvailable={exactDashaDatesAvailable} language={language} />
+    <JyotishaCareerEvidence evidence={careerEvidence} selection={selection} onOpenHouse={openHouseInExplorer} onOpenPlanet={openPlanetInExplorer} onOpenNakshatra={(nakshatra) => setSelection({ type: 'nakshatra', nakshatra })} onOpenDivision={openDivisionInExplorer} savedSnapshot={savedSnapshot} exactDashaDatesAvailable={exactDashaDatesAvailable} language={language} premiumPredictionsAvailable={premiumPredictionsAvailable} premiumPredictionAccessChecked={premiumPredictionAccessChecked} />
+    <JyotishaTopicOutlooks outlooks={topicOutlooks} language={language} premiumPredictionsAvailable={premiumPredictionsAvailable} premiumPredictionAccessChecked={premiumPredictionAccessChecked} />
     <JyotishaRelationshipEvidence evidence={relationshipEvidence} selection={selection} onOpenHouse={openHouseInExplorer} onOpenPlanet={openPlanetInExplorer} onOpenDivision={openDivisionInExplorer} savedSnapshot={savedSnapshot} exactDashaDatesAvailable={exactDashaDatesAvailable} language={language} />
   </div>;
 
   return <section className="sacred-manuscript-card space-y-5 rounded-2xl p-5 sm:p-6" aria-label="Interactive Jyotisha chart exploration">
-    <div><h2 className="font-sacred text-2xl font-bold text-maroon-900">Interactive chart exploration</h2><p className="mt-1 text-xs leading-relaxed text-earth-700">Select a house, sign, planet or Nakshatra to follow returned links across available divisional charts and transit snapshots. The Career evidence section may add a limited, source-linked, non-AI Dasha theme when its validated inputs are present; no specific event or date is forecast.</p></div>
+    <div><h2 className="font-sacred text-2xl font-bold text-maroon-900">Interactive chart exploration</h2><p className="mt-1 text-xs leading-relaxed text-earth-700">{localizedCopy({ en: 'Select a house, sign, planet or Nakshatra to follow returned links across available divisional charts and transit snapshots. Career, education, and wealth sections show limited, source-linked, non-AI Dasha themes only with server-confirmed premium access and validated inputs; no specific event, result, or date is forecast.', ne: 'भाव, राशि, ग्रह वा नक्षत्र छानेर उपलब्ध वर्ग कुण्डली र गोचर स्न्यापसटमा प्राप्त सम्बन्धित तथ्य हेर्नुहोस्। करियर, शिक्षा र धनका खण्डमा सर्भरले प्रिमियम पहुँच पुष्टि गरेपछि र इनपुट मान्य हुँदा मात्र सीमित, स्रोत-सन्दर्भित, AI-विहीन दशा विषय देखिन्छन्; कुनै विशेष घटना, नतिजा वा मिति भविष्यवाणी गरिँदैन।' }, language)}</p></div>
     <nav aria-label="Quick links to Jyotisha evidence" className="flex flex-wrap gap-2">
       <a href="#jyotisha-career-evidence" className="flex min-h-[44px] items-center rounded-lg border border-gold-500/35 bg-white px-3 py-2 text-xs font-semibold text-maroon-800 underline-offset-2 hover:bg-gold-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-maroon-700">Career evidence &amp; Dasha outlook</a>
+      <a href="#jyotisha-topic-outlooks" className="flex min-h-[44px] items-center rounded-lg border border-gold-500/35 bg-white px-3 py-2 text-xs font-semibold text-maroon-800 underline-offset-2 hover:bg-gold-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-maroon-700">Education &amp; wealth outlooks</a>
       {featureData?.vimshottariDasha && <a href="#age-indexed-vimshottari" className="flex min-h-[44px] items-center rounded-lg border border-gold-500/35 bg-white px-3 py-2 text-xs font-semibold text-maroon-800 underline-offset-2 hover:bg-gold-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-maroon-700">Age / Dasha</a>}
       <a href="#jyotisha-relationship-evidence" className="flex min-h-[44px] items-center rounded-lg border border-gold-500/35 bg-white px-3 py-2 text-xs font-semibold text-maroon-800 underline-offset-2 hover:bg-gold-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-maroon-700">Relationship evidence</a>
     </nav>
@@ -435,7 +440,8 @@ export default function JyotishaInteractiveExplorer({ featureData, engine, calcu
       </div>
     </div>
 
-    <JyotishaCareerEvidence evidence={careerEvidence} selection={selection} onOpenHouse={openHouseInExplorer} onOpenPlanet={openPlanetInExplorer} onOpenNakshatra={(nakshatra) => setSelection({ type: 'nakshatra', nakshatra })} onOpenDivision={openDivisionInExplorer} savedSnapshot={savedSnapshot} exactDashaDatesAvailable={exactDashaDatesAvailable} language={language} />
+    <JyotishaCareerEvidence evidence={careerEvidence} selection={selection} onOpenHouse={openHouseInExplorer} onOpenPlanet={openPlanetInExplorer} onOpenNakshatra={(nakshatra) => setSelection({ type: 'nakshatra', nakshatra })} onOpenDivision={openDivisionInExplorer} savedSnapshot={savedSnapshot} exactDashaDatesAvailable={exactDashaDatesAvailable} language={language} premiumPredictionsAvailable={premiumPredictionsAvailable} premiumPredictionAccessChecked={premiumPredictionAccessChecked} />
+    <JyotishaTopicOutlooks outlooks={topicOutlooks} language={language} premiumPredictionsAvailable={premiumPredictionsAvailable} premiumPredictionAccessChecked={premiumPredictionAccessChecked} />
     <JyotishaRelationshipEvidence evidence={relationshipEvidence} selection={selection} onOpenHouse={openHouseInExplorer} onOpenPlanet={openPlanetInExplorer} onOpenDivision={openDivisionInExplorer} savedSnapshot={savedSnapshot} exactDashaDatesAvailable={exactDashaDatesAvailable} language={language} />
 
     {displayOrder.length > 0 && <div><h3 className="font-semibold text-maroon-900">Returned natal planets · select a planet or Nakshatra</h3><div className="mt-2 overflow-x-auto rounded-lg border border-gold-500/20"><table className="w-full min-w-[42rem] text-left text-xs"><thead className="bg-ivory-100"><tr><th className="p-2">Graha</th><th className="p-2">Rashi / degree</th><th className="p-2">House</th><th className="p-2">Nakshatra</th><th className="p-2">Pada</th></tr></thead><tbody className="divide-y divide-gold-500/15">{displayOrder.map((planet) => <tr key={planet.name}><td className="p-2"><SelectableLabel label={`Explore ${planet.name}`} selected={selection?.type === 'planet' && selection.planet === planet.name} onClick={() => selectPlanet(planet.name)}>{planet.name}</SelectableLabel></td><td className="p-2">{displayValue(planet.sign)} · {degrees(planet.degreeInSign, 3)}</td><td className="p-2">{displayValue(planet.house)}</td><td className="p-2"><SelectableLabel label={`Explore ${planet.nakshatra || 'unavailable Nakshatra'}`} onClick={() => planet.nakshatra && setSelection({ type: 'nakshatra', nakshatra: planet.nakshatra })}>{displayValue(planet.nakshatra)}</SelectableLabel></td><td className="p-2">{displayValue(planet.pada)}</td></tr>)}</tbody></table></div></div>}

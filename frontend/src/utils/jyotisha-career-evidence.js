@@ -221,7 +221,7 @@ const addAgeRange = (period, timeline) => {
  * the same validated projections used by the report preview. The outlook fails closed
  * unless the returned D1, Vimshottari, and period-lord Rashi/Nakshatra facts agree.
  */
-export const buildJyotishaCareerEvidence = (featureData) => {
+export const buildJyotishaCareerEvidence = (featureData, { includeDashaOutlook = true } = {}) => {
   const report = buildJyotishaReportPreview(featureData, {});
   const charts = report.divisionalCharts;
   const d1Chart = charts.find((chart) => chart.division === 'D1') || null;
@@ -270,7 +270,7 @@ export const buildJyotishaCareerEvidence = (featureData) => {
     : [];
 
   const dasha = report.vimshottariDasha;
-  const dashaOutlook = buildDashaOutlook(report);
+  const dashaOutlook = includeDashaOutlook ? buildDashaOutlook(report) : null;
   const currentMahaEnd = dasha?.current?.mahadasha?.end ? Date.parse(dasha.current.mahadasha.end) : null;
   const upcomingMahadashas = dasha?.upcomingMahadashas
     .filter((period) => !Number.isFinite(currentMahaEnd) || Date.parse(period.start) >= currentMahaEnd)

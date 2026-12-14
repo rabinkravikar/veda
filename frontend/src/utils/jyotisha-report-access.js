@@ -20,6 +20,16 @@ export const shouldShowJyotishaReportPrint = (report, globalVisible) => (
   isAssignedReport(report) ? canPrintReport(report) : globalVisible !== false
 );
 
+export const hasVerifiedPremiumPredictionAccess = (access) => (
+  access?.premiumPredictionOutlooks?.requiredEntitlement === 'premium'
+  && typeof access?.premiumPredictionOutlooks?.available === 'boolean'
+);
+
+export const canViewPremiumPredictionOutlooks = (access) => (
+  hasVerifiedPremiumPredictionAccess(access)
+  && access.premiumPredictionOutlooks.available === true
+);
+
 export const selectAllowedReportLanguage = (requested, languageOptions, fallback = 'en') => (
   languageOptions.find((option) => option.value === requested)?.value || languageOptions[0]?.value || fallback
 );

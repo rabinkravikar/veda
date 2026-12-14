@@ -11,7 +11,7 @@ import { authService, GUEST_SESSION_STORAGE_KEY, getStoredGuestSession } from '.
 import { hasVerifiedJyotishaSettings } from '../services/configurationGuards.js';
 import { getNorthIndianChartCells, getSouthIndianChartCells } from '../utils/kundali-chart-layout.js';
 import { buildJyotishaReportPreview, getJyotishaReportCopy, JYOTISHA_REPORT_LANGUAGES, localizeReportText } from '../utils/jyotisha-report-preview.js';
-import { buildAssignedBirthSummaryModel, canDownloadReport, canViewReport, isAssignedReport, selectAllowedReportLanguage, shouldShowJyotishaReportDownload, shouldShowJyotishaReportPrint, shouldShowJyotishaReportView } from '../utils/jyotisha-report-access.js';
+import { buildAssignedBirthSummaryModel, canDownloadReport, canViewPremiumPredictionOutlooks, canViewReport, hasVerifiedPremiumPredictionAccess, isAssignedReport, selectAllowedReportLanguage, shouldShowJyotishaReportDownload, shouldShowJyotishaReportPrint, shouldShowJyotishaReportView } from '../utils/jyotisha-report-access.js';
 import { openJyotishaPdfForPrinting } from '../utils/jyotisha-pdf-actions.js';
 import { hasProfessionalEphemerisCertification } from '../utils/jyotisha-certification.js';
 import { PARASHARI_DIGNITY_CATEGORY_LABELS } from '../../../shared/jyotisha-planetary-dignity.js';
@@ -721,6 +721,8 @@ export default function AstrologyPage() {
   const exactDashaDatesAvailable = hasProfessionalEphemerisCertification(calculationManifest);
   const featureLabels = settings?.featureLabels || {};
   const reportCapabilitySnapshot = savedReport?.reportCapabilitySnapshot || result?.reportCapabilitySnapshot || settings?.reportCapabilitySnapshot;
+  const premiumPredictionsAvailable = canViewPremiumPredictionOutlooks(access);
+  const premiumPredictionAccessChecked = hasVerifiedPremiumPredictionAccess(access);
   const reportPreview = useMemo(() => result ? buildJyotishaReportPreview(reportData, savedReport?.engine || result.engine, savedReport?.createdAt || result.reportGeneratedAt, reportCapabilitySnapshot, calculationManifest) : null, [reportData, result, savedReport, reportCapabilitySnapshot, calculationManifest]);
   const downloadServerPdf = async () => {
     const guestCredential = guestSession?.credential || getStoredGuestSession()?.credential;
@@ -914,7 +916,7 @@ export default function AstrologyPage() {
             {isAssignedReport(savedReport) && <section className="sacred-manuscript-card rounded-2xl border border-saffron-300 p-4" aria-label="Assigned report access"><h2 className="font-semibold text-maroon-900">Assigned report access</h2><p className="mt-1 text-xs text-earth-700">Template: {savedReport.access.templateName || 'Unnamed'} · version {savedReport.access.templateVersion ?? '—'}</p><p className="mt-1 text-xs text-earth-700">Granted fields: {savedReport.access.viewFields?.length ? savedReport.access.viewFields.join(', ') : 'No additional fields listed'} · languages: {reportLanguages(savedReport).map((option) => option.value).join(', ') || 'none'}</p><p className="mt-2 text-[11px] text-earth-600">Only fields projected by this assignment are shown. Optional gender is user-provided metadata; it appears only when explicitly granted and does not affect chart calculations or matching.</p></section>}
 
             {shouldShowJyotishaReportView(savedReport, settings?.publicVisibility?.interactiveExplorer !== false) && <>
-              <JyotishaInteractiveExplorer featureData={reportData} engine={savedReport?.engine || result.engine} calculationManifest={calculationManifest} chartLayout={layout} onChartLayoutChange={setLayout} savedSnapshot={Boolean(savedReport)} language={reportLanguage} />
+              <JyotishaInteractiveExplorer featureData={reportData} engine={savedReport?.engine || result.engine} calculationManifest={calculationManifest} chartLayout={layout} onChartLayoutChange={setLayout} savedSnapshot={Boolean(savedReport)} language={reportLanguage} premiumPredictionsAvailable={premiumPredictionsAvailable} premiumPredictionAccessChecked={premiumPredictionAccessChecked} />
               {settings?.publicVisibility?.interactiveExplorer !== false && <JyotishaKundaliMatching primaryFeatureData={reportData} primaryGender={birth.gender} language={reportLanguage} />}
             </>}
 

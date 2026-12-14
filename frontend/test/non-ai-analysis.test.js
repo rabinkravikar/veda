@@ -27,7 +27,7 @@ test('public Jyotisha summary and PDF are deterministic chart facts, not AI inte
   assert.match(pdf, /no AI-generated interpretation, prediction, or advice/i);
   assert.match(explorerSource, /Age-indexed Vimshottari timeline/);
   assert.match(explorerSource, /limited, source-linked, non-AI Dasha theme/);
-  assert.match(careerViewSource, /Written career outlook · non-AI and conditional/);
+  assert.match(careerViewSource, /Written career outlook · Premium only · non-AI and conditional/);
   assert.match(careerBuilderSource, /source-linked, non-AI conditional career reading/);
   assert.match(careerBuilderSource, /planetary strength, aspects\/associations/);
   assert.doesNotMatch(`${careerViewSource}\n${careerBuilderSource}`, /openai|gemini/i);

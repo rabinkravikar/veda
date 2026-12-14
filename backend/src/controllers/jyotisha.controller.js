@@ -38,6 +38,10 @@ export const getJyotishaAccess = asyncHandler(async (req, res) => {
   return res.json(new ApiResponse(200, {
     isVisible: config.isVisible,
     features: getFeatureAccess(config, premiumEntitled),
+    premiumPredictionOutlooks: {
+      available: premiumEntitled,
+      requiredEntitlement: 'premium',
+    },
     reportCapabilitySnapshot: createJyotishaReportCapabilitySnapshot(),
     checkoutEnabled: false,
     note: 'A configured paid assignment never creates access by itself; only an active, payment-verified membership with the required tag can unlock it.',
