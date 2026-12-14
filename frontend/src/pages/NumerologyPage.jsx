@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { useForm } from 'react-hook-form';
@@ -34,6 +34,15 @@ const labelClass = 'block text-xs font-semibold uppercase tracking-wider text-ea
 
 export default function NumerologyPage() {
   const isAuthenticated = useSelector((state) => state.auth.isAuthenticated);
+  const userId = useSelector((state) => String(state.auth.user?._id || state.auth.user?.id || ''));
+  const authStorageRevision = useSelector((state) => state.auth.authStorageRevision || 0);
+  const identityKey = JSON.stringify([Boolean(isAuthenticated), userId, authStorageRevision]);
+  const privateDataGenerationRef = useRef(0);
+  const calculationRequestRef = useRef(0);
+  const advancedRequestRef = useRef(0);
+  const reportSelectionGenerationRef = useRef(0);
+  const saveRequestRef = useRef(0);
+  const savedReportsRequestRef = useRef(0);
   const [report, setReport] = useState(null);
   const [activeReportInput, setActiveReportInput] = useState(null);
   const [advancedReport, setAdvancedReport] = useState(null);
@@ -56,14 +65,50 @@ export default function NumerologyPage() {
     handleSubmit,
     getValues,
     setValue,
+    reset,
     formState: { errors },
   } = useForm({
     resolver: zodResolver(schema),
     defaultValues: { fullName: '', dateOfBirth: '', comparisonDateOfBirth: '', methodId: 'site_default' },
   });
 
+  useLayoutEffect(() => {
+    privateDataGenerationRef.current += 1;
+    reportSelectionGenerationRef.current += 1;
+    calculationRequestRef.current += 1;
+    advancedRequestRef.current += 1;
+    saveRequestRef.current += 1;
+    savedReportsRequestRef.current += 1;
+    setReport(null);
+    setActiveReportInput(null);
+    setAdvancedReport(null);
+    setAccess(null);
+    setSettings(null);
+    setSettingsLoaded(false);
+    setSavedReports([]);
+    setReportsLoading(false);
+    setReportActionMessage('');
+    setAccessError('');
+    setSettingsError('');
+    setError('');
+    setAdvancedError('');
+    setLoading(false);
+    setAdvancedLoading(false);
+    reset({ fullName: '', dateOfBirth: '', comparisonDateOfBirth: '', methodId: 'site_default' });
+    return () => {
+      privateDataGenerationRef.current += 1;
+      reportSelectionGenerationRef.current += 1;
+      calculationRequestRef.current += 1;
+      advancedRequestRef.current += 1;
+      saveRequestRef.current += 1;
+      savedReportsRequestRef.current += 1;
+    };
+  }, [identityKey, reset]);
+
   useEffect(() => {
     let active = true;
+    const identityGeneration = privateDataGenerationRef.current;
+    const isCurrentIdentity = () => active && privateDataGenerationRef.current === identityGeneration;
     setAccess(null);
     setSettings(null);
     setSettingsLoaded(false);
@@ -71,14 +116,14 @@ export default function NumerologyPage() {
     setAccessError('');
     contentService.getNumerologyAccess()
       .then((response) => {
-        if (!active) return;
+        if (!isCurrentIdentity()) return;
         setAccess(response.data || null);
         if (!response.data) setAccessError('Numerology access could not be checked; paid features remain blocked until the server returns access details.');
       })
-      .catch((reason) => { if (active) setAccessError(reason.message || 'Feature access could not be checked.'); });
+      .catch((reason) => { if (isCurrentIdentity()) setAccessError(reason.message || 'Feature access could not be checked.'); });
     contentService.getNumerologySettings()
       .then((response) => {
-        if (!active) return;
+        if (!isCurrentIdentity()) return;
         const responseSettings = response.data;
         const validSettings = hasVerifiedNumerologySettings(responseSettings);
         setSettings(validSettings ? responseSettings : null);
@@ -86,25 +131,40 @@ export default function NumerologyPage() {
         if (!validSettings) setSettingsError('Numerology settings were missing or incomplete. Visibility and advanced-feature configuration cannot be verified.');
       })
       .catch((reason) => {
-        if (!active) return;
+        if (!isCurrentIdentity()) return;
         setSettings(null);
         setSettingsLoaded(false);
         setSettingsError(reason.message || 'Numerology settings could not be loaded. Visibility and advanced-feature configuration cannot be verified.');
       });
     if (isAuthenticated) {
       setReportsLoading(true);
+      const listRequest = ++savedReportsRequestRef.current;
       contentService.getMyNumerologyReports()
-        .then((response) => { if (active) setSavedReports(response.data || []); })
-        .catch((reason) => { if (active) setReportActionMessage(reason.message || 'Saved reports could not be loaded.'); })
-        .finally(() => { if (active) setReportsLoading(false); });
+        .then((response) => {
+          if (isCurrentIdentity() && savedReportsRequestRef.current === listRequest) setSavedReports(response.data || []);
+        })
+        .catch((reason) => {
+          if (isCurrentIdentity() && savedReportsRequestRef.current === listRequest) setReportActionMessage(reason.message || 'Saved reports could not be loaded.');
+        })
+        .finally(() => {
+          if (isCurrentIdentity() && savedReportsRequestRef.current === listRequest) setReportsLoading(false);
+        });
     } else {
       setSavedReports([]);
       setReportsLoading(false);
     }
     return () => { active = false; };
-  }, [isAuthenticated, configurationAttempt]);
+  }, [isAuthenticated, userId, authStorageRevision, configurationAttempt]);
 
   const onSubmit = async (values) => {
+    const identityGeneration = privateDataGenerationRef.current;
+    const requestGeneration = ++calculationRequestRef.current;
+    const selectionGeneration = ++reportSelectionGenerationRef.current;
+    advancedRequestRef.current += 1;
+    setAdvancedLoading(false);
+    const isCurrentRequest = () => privateDataGenerationRef.current === identityGeneration
+      && calculationRequestRef.current === requestGeneration
+      && reportSelectionGenerationRef.current === selectionGeneration;
     setLoading(true);
     setError('');
     setAdvancedError('');
@@ -117,30 +177,40 @@ export default function NumerologyPage() {
         ...(values.comparisonDateOfBirth ? { comparisonDateOfBirth: values.comparisonDateOfBirth } : {}),
       };
       const response = await contentService.calculateNumerology(payload);
+      if (!isCurrentRequest()) return;
       setReport(response.data || null);
       setActiveReportInput(payload);
     } catch (reason) {
+      if (!isCurrentRequest()) return;
       setReport(null);
       setActiveReportInput(null);
       setError(reason.message || 'The calculation could not be completed. Check the date and try again.');
     } finally {
-      setLoading(false);
+      if (isCurrentRequest()) setLoading(false);
     }
   };
 
   const onAdvanced = async () => {
     if (!report) return;
+    const identityGeneration = privateDataGenerationRef.current;
+    const requestGeneration = ++advancedRequestRef.current;
+    const selectionGeneration = reportSelectionGenerationRef.current;
+    const isCurrentRequest = () => privateDataGenerationRef.current === identityGeneration
+      && advancedRequestRef.current === requestGeneration
+      && reportSelectionGenerationRef.current === selectionGeneration;
     setAdvancedLoading(true);
     setAdvancedError('');
     try {
       const payload = activeReportInput || currentInput();
       const response = await contentService.calculateAdvancedNumerology(payload);
+      if (!isCurrentRequest()) return;
       setAdvancedReport(response.data?.advanced || null);
     } catch (reason) {
+      if (!isCurrentRequest()) return;
       setAdvancedReport(null);
       setAdvancedError(reason.message || 'The advanced report is not available for this account.');
     } finally {
-      setAdvancedLoading(false);
+      if (isCurrentRequest()) setAdvancedLoading(false);
     }
   };
 
@@ -156,11 +226,22 @@ export default function NumerologyPage() {
 
   const saveReport = async (reportType) => {
     if (!isAuthenticated || !activeReportInput || (reportType === 'advanced' && !advancedReport)) return;
+    const identityGeneration = privateDataGenerationRef.current;
+    const requestGeneration = ++saveRequestRef.current;
+    const selectionGeneration = reportSelectionGenerationRef.current;
+    const isCurrentIdentity = () => privateDataGenerationRef.current === identityGeneration;
+    const isCurrentSelection = () => isCurrentIdentity()
+      && saveRequestRef.current === requestGeneration
+      && reportSelectionGenerationRef.current === selectionGeneration;
     setReportActionMessage('');
     try {
       const response = await contentService.createMyNumerologyReport({ ...activeReportInput, reportType });
+      if (!isCurrentIdentity()) return;
       const saved = response.data;
+      savedReportsRequestRef.current += 1;
+      setReportsLoading(false);
       setSavedReports((items) => [saved, ...items.filter((item) => String(item._id) !== String(saved._id))]);
+      if (!isCurrentSelection()) return;
       setReport(saved.basic || null);
       setAdvancedReport(saved.advanced || null);
       setActiveReportInput(saved.input);
@@ -170,13 +251,20 @@ export default function NumerologyPage() {
       setValue('methodId', saved.input?.methodId || 'site_default');
       setReportActionMessage(`${reportType === 'advanced' ? 'Advanced' : 'Basic'} report saved to your account.`);
     } catch (reason) {
-      setReportActionMessage(reason.message || 'The report could not be saved.');
+      if (isCurrentSelection()) setReportActionMessage(reason.message || 'The report could not be saved.');
     }
   };
 
   const openSavedReport = async (id) => {
+    const identityGeneration = privateDataGenerationRef.current;
+    const selectionGeneration = ++reportSelectionGenerationRef.current;
+    advancedRequestRef.current += 1;
+    setAdvancedLoading(false);
+    const isCurrentRequest = () => privateDataGenerationRef.current === identityGeneration
+      && reportSelectionGenerationRef.current === selectionGeneration;
     try {
       const response = await contentService.getMyNumerologyReport(id);
+      if (!isCurrentRequest()) return;
       const saved = response.data;
       setValue('fullName', saved.input?.fullName || '');
       setValue('dateOfBirth', saved.input?.dateOfBirth || '');
@@ -189,18 +277,22 @@ export default function NumerologyPage() {
       setAdvancedError('');
       setReportActionMessage(`Opened “${saved.title}”.`);
     } catch (reason) {
-      setReportActionMessage(reason.message || 'The saved report could not be opened.');
+      if (isCurrentRequest()) setReportActionMessage(reason.message || 'The saved report could not be opened.');
     }
   };
 
   const deleteSavedReport = async (item) => {
     if (!window.confirm(`Delete saved report “${item.title}”?`)) return;
+    const identityGeneration = privateDataGenerationRef.current;
     try {
       await contentService.deleteMyNumerologyReport(item._id);
+      if (privateDataGenerationRef.current !== identityGeneration) return;
+      savedReportsRequestRef.current += 1;
+      setReportsLoading(false);
       setSavedReports((items) => items.filter((reportItem) => String(reportItem._id) !== String(item._id)));
       setReportActionMessage('Saved report deleted.');
     } catch (reason) {
-      setReportActionMessage(reason.message || 'The saved report could not be deleted.');
+      if (privateDataGenerationRef.current === identityGeneration) setReportActionMessage(reason.message || 'The saved report could not be deleted.');
     }
   };
 

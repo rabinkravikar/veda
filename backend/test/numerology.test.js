@@ -256,6 +256,7 @@ test('Numerology report persistence is authenticated, owner-scoped, and server-g
     body: { ...input, reportType: 'basic', user: 'numerology-report-other', owner: 'numerology-report-other', _id: 'forged-id', report: { fake: true } },
   });
   assert.equal(createdResponse.status, 201);
+  assert.equal(createdResponse.headers.get('cache-control'), 'private, no-store, max-age=0');
   const created = (await createdResponse.json()).data;
   assert.equal(created.user, 'numerology-report-owner');
   assert.notEqual(created._id, 'forged-id');
@@ -265,11 +266,14 @@ test('Numerology report persistence is authenticated, owner-scoped, and server-g
   assert.equal(created.report, undefined);
 
   const ownerList = await send('/users/numerology-reports', { token: ownerToken });
+  assert.equal(ownerList.headers.get('cache-control'), 'private, no-store, max-age=0');
   assert.deepEqual((await ownerList.json()).data.map((item) => item._id), [created._id]);
   const otherList = await send('/users/numerology-reports', { token: otherToken });
   assert.deepEqual((await otherList.json()).data, []);
   assert.equal((await send(`/users/numerology-reports/${created._id}`, { token: otherToken })).status, 404);
-  assert.equal((await send(`/users/numerology-reports/${created._id}`, { token: ownerToken })).status, 200);
+  const ownerRead = await send(`/users/numerology-reports/${created._id}`, { token: ownerToken });
+  assert.equal(ownerRead.status, 200);
+  assert.equal(ownerRead.headers.get('cache-control'), 'private, no-store, max-age=0');
   assert.equal((await send(`/users/numerology-reports/${created._id}`, { token: otherToken, method: 'DELETE' })).status, 404);
   assert.equal((await send(`/users/numerology-reports/${created._id}`, { token: ownerToken, method: 'DELETE' })).status, 200);
   assert.deepEqual((await (await send('/users/numerology-reports', { token: ownerToken })).json()).data, []);
@@ -307,6 +311,7 @@ test('numerology API keeps basic calculations free and gates advanced reports by
   try {
     const access = await request('/access');
     assert.equal(access.status, 200);
+    assert.equal(access.headers.get('cache-control'), 'private, no-store, max-age=0');
     const accessData = (await access.json()).data;
     assert.equal(accessData.basic.available, true);
     assert.equal(accessData.advanced.available, false);
@@ -314,6 +319,7 @@ test('numerology API keeps basic calculations free and gates advanced reports by
 
     const basic = await request('/calculate', { method: 'POST', body: input });
     assert.equal(basic.status, 200);
+    assert.equal(basic.headers.get('cache-control'), 'private, no-store, max-age=0');
     const basicData = (await basic.json()).data;
     assert.equal(basicData.mulank.number, 5);
     assert.equal(basicData.compatibility.score, 100);
@@ -366,9 +372,11 @@ test('numerology API keeps basic calculations free and gates advanced reports by
 
     const paidToken = tokenFor('numerology-paid-user');
     const paidAccess = await request('/access', { token: paidToken });
+    assert.equal(paidAccess.headers.get('cache-control'), 'private, no-store, max-age=0');
     assert.equal((await paidAccess.json()).data.advanced.available, true);
     const paidAdvanced = await request('/advanced', { method: 'POST', token: paidToken, body: input });
     assert.equal(paidAdvanced.status, 200);
+    assert.equal(paidAdvanced.headers.get('cache-control'), 'private, no-store, max-age=0');
     const paidData = (await paidAdvanced.json()).data;
     assert.equal(paidData.advanced.nameAnalysis.number, paidData.basic.namank.number);
     assert.ok(paidData.advanced.detailedNumberAnalysis.length >= 2);

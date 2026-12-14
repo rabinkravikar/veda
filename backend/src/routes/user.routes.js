@@ -47,6 +47,7 @@ import { jyotishaReportLayoutUpdateSchema } from '../validators/jyotisha-report-
 const router = Router();
 
 router.use('/jyotisha-reports', privateNoStore);
+router.use('/numerology-reports', privateNoStore);
 router.use(authenticate);
 router.patch('/profile', validateRequest(updateProfileSchema), updateProfile);
 router.get('/associated-persons', listMyAssociatedPersons);
