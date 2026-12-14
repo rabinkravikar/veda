@@ -292,6 +292,48 @@ test('education and wealth outlooks use current Vimshottari lords with relevant 
   assert.doesNotMatch(JSON.stringify(outlooks), /guaranteed|will receive|financial advice is/);
 });
 
+test('family/home outlook is activated only by current-lord occupation or ownership of D1 Houses 2 and 4', () => {
+  const secondHouseLord = validData();
+  secondHouseLord.vimshottariDasha.current.antardasha.lord = 'Venus';
+  const secondHouseOutlook = buildJyotishaTopicOutlooks(secondHouseLord).family;
+  assert.equal(secondHouseOutlook.status, 'available');
+  assert.match(secondHouseOutlook.summary.en, /Venus rules D1 House 2/);
+  assert.match(secondHouseOutlook.summary.en, /conditional emphasis on family, relatives, and home themes/);
+  assert.match(secondHouseOutlook.summary.ne, /सशर्त जोडका रूपमा/);
+  assert.match(secondHouseOutlook.d1Context.en, /D1 Houses 2 and 4/);
+  assert.equal(secondHouseOutlook.divisionalContext, null, 'family/home does not use divisional-chart placements');
+  assert.match(secondHouseOutlook.disclosure.en, /not determine family status, parent health, a property transaction/);
+  assert.ok(secondHouseOutlook.sources.some(({ url }) => url.endsWith('/chapter-7/verse-37/')));
+  assert.ok(secondHouseOutlook.sources.some(({ url }) => url.endsWith('/chapter-15')));
+  assert.doesNotMatch(secondHouseOutlook.summary.en, /will (?:get|be|receive)|guaranteed|on \d{4}-\d{2}-\d{2}/i);
+
+  const fourthHouseOccupationAndLordship = validData();
+  fourthHouseOccupationAndLordship.vimshottariDasha.current.antardasha.lord = 'Moon';
+  const fourthHouseOutlook = buildJyotishaTopicOutlooks(fourthHouseOccupationAndLordship).family;
+  assert.equal(fourthHouseOutlook.status, 'available');
+  assert.match(fourthHouseOutlook.summary.en, /Moon occupies D1 House 2/);
+  assert.match(fourthHouseOutlook.summary.en, /Moon rules D1 House 4/);
+});
+
+test('D2/D9 placements alone cannot activate the family/home theme without a D1 House 2/4 link', () => {
+  const data = validData();
+  data.vimshottariDasha.current.mahadasha.lord = 'Ketu';
+  data.vimshottariDasha.current.antardasha.lord = 'Rahu';
+  const movePlanet = (chart, planet, houseNumber) => {
+    for (const house of chart.houses) house.planets = house.planets.filter((name) => name !== planet);
+    const house = chart.houses.find((item) => item.house === houseNumber);
+    house.planets.push(planet);
+    chart.placements.find((item) => item.planet === planet).sign = house.sign;
+  };
+  movePlanet(data.d9Chart, 'Ketu', 4);
+  movePlanet(data.d9Chart, 'Rahu', 2);
+  const outlook = buildJyotishaTopicOutlooks(data).family;
+  assert.equal(outlook.status, 'available');
+  assert.match(outlook.summary.en, /Neither current period lord occupies or rules D1 House 2 or House 4/);
+  assert.doesNotMatch(outlook.summary.en, /conditional emphasis on family, relatives, and home themes/);
+  assert.equal(outlook.divisionalContext, null);
+});
+
 test('relationship outlook uses returned D1 seventh-house and seventh-from-Venus links, including current-lord Pada', () => {
   const data = validData();
   const outlook = buildJyotishaTopicOutlooks(data).relationship;
@@ -393,10 +435,12 @@ test('topic outlooks fail closed for missing D1, current Dasha, period-lord fact
   delete noD1.d1Chart;
   assert.equal(buildJyotishaTopicOutlooks(noD1).education.status, 'insufficient_data');
   assert.equal(buildJyotishaTopicOutlooks(noD1).wealth.status, 'insufficient_data');
+  assert.equal(buildJyotishaTopicOutlooks(noD1).family.status, 'insufficient_data');
 
   const noCurrent = validData();
   noCurrent.vimshottariDasha.current = null;
   assert.equal(buildJyotishaTopicOutlooks(noCurrent).education.status, 'insufficient_data');
+  assert.equal(buildJyotishaTopicOutlooks(noCurrent).family.status, 'insufficient_data');
 
   const noNakshatra = validData();
   delete noNakshatra.planetaryPositions.find(({ name }) => name === 'Jupiter').nakshatra;
@@ -406,6 +450,18 @@ test('topic outlooks fail closed for missing D1, current Dasha, period-lord fact
   conflict.planetaryPositions.find(({ name }) => name === 'Jupiter').house = 4;
   assert.equal(buildJyotishaTopicOutlooks(conflict).education.status, 'contradictory_data');
   assert.match(buildJyotishaTopicOutlooks(conflict).education.reason.en, /placement and planetary position disagree/);
+  assert.equal(buildJyotishaTopicOutlooks(conflict).family.status, 'contradictory_data');
+});
+
+test('family/home outlook fails closed when current-lord Pada or Nakshatra is missing', () => {
+  const noPada = validData();
+  delete noPada.planetaryPositions.find(({ name }) => name === 'Jupiter').pada;
+  assert.equal(buildJyotishaTopicOutlooks(noPada).family.status, 'insufficient_data');
+  assert.match(buildJyotishaTopicOutlooks(noPada).family.reason.en, /Pada.*missing/);
+
+  const noNakshatra = validData();
+  delete noNakshatra.planetaryPositions.find(({ name }) => name === 'Mars').nakshatra;
+  assert.equal(buildJyotishaTopicOutlooks(noNakshatra).family.status, 'insufficient_data');
 });
 
 test('optional D2/D24 placements cannot activate wealth or learning themes without the corresponding D1 links', () => {
@@ -424,7 +480,7 @@ test('optional D2/D24 placements cannot activate wealth or learning themes witho
   assert.doesNotMatch(outlooks.wealth.summary.en, /conditional emphasis on resources and gains/);
 });
 
-test('education, wealth, and relationship outlooks respect assigned chart, planet-property, Pada, and Dasha field projection', () => {
+test('education, wealth, family, and relationship outlooks respect assigned chart, planet-property, Pada, and Dasha field projection', () => {
   const data = validData();
   data.extendedDivisionalCharts = [chartFor('D2', 2), chartFor('D24', 4)];
   data.unassignedNarrative = 'FILTERED_TOPIC_CANARY';
@@ -440,6 +496,9 @@ test('education, wealth, and relationship outlooks respect assigned chart, plane
 
   assert.equal(outlooks.education.status, 'available');
   assert.equal(outlooks.wealth.status, 'available');
+  assert.equal(outlooks.family.status, 'available');
+  assert.match(outlooks.family.summary.en, /Neither current period lord occupies or rules D1 House 2 or House 4/);
+  assert.equal(outlooks.family.divisionalContext, null);
   assert.equal(outlooks.relationship.status, 'available');
   assert.deepEqual(assigned.featureData.extendedDivisionalCharts.map(({ division }) => division), ['D2', 'D24']);
   assert.ok(assigned.featureData.d9Chart, 'the assigned D9 chart is projected only when selected');
@@ -454,11 +513,19 @@ test('education, wealth, and relationship outlooks respect assigned chart, plane
   }, template);
   assert.equal(buildJyotishaTopicOutlooks(withoutNakshatra.featureData).education.status, 'insufficient_data');
   assert.equal(buildJyotishaTopicOutlooks(withoutNakshatra.featureData).wealth.status, 'insufficient_data');
+  assert.equal(buildJyotishaTopicOutlooks(withoutNakshatra.featureData).family.status, 'insufficient_data');
+
+  const withoutD1 = projectAssignedJyotishaReportView(source, {
+    ...assignment,
+    viewFields: viewFields.filter((field) => field !== 'chartD1'),
+  }, template);
+  assert.equal(buildJyotishaTopicOutlooks(withoutD1.featureData).family.status, 'insufficient_data');
 
   const withoutPada = projectAssignedJyotishaReportView(source, {
     ...assignment,
     viewFields: viewFields.filter((field) => field !== 'planetaryPada'),
   }, template);
+  assert.equal(buildJyotishaTopicOutlooks(withoutPada.featureData).family.status, 'insufficient_data');
   assert.equal(buildJyotishaTopicOutlooks(withoutPada.featureData).relationship.status, 'insufficient_data');
 });
 
@@ -507,7 +574,9 @@ test('rendered career and topic narratives require confirmed premium access whil
       vite.ssrLoadModule('/src/components/domain/JyotishaTopicOutlooks.jsx'),
     ]);
     const evidence = buildJyotishaCareerEvidence(validData());
-    const outlooks = buildJyotishaTopicOutlooks(validData());
+    const topicData = validData();
+    topicData.vimshottariDasha.current.antardasha.lord = 'Venus';
+    const outlooks = buildJyotishaTopicOutlooks(topicData);
     const render = (Component, props) => renderToStaticMarkup(React.createElement(Component, props));
     const common = { language: 'en', premiumPredictionAccessChecked: true };
     const authorizedCareer = render(CareerPanel, { evidence, ...common, premiumPredictionsAvailable: true });
@@ -519,10 +588,13 @@ test('rendered career and topic narratives require confirmed premium access whil
 
     assert.match(authorizedCareer, /Jupiter is in Simha/);
     assert.match(authorizedTopics, /Jupiter occupies D1 House 5/);
+    assert.match(authorizedTopics, /Family and home · D1 second\/fourth-house links/);
+    assert.match(authorizedTopics, /Venus rules D1 House 2/);
     assert.match(authorizedTopics, /Jupiter rules D1 House 12 \(seventh from Venus\)/);
-    assert.match(authorizedTopics, /for that theme, both current period lords must have returned Rashi, Nakshatra, and Pada/);
+    assert.match(authorizedTopics, /Family\/home emphasis uses only current-lord occupation or sign-based ownership of D1 Houses 2 and 4; both current lords must have returned Rashi, Nakshatra, and Pada/);
     assert.doesNotMatch(deniedCareer, /Jupiter is in Simha/);
     assert.doesNotMatch(deniedTopics, /Jupiter occupies D1 House 5/);
+    assert.doesNotMatch(deniedTopics, /Venus rules D1 House 2/);
     assert.doesNotMatch(deniedTopics, /Jupiter rules D1 House 12 \(seventh from Venus\)/);
     assert.match(deniedCareer, /An active, payment-verified premium membership is required/);
     assert.match(deniedTopics, /An active, payment-verified premium membership is required/);

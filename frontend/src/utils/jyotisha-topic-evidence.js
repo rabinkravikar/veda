@@ -60,6 +60,26 @@ const TOPICS = Object.freeze({
     limitationEn: 'D2 Hora is associated with wealth in BPHS Chapter 7, verse 1; its returned placements are context only and never activate this Dasha theme on their own. Classical wealth judgment also considers additional factors, including strength, which this view does not assess.',
     limitationNe: 'BPHS अध्याय ७ श्लोक १ मा D2 होरालाई धनसँग जोडिएको छ; यसको प्राप्त स्थिति सन्दर्भ मात्र हुन् र आफैँले दशा विषय सक्रिय गर्दैनन्। शास्त्रीय धन मूल्याङ्कनले बलसहित थप कारकहरू पनि विचार गर्छ, जसको यो दृश्यले मूल्याङ्कन गर्दैन।',
   }),
+  family: Object.freeze({
+    title: { en: 'Family and home', ne: 'परिवार र घर' },
+    divisions: [],
+    d1Houses: [2, 4],
+    links: [
+      ...SHARED_SOURCES.slice(0, 2),
+      { label: { en: 'BPHS Chapter 7, verse 37 · second-house family and fourth-house relatives', ne: 'BPHS अध्याय ७, श्लोक ३७ · दोस्रो भावको परिवार र चौथो भावका आफन्त' }, url: 'https://enjoylearningsanskrit.com/scriptures/parashara/chapter-7/verse-37/' },
+      { label: { en: 'BPHS Chapter 15, verses 1–5 · fourth-house happiness and relatives', ne: 'BPHS अध्याय १५, श्लोक १–५ · चौथो भावको सुख र आफन्त' }, url: 'https://vedicpupil.in/library/books/brihat-parashara-hora-shastra/chapter-15' },
+    ],
+    subjectEn: 'family, relatives, and home themes',
+    subjectNe: 'परिवार, आफन्त र घरका विषय',
+    noLinkEn: 'Neither current period lord occupies or rules D1 House 2 or House 4, so no family/home-specific emphasis is stated.',
+    noLinkNe: 'कुनै पनि हालको अवधि स्वामीले D1 भाव २ वा भाव ४ मा स्थिति वा स्वामित्व राख्दैन; त्यसैले परिवार/घर-विशेष जोड बताइएको छैन।',
+    linkIntroEn: 'the returned D1 links touch the second-house family or fourth-house relatives/home factors',
+    linkIntroNe: 'प्राप्त D1 सम्बन्धले दोस्रो-भाव परिवार वा चौथो-भाव आफन्त/घरका कारकलाई छुन्छन्',
+    dashaContextEn: 'Only current-period-lord occupation or sign-based ownership of D1 Houses 2 and 4 can activate this conditional family/home theme.',
+    dashaContextNe: 'हालका अवधि स्वामीको D1 भाव २ र ४ मा स्थिति वा राशि-आधारित स्वामित्वले मात्र यो सशर्त परिवार/घर विषय सक्रिय गर्न सक्छ।',
+    limitationEn: 'House associations are used only as topic factors. This does not determine family status, parent health, a property transaction, an event, or an outcome. No D9 or other divisional-chart placement is used.',
+    limitationNe: 'भावका सम्बन्ध विषयगत कारकका रूपमा मात्र प्रयोग गरिएका छन्। यसले परिवारको अवस्था, अभिभावकको स्वास्थ्य, सम्पत्ति कारोबार, घटना वा परिणाम निर्धारण गर्दैन। D9 वा अन्य वर्ग कुण्डलीको स्थिति प्रयोग गरिएको छैन।',
+  }),
   relationship: Object.freeze({
     title: { en: 'Relationships and partnership', ne: 'सम्बन्ध र साझेदारी' },
     links: RELATIONSHIP_SOURCES,
@@ -207,7 +227,7 @@ const buildTopicOutlook = (report, topic, evidence) => {
     stack,
     summary,
     d1Context: { en: topic.dashaContextEn, ne: topic.dashaContextNe },
-    divisionalContext: buildVargaContext(report, topic.divisions[0], periodEvidence),
+    divisionalContext: topic.divisions?.length ? buildVargaContext(report, topic.divisions[0], periodEvidence) : null,
     disclosure: {
       en: `Deterministic, source-linked, non-AI conditional ${topic.title.en.toLowerCase()} theme; not an event, date, academic-result, money-amount, or financial-advice forecast. The classical framework considers additional chart factors, including strength and aspects/associations, which this view does not assess. ${topic.limitationEn} Local positions and Dasha timing are approximate and not ephemeris-certified.`,
       ne: `नियममा आधारित, स्रोत-सन्दर्भित, AI-विहीन सशर्त ${topic.title.ne} विषय हो; घटना, मिति, शैक्षिक नतिजा, धनराशि वा वित्तीय सल्लाहको भविष्यवाणी होइन। शास्त्रीय ढाँचाले ग्रहबल र दृष्टि/सम्बन्धसहित थप कुण्डली कारक विचार गर्छ, जसको यो दृश्यले मूल्याङ्कन गर्दैन। ${topic.limitationNe} स्थानीय ग्रहस्थिति र दशा समय अनुमानित हुन्, इफेमेरिसबाट प्रमाणित छैनन्।`,
@@ -293,16 +313,18 @@ const buildRelationshipOutlook = (report, topic, evidence) => {
 };
 
 /**
- * Build bounded education, wealth/resource, and relationship themes from validated assigned report facts.
- * D1 current-period lord links are the only Dasha topic trigger; D24, D2, and D9 are context only.
+ * Build bounded education, wealth/resource, family/home, and relationship themes from validated assigned report facts.
+ * D1 current-period lord links are the only Dasha topic trigger; D24, D2, and D9 are contextual only where defined.
  */
 export const buildJyotishaTopicOutlooks = (featureData) => {
   const report = buildJyotishaReportPreview(featureData, {});
   const evidence = resolveDashaEvidence(report);
+  const familyEvidence = resolveDashaEvidence(report, { requirePada: true });
   const relationshipEvidence = resolveDashaEvidence(report, { requirePada: true });
   return {
     education: buildTopicOutlook(report, TOPICS.education, evidence),
     wealth: buildTopicOutlook(report, TOPICS.wealth, evidence),
+    family: buildTopicOutlook(report, TOPICS.family, familyEvidence),
     relationship: buildRelationshipOutlook(report, TOPICS.relationship, relationshipEvidence),
   };
 };

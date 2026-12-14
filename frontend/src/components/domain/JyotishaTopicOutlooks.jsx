@@ -3,11 +3,12 @@ import { localizeReportText } from '../../utils/jyotisha-report-preview.js';
 import JyotishaPremiumPredictionNotice from './JyotishaPremiumPredictionNotice.jsx';
 
 const COPY = Object.freeze({
-  title: { en: 'Relationships, education, and wealth · premium-only conditional outlooks', ne: 'सम्बन्ध, शिक्षा र धन · प्रिमियम-मात्र सशर्त पठन' },
+  title: { en: 'Family, relationships, education, and wealth · premium-only conditional outlooks', ne: 'परिवार, सम्बन्ध, शिक्षा र धन · प्रिमियम-मात्र सशर्त पठन' },
   intro: {
-    en: 'These rule-based, non-AI themes appear only when the server confirms existing premium access and validated D1, current Vimshottari, and period-lord facts are returned. Relationship emphasis uses only D1 seventh-house and seventh-from-Venus links; for that theme, both current period lords must have returned Rashi, Nakshatra, and Pada. D9 placements are context only; D24 and D2 are optional learning/resource context, never independent Dasha triggers.',
-    ne: 'यी नियममा आधारित, AI-विहीन विषयहरू सर्भरले विद्यमान प्रिमियम पहुँच पुष्टि गरेपछि र मान्य D1, हालको विम्शोत्तरी तथा अवधि स्वामीका तथ्य प्राप्त हुँदा मात्र देखिन्छन्। सम्बन्धको जोडमा D1 सातौँ भाव र शुक्रबाट सातौँ भावका सम्बन्ध मात्र प्रयोग हुन्छन्; यस विषयका दुवै हालका अवधि स्वामीका राशि, नक्षत्र र पाद प्राप्त हुनुपर्छ। D9 स्थिति सन्दर्भ मात्र हुन्; D24 र D2 वैकल्पिक अध्ययन/स्रोत सन्दर्भ हुन्, स्वतन्त्र दशा सक्रियकर्ता होइनन्।',
+    en: 'These rule-based, non-AI themes appear only when the server confirms existing premium access and validated D1, current Vimshottari, and period-lord facts are returned. Family/home emphasis uses only current-lord occupation or sign-based ownership of D1 Houses 2 and 4; both current lords must have returned Rashi, Nakshatra, and Pada. Relationship emphasis uses D1 House 7 and seventh-from-Venus links with the same Pada requirement. D9 is relationship context only; D24 and D2 are optional learning/resource context, never independent Dasha triggers. No divisional chart is used for family/home.',
+    ne: 'यी नियममा आधारित, AI-विहीन विषयहरू सर्भरले विद्यमान प्रिमियम पहुँच पुष्टि गरेपछि र मान्य D1, हालको विम्शोत्तरी तथा अवधि स्वामीका तथ्य प्राप्त हुँदा मात्र देखिन्छन्। परिवार/घरको जोडमा हालका स्वामीको D1 भाव २ र ४ मा स्थिति वा राशि-आधारित स्वामित्व मात्र प्रयोग हुन्छ; दुवै हालका स्वामीका राशि, नक्षत्र र पाद प्राप्त हुनुपर्छ। सम्बन्धको जोडमा D1 भाव ७ र शुक्रबाट सातौँ भावका सम्बन्ध तथा उही पाद आवश्यकता प्रयोग हुन्छ। D9 सम्बन्धका लागि मात्र सन्दर्भ हो; D24 र D2 वैकल्पिक अध्ययन/स्रोत सन्दर्भ हुन्, स्वतन्त्र दशा सक्रियकर्ता होइनन्। परिवार/घरका लागि कुनै वर्ग कुण्डली प्रयोग हुँदैन।',
   },
+  family: { en: 'Family and home · D1 second/fourth-house links', ne: 'परिवार र घर · D1 दोस्रो/चौथो-भाव सम्बन्ध' },
   relationship: { en: 'Relationships and partnership · D1 seventh-house links', ne: 'सम्बन्ध र साझेदारी · D1 सातौँ-भाव सम्बन्ध' },
   education: { en: 'Education and learning · D1 fifth-house link', ne: 'शिक्षा र अध्ययन · D1 पाँचौँ-भाव सम्बन्ध' },
   wealth: { en: 'Wealth and resources · D1 second/eleventh-house links', ne: 'धन र स्रोत · D1 दोस्रो/एघारौँ-भाव सम्बन्ध' },
@@ -25,7 +26,7 @@ function TopicCard({ outlook, title, language }) {
     {outlook?.status === 'available' ? <>
       <p className="mt-2 text-xs leading-relaxed text-earth-800">{text(outlook.summary, language)}</p>
       <p className="mt-2 text-[10px] leading-relaxed text-earth-700"><strong>{text(COPY.context, language)}:</strong> {text(outlook.d1Context, language)}</p>
-      <p className="mt-2 text-[10px] leading-relaxed text-earth-700"><strong>{text(COPY.varga, language)}:</strong> {text(outlook.divisionalContext, language)}</p>
+      {outlook.divisionalContext && <p className="mt-2 text-[10px] leading-relaxed text-earth-700"><strong>{text(COPY.varga, language)}:</strong> {text(outlook.divisionalContext, language)}</p>}
       <p className="mt-2 border-t border-gold-500/20 pt-2 text-[10px] leading-relaxed text-earth-600">{text(outlook.disclosure, language)}</p>
       <div className="mt-3 border-t border-gold-500/20 pt-3">
         <p className="text-[10px] font-semibold text-earth-700">{text(COPY.sources, language)}</p>
@@ -46,6 +47,7 @@ export default function JyotishaTopicOutlooks({ outlooks, language = 'en_ne', pr
   return <section id="jyotisha-topic-outlooks" className="rounded-xl border border-maroon-800/20 bg-ivory-50/80 p-4 sm:p-5" aria-label={text(COPY.title, language)}>
     <div className="mb-4"><h3 className="font-sacred text-xl font-bold text-maroon-900">{text(COPY.title, language)}</h3><p className="mt-1 text-xs leading-relaxed text-earth-700">{text(COPY.intro, language)}</p></div>
     <div className="grid gap-3 lg:grid-cols-2">
+      <TopicCard outlook={outlooks?.family} title={COPY.family} language={language} />
       <TopicCard outlook={outlooks?.relationship} title={COPY.relationship} language={language} />
       <TopicCard outlook={outlooks?.education} title={COPY.education} language={language} />
       <TopicCard outlook={outlooks?.wealth} title={COPY.wealth} language={language} />
