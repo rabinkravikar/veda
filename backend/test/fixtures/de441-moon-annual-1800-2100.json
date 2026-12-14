@@ -1,7 +1,9 @@
 {
   "metadata": {
     "source": "NASA/JPL Horizons API, DE441",
-    "sourceUrl": "https://ssd-api.jpl.nasa.gov/api/horizons.api",
+    "sourceUrl": "https://ssd.jpl.nasa.gov/api/horizons.api",
+    "sourceDocumentationUrl": "https://ssd-api.jpl.nasa.gov/doc/horizons.html",
+    "sourceManualUrl": "https://ssd.jpl.nasa.gov/horizons/manual.html",
     "request": {
       "target": "Moon (301)",
       "center": "Earth (399), geocenter",

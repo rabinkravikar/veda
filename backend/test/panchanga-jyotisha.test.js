@@ -199,6 +199,109 @@ test('tropical Moon matches annual JPL DE441 geometric vectors across 1800–210
   assert.ok(Math.abs(maximumDifferenceArcseconds - spotCheck.maxObservedDifferenceArcseconds) < 0.000001);
 });
 
+test('tropical Moon matches daily JPL DE441 geometric vectors at all 2020 UTC-midnight points', () => {
+  const fixture = JSON.parse(readFileSync(new URL('./fixtures/de441-moon-daily-2020.json', import.meta.url), 'utf8'));
+  const spotCheck = JYOTISHA_CALCULATION_MANIFEST.validation.componentReferenceSpotChecks.tropicalMoonDe441Daily2020PointSamples;
+  const references = fixture.references;
+  const expectedInstants = Array.from({ length: 366 }, (_, index) => new Date(Date.UTC(2020, 0, 1 + index)).toISOString());
+
+  assert.equal(references.length, 366);
+  assert.deepEqual(references.map((reference) => reference.instantUtc), expectedInstants);
+  assert.equal(fixture.metadata.sourceUrl, 'https://ssd.jpl.nasa.gov/api/horizons.api');
+  assert.equal(fixture.metadata.sourceDocumentationUrl, 'https://ssd-api.jpl.nasa.gov/doc/horizons.html');
+  assert.equal(fixture.metadata.sourceManualUrl, 'https://ssd.jpl.nasa.gov/horizons/manual.html');
+  assert.deepEqual(fixture.metadata.apiSignature, { source: 'NASA/JPL Horizons API', version: '1.2' });
+  assert.equal(fixture.metadata.request.TIME_TYPE, 'UT');
+  assert.equal(fixture.metadata.request.TLIST_TYPE, 'JD');
+  assert.equal(fixture.metadata.request.COMMAND, '301');
+  assert.equal(fixture.metadata.request.CENTER, '500@399 (Earth station 500 geocenter relative to Earth body 399)');
+  assert.equal(fixture.metadata.request.VEC_CORR, 'NONE (geometric state vectors)');
+  assert.equal(fixture.metadata.request.REF_PLANE, 'ECLIPTIC (Ecliptic of J2000.0)');
+  assert.equal(fixture.metadata.request.REF_SYSTEM, 'ICRF');
+  assert.equal(fixture.metadata.sampling.sampleCount, 366);
+  assert.equal(fixture.metadata.sampling.startUtc, '2020-01-01T00:00:00.000Z');
+  assert.equal(fixture.metadata.sampling.endUtc, '2020-12-31T00:00:00.000Z');
+  assert.equal(fixture.metadata.sampling.batches.length, 12);
+  assert.equal(fixture.metadata.sampling.batches.reduce((total, batch) => total + batch.sampleCount, 0), 366);
+  fixture.metadata.sampling.batches.forEach((batch, index) => {
+    assert.equal(batch.month, `2020-${String(index + 1).padStart(2, '0')}`);
+    assert.equal(batch.sampleCount, new Date(Date.UTC(2020, index + 1, 0)).getUTCDate());
+    assert.ok(batch.requestUrlLengthCharacters > 0 && batch.requestUrlLengthCharacters <= 7000);
+  });
+
+  const response = fixture.metadata.responseMetadata;
+  assert.match(response.targetHeader, /Moon \(301\).*\{source: DE441\}/);
+  assert.match(response.centerHeader, /Earth \(399\).*\{source: DE441\}/);
+  assert.match(response.outputTypeHeader, /GEOMETRIC cartesian states/i);
+  assert.match(response.outputUnitsHeader, /AU-D/);
+  assert.match(response.referenceFrameHeader, /Ecliptic of J2000\.0/);
+  assert.match(response.obliquityHeader, /84381\.448 arcseconds/);
+  assert.match(response.geometricCorrectionHeader, /NO corrections or aberrations/i);
+  assert.match(response.icrfAxisHeader, /ICRF/);
+
+  assert.equal(spotCheck.epochs.start, '2020-01-01');
+  assert.equal(spotCheck.epochs.end, '2020-12-31');
+  assert.equal(spotCheck.epochs.sampleCount, references.length);
+  assert.equal(spotCheck.epochs.cadence, 'daily at 00:00 UTC');
+  assert.equal(spotCheck.timeScale, 'UT (explicit JD(UT) epochs supplied for every UTC-midnight sample)');
+  assert.equal(spotCheck.comparisonToleranceArcseconds, 10.8);
+  assert.equal(spotCheck.maxObservedDifferenceEpoch, '2020-03-09T00:00:00.000Z');
+  assert.equal(spotCheck.certifiedAcrossSupportedDateRange, false);
+  assert.match(spotCheck.coverageNote, /discrete daily points/i);
+  assert.match(spotCheck.coverageNote, /not continuous coverage/i);
+  assert.equal(JYOTISHA_CALCULATION_MANIFEST.validation.independentlyComparedToProfessionalEphemeris, false);
+  assert.equal(JYOTISHA_CALCULATION_MANIFEST.validation.professionalEphemerisCertified, false);
+  assert.equal(JYOTISHA_CALCULATION_MANIFEST.validation.personalizedPredictionsGenerated, false);
+
+  const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const epsilon = fixture.metadata.horizonsFixedObliquityArcseconds * Math.PI / (180 * 3600);
+  const cosEpsilon = Math.cos(epsilon);
+  const sinEpsilon = Math.sin(epsilon);
+  const rb = fixture.metadata.iau2006Bp06Rb;
+  let maximumDifferenceArcseconds = 0;
+  let maximumDifferenceEpoch = '';
+  let sumAbsoluteDifferenceArcseconds = 0;
+  let sumSquaredDifferenceArcseconds = 0;
+
+  for (const reference of references) {
+    const date = new Date(reference.instantUtc);
+    const expectedJdUt = 2440587.5 + date.getTime() / 86400000;
+    assert.ok(Math.abs(expectedJdUt - Number(reference.jdUtInput)) <= 1e-9, `JD(UT) input matches ${reference.instantUtc}`);
+    assert.equal(reference.jdUtInput, reference.jdUtOutput, `Horizons returned the exact requested JD(UT) at ${reference.instantUtc}`);
+    assert.equal(
+      reference.horizonsTimestamp,
+      `A.D. 2020-${monthNames[date.getUTCMonth()]}-${String(date.getUTCDate()).padStart(2, '0')} 00:00:00.0000`,
+      `Horizons timestamp matches ${reference.instantUtc}`,
+    );
+    const [xEcl, yEcl, zEcl] = [reference.xAu, reference.yAu, reference.zAu].map(Number);
+    assert.ok([xEcl, yEcl, zEcl].every(Number.isFinite), `finite DE441 vector at ${reference.instantUtc}`);
+    const icrf = [xEcl, cosEpsilon * yEcl - sinEpsilon * zEcl, sinEpsilon * yEcl + cosEpsilon * zEcl];
+    const eqj = rb.map((row) => row[0] * icrf[0] + row[1] * icrf[1] + row[2] * icrf[2]);
+    const time = MakeTime(date);
+    const ect = RotateVector(Rotation_EQJ_ECT(date), { x: eqj[0], y: eqj[1], z: eqj[2], t: time });
+    const referenceLongitude = (Math.atan2(ect.y, ect.x) * 180 / Math.PI + 360) % 360;
+    const actual = getTropicalLongitudes(date).Moon;
+    const differenceArcseconds = (((actual - referenceLongitude + 540) % 360) - 180) * 3600;
+    const absoluteDifferenceArcseconds = Math.abs(differenceArcseconds);
+
+    assert.ok(
+      absoluteDifferenceArcseconds <= spotCheck.comparisonToleranceArcseconds,
+      `JPL DE441 daily Moon at ${reference.instantUtc}: expected ${referenceLongitude}°, got ${actual}° (difference ${differenceArcseconds} arcsec)`,
+    );
+    sumAbsoluteDifferenceArcseconds += absoluteDifferenceArcseconds;
+    sumSquaredDifferenceArcseconds += differenceArcseconds * differenceArcseconds;
+    if (absoluteDifferenceArcseconds > maximumDifferenceArcseconds) {
+      maximumDifferenceArcseconds = absoluteDifferenceArcseconds;
+      maximumDifferenceEpoch = reference.instantUtc;
+    }
+  }
+
+  assert.equal(maximumDifferenceEpoch, spotCheck.maxObservedDifferenceEpoch);
+  assert.ok(Math.abs(maximumDifferenceArcseconds - spotCheck.maxObservedDifferenceArcseconds) < 0.000001);
+  assert.ok(Math.abs(sumAbsoluteDifferenceArcseconds / references.length - spotCheck.meanAbsoluteDifferenceArcseconds) < 0.000001);
+  assert.ok(Math.abs(Math.sqrt(sumSquaredDifferenceArcseconds / references.length) - spotCheck.rmsDifferenceArcseconds) < 0.000001);
+});
+
 // The official Swiss Ephemeris manual's "Mean ayanamshas in IAE" section
 // gives IAE values for swetest -nonut -sid1 -sidbit8192 (mean Lahiri, original
 // IAU 1976 precession): 1 Jan 1989 = 23°42'12.34" and 1 Jan 1990 = 23°43'02.62".
