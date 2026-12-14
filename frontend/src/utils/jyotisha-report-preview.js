@@ -106,6 +106,10 @@ const VARGA_ORDER = Object.freeze(['D1', 'D2', 'D3', 'D4', 'D7', 'D9', 'D10', 'D
 const EXTENDED_VARGA_ORDER = Object.freeze(VARGA_ORDER.filter((division) => !['D1', 'D9', 'D10'].includes(division)));
 const RASHI_NAMES = Object.freeze(['Mesha', 'Vrishabha', 'Mithuna', 'Karka', 'Simha', 'Kanya', 'Tula', 'Vrischika', 'Dhanu', 'Makara', 'Kumbha', 'Meena']);
 const PLANET_NAMES = Object.freeze(['Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn', 'Rahu', 'Ketu']);
+const NAKSHATRA_NAMES = Object.freeze(['Ashwini', 'Bharani', 'Krittika', 'Rohini', 'Mrigashira', 'Ardra', 'Punarvasu', 'Pushya', 'Ashlesha', 'Magha', 'Purva Phalguni', 'Uttara Phalguni', 'Hasta', 'Chitra', 'Swati', 'Vishakha', 'Anuradha', 'Jyeshtha', 'Mula', 'Purva Ashadha', 'Uttara Ashadha', 'Shravana', 'Dhanishtha', 'Shatabhisha', 'Purva Bhadrapada', 'Uttara Bhadrapada', 'Revati']);
+const PLANETARY_POSITION_FIELDS = Object.freeze(['longitude', 'sign', 'degreeInSign', 'nakshatra', 'pada', 'house', 'motionDirection', 'dailyMotionDegPerDay']);
+const INDEX_ROUNDING_TOLERANCE = 0.000006;
+const POSITION_ROUNDING_TOLERANCE = 0.00051;
 const CHARA_KARAKA_PLANETS = Object.freeze(['Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn']);
 const CHARA_KARAKA_ROLES = Object.freeze([
   { key: 'Atmakaraka', en: 'Atmakaraka (AK)', ne: 'आत्मकारक (AK)' },
@@ -175,6 +179,108 @@ const buildDivisionalChartPreviews = (featureData) => {
     }
   }
   return VARGA_ORDER.flatMap((division) => validByDivision.has(division) ? [validByDivision.get(division)] : []);
+};
+
+const hasPositionField = (source, field) => Object.hasOwn(source, field) && source[field] !== undefined;
+const wrapIndex = (index, count) => ((index % count) + count) % count;
+
+const longitudeMatchesIndex = (longitude, reportedIndex, count, span) => {
+  const expectedIndex = Math.floor(longitude / span);
+  if (reportedIndex === expectedIndex) return true;
+  const boundaryIndex = Math.round(longitude / span);
+  if (Math.abs(longitude - boundaryIndex * span) > INDEX_ROUNDING_TOLERANCE) return false;
+  return [wrapIndex(boundaryIndex - 1, count), wrapIndex(boundaryIndex, count)].includes(reportedIndex);
+};
+
+const longitudeMatchesPada = (longitude, pada) => {
+  const quarterCount = NAKSHATRA_NAMES.length * 4;
+  const quarterSpan = 360 / quarterCount;
+  const expectedQuarter = Math.floor(longitude / quarterSpan);
+  if (pada === (expectedQuarter % 4) + 1) return true;
+  const boundaryIndex = Math.round(longitude / quarterSpan);
+  if (Math.abs(longitude - boundaryIndex * quarterSpan) > INDEX_ROUNDING_TOLERANCE) return false;
+  return [wrapIndex(boundaryIndex - 1, quarterCount), wrapIndex(boundaryIndex, quarterCount)]
+    .some((quarter) => pada === (quarter % 4) + 1);
+};
+
+const longitudeFitsNakshatraPada = (longitude, nakshatraIndex, pada) => {
+  const nakshatraSpan = 360 / NAKSHATRA_NAMES.length;
+  const padaSpan = nakshatraSpan / 4;
+  const start = nakshatraIndex * nakshatraSpan + (pada - 1) * padaSpan;
+  const end = start + padaSpan;
+  return (longitude >= start - INDEX_ROUNDING_TOLERANCE && longitude <= end + INDEX_ROUNDING_TOLERANCE)
+    || (end >= 360 && longitude <= end - 360 + INDEX_ROUNDING_TOLERANCE);
+};
+
+const projectPlanetaryPosition = (source) => {
+  if (!source || !PLANET_NAMES.includes(source.name)) return null;
+  const has = (field) => hasPositionField(source, field);
+  const presentFields = PLANETARY_POSITION_FIELDS.filter(has);
+  if (!presentFields.length) return null;
+
+  const longitude = source.longitude;
+  if (has('longitude') && (!Number.isFinite(longitude) || longitude < 0 || longitude >= 360)) return null;
+
+  const signIndexByName = has('sign') ? RASHI_NAMES.indexOf(source.sign) : -1;
+  if (has('sign') && signIndexByName < 0) return null;
+  if (has('signIndex') && (!Number.isInteger(source.signIndex) || source.signIndex < 0 || source.signIndex > 11)) return null;
+  if (has('signIndex') && signIndexByName >= 0 && source.signIndex !== signIndexByName) return null;
+  const reportedSignIndex = has('signIndex') ? source.signIndex : signIndexByName;
+  if (has('longitude') && reportedSignIndex >= 0 && !longitudeMatchesIndex(longitude, reportedSignIndex, RASHI_NAMES.length, 30)) return null;
+
+  if (has('degreeInSign')) {
+    const degree = source.degreeInSign;
+    if (!Number.isFinite(degree) || degree < 0 || degree > 30) return null;
+    if (has('longitude')) {
+      const withinSign = longitude % 30;
+      const expectedDegree = reportedSignIndex >= 0 ? longitude - reportedSignIndex * 30 : withinSign;
+      const difference = Math.abs(degree - expectedDegree);
+      const nearSignBoundary = Math.min(withinSign, 30 - withinSign) <= INDEX_ROUNDING_TOLERANCE;
+      const roundedBoundaryDegree = degree <= POSITION_ROUNDING_TOLERANCE || degree >= 30 - POSITION_ROUNDING_TOLERANCE;
+      const unlabeledBoundaryRounding = reportedSignIndex < 0 && nearSignBoundary && roundedBoundaryDegree;
+      if (difference > POSITION_ROUNDING_TOLERANCE && !unlabeledBoundaryRounding) return null;
+    }
+  }
+
+  const nakshatraIndexByName = has('nakshatra') ? NAKSHATRA_NAMES.indexOf(source.nakshatra) : -1;
+  if (has('nakshatra') && nakshatraIndexByName < 0) return null;
+  if (has('nakshatraIndex') && (!Number.isInteger(source.nakshatraIndex) || source.nakshatraIndex < 1 || source.nakshatraIndex > NAKSHATRA_NAMES.length)) return null;
+  if (has('nakshatraIndex') && nakshatraIndexByName >= 0 && source.nakshatraIndex !== nakshatraIndexByName + 1) return null;
+  const reportedNakshatraIndex = has('nakshatraIndex') ? source.nakshatraIndex - 1 : nakshatraIndexByName;
+  if (has('longitude') && reportedNakshatraIndex >= 0
+    && !longitudeMatchesIndex(longitude, reportedNakshatraIndex, NAKSHATRA_NAMES.length, 360 / NAKSHATRA_NAMES.length)) return null;
+
+  if (has('pada') && (!Number.isInteger(source.pada) || source.pada < 1 || source.pada > 4)) return null;
+  if (has('longitude') && has('pada') && !longitudeMatchesPada(longitude, source.pada)) return null;
+  if (has('longitude') && reportedNakshatraIndex >= 0 && has('pada')
+    && !longitudeFitsNakshatraPada(longitude, reportedNakshatraIndex, source.pada)) return null;
+  if (has('house') && (!Number.isInteger(source.house) || source.house < 1 || source.house > 12)) return null;
+
+  const hasVisibleValue = ['longitude', 'sign', 'degreeInSign', 'nakshatra', 'pada', 'house'].some(has)
+    || (has('motionDirection') && ['direct', 'retrograde'].includes(source.motionDirection))
+    || (has('dailyMotionDegPerDay') && Number.isFinite(source.dailyMotionDegPerDay));
+  if (!hasVisibleValue) return null;
+
+  const projected = { name: source.name };
+  for (const field of ['longitude', 'sign', 'degreeInSign', 'nakshatra', 'pada', 'house']) {
+    if (has(field)) projected[field] = source[field];
+  }
+  if (['direct', 'retrograde'].includes(source.motionDirection)) projected.motionDirection = source.motionDirection;
+  if (Number.isFinite(source.dailyMotionDegPerDay)) projected.dailyMotionDegPerDay = source.dailyMotionDegPerDay;
+  return projected;
+};
+
+const buildPlanetaryPositionPreviews = (source) => {
+  if (!Array.isArray(source) || source.length !== PLANET_NAMES.length) return [];
+  const seen = new Set();
+  const positions = [];
+  for (const item of source) {
+    const projected = projectPlanetaryPosition(item);
+    if (!projected || seen.has(projected.name)) return [];
+    seen.add(projected.name);
+    positions.push(projected);
+  }
+  return PLANET_NAMES.every((name) => seen.has(name)) ? positions : [];
 };
 
 const planetSignsInChart = (chart) => new Map(
@@ -326,20 +432,10 @@ export const buildJyotishaReportPreview = (featureData, engine, generatedAt = ne
   const reportCapabilitySnapshot = normalizeJyotishaReportCapabilitySnapshot(
     capabilitySnapshot || createJyotishaReportCapabilitySnapshot(),
   );
-  const planetaryPositions = Array.isArray(featureData?.planetaryPositions)
-    ? featureData.planetaryPositions.map((planet) => ({
-      name: planet.name ?? null,
-      longitude: Number.isFinite(planet.longitude) ? planet.longitude : null,
-      sign: planet.sign ?? null,
-      degreeInSign: Number.isFinite(planet.degreeInSign) ? planet.degreeInSign : null,
-      nakshatra: planet.nakshatra ?? null,
-      pada: Number.isInteger(planet.pada) ? planet.pada : null,
-      house: Number.isInteger(planet.house) ? planet.house : null,
-      ...(['direct', 'retrograde'].includes(planet.motionDirection) ? { motionDirection: planet.motionDirection } : {}),
-      ...(Number.isFinite(planet.dailyMotionDegPerDay) ? { dailyMotionDegPerDay: planet.dailyMotionDegPerDay } : {}),
-      ...(vargottamaByPlanet?.has(planet.name) ? { vargottama: vargottamaByPlanet.get(planet.name) } : {}),
-    }))
-    : [];
+  const planetaryPositions = buildPlanetaryPositionPreviews(featureData?.planetaryPositions).map((planet) => ({
+    ...planet,
+    ...(vargottamaByPlanet?.has(planet.name) ? { vargottama: vargottamaByPlanet.get(planet.name) } : {}),
+  }));
   return {
     status: 'partial',
     generatedAt,

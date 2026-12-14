@@ -63,6 +63,10 @@ const validCurrentTransits = () => ({
   }),
   note: 'untrusted note',
 });
+const validNatalPositions = () => calculateVedicKundali({
+  dateOfBirth: '1996-04-14', exactBirthTime: '07:30', birthCountry: 'Nepal', birthCity: 'Kathmandu',
+  latitude: 27.7172, longitude: 85.324, elevationMeters: 1400, timeZone: 'Asia/Kathmandu',
+}, new Date('2026-12-08T00:00:00.000Z')).featureData.planetaryPositions;
 const bavTotals = { Sun: 48, Moon: 49, Mars: 39, Mercury: 54, Jupiter: 56, Venus: 52, Saturn: 39 };
 const signOrder = chartSignOrder;
 const validAshtakavarga = () => {
@@ -93,17 +97,73 @@ test('Section 1 uses returned birth and chart values and strips unrelated calcul
   assert.deepEqual(report.divisionalCharts.map((chart) => chart.division), ['D1']);
   assert.deepEqual(report.divisionalChartAvailability, { count: 1, total: 16, complete: false });
   assert.equal(report.unavailableSections.some((section) => section.number === 2), false);
-  assert.deepEqual(report.planetaryPositions[0], {
-    name: 'Sun', longitude: 280.5, sign: 'Capricorn', degreeInSign: 10.5,
-    nakshatra: 'Shravana', pada: 1, house: 10, motionDirection: 'retrograde', dailyMotionDegPerDay: -0.716852,
-  });
+  assert.deepEqual(report.planetaryPositions, [], 'a one-planet, internally inconsistent fixture is omitted as a whole');
   assert.equal('untrustedExtra' in report.birth, false);
-  assert.equal('extra' in report.planetaryPositions[0], false);
-  assert.equal('dignity' in report.planetaryPositions[0], false);
-  assert.equal('motionExtra' in report.planetaryPositions[0], false);
-  assert.equal('vargottama' in report.planetaryPositions[0], false, 'a client claim is not trusted without a validated D9 chart');
   assert.equal('predictions' in report, false);
   assert.equal('remedies' in report, false);
+});
+
+test('natal positions require a complete consistent nine-planet set and retain only assigned fields', () => {
+  const source = validNatalPositions();
+  Object.assign(source[0], {
+    vargottama: true, dignity: 'invented-field', motionExtra: 'must be stripped', extra: 'must be stripped',
+  });
+  const report = buildJyotishaReportPreview({ planetaryPositions: source }, {});
+  assert.equal(report.planetaryPositions.length, 9);
+  assert.deepEqual([...report.planetaryPositions.map(({ name }) => name)].sort(), [...chartPlanetOrder].sort());
+  const firstSource = source[0];
+  const firstPreview = report.planetaryPositions.find(({ name }) => name === firstSource.name);
+  assert.deepEqual(firstPreview, {
+    name: firstSource.name,
+    longitude: firstSource.longitude,
+    sign: firstSource.sign,
+    degreeInSign: firstSource.degreeInSign,
+    nakshatra: firstSource.nakshatra,
+    pada: firstSource.pada,
+    house: firstSource.house,
+    motionDirection: firstSource.motionDirection,
+    dailyMotionDegPerDay: firstSource.dailyMotionDegPerDay,
+  });
+  assert.equal('signIndex' in firstPreview, false);
+  assert.equal('nakshatraIndex' in firstPreview, false);
+  assert.equal('extra' in firstPreview, false);
+  assert.equal('dignity' in firstPreview, false);
+  assert.equal('motionExtra' in firstPreview, false);
+  assert.equal('vargottama' in firstPreview, false, 'a client claim is ignored without validated D1/D9 charts');
+
+  const longitudeOnly = validNatalPositions().map(({ name, longitude }) => ({ name, longitude }));
+  const assignedFieldReport = buildJyotishaReportPreview({ planetaryPositions: longitudeOnly }, {});
+  assert.equal(assignedFieldReport.planetaryPositions.length, 9);
+  assert.deepEqual(assignedFieldReport.planetaryPositions[0], longitudeOnly[0], 'a report assignment may expose longitude without other position fields');
+
+  const longitudeAndPada = validNatalPositions().map(({ name, longitude, pada }) => ({ name, longitude, pada }));
+  assert.equal(buildJyotishaReportPreview({ planetaryPositions: longitudeAndPada }, {}).planetaryPositions.length, 9);
+  longitudeAndPada[0].pada = (longitudeAndPada[0].pada % 4) + 1;
+  assert.deepEqual(buildJyotishaReportPreview({ planetaryPositions: longitudeAndPada }, {}).planetaryPositions, [], 'a visible pada must agree with its visible longitude');
+
+  const malformedCases = [
+    ['incomplete planet set', (positions) => positions.pop()],
+    ['unknown planet', (positions) => { positions[0].name = 'Pluto'; }],
+    ['duplicate planet', (positions) => { positions[1].name = positions[0].name; }],
+    ['longitude out of range', (positions) => { positions[0].longitude = 360; }],
+    ['inconsistent sign and longitude', (positions) => { positions[0].longitude = (positions[0].longitude + 10) % 360; }],
+    ['inconsistent sign index', (positions) => { positions[0].signIndex = 12; }],
+    ['inconsistent within-sign degree', (positions) => { positions[0].degreeInSign = (positions[0].degreeInSign + 7) % 30; }],
+    ['unknown nakshatra', (positions) => { positions[0].nakshatra = 'Invented'; }],
+    ['nakshatra does not match longitude', (positions) => {
+      const alternative = positions[0].nakshatra === 'Ashwini' ? { name: 'Bharani', index: 2 } : { name: 'Ashwini', index: 1 };
+      positions[0].nakshatra = alternative.name;
+      positions[0].nakshatraIndex = alternative.index;
+    }],
+    ['pada out of range', (positions) => { positions[0].pada = 5; }],
+    ['house out of range', (positions) => { positions[0].house = 13; }],
+  ];
+  for (const [label, corrupt] of malformedCases) {
+    const positions = validNatalPositions();
+    corrupt(positions);
+    const invalid = buildJyotishaReportPreview({ planetaryPositions: positions }, {});
+    assert.deepEqual(invalid.planetaryPositions, [], label);
+  }
 });
 
 test('Section 7 shows only the validated server-returned current sidereal snapshot', () => {
@@ -155,9 +215,9 @@ test('Vargottama is derived only from validated D1 and D9 signs', () => {
   const report = buildJyotishaReportPreview({
     d1Chart: chartFor('D1'),
     d9Chart: d9,
-    planetaryPositions: [{ name: 'Sun' }, { name: 'Moon' }],
+    planetaryPositions: validNatalPositions(),
   }, {});
-  assert.deepEqual(report.planetaryPositions.map(({ name, vargottama }) => [name, vargottama]), [
+  assert.deepEqual(report.planetaryPositions.filter(({ name }) => ['Sun', 'Moon'].includes(name)).map(({ name, vargottama }) => [name, vargottama]), [
     ['Sun', false],
     ['Moon', true],
   ]);
@@ -167,9 +227,9 @@ test('Vargottama is derived only from validated D1 and D9 signs', () => {
   const withoutValidatedD9 = buildJyotishaReportPreview({
     d1Chart: chartFor('D1'),
     d9Chart: invalidD9,
-    planetaryPositions: [{ name: 'Sun', vargottama: true }],
+    planetaryPositions: validNatalPositions(),
   }, {});
-  assert.equal(withoutValidatedD9.planetaryPositions[0].vargottama, undefined);
+  assert.equal(withoutValidatedD9.planetaryPositions.find(({ name }) => name === 'Sun').vargottama, undefined);
 });
 
 test('Section 10 ranks the seven classical grahas from returned within-sign longitudes only', () => {
@@ -302,11 +362,14 @@ test('report preview exposes navigation eligibility only for a complete validate
 });
 
 test('unrecognized motion claims and non-finite daily speeds are omitted', () => {
-  const report = buildJyotishaReportPreview({ planetaryPositions: [{
-    name: 'Mercury', motionDirection: 'stationary', dailyMotionDegPerDay: Number.NaN,
-  }] }, {});
-  assert.equal(report.planetaryPositions[0].motionDirection, undefined);
-  assert.equal(report.planetaryPositions[0].dailyMotionDegPerDay, undefined);
+  const planetaryPositions = validNatalPositions();
+  const mercury = planetaryPositions.find(({ name }) => name === 'Mercury');
+  mercury.motionDirection = 'stationary';
+  mercury.dailyMotionDegPerDay = Number.NaN;
+  const report = buildJyotishaReportPreview({ planetaryPositions }, {});
+  const mercuryPreview = report.planetaryPositions.find(({ name }) => name === 'Mercury');
+  assert.equal(mercuryPreview.motionDirection, undefined);
+  assert.equal(mercuryPreview.dailyMotionDegPerDay, undefined);
 });
 
 test('Sections without a returned divisional chart remain explicit not-configured states in both languages', () => {
