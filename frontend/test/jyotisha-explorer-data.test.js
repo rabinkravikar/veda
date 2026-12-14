@@ -96,24 +96,24 @@ const agePeriod = (lord, startMs, endMs, birthMs, horizonEndMs, nested = {}) => 
   endsAfterHorizon: endMs > horizonEndMs,
   ...nested,
 });
-const fullAgeTimelineFixture = (elapsedBeforeBirthYears = 2) => {
+const fullAgeTimelineFixture = (elapsedBeforeBirthYears = 2, firstMahadashaIndex = 0) => {
   const birthInstant = '2000-01-01T00:00:00.000Z';
   const birthMs = Date.parse(birthInstant);
   const horizonEndMs = birthMs + 120 * dashaYearMs;
   let mahaStart = birthMs - elapsedBeforeBirthYears * dashaYearMs;
   const periods = [];
   for (let mahaIndex = 0; mahaIndex < 10; mahaIndex += 1) {
-    const mahaLord = dashaOrder[mahaIndex % 9];
+    const mahaLord = dashaOrder[(firstMahadashaIndex + mahaIndex) % 9];
     const mahaEnd = mahaStart + dashaYears[mahaLord] * dashaYearMs;
     const antardashas = [];
     let antarStart = mahaStart;
     for (let antarIndex = 0; antarIndex < 9; antarIndex += 1) {
-      const antarLord = dashaOrder[(mahaIndex + antarIndex) % 9];
+      const antarLord = dashaOrder[(firstMahadashaIndex + mahaIndex + antarIndex) % 9];
       const antarEnd = antarStart + dashaYears[mahaLord] * dashaYears[antarLord] / 120 * dashaYearMs;
       const pratyantardashas = [];
       let subStart = antarStart;
       for (let subIndex = 0; subIndex < 9; subIndex += 1) {
-        const subLord = dashaOrder[((mahaIndex + antarIndex) % 9 + subIndex) % 9];
+        const subLord = dashaOrder[(firstMahadashaIndex + mahaIndex + antarIndex + subIndex) % 9];
         const subEnd = subStart + (antarEnd - antarStart) * dashaYears[subLord] / 120;
         if (Math.min(subEnd, horizonEndMs) > Math.max(subStart, birthMs)) pratyantardashas.push(agePeriod(subLord, subStart, subEnd, birthMs, horizonEndMs));
         subStart = subEnd;
@@ -128,8 +128,8 @@ const fullAgeTimelineFixture = (elapsedBeforeBirthYears = 2) => {
   }
   const birthMahadasha = periods[0];
   return { vimshottariDasha: {
-    birthMahadashaLord: dashaOrder[0],
-    birthMahadashaBalanceYears: Number((dashaYears[dashaOrder[0]] - elapsedBeforeBirthYears).toFixed(4)),
+    birthMahadashaLord: dashaOrder[firstMahadashaIndex],
+    birthMahadashaBalanceYears: Number((dashaYears[dashaOrder[firstMahadashaIndex]] - elapsedBeforeBirthYears).toFixed(4)),
     atBirth: { mahadasha: { lord: birthMahadasha.lord, start: birthMahadasha.start, end: birthMahadasha.end } },
     ageIndexedTimeline: { birthInstant, horizonAgeYears: 120, ageBasis: 'elapsed_mean_solar_years_from_exact_birth_instant', periods },
   } };
@@ -452,6 +452,52 @@ test('age-indexed timeline rejects a returned Moon Nakshatra lord conflict and p
   const legacy = fullAgeTimelineFixture();
   legacy.birthSummary = { moonNakshatra: { name: 'Ashwini' } };
   assert.ok(getAgeIndexedDashaTimeline(legacy));
+});
+
+test('age-indexed timeline anchors returned Dasha identity and balance to one Moon longitude', () => {
+  const matching = fullAgeTimelineFixture(0);
+  matching.birthSummary = { moonNakshatra: { name: 'Ashwini', lord: 'Ketu' } };
+  matching.vimshottariDasha.nakshatra = 'Ashwini';
+  matching.planetaryPositions = [{
+    name: 'Moon', longitude: 0.000004, nakshatra: 'Ashwini', nakshatraIndex: 1, nakshatraLord: 'Ketu',
+  }];
+  assert.ok(getAgeIndexedDashaTimeline(matching), 'a longitude within serialization tolerance of 0° can match the next Nakshatra');
+
+  const wrongLongitude = structuredClone(matching);
+  wrongLongitude.planetaryPositions[0].longitude = 30;
+  assert.equal(getAgeIndexedDashaTimeline(wrongLongitude), null);
+
+  const sameLordNameConflict = structuredClone(matching);
+  sameLordNameConflict.birthSummary.moonNakshatra.name = 'Magha';
+  sameLordNameConflict.vimshottariDasha.nakshatra = 'Magha';
+  assert.equal(getAgeIndexedDashaTimeline(sameLordNameConflict), null, 'longitude rejects a different Nakshatra even when its Dasha lord is also Ketu');
+
+  const wrongBalance = structuredClone(matching);
+  wrongBalance.vimshottariDasha.birthMahadashaBalanceYears = 6.9;
+  assert.equal(getAgeIndexedDashaTimeline(wrongBalance), null);
+
+  const malformedLongitude = structuredClone(matching);
+  malformedLongitude.planetaryPositions[0].longitude = 360;
+  assert.equal(getAgeIndexedDashaTimeline(malformedLongitude), null);
+
+  const duplicateMoon = structuredClone(matching);
+  duplicateMoon.planetaryPositions.push(structuredClone(duplicateMoon.planetaryPositions[0]));
+  assert.equal(getAgeIndexedDashaTimeline(duplicateMoon), null);
+
+  const roundedUpperBoundary = fullAgeTimelineFixture(0, 1);
+  roundedUpperBoundary.birthSummary = { moonNakshatra: { name: 'Bharani', lord: 'Venus' } };
+  roundedUpperBoundary.vimshottariDasha.nakshatra = 'Bharani';
+  roundedUpperBoundary.planetaryPositions = [{
+    name: 'Moon', longitude: 13.33333, nakshatra: 'Bharani', nakshatraIndex: 2, nakshatraLord: 'Venus',
+  }];
+  assert.ok(getAgeIndexedDashaTimeline(roundedUpperBoundary), 'the rounded longitude just below 13⅓° can match the next Nakshatra');
+
+  const legacyWithoutLongitude = structuredClone(matching);
+  delete legacyWithoutLongitude.planetaryPositions[0].longitude;
+  assert.ok(getAgeIndexedDashaTimeline(legacyWithoutLongitude), 'partial legacy Moon metadata remains eligible when available labels agree');
+  const legacyWithoutMoon = structuredClone(matching);
+  delete legacyWithoutMoon.planetaryPositions;
+  assert.ok(getAgeIndexedDashaTimeline(legacyWithoutMoon), 'legacy snapshots with no returned Moon position remain eligible');
 });
 
 test('age-indexed timeline cross-checks returned birth balance and at-birth Mahadasha boundaries', () => {

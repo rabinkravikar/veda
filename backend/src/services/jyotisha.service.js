@@ -19,11 +19,11 @@ import { isKundaliGenderValue } from '../../../shared/jyotisha-gender.js';
 import { calculateYoginiDashaFacts } from '../../../shared/yogini-dasha.js';
 import { calculateAshtottariDashaFacts } from '../../../shared/ashtottari-dasha.js';
 import { calculateParashariCharaDashaSignOrder } from '../../../shared/jyotisha-chara-dasha.js';
-import { buildVimshottariAntardashas, calculateVimshottariBirthFacts, VIMSHOTTARI_CYCLE_YEARS, VIMSHOTTARI_ORDER, VIMSHOTTARI_YEARS } from '../../../shared/vimshottari-dasha.js';
+import { buildVimshottariAntardashas, calculateVimshottariBirthFacts, VIMSHOTTARI_CYCLE_YEARS, VIMSHOTTARI_NAKSHATRA_NAMES, VIMSHOTTARI_ORDER, VIMSHOTTARI_YEARS } from '../../../shared/vimshottari-dasha.js';
 
 export const RASHIS = ['Mesha', 'Vrishabha', 'Mithuna', 'Karka', 'Simha', 'Kanya', 'Tula', 'Vrischika', 'Dhanu', 'Makara', 'Kumbha', 'Meena'];
 export const RASHI_LORDS = ['Mars', 'Venus', 'Mercury', 'Moon', 'Sun', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Saturn', 'Jupiter'];
-export const NAKSHATRAS = ['Ashwini', 'Bharani', 'Krittika', 'Rohini', 'Mrigashira', 'Ardra', 'Punarvasu', 'Pushya', 'Ashlesha', 'Magha', 'Purva Phalguni', 'Uttara Phalguni', 'Hasta', 'Chitra', 'Swati', 'Vishakha', 'Anuradha', 'Jyeshtha', 'Mula', 'Purva Ashadha', 'Uttara Ashadha', 'Shravana', 'Dhanishtha', 'Shatabhisha', 'Purva Bhadrapada', 'Uttara Bhadrapada', 'Revati'];
+export const NAKSHATRAS = [...VIMSHOTTARI_NAKSHATRA_NAMES];
 const NAKSHATRA_LORDS = ['Ketu', 'Venus', 'Sun', 'Moon', 'Mars', 'Rahu', 'Jupiter', 'Saturn', 'Mercury'];
 const DAYS_PER_DASHA_YEAR = 365.2425;
 const DAY_MS = 86400000;

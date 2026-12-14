@@ -1,6 +1,7 @@
 import { buildValidatedCurrentTransitSnapshot } from './jyotisha-transit-snapshot.js';
 import { buildTransitNatalSameSignComparison, buildWholeSignTransitHouseProjection, projectReturnedDivisionalChart } from '../../../shared/jyotisha-transit-projection.js';
 import { canonicalDashaTimestampMs, inspectVimshottariDashaSnapshot } from '../../../shared/jyotisha-dasha-snapshot.js';
+import { VIMSHOTTARI_NAKSHATRA_NAMES, VIMSHOTTARI_YEARS } from '../../../shared/vimshottari-dasha.js';
 
 const DIVISION_ORDER = Object.freeze(['D1', 'D2', 'D3', 'D4', 'D7', 'D9', 'D10', 'D12', 'D16', 'D20', 'D24', 'D27', 'D30', 'D40', 'D45', 'D60']);
 const EXPLORER_PLANET_ORDER = Object.freeze(['Sun', 'Moon', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Rahu', 'Ketu']);
@@ -9,6 +10,9 @@ const DASHA_YEAR_MS = 365.2425 * 86400000;
 const DASHA_TIMELINE_HORIZON_YEARS = 120;
 // Birth balance is rounded to 4 decimals; age-indexed boundaries are rounded to 6.
 const DASHA_BALANCE_ROUNDING_TOLERANCE_YEARS = 0.000051;
+// The returned Moon longitude is rounded to 5 decimals; include that error plus birth-balance rounding.
+const MOON_DASHA_BALANCE_ROUNDING_TOLERANCE_YEARS = 0.000061;
+const MOON_NAKSHATRA_BOUNDARY_TOLERANCE_DEGREES = 0.000006;
 
 const canonicalTimestamp = (value) => {
   if (typeof value !== 'string') return null;
@@ -24,6 +28,59 @@ const hasCompleteAgeCoverage = (children, parent) => children.length > 0
 
 const followsDashaOrder = (periods) => periods.every((period, index) => index === 0
   || period.lord === DASHA_ORDER[(DASHA_ORDER.indexOf(periods[index - 1].lord) + 1) % DASHA_ORDER.length]);
+
+const returnedMoonDashaAnchorMatches = (featureData, dasha) => {
+  const moonPositions = Array.isArray(featureData?.planetaryPositions)
+    ? featureData.planetaryPositions.filter((position) => position?.name === 'Moon')
+    : [];
+  if (!moonPositions.length) return true;
+  if (moonPositions.length !== 1) return false;
+
+  const moon = moonPositions[0];
+  const moonNakshatra = featureData?.birthSummary?.moonNakshatra || {};
+  const present = (value) => value !== undefined && value !== null;
+  const factsAgree = (facts) => {
+    const returned = facts.filter(present);
+    return returned.every((value) => typeof value === 'string' && value.trim().length > 0)
+      && (returned.length < 2 || returned.every((value) => value === returned[0]));
+  };
+  const names = [dasha?.nakshatra, moonNakshatra.name, moon.nakshatra];
+  const lords = [dasha?.birthMahadashaLord, moonNakshatra.lord, moon.nakshatraLord];
+  if (!factsAgree(names) || !factsAgree(lords)) return false;
+
+  if (!present(moon.longitude)) return true;
+  if (typeof moon.longitude !== 'number' || !Number.isFinite(moon.longitude)
+    || moon.longitude < 0 || moon.longitude >= 360) return false;
+
+  const nakshatraCount = VIMSHOTTARI_NAKSHATRA_NAMES.length;
+  if (nakshatraCount !== 27) return false;
+  const nakshatraSpan = 360 / nakshatraCount;
+  const nearestBoundaryIndex = Math.round(moon.longitude / nakshatraSpan);
+  const nearestBoundaryLongitude = nearestBoundaryIndex * nakshatraSpan;
+  const nearBoundary = Math.abs(moon.longitude - nearestBoundaryLongitude) <= MOON_NAKSHATRA_BOUNDARY_TOLERANCE_DEGREES;
+  const candidates = nearBoundary
+    ? [
+      { index: (nearestBoundaryIndex - 1 + nakshatraCount) % nakshatraCount, elapsedFraction: 1 },
+      { index: nearestBoundaryIndex % nakshatraCount, elapsedFraction: 0 },
+    ]
+    : (() => {
+      const index = Math.floor(moon.longitude / nakshatraSpan);
+      return [{ index, elapsedFraction: (moon.longitude - index * nakshatraSpan) / nakshatraSpan }];
+    })();
+  const birthBalanceYears = dasha?.birthMahadashaBalanceYears;
+
+  return candidates.some(({ index, elapsedFraction }) => {
+    const nakshatraName = VIMSHOTTARI_NAKSHATRA_NAMES[index];
+    const lord = DASHA_ORDER[index % DASHA_ORDER.length];
+    const expectedBalanceYears = VIMSHOTTARI_YEARS[lord] * (1 - elapsedFraction);
+    return names.filter(present).every((name) => name === nakshatraName)
+      && lords.filter(present).every((returnedLord) => returnedLord === lord)
+      && (!present(moon.nakshatraIndex) || moon.nakshatraIndex === index + 1)
+      && (!present(birthBalanceYears)
+        || (Number.isFinite(birthBalanceYears)
+          && Math.abs(birthBalanceYears - expectedBalanceYears) <= MOON_DASHA_BALANCE_ROUNDING_TOLERANCE_YEARS));
+  });
+};
 
 const projectAgePeriod = (source, birthMs, horizonEndMs, parent = null) => {
   if (!source || !DASHA_ORDER.includes(source.lord)) return null;
@@ -266,12 +323,13 @@ export const getNakshatraData = (featureData, nakshatra) => {
 };
 
 export const getAgeIndexedDashaTimeline = (featureData) => {
-  const source = featureData?.vimshottariDasha?.ageIndexedTimeline;
+  const dasha = featureData?.vimshottariDasha;
+  const source = dasha?.ageIndexedTimeline;
   if (source?.horizonAgeYears !== DASHA_TIMELINE_HORIZON_YEARS
     || source.ageBasis !== 'elapsed_mean_solar_years_from_exact_birth_instant'
     || !Array.isArray(source.periods) || source.periods.length < 9 || source.periods.length > 10) return null;
   const moonNakshatraName = featureData?.birthSummary?.moonNakshatra?.name;
-  const dashaNakshatra = featureData?.vimshottariDasha?.nakshatra;
+  const dashaNakshatra = dasha?.nakshatra;
   if (moonNakshatraName !== undefined && moonNakshatraName !== null
     && dashaNakshatra !== undefined && dashaNakshatra !== null
     && (typeof moonNakshatraName !== 'string' || !moonNakshatraName.trim()
@@ -280,7 +338,8 @@ export const getAgeIndexedDashaTimeline = (featureData) => {
   const moonNakshatraLord = featureData?.birthSummary?.moonNakshatra?.lord;
   if (moonNakshatraLord !== undefined && moonNakshatraLord !== null
     && (typeof moonNakshatraLord !== 'string' || !moonNakshatraLord.trim()
-      || moonNakshatraLord !== featureData?.vimshottariDasha?.birthMahadashaLord)) return null;
+      || moonNakshatraLord !== dasha?.birthMahadashaLord)) return null;
+  if (!returnedMoonDashaAnchorMatches(featureData, dasha)) return null;
   const birthMs = canonicalTimestamp(source.birthInstant);
   if (birthMs === null) return null;
   const horizonEndMs = birthMs + DASHA_TIMELINE_HORIZON_YEARS * DASHA_YEAR_MS;
@@ -311,7 +370,6 @@ export const getAgeIndexedDashaTimeline = (featureData) => {
     if (!followsDashaOrder(antardashas) || !hasCompleteAgeCoverage(antardashas, period)) return null;
     periods.push({ ...period, antardashas });
   }
-  const dasha = featureData.vimshottariDasha;
   if (periods[0].lord !== dasha.birthMahadashaLord
     || periods.at(-1).ageEndYears !== DASHA_TIMELINE_HORIZON_YEARS) return null;
   const birthBalanceYears = dasha.birthMahadashaBalanceYears;
