@@ -16,6 +16,7 @@ import {
   getExplorerSelectorData,
   getReturnedChartSelection,
   getTransitHouseProjection,
+  getTransitNatalSameSignComparison,
   getNakshatraData,
 } from '../../utils/jyotisha-explorer-data.js';
 import { hasProfessionalEphemerisCertification } from '../../utils/jyotisha-certification.js';
@@ -149,6 +150,17 @@ const TRANSIT_HOUSE_COPY = Object.freeze({
     ne: 'लग्न र चन्द्र भएको मान्य D1 कुण्डली तथा पूर्ण मान्य गोचर स्न्यापसट दुवै उपलब्ध नभएकाले समराशि भाव संख्या उपलब्ध छैन।',
   },
   notReturned: { en: 'Not returned', ne: 'प्राप्त भएन' },
+});
+
+const TRANSIT_NATAL_COPY = Object.freeze({
+  title: { en: 'Natal D1 and transit same-sign comparison', ne: 'जन्म D1 र गोचरको एउटै राशि तुलना' },
+  sameSignLabel: { en: 'Natal D1 planets sharing this transit sign', ne: 'यस गोचर राशिमा रहेका D1 जन्म ग्रहहरू' },
+  none: { en: 'No natal D1 planet shares this sign.', ne: 'यस राशिमा कुनै D1 जन्म ग्रह छैन।' },
+  unavailable: { en: 'Needs a validated D1 chart and a complete validated transit snapshot.', ne: 'मान्य D1 कुण्डली र पूर्ण मान्य गोचर स्न्यापसट आवश्यक छ।' },
+  disclosure: {
+    en: 'Same-sign comparison only; it does not claim a degree-based conjunction, aspect, timing window, or outcome.',
+    ne: 'राशि-समानताको तुलना मात्र; यसले अंश-आधारित युति, दृष्टि, समय-अवधि वा परिणाम दाबी गर्दैन।',
+  },
 });
 
 function JyotishaKnowledgeLinks({ selection, featureData, currentChart, division, language }) {
@@ -304,6 +316,7 @@ export default function JyotishaInteractiveExplorer({ featureData, engine, calcu
   const transit = buildValidatedCurrentTransitSnapshot(featureData?.currentTransits, { includeMotion: true });
   const transitHouseProjection = useMemo(() => getTransitHouseProjection(featureData), [featureData]);
   const transitHouseByPlanet = new Map((transitHouseProjection?.positions || []).map((placement) => [placement.name, placement]));
+  const transitNatalSameSignComparison = useMemo(() => getTransitNatalSameSignComparison(featureData), [featureData]);
   const exactDashaDatesAvailable = hasProfessionalEphemerisCertification(calculationManifest);
   const dashaTimeline = useMemo(() => getAgeIndexedDashaTimeline(featureData), [featureData]);
   const careerEvidence = useMemo(() => buildJyotishaCareerEvidence(featureData), [featureData]);
@@ -391,6 +404,17 @@ export default function JyotishaInteractiveExplorer({ featureData, engine, calcu
         return <tr key={planet.name}><td className="p-2"><SelectableLabel label={`Explore transit and natal ${planet.name}`} selected={selection?.type === 'planet' && selection.planet === planet.name} onClick={() => selectPlanet(planet.name)}>{planet.name}</SelectableLabel></td><td className="p-2">{degrees(planet.longitude)}</td><td className="p-2">{displayValue(planet.sign)}</td><td className="p-2">{degrees(planet.degreeInSign, 3)}</td><td className="p-2">{displayValue(planet.motionDirection)}</td><td className="p-2">{house ? house.fromLagna : localizedCopy(TRANSIT_HOUSE_COPY.notReturned, language)}</td><td className="p-2">{house ? house.fromMoon : localizedCopy(TRANSIT_HOUSE_COPY.notReturned, language)}</td></tr>;
       })}</tbody></table></div>
     </div>}
+
+    {Array.isArray(transit?.positions) && <section aria-label="Validated natal D1 and transit same-sign comparison" className="rounded-xl border border-gold-500/25 bg-white/70 p-4">
+      <h3 className="font-semibold text-maroon-900">{localizedCopy(TRANSIT_NATAL_COPY.title, language)}</h3>
+      <p className="mt-1 text-[10px] leading-relaxed text-earth-600">{localizedCopy(TRANSIT_NATAL_COPY.disclosure, language)}</p>
+      {transitNatalSameSignComparison ? <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+        {transitNatalSameSignComparison.positions.map((position) => <article key={position.name} className="rounded-lg bg-ivory-100 p-3">
+          <h4 className="text-xs font-bold text-maroon-900">{position.name} · {position.sign}</h4>
+          <p className="mt-1 text-xs text-earth-700">{localizedCopy(TRANSIT_NATAL_COPY.sameSignLabel, language)}: {position.natalPlanetsSameSign.length ? position.natalPlanetsSameSign.join(', ') : localizedCopy(TRANSIT_NATAL_COPY.none, language)}</p>
+        </article>)}
+      </div> : <p role="status" className="mt-2 rounded-lg bg-amber-50 p-3 text-xs text-amber-950">{localizedCopy(TRANSIT_NATAL_COPY.unavailable, language)}</p>}
+    </section>}
 
     <DashaTimeline featureData={featureData} timeline={dashaTimeline} language={language} selection={selection} onSelectLord={(lord) => selectPlanet(lord, { division: currentChart?.division || 'D1' })} exactDashaDatesAvailable={exactDashaDatesAvailable} />
 

@@ -28,7 +28,11 @@ test('interactive explorer validates transit snapshots and displays house counts
   const source = await readFile(explorer, 'utf8');
   assert.match(source, /buildValidatedCurrentTransitSnapshot\(featureData\?\.currentTransits, \{ includeMotion: true \}\)/);
   assert.match(source, /getTransitHouseProjection\(featureData\)/);
+  assert.match(source, /getTransitNatalSameSignComparison\(featureData\)/);
   assert.match(source, /const transitTimestamp = details\.transit \?/);
+  assert.match(source, /Natal D1 and transit same-sign comparison/);
+  assert.match(source, /जन्म D1 र गोचरको एउटै राशि तुलना/);
+  assert.match(source, /Same-sign comparison only; it does not claim a degree-based conjunction, aspect, timing window, or outcome/);
   assert.match(source, /Whole-sign house from Lagna/);
   assert.match(source, /Whole-sign house from Moon/);
   assert.match(source, /House numbers are sign counts from validated D1 Lagna\/Moon signs to the validated transit sign/);

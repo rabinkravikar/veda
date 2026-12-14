@@ -10,6 +10,7 @@ import {
   getReturnedChartSelection,
   getReturnedVargaCharts,
   getTransitHouseProjection,
+  getTransitNatalSameSignComparison,
 } from '../src/utils/jyotisha-explorer-data.js';
 import { RASHI_NAMES } from '../src/utils/jyotisha-transit-snapshot.js';
 
@@ -201,6 +202,27 @@ test('explorer exposes whole-sign transit houses only from validated D1 and tran
   const malformedTransits = structuredClone(featureData.currentTransits);
   malformedTransits.positions[0].sign = 'Kumbha';
   assert.equal(getTransitHouseProjection({ ...featureData, currentTransits: malformedTransits }), null);
+});
+
+test('explorer compares natal D1 and transit signs only from complete validated inputs', () => {
+  const featureData = { ...fixture, d1Chart: validD1Chart() };
+  const comparison = getTransitNatalSameSignComparison(featureData);
+  assert.deepEqual(comparison.positions.find(({ name }) => name === 'Mars'), {
+    name: 'Mars', sign: 'Tula', natalPlanetsSameSign: ['Saturn'],
+  });
+  assert.deepEqual(comparison.positions.find(({ name }) => name === 'Sun'), {
+    name: 'Sun', sign: 'Mesha', natalPlanetsSameSign: ['Sun'],
+  });
+  assert.deepEqual(comparison.positions.find(({ name }) => name === 'Ketu').natalPlanetsSameSign, []);
+  assert.equal('interpretation' in comparison.positions[0], false);
+
+  assert.equal(getTransitNatalSameSignComparison({ ...featureData, d1Chart: null }), null);
+  const invalidD1 = validD1Chart();
+  invalidD1.houses[0].signIndex = 4;
+  assert.equal(getTransitNatalSameSignComparison({ ...featureData, d1Chart: invalidD1 }), null);
+  const invalidTransits = structuredClone(featureData.currentTransits);
+  invalidTransits.positions[0].sign = 'Kumbha';
+  assert.equal(getTransitNatalSameSignComparison({ ...featureData, currentTransits: invalidTransits }), null);
 });
 
 test('linked planet transit details fail closed unless the full timestamped snapshot is valid', () => {
