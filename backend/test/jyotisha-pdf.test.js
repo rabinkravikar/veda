@@ -431,10 +431,10 @@ test('server PDF gates D1-derived transit facts and independently audits a valid
     calculatedAt: '2026-12-08T00:00:00.000Z',
     positions: [{ name: 'Mars', longitude: 999, sign: 'Invented', degreeInSign: 77, motionDirection: 'stationary', marker: 'MALFORMED_TRANSIT_SENTINEL' }],
   };
-  const render = (currentTransits, d1Chart, enabledKeys = ['currentTransits']) => renderJyotishaReportPdf({
+  const render = (currentTransits, d1Chart, enabledKeys = ['currentTransits'], language = 'en') => renderJyotishaReportPdf({
     reportView: { _id: 'isolated-transit-validation-test', featureData: { currentTransits, ...(d1Chart ? { d1Chart } : {}) } },
     pdfContent: isolatedPdfContent(enabledKeys),
-    language: 'en',
+    language,
   });
   const textFrom = (buffer) => {
     const extracted = spawnSync('pdftotext', ['-', '-'], { input: buffer, encoding: 'utf8' });
@@ -498,6 +498,10 @@ test('server PDF gates D1-derived transit facts and independently audits a valid
     assert.match(includedText, /Transit house\s+from Moon:\s+12/);
     assert.match(includedText, /Natal planets in the same sign:\s*Sun/);
     assert.match(includedText, /Same-sign matches compare validated signs only/);
+    assert.match(includedText, /Saturn \/ natal Moon sign-count at this transit snapshot/);
+    assert.match(includedText, /Dhaiya sign-count:\s+Saturn in Dhanu is 8th from natal Moon Vrishabha\./);
+    assert.match(includedText, /Common sign-count convention only/);
+    assert.match(includedText, /No dates, durations, or outcomes are inferred/);
     assert.doesNotMatch(includedText, /UNTRUSTED_TRANSIT_NOTE|UNTRUSTED_TRANSIT_INTERPRETATION|stationary/);
   } else {
     assert.ok(included.buffer.toString('latin1').includes('/FontFile2'), 'the PDF embeds the chart fonts');
@@ -507,7 +511,17 @@ test('server PDF gates D1-derived transit facts and independently audits a valid
   const withoutD1Text = textFrom(withoutD1.buffer);
   if (withoutD1Text !== null) {
     assert.match(withoutD1Text, /D1 is not enabled for this PDF/);
+    assert.match(withoutD1Text, /Unavailable because D1 is not enabled for this PDF or validated natal Moon and Saturn transit signs are unavailable/);
+    assert.doesNotMatch(withoutD1Text, /Dhaiya sign-count:\s+Saturn in Dhanu/);
     assert.doesNotMatch(withoutD1Text, /Transit house\s+from Lagna:|Transit house\s+from Moon:|Natal planets in the same sign:/);
+  }
+
+  const includedNepali = await render(validTransit, validD1, ['currentTransits', 'chartD1'], 'ne');
+  const includedNepaliText = textFrom(includedNepali.buffer);
+  if (includedNepaliText !== null) {
+    assert.match(includedNepaliText, /ढै\s*य्या रािश-गणना/);
+    assert.match(includedNepaliText, /सामान्य रािश-गणना परम्परा मात्र/);
+    assert.match(includedNepaliText, /िमित, अविध वा पिरणाम िनकािलँदैन/);
   }
 
   const withoutD1Permission = await render(validTransit, validD1, ['currentTransits', 'transitNatalSameSign']);

@@ -187,6 +187,16 @@ test('Section 7 shows only the validated server-returned current sidereal snapsh
     { name: 'Rahu', fromLagna: 10, fromMoon: 9 },
     { name: 'Ketu', fromLagna: 12, fromMoon: 11 },
   ]);
+  assert.deepEqual(report.currentTransitSnapshot.saturnMoonClassification, {
+    status: 'dhaiya',
+    relativeHouse: 8,
+    natalMoonSign: 'Vrishabha',
+    saturnSign: 'Dhanu',
+    label: {
+      en: 'Dhaiya sign-count: Saturn in Dhanu is 8th from natal Moon Vrishabha.',
+      ne: 'ढैय्या राशि-गणना: जन्म चन्द्र राशि Vrishabha बाट शनि Dhanu ८औँ राशिमा।',
+    },
+  });
   assert.equal('note' in report.currentTransitSnapshot, false);
   assert.equal('nakshatra' in report.currentTransitSnapshot.positions[0], false);
   assert.equal(report.unavailableSections.some((section) => section.number === 7), false);
@@ -199,18 +209,21 @@ test('Section 7 withholds house numbers unless both validated D1 references and 
   assert.equal(withoutD1.currentTransitSnapshot.positions.length, 9, 'validated transit signs remain visible without a D1 chart');
   assert.equal(withoutD1.currentTransitSnapshot.wholeSignHousePlacements, null);
   assert.equal(withoutD1.currentTransitSnapshot.wholeSignReferenceSigns, null);
+  assert.equal(withoutD1.currentTransitSnapshot.saturnMoonClassification, null);
 
   const invalidD1 = chartFor('D1');
   invalidD1.houses[0].signIndex = 3;
   const withInvalidD1 = buildJyotishaReportPreview({ d1Chart: invalidD1, currentTransits: transits }, {});
   assert.equal(withInvalidD1.hasD1Chart, false);
   assert.equal(withInvalidD1.currentTransitSnapshot.wholeSignHousePlacements, null);
+  assert.equal(withInvalidD1.currentTransitSnapshot.saturnMoonClassification, null);
 
   const missingMoon = chartFor('D1');
   missingMoon.houses[1].planets = [];
   const withoutMoonReference = buildJyotishaReportPreview({ d1Chart: missingMoon, currentTransits: transits }, {});
   assert.equal(withoutMoonReference.hasD1Chart, false);
   assert.equal(withoutMoonReference.currentTransitSnapshot.wholeSignHousePlacements, null);
+  assert.equal(withoutMoonReference.currentTransitSnapshot.saturnMoonClassification, null);
 
   transits.positions[0].sign = 'Kumbha';
   const malformedTransit = buildJyotishaReportPreview({ d1Chart: chartFor('D1'), currentTransits: transits }, {});
@@ -555,6 +568,9 @@ test('language choices and common labels are present for English, Nepali, and bi
     assert.ok(copy.section7);
     assert.ok(copy.transitAsOf);
     assert.ok(copy.transitDisclosure);
+    assert.ok(copy.saturnMoonClassificationTitle);
+    assert.ok(copy.saturnMoonClassificationUnavailable);
+    assert.ok(copy.saturnMoonClassificationDisclosure);
     assert.ok(copy.transitHouseFromLagna);
     assert.ok(copy.transitHouseFromMoon);
     assert.ok(copy.transitHouseUnavailable);

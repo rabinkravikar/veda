@@ -8,6 +8,7 @@ import {
 import { buildValidatedCurrentTransitSnapshot } from '../../../shared/jyotisha-transit-snapshot.js';
 import { buildTransitNatalSameSignComparison, buildWholeSignTransitHouseProjection } from '../../../shared/jyotisha-transit-projection.js';
 import { classifyParashariSignDignity, PARASHARI_DIGNITY_CATEGORY_LABELS } from '../../../shared/jyotisha-planetary-dignity.js';
+import { buildCurrentSaturnMoonTransitClassification, formatSaturnMoonTransitClassification } from '../../../shared/jyotisha-saturn-moon-transit.js';
 
 const FONT_PATH = fileURLToPath(new URL('../../assets/fonts/NotoSansDevanagari-Regular.ttf', import.meta.url));
 const LATIN_FONT_PATH = fileURLToPath(new URL('../../assets/fonts/NotoSans-Regular.ttf', import.meta.url));
@@ -70,6 +71,9 @@ const SECTION_LABELS = Object.freeze({
   transitHouseUnavailable: ['D1-derived houses are unavailable because D1 is not enabled for this PDF or validated D1 references are unavailable.', 'यस PDF मा D1 सक्षम नभएकाले वा मान्य D1 सन्दर्भ उपलब्ध नभएकाले D1-आधारित भाव उपलब्ध छैनन्।'],
   transitSameSignUnavailable: ['The natal same-sign comparison is unavailable because D1 is not enabled for this PDF or the validated D1 snapshot is unavailable.', 'यस PDF मा D1 सक्षम नभएकाले वा मान्य D1 विवरण उपलब्ध नभएकाले जन्मकालीन समान-राशि तुलना उपलब्ध छैन।'],
   transitSameSignDisclosure: ['Same-sign matches compare validated signs only; they do not assert conjunction, aspect, timing or outcomes.', 'समान-राशि मिलान मान्य राशिको तुलना मात्र हो; यसले युति, दृष्टि, समय वा परिणाम जनाउँदैन।'],
+  transitSaturnMoonTitle: ['Saturn / natal Moon sign-count at this transit snapshot', 'यस गोचर स्न्यापसटमा शनि / जन्म चन्द्र राशि-गणना स्थिति'],
+  transitSaturnMoonUnavailable: ['Unavailable because D1 is not enabled for this PDF or validated natal Moon and Saturn transit signs are unavailable.', 'यस PDF मा D1 सक्षम नभएकाले वा मान्य जन्म चन्द्र र गोचर शनि राशि उपलब्ध नभएकाले उपलब्ध छैन।'],
+  transitSaturnMoonDisclosure: ['Common sign-count convention only: Sade Sati uses Saturn in the 12th, 1st, or 2nd sign from natal Moon; Dhaiya uses the 4th or 8th. No dates, durations, or outcomes are inferred.', 'सामान्य राशि-गणना परम्परा मात्र: साढेसातीमा जन्म चन्द्रबाट शनि १२औँ, १औँ वा २औँ राशिमा; ढैय्यामा ४औँ वा ८औँ राशिमा हुन्छ। मिति, अवधि वा परिणाम निकालिँदैन।'],
   noSameSignPlanets: ['None', 'कुनै छैन'],
   chartFacts: ['Calculated chart facts · non-AI', 'गणना गरिएका कुण्डली तथ्य · AI-विहीन'],
   noData: ['No selected, access-enabled report fields are available.', 'हालको पहुँचअनुसार प्रतिवेदनका चयनित विवरण उपलब्ध छैनन्।'],
@@ -78,8 +82,8 @@ const SECTION_LABELS = Object.freeze({
   partialCapability: ['Partial, facts-only scope', 'आंशिक, तथ्य मात्रको दायरा'],
   unconfiguredCapability: ['Not configured', 'सेटअप गरिएको छैन'],
   limitation: [
-    'This server-generated file contains only values returned by the local chart engine and allowed by Master Admin settings. D1-derived whole-sign transit houses and same-sign natal/transit matches appear only when their PDF fields and validated inputs are enabled. It adds no predictions, remedies, life events, or astronomical positions. The complete 11-section predictive report is not configured.',
-    'यो सर्भरबाट बनेको फाइलमा स्थानीय कुण्डली इञ्जिनले दिएका र Master Admin सेटिङले अनुमति दिएका विवरण मात्र छन्। D1-आधारित समराशि गोचर भाव र जन्मकालीन/गोचर समान-राशि मिलान सम्बन्धित PDF विकल्प तथा मान्य इनपुट सक्षम हुँदा मात्र देखिन्छन्। यसले भविष्यवाणी, उपाय, जीवन घटना वा खगोलीय स्थिति थप्दैन। पूर्ण ११-खण्डीय भविष्यवाणी प्रतिवेदन हाल कन्फिगर गरिएको छैन।',
+    'This server-generated file contains only values returned by the local chart engine and allowed by Master Admin settings. D1-derived whole-sign transit houses, same-sign natal/transit matches and the snapshot-only Sade Sati/Dhaiya sign-count appear only when their PDF fields and validated inputs are enabled. It adds no predictions, remedies, life events, or astronomical positions. The complete 11-section predictive report is not configured.',
+    'यो सर्भरबाट बनेको फाइलमा स्थानीय कुण्डली इञ्जिनले दिएका र Master Admin सेटिङले अनुमति दिएका विवरण मात्र छन्। D1-आधारित समराशि गोचर भाव, जन्मकालीन/गोचर समान-राशि मिलान र स्न्यापसट-मात्र साढेसाती/ढैय्या राशि-गणना सम्बन्धित PDF विकल्प तथा मान्य इनपुट सक्षम हुँदा मात्र देखिन्छन्। यसले भविष्यवाणी, उपाय, जीवन घटना वा खगोलीय स्थिति थप्दैन। पूर्ण ११-खण्डीय भविष्यवाणी प्रतिवेदन हाल कन्फिगर गरिएको छैन।',
   ],
   localEngine: ['Local calculation method', 'स्थानीय गणना विधि'],
   house: ['House', 'भाव'],
@@ -533,6 +537,8 @@ const addTransitSection = (doc, { featureData, pdfContent, language, includedFie
   const positions = transit.positions;
   const d1PdfEnabled = isEnabled(pdfContent, 'chartD1');
   const houseProjection = d1PdfEnabled ? buildWholeSignTransitHouseProjection(featureData?.d1Chart, rawTransit) : null;
+  const saturnMoonClassification = d1PdfEnabled ? buildCurrentSaturnMoonTransitClassification(featureData?.d1Chart, rawTransit) : null;
+  const saturnMoonLabel = formatSaturnMoonTransitClassification(saturnMoonClassification);
   const sameSignRequested = isEnabled(pdfContent, 'transitNatalSameSign');
   const sameSignComparison = d1PdfEnabled && sameSignRequested
     ? buildTransitNatalSameSignComparison(featureData?.d1Chart, rawTransit)
@@ -548,6 +554,11 @@ const addTransitSection = (doc, { featureData, pdfContent, language, includedFie
   } else {
     addLine(doc, localized(SECTION_LABELS.transitHouseUnavailable, language), { size: 8, color: '#62564e' });
   }
+  addLine(doc, localized(SECTION_LABELS.transitSaturnMoonTitle, language), { size: 8, color: '#62564e' });
+  addLine(doc, saturnMoonLabel
+    ? localized([saturnMoonLabel.en, saturnMoonLabel.ne], language)
+    : localized(SECTION_LABELS.transitSaturnMoonUnavailable, language), { size: 8, color: '#62564e' });
+  addLine(doc, localized(SECTION_LABELS.transitSaturnMoonDisclosure, language), { size: 8, color: '#62564e' });
   if (sameSignComparison) addLine(doc, localized(SECTION_LABELS.transitSameSignDisclosure, language), { size: 8, color: '#62564e' });
   else if (sameSignRequested) addLine(doc, localized(SECTION_LABELS.transitSameSignUnavailable, language), { size: 8, color: '#62564e' });
   for (const planet of positions) {

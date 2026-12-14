@@ -236,6 +236,9 @@ test('PDF transit output gates D1-derived facts and sanitizes complete validated
   assert.match(html, /Natal planets in the same sign/);
   assert.match(html, /<th>Sun<\/th><td>1\.25<\/td><td>Mesha<\/td><td>1\.25<\/td><td>direct<\/td><td>1<\/td><td>12<\/td><td>Sun<\/td>/);
   assert.match(html, /Same-sign matches compare validated signs only/);
+  assert.match(html, /Saturn \/ natal Moon sign-count at this transit snapshot/);
+  assert.match(html, /Dhaiya sign-count: Saturn in Dhanu is 8th from natal Moon Vrishabha\./);
+  assert.match(html, /Common sign-count convention only: Sade Sati uses Saturn in the 12th, 1st, or 2nd sign from natal Moon; Dhaiya uses the 4th or 8th\. No dates, durations, or outcomes are inferred\./);
   assert.match(html, /Sun/);
   assert.match(html, /Saturn/);
   assert.match(html, /direct/);
@@ -247,6 +250,9 @@ test('PDF transit output gates D1-derived facts and sanitizes complete validated
   const noD1 = buildJyotishaPdfHtml({ featureData: { d1Chart: completeD1Chart(), currentTransits: validTransit }, pdfContent: { currentTransits: true, chartD1: false, transitNatalSameSign: true } });
   assert.match(noD1, /D1 is not enabled for this PDF/);
   assert.match(noD1, /natal same-sign comparison is unavailable/);
+  assert.match(noD1, /Current transit snapshot/);
+  assert.match(noD1, /Unavailable because D1 is not enabled for this PDF or validated natal Moon and Saturn transit signs are unavailable/);
+  assert.doesNotMatch(noD1, /Dhaiya sign-count: Saturn in Dhanu/);
   assert.match(noD1, /<td>—<\/td><td>—<\/td>/, 'missing D1 references produce no numeric house claims');
   assert.doesNotMatch(noD1, /Natal planets in the same sign|<td>Sun<\/td>/, 'D1-derived comparison is omitted when the D1 PDF field is disabled');
 
@@ -255,4 +261,5 @@ test('PDF transit output gates D1-derived facts and sanitizes complete validated
 
   const transitsDisabled = buildJyotishaPdfHtml({ featureData: { d1Chart: completeD1Chart(), currentTransits: validTransit }, pdfContent: { currentTransits: false, chartD1: true, transitNatalSameSign: true } });
   assert.doesNotMatch(transitsDisabled, /Current transit snapshot|Natal planets in the same sign/);
+  assert.doesNotMatch(transitsDisabled, /Saturn \/ natal Moon sign-count/);
 });

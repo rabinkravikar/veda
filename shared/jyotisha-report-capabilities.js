@@ -67,8 +67,8 @@ const sectionDefinitions = [
     capability: 'partial',
     title: { en: 'Planetary transits', ne: 'ग्रह गोचर' },
     reason: {
-      en: 'A current sidereal-position snapshot is shown only when the server returns a canonical timestamp and all nine validated planetary positions. The local approximation is not ephemeris-certified; transit windows and personal outcome predictions are unavailable.',
-      ne: 'सर्भरबाट प्रमाणित समयचिह्न र नौवटै मान्य ग्रहस्थिति प्राप्त हुँदा मात्र हालको सायन स्थिति स्न्यापसट देखाइन्छ। स्थानीय अनुमान प्रमाणित इफेमेरिस होइन; गोचर अवधि र व्यक्तिगत परिणाम भविष्यवाणी उपलब्ध छैन।',
+      en: 'A current sidereal-position snapshot is shown only when the server returns a canonical timestamp and all nine validated planetary positions. With validated D1 Moon and snapshot Saturn signs, a common Sade Sati/Dhaiya sign-count label is shown as position-only context. The local approximation is not ephemeris-certified; transit windows and personal outcome predictions are unavailable.',
+      ne: 'सर्भरबाट प्रमाणित समयचिह्न र नौवटै मान्य ग्रहस्थिति प्राप्त हुँदा मात्र हालको सायन स्थिति स्न्यापसट देखाइन्छ। मान्य D1 चन्द्र र स्न्यापसट शनिको राशिबाट सामान्य साढेसाती/ढैय्या राशि-गणना स्थिति मात्र देखाइन्छ। स्थानीय अनुमान प्रमाणित इफेमेरिस होइन; गोचर अवधि र व्यक्तिगत परिणाम भविष्यवाणी उपलब्ध छैन।',
     },
   },
   {

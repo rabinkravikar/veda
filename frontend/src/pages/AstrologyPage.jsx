@@ -182,6 +182,11 @@ function JyotishaReportPreview({ report, language, languageOptions = JYOTISHA_RE
         <h3 className="font-semibold text-maroon-900">{copy.section7}</h3>
         <p className="mt-1 text-xs leading-relaxed text-earth-700">{copy.transitDisclosure}</p>
         <p className="mt-2 text-xs text-earth-700"><span className="font-semibold">{copy.transitAsOf}:</span> <time dateTime={report.currentTransitSnapshot.calculatedAt}>{transitTimestamp}</time></p>
+        <div className="mt-3 rounded-lg bg-ivory-100 p-3">
+          <h4 className="text-xs font-semibold text-maroon-900">{copy.saturnMoonClassificationTitle}</h4>
+          <p className="mt-1 text-sm font-semibold text-earth-900">{report.currentTransitSnapshot.saturnMoonClassification?.label ? t(report.currentTransitSnapshot.saturnMoonClassification.label) : copy.saturnMoonClassificationUnavailable}</p>
+          <p className="mt-1 text-[11px] leading-relaxed text-earth-700">{copy.saturnMoonClassificationDisclosure}</p>
+        </div>
         <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[48rem] text-left text-xs"><thead><tr className="border-b border-gold-500/30 text-maroon-900"><th className="py-2">{copy.graha}</th><th>{copy.longitude}</th><th>{copy.rashi}</th><th>{copy.degree}</th><th>{copy.transitHouseFromLagna}</th><th>{copy.transitHouseFromMoon}</th></tr></thead><tbody className="divide-y divide-gold-500/15">{report.currentTransitSnapshot.positions.map((planet) => {
           const house = transitHouseByPlanet.get(planet.name);
           return (

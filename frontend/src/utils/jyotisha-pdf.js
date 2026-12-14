@@ -3,6 +3,7 @@ import { hasProfessionalEphemerisCertification } from './jyotisha-certification.
 import { buildValidatedCurrentTransitSnapshot } from './jyotisha-transit-snapshot.js';
 import { buildWholeSignTransitHouseProjection } from '../../../shared/jyotisha-transit-projection.js';
 import { classifyParashariSignDignity, PARASHARI_DIGNITY_CATEGORY_LABELS } from '../../../shared/jyotisha-planetary-dignity.js';
+import { buildCurrentSaturnMoonTransitClassification, formatSaturnMoonTransitClassification } from '../../../shared/jyotisha-saturn-moon-transit.js';
 
 const LABELS = Object.freeze({
   birthName: 'Name', birthDateAd: 'Birth date · Gregorian / AD', birthDateBs: 'Birth date · Bikram Sambat / BS',
@@ -161,6 +162,10 @@ export const buildJyotishaPdfHtml = ({ featureData = {}, engine = {}, calculatio
   const transit = buildValidatedCurrentTransitSnapshot(featureData.currentTransits, { includeMotion: true });
   const d1PdfEnabled = enabled(pdfContent, 'chartD1');
   const transitHouseProjection = transit && d1PdfEnabled ? buildWholeSignTransitHouseProjection(featureData.d1Chart, featureData.currentTransits) : null;
+  const saturnMoonClassification = transit && d1PdfEnabled
+    ? buildCurrentSaturnMoonTransitClassification(featureData.d1Chart, featureData.currentTransits)
+    : null;
+  const saturnMoonLabel = formatSaturnMoonTransitClassification(saturnMoonClassification);
   const sameSignRequested = enabled(pdfContent, 'transitNatalSameSign');
   const sameSignComparison = enabled(pdfContent, 'currentTransits') && d1PdfEnabled && sameSignRequested
     ? getTransitNatalSameSignComparison(featureData)
@@ -189,8 +194,11 @@ export const buildJyotishaPdfHtml = ({ featureData = {}, engine = {}, calculatio
     : transit && sameSignRequested
       ? '<p class="empty">The natal same-sign comparison is unavailable because D1 is not enabled for this PDF or the validated D1 snapshot is unavailable.</p>'
       : '';
+  const transitSaturnMoonClassification = transit
+    ? `<p class="caption"><strong>Saturn / natal Moon sign-count at this transit snapshot:</strong> ${saturnMoonLabel ? esc(saturnMoonLabel.en) : 'Unavailable because D1 is not enabled for this PDF or validated natal Moon and Saturn transit signs are unavailable.'}</p><p class="caption">Common sign-count convention only: Sade Sati uses Saturn in the 12th, 1st, or 2nd sign from natal Moon; Dhaiya uses the 4th or 8th. No dates, durations, or outcomes are inferred.</p>`
+    : '';
   const transitSection = enabled(pdfContent, 'currentTransits')
-    ? section(savedSnapshot ? 'Saved transit snapshot' : 'Current transit snapshot', transit ? `<p class="caption">Server snapshot time: ${esc(fmt(transit.calculatedAt))}</p>${transitHouseDisclosure}${transitSameSignDisclosure}${transitTable}` : transitUnavailable)
+    ? section(savedSnapshot ? 'Saved transit snapshot' : 'Current transit snapshot', transit ? `<p class="caption">Server snapshot time: ${esc(fmt(transit.calculatedAt))}</p>${transitHouseDisclosure}${transitSaturnMoonClassification}${transitSameSignDisclosure}${transitTable}` : transitUnavailable)
     : '';
 
   const chartFacts = enabled(pdfContent, 'introductoryInterpretation') ? featureData.introductoryInterpretation?.text : '';
@@ -199,7 +207,7 @@ export const buildJyotishaPdfHtml = ({ featureData = {}, engine = {}, calculatio
   const disclosure = engine.validation || 'The local astronomical values are approximate and have not been independently ephemeris-certified.';
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Jyotisha chart · printable PDF</title><style>
     *{box-sizing:border-box}body{font:14px/1.5 Arial,sans-serif;color:#2c2520;margin:0;padding:32px;background:#fff}header{border-bottom:2px solid #7a312c;margin-bottom:24px;padding-bottom:16px}h1{font-size:24px;color:#5b2421;margin:0}h2{font-size:17px;color:#5b2421;margin:0 0 10px}section{margin:0 0 22px;break-inside:avoid}.dasha-timeline{break-inside:auto;page-break-inside:auto}.dasha-timeline thead{display:table-header-group}.dasha-timeline tr{break-inside:avoid;page-break-inside:avoid}p{margin:7px 0}.caption{font-size:11px;color:#61564f}table{width:100%;border-collapse:collapse;font-size:11px}th,td{border:1px solid #d9c9a6;padding:6px;text-align:left;vertical-align:top}thead{background:#f6efd9}tbody th{background:#fbf8ef}.key-values{max-width:780px}.key-values th{width:30%}.table-wrap{overflow:visible}.disclosure{border-top:1px solid #d9c9a6;padding-top:12px;font-size:10px;color:#61564f}.empty{border:1px solid #e0c88e;background:#fff8e6;padding:12px}@media print{body{padding:12mm}section{break-inside:avoid}.dasha-timeline{break-inside:auto;page-break-inside:auto}.table-wrap{overflow:visible}a{color:inherit;text-decoration:none}}@page{size:auto;margin:12mm}
-    </style></head><body><header><h1>Jyotisha chart</h1><p class="caption">Printable view · server-returned values selected by the Master Admin are included; D1-derived houses and same-sign natal/transit matches appear only when their PDF fields and validated inputs are enabled.</p></header>${contents || '<p class="empty">No selected PDF fields are present in this result under the current access settings.</p>'}<p class="disclosure">${esc(disclosure)} No personal predictions, transit dates, remedies, or astronomical positions are added. Choose “Save as PDF” in the browser print dialog to create a PDF file.</p></body></html>`;
+    </style></head><body><header><h1>Jyotisha chart</h1><p class="caption">Printable view · server-returned values selected by the Master Admin are included; D1-derived houses, same-sign natal/transit matches, and the snapshot-only Sade Sati/Dhaiya label appear only when their PDF fields and validated inputs are enabled.</p></header>${contents || '<p class="empty">No selected PDF fields are present in this result under the current access settings.</p>'}<p class="disclosure">${esc(disclosure)} No personal predictions, transit dates, remedies, or astronomical positions are added. Choose “Save as PDF” in the browser print dialog to create a PDF file.</p></body></html>`;
 };
 
 export const openJyotishaPdfPrintView = (options, browserWindow = window) => {

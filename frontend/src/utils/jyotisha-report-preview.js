@@ -7,6 +7,7 @@ import { getAgeIndexedDashaTimeline } from './jyotisha-explorer-data.js';
 import { hasProfessionalEphemerisCertification } from './jyotisha-certification.js';
 import { buildValidatedCurrentTransitSnapshot, RASHI_NAMES } from './jyotisha-transit-snapshot.js';
 import { buildWholeSignTransitHouseProjection, projectReturnedDivisionalChart } from '../../../shared/jyotisha-transit-projection.js';
+import { buildCurrentSaturnMoonTransitClassification, formatSaturnMoonTransitClassification } from '../../../shared/jyotisha-saturn-moon-transit.js';
 
 export const JYOTISHA_REPORT_LANGUAGES = Object.freeze([
   { value: 'en_ne', label: 'English + नेपाली' },
@@ -37,6 +38,9 @@ const copy = Object.freeze({
   section7: { en: 'Section 7 · Current sidereal transit snapshot', ne: 'खण्ड ७ · हालको सायन गोचर स्न्यापसट' },
   transitAsOf: { en: 'Server calculation time', ne: 'सर्भर गणना समय' },
   transitDisclosure: { en: 'Whole-sign house numbers are counted from the validated D1 Lagna/Moon signs to each validated transit sign. Transit positions use the local Drik-style astronomical approximation, which is not ephemeris-certified. No transit windows, event timing, or personal outcome predictions are inferred.', ne: 'समराशि भाव संख्या मान्य D1 लग्न/चन्द्र राशिदेखि प्रत्येक मान्य गोचर राशिसम्म राशि गनेर निकालिन्छ। गोचर स्थिति स्थानीय द्रिक-शैली खगोलीय अनुमानमा आधारित छन्, जुन इफेमेरिसबाट प्रमाणित छैन। कुनै गोचर अवधि, घटना समय वा व्यक्तिगत परिणाम भविष्यवाणी गरिएको छैन।' },
+  saturnMoonClassificationTitle: { en: 'Current Saturn / natal Moon sign-count classification', ne: 'हालको शनि / जन्म चन्द्र राशि-गणना वर्गीकरण' },
+  saturnMoonClassificationUnavailable: { en: 'Unavailable without a validated D1 Moon sign and Saturn position from a valid current-transit snapshot.', ne: 'मान्य D1 चन्द्र राशि र मान्य हालको गोचर स्न्यापसटको शनि स्थिति बिना उपलब्ध छैन।' },
+  saturnMoonClassificationDisclosure: { en: 'Common sign-count convention only: Sade Sati uses Saturn in the 12th, 1st, or 2nd sign from natal Moon; Dhaiya uses the 4th or 8th. This uses only the validated D1 and local snapshot; no dates, durations, or outcomes are inferred.', ne: 'सामान्य राशि-गणना परम्परा मात्र: साढेसातीमा जन्म चन्द्रबाट शनि १२औँ, १औँ वा २औँ राशिमा; ढैय्यामा ४औँ वा ८औँ राशिमा हुन्छ। यसले मान्य D1 र स्थानीय स्न्यापसट मात्र प्रयोग गर्छ; मिति, अवधि वा परिणाम निकालिँदैन।' },
   transitHouseFromLagna: { en: 'Whole-sign house from Lagna', ne: 'लग्नबाट समराशि भाव' },
   transitHouseFromMoon: { en: 'Whole-sign house from Moon', ne: 'चन्द्रबाट समराशि भाव' },
   transitHouseUnavailable: { en: 'Whole-sign house numbers are not shown because no validated D1 chart with both Lagna and Moon placements is available.', ne: 'मान्य D1 कुण्डलीमा लग्न र चन्द्र दुवैको स्थिति उपलब्ध नभएकाले समराशि भाव संख्या देखाइएको छैन।' },
@@ -101,8 +105,8 @@ export const JYOTISHA_REPORT_UNAVAILABLE_SECTIONS = Object.freeze(
 );
 
 export const JYOTISHA_REPORT_UNAVAILABLE_FIELDS = Object.freeze({
-  en: 'A limited seven-graha BPHS sign/degree category is available only as an explicitly selected PDF field; it uses approximate returned local positions and is not an overall strength or affliction assessment. Combustion, functional benefic/malefic status, validated strength, yogas, doshas, and independently certified interpretation are not available. A Vargottama marker appears only when both validated D1 and D9 charts are returned; it only compares signs and is not a strength reading. Motion direction and daily speed are local 24-hour mean estimates, not ephemeris-certified statuses.',
-  ne: 'सीमित सात-ग्रह BPHS राशि/अंश वर्गीकरण स्पष्ट रूपमा चयन गरिएको PDF क्षेत्रमा मात्र उपलब्ध छ; यसले प्राप्त अनुमानित स्थानीय ग्रहस्थिति प्रयोग गर्छ र समग्र ग्रहबल वा पीडा मूल्याङ्कन होइन। अस्त, कार्यात्मक शुभ/अशुभ स्थिति, प्रमाणित ग्रहबल, योग, दोष र स्वतन्त्र रूपमा प्रमाणित व्याख्या उपलब्ध छैन। प्रमाणित D1 र D9 दुवै कुण्डली प्राप्त हुँदा मात्र वर्गोत्तम सूचक देखाइन्छ; यसले राशि मात्र तुलना गर्छ, ग्रहबलको व्याख्या होइन। गतिको दिशा र दैनिक गति स्थानीय २४ घण्टाको औसत अनुमान मात्र हुन्, प्रमाणित खगोलीय स्थिति होइनन्।',
+  en: 'A limited seven-graha BPHS sign/degree category is available only as an explicitly selected PDF field; it uses approximate returned local positions and is not an overall strength or affliction assessment. Section 7 may show a current Sade Sati/Dhaiya Moon-relative sign-count label only from validated D1 and transit signs; it is not a dosha assessment, prediction, or date window. Combustion, functional benefic/malefic status, validated strength, birth-chart yogas/doshas, and independently certified interpretation are not available. A Vargottama marker appears only when both validated D1 and D9 charts are returned; it only compares signs and is not a strength reading. Motion direction and daily speed are local 24-hour mean estimates, not ephemeris-certified statuses.',
+  ne: 'सीमित सात-ग्रह BPHS राशि/अंश वर्गीकरण स्पष्ट रूपमा चयन गरिएको PDF क्षेत्रमा मात्र उपलब्ध छ; यसले प्राप्त अनुमानित स्थानीय ग्रहस्थिति प्रयोग गर्छ र समग्र ग्रहबल वा पीडा मूल्याङ्कन होइन। खण्ड ७ मा मान्य D1 र गोचर राशिबाट हालको साढेसाती/ढैय्या चन्द्र-आधारित राशि-गणना मात्र देखिन सक्छ; यो दोष मूल्याङ्कन, भविष्यवाणी वा मिति अवधि होइन। अस्त, कार्यात्मक शुभ/अशुभ स्थिति, प्रमाणित ग्रहबल, जन्मकुण्डलीका योग/दोष र स्वतन्त्र रूपमा प्रमाणित व्याख्या उपलब्ध छैन। प्रमाणित D1 र D9 दुवै कुण्डली प्राप्त हुँदा मात्र वर्गोत्तम सूचक देखाइन्छ; यसले राशि मात्र तुलना गर्छ, ग्रहबलको व्याख्या होइन। गतिको दिशा र दैनिक गति स्थानीय २४ घण्टाको औसत अनुमान मात्र हुन्, प्रमाणित खगोलीय स्थिति होइनन्।',
 });
 
 const BAV_PLANETS = Object.freeze(['Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn']);
@@ -397,10 +401,16 @@ export const buildJyotishaReportPreview = (featureData, engine, generatedAt = ne
   const transitHouseProjection = validatedTransitSnapshot
     ? buildWholeSignTransitHouseProjection(d1, featureData?.currentTransits)
     : null;
+  const saturnMoonClassification = validatedTransitSnapshot
+    ? buildCurrentSaturnMoonTransitClassification(d1, featureData?.currentTransits)
+    : null;
   const currentTransitSnapshot = validatedTransitSnapshot ? {
     ...validatedTransitSnapshot,
     wholeSignHousePlacements: transitHouseProjection?.positions || null,
     wholeSignReferenceSigns: transitHouseProjection?.referenceSigns || null,
+    saturnMoonClassification: saturnMoonClassification
+      ? { ...saturnMoonClassification, label: formatSaturnMoonTransitClassification(saturnMoonClassification) }
+      : null,
   } : null;
   const coordinates = summary.coordinates && Number.isFinite(summary.coordinates.latitude) && Number.isFinite(summary.coordinates.longitude)
     ? { latitude: summary.coordinates.latitude, longitude: summary.coordinates.longitude }
