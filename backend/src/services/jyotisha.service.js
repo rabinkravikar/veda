@@ -137,12 +137,13 @@ const D30_EVEN_SEGMENTS = [
 ];
 
 export const calculateParashariVargaPosition = (rashiIndex, degreeInRashi, division) => {
-  if (!Number.isInteger(rashiIndex) || rashiIndex < 0 || rashiIndex > 11 || !Number.isFinite(degreeInRashi)) {
-    throw new RangeError('A varga position needs a sign index from 0 to 11 and a finite degree within that sign.');
+  if (!Number.isInteger(rashiIndex) || rashiIndex < 0 || rashiIndex > 11
+    || !Number.isFinite(degreeInRashi) || degreeInRashi < 0 || degreeInRashi >= 30) {
+    throw new RangeError('A varga position needs a sign index from 0 to 11 and a degree within that sign in [0, 30).');
   }
   if (!SHODASHAVARGA_DIVISIONS.includes(division)) throw new RangeError(`D${division} is not implemented in this local calculator.`);
 
-  const sourceDegree = mod(degreeInRashi, 30);
+  const sourceDegree = degreeInRashi;
   if (division === 30) {
     const segments = rashiIndex % 2 === 0 ? D30_ODD_SEGMENTS : D30_EVEN_SEGMENTS;
     const segmentIndex = segments.findIndex((segment, index) => sourceDegree >= segment.start && (sourceDegree < segment.end || index === segments.length - 1));

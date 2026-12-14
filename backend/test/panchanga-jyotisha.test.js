@@ -277,6 +277,10 @@ test('Parashari varga mappings cover all 16 charts and preserve unequal/special 
   assert.deepEqual([position(0, 0, 45).signIndex, position(1, 0, 45).signIndex, position(2, 0, 45).signIndex], [0, 4, 8]);
   assert.deepEqual([position(0, 0.25, 60).signIndex, position(1, 0.25, 60).signIndex, position(1, 0.25, 60).degreeInVarga], [0, 0, 15]);
   assert.deepEqual([position(0, 0.5, 60).signIndex, position(0, 0.5, 60).degreeInVarga], [1, 0]);
+  assert.ok(position(0, 29.999999, 9).degreeInVarga >= 0, 'the upper edge remains inside the source sign');
+  assert.throws(() => position(0, -0.000001, 9), /within that sign in \[0, 30\)/);
+  assert.throws(() => position(0, 30, 9), /within that sign in \[0, 30\)/);
+  assert.throws(() => position(0, 30.000001, 9), /within that sign in \[0, 30\)/);
   assert.throws(() => position(0, 0, 5), /not implemented/);
 });
 
