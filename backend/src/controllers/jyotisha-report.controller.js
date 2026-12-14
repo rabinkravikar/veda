@@ -24,6 +24,7 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 import { memoryStore } from '../utils/seedData.js';
 import { persistLocalStore } from '../utils/localStore.js';
 import { createJyotishaReportCapabilitySnapshot } from '../../../shared/jyotisha-report-capabilities.js';
+import { inspectVimshottariDashaSnapshot } from '../../../shared/jyotisha-dasha-snapshot.js';
 
 const premiumPolicy = { accessPolicy: { anyOf: ['premium'] } };
 const reportDocument = (record) => record?.toObject ? record.toObject() : record;
@@ -161,7 +162,18 @@ const reportView = (record, available) => {
   if (available('ashtakavarga') && plain.featureData?.ashtakavarga) featureData.ashtakavarga = plain.featureData.ashtakavarga;
   if (available('currentTransits') && plain.featureData?.currentTransits) featureData.currentTransits = plain.featureData.currentTransits;
   if (available('vimshottariDasha') && plain.featureData?.vimshottariDasha) {
-    featureData.vimshottariDasha = plain.featureData.vimshottariDasha;
+    const sourceDasha = plain.featureData.vimshottariDasha;
+    const snapshot = inspectVimshottariDashaSnapshot(sourceDasha);
+    const projectedDasha = {
+      ...sourceDasha,
+      currentSnapshotStatus: snapshot.status,
+      currentSnapshotReason: snapshot.reason,
+    };
+    if (snapshot.status !== 'valid') {
+      delete projectedDasha.current;
+      delete projectedDasha.upcomingMahadashas;
+    }
+    featureData.vimshottariDasha = projectedDasha;
     if (plain.featureData.yoginiDasha) featureData.yoginiDasha = plain.featureData.yoginiDasha;
     if (plain.featureData.ashtottariDasha) featureData.ashtottariDasha = plain.featureData.ashtottariDasha;
     if (plain.featureData.charaDashaSequence) featureData.charaDashaSequence = plain.featureData.charaDashaSequence;

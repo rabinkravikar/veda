@@ -17,6 +17,7 @@ import { validateParashariCombustionFacts } from '../../../shared/jyotisha-combu
 import { attachParashariDignityToCharaKarakas } from '../../../shared/jyotisha-chara-dignity.js';
 import { validateParashariCharaDashaSignOrder } from '../../../shared/jyotisha-chara-dasha.js';
 import { isKundaliGenderValue } from '../../../shared/jyotisha-gender.js';
+import { canonicalDashaTimestampMs, inspectVimshottariDashaSnapshot } from '../../../shared/jyotisha-dasha-snapshot.js';
 
 export const JYOTISHA_REPORT_LANGUAGES = Object.freeze([
   { value: 'en_ne', label: 'English + नेपाली' },
@@ -36,6 +37,11 @@ const copy = Object.freeze({
   dashaBirthBalance: { en: 'Birth balance (years)', ne: 'जन्ममा बाँकी अवधि (वर्ष)' },
   dashaAtBirth: { en: 'Period at birth', ne: 'जन्मको समयको अवधि' },
   dashaCurrent: { en: 'Period at calculation time', ne: 'गणना समयको अवधि' },
+  dashaAsOf: { en: 'Dasha calculation timestamp (UTC)', ne: 'दशा गणना समय (UTC)' },
+  dashaTimestampDisclosure: { en: 'This timestamp records when the local calculation selected the period stack. It is not ephemeris validation and does not establish prediction eligibility.', ne: 'यो समयले स्थानीय गणनाले अवधि क्रम छानेको क्षण अभिलेख गर्छ। यसले इफेमेरिस प्रमाणीकरण गर्दैन र भविष्यवाणी योग्य बनाउँदैन।' },
+  dashaSnapshotStale: { en: 'Current-period values are withheld because their returned boundaries no longer contain this preview time.', ne: 'प्राप्त अवधि सीमाभित्र यो पूर्वावलोकन समय नपरेकाले हालको अवधि मान लुकाइएको छ।' },
+  dashaSnapshotUnverifiable: { en: 'Current-period values are withheld because the calculation timestamp or period-boundary checks are missing, invalid, or inconsistent. Birth-anchored facts remain available.', ne: 'गणना समय वा अवधि-सीमा जाँच नभएको, अमान्य वा असंगत भएकाले हालको अवधि मान लुकाइएको छ। जन्ममा आधारित तथ्य उपलब्ध छन्।' },
+  dashaSnapshotUnavailable: { en: 'No current-period stack was returned for this snapshot.', ne: 'यस स्न्यापसटमा हालको अवधि क्रम प्राप्त भएन।' },
   dashaUpcoming: { en: 'Returned Mahadasha sequence', ne: 'प्राप्त महादशा क्रम' },
   dashaTimelineLink: { en: 'Open the complete birth-to-age-120 nested timeline', ne: 'जन्मदेखि १२० वर्षसम्मको पूर्ण तहगत समयरेखा खोल्नुहोस्' },
   dashaMaha: { en: 'Mahadasha', ne: 'महादशा' },
@@ -316,13 +322,20 @@ const projectDashaStack = (source) => {
   };
 };
 
-const buildVimshottariPreview = (source) => {
+const buildVimshottariPreview = (source, referenceNow) => {
   if (!source || !DASHA_LORDS.has(source.birthMahadashaLord) || !Number.isFinite(source.birthMahadashaBalanceYears) || source.birthMahadashaBalanceYears < 0 || source.birthMahadashaBalanceYears > 20) return null;
   const atBirth = projectDashaStack(source.atBirth);
-  const current = source.current == null ? null : projectDashaStack(source.current);
-  if (!atBirth || (source.current != null && !current) || atBirth.mahadasha.lord !== source.birthMahadashaLord) return null;
+  const inspected = source.current != null
+    ? inspectVimshottariDashaSnapshot(source, referenceNow)
+    : (['valid', 'stale', 'unverifiable', 'unavailable'].includes(source.currentSnapshotStatus)
+      ? { status: source.currentSnapshotStatus, reason: source.currentSnapshotReason || null, asOf: canonicalDashaTimestampMs(source.asOf) === null ? null : source.asOf }
+      : inspectVimshottariDashaSnapshot(source, referenceNow));
+  const current = inspected.status === 'valid' ? projectDashaStack(source.current) : null;
+  const currentSnapshotStatus = inspected.status === 'valid' && !current ? 'unverifiable' : inspected.status;
+  const currentSnapshotReason = inspected.status === 'valid' && !current ? 'invalid_periods' : inspected.reason;
+  if (!atBirth || atBirth.mahadasha.lord !== source.birthMahadashaLord) return null;
   if (!Array.isArray(source.upcomingMahadashas) || source.upcomingMahadashas.length > 4) return null;
-  const upcomingMahadashas = source.upcomingMahadashas.map(projectDashaPeriod);
+  const upcomingMahadashas = currentSnapshotStatus === 'valid' ? source.upcomingMahadashas.map(projectDashaPeriod) : [];
   if (upcomingMahadashas.some((period) => !period)) return null;
   for (let index = 1; index < upcomingMahadashas.length; index += 1) {
     if (upcomingMahadashas[index].startMs < upcomingMahadashas[index - 1].endMs) return null;
@@ -332,6 +345,9 @@ const buildVimshottariPreview = (source) => {
     birthMahadashaBalanceYears: source.birthMahadashaBalanceYears,
     atBirth,
     current,
+    asOf: inspected.asOf,
+    currentSnapshotStatus,
+    currentSnapshotReason,
     upcomingMahadashas: upcomingMahadashas.map(({ lord, start, end }) => ({ lord, start, end })),
     ageIndexedTimelineAvailable: Boolean(getAgeIndexedDashaTimeline({ vimshottariDasha: source })),
   };
@@ -413,7 +429,7 @@ export const getJyotishaReportCopy = (language = 'en_ne') => Object.fromEntries(
   Object.entries(copy).map(([key, value]) => [key, localizeReportText(value, language)]),
 );
 
-export const buildJyotishaReportPreview = (featureData, engine, generatedAt = new Date().toISOString(), capabilitySnapshot, calculationManifest) => {
+export const buildJyotishaReportPreview = (featureData, engine, generatedAt = new Date().toISOString(), capabilitySnapshot, calculationManifest, snapshotNow = new Date()) => {
   const summary = featureData?.birthSummary || {};
   const divisionalCharts = buildDivisionalChartPreviews(featureData);
   const d1 = divisionalCharts.find((chart) => chart.division === 'D1');
@@ -434,7 +450,7 @@ export const buildJyotishaReportPreview = (featureData, engine, generatedAt = ne
     featureData?.planetaryCombustion,
     featureData?.planetaryPositions,
   );
-  const vimshottariDasha = buildVimshottariPreview(featureData?.vimshottariDasha);
+  const vimshottariDasha = buildVimshottariPreview(featureData?.vimshottariDasha, snapshotNow);
   const yoginiDasha = buildYoginiDashaPreview(featureData?.yoginiDasha, featureData?.planetaryPositions);
   const validatedAshtottariDasha = validateAshtottariDashaFacts(featureData?.ashtottariDasha);
   const ashtottariDasha = validatedAshtottariDasha?.status === 'available'

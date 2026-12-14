@@ -45,21 +45,26 @@ const validTransits = () => ({
     return { name, longitude, signIndex, sign: RASHIS[signIndex], degreeInSign: Math.round((longitude - signIndex * 30) * 1000) / 1000 };
   }),
 });
-const validData = () => ({
+const validData = () => {
+  const now = Date.now();
+  const utc = (offset) => new Date(now + offset).toISOString();
+  return {
   birthSummary: { birthDate: '2000-01-01', timeZone: 'UTC' },
   planetaryPositions: planetaryPositions(),
   d1Chart: chartFor('D1'),
   d9Chart: chartFor('D9', 3),
   d10Chart: chartFor('D10', 5),
   vimshottariDasha: {
+    asOf: utc(-60_000),
     birthMahadashaLord: 'Venus',
     birthMahadashaBalanceYears: 5.5,
     atBirth: stack('Venus', '2000-01-01T00:00:00.000Z', '2020-01-01T00:00:00.000Z', 'Sun', '2000-01-01T00:00:00.000Z', '2002-01-01T00:00:00.000Z', 'Mars', '2000-01-01T00:00:00.000Z', '2001-01-01T00:00:00.000Z'),
-    current: stack('Jupiter', '2024-01-01T00:00:00.000Z', '2040-01-01T00:00:00.000Z', 'Mars', '2026-01-01T00:00:00.000Z', '2027-01-01T00:00:00.000Z', 'Venus', '2026-05-01T00:00:00.000Z', '2026-07-01T00:00:00.000Z'),
+    current: stack('Jupiter', '2024-01-01T00:00:00.000Z', '2040-01-01T00:00:00.000Z', 'Mars', utc(-86_400_000), utc(86_400_000), 'Venus', utc(-3_600_000), utc(3_600_000)),
     upcomingMahadashas: [period('Jupiter', '2024-01-01T00:00:00.000Z', '2040-01-01T00:00:00.000Z'), period('Saturn', '2040-01-01T00:00:00.000Z', '2059-01-01T00:00:00.000Z')],
   },
   currentTransits: validTransits(),
-});
+  };
+};
 
 test('relationship evidence maps only requested D1 houses and returned sign lords/occupants', () => {
   const evidence = buildJyotishaRelationshipEvidence(validData());

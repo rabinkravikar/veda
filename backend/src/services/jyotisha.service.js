@@ -325,6 +325,7 @@ const findDashaAt = (longitude, birthInstant, targetInstant) => {
     majorStart = majorEnd;
   }
   return {
+    asOf: targetInstant.toISOString(),
     nakshatra: NAKSHATRAS[nakshatraIndex],
     birthMahadashaLord: firstLord,
     birthMahadashaBalanceYears: roundTo(DASHA_YEARS[firstLord] * (1 - nakshatraFraction), 4),

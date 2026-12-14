@@ -220,16 +220,20 @@ test('PDF renders the complete access-enabled nested age timeline and falls back
 
 test('PDF withholds every exact Dasha boundary unless the manifest is strictly certified', () => {
   const featureData = dashaFeatureData();
+  featureData.vimshottariDasha.asOf = '2026-12-08T00:00:00.000Z';
   featureData.vimshottariDasha.current = {
     mahadasha: { lord: 'Venus', start: '2025-01-01T00:00:00.000Z', end: '2045-01-01T00:00:00.000Z' },
+    antardasha: { lord: 'Sun', start: '2025-01-01T00:00:00.000Z', end: '2045-01-01T00:00:00.000Z' },
+    pratyantardasha: { lord: 'Mars', start: '2025-01-01T00:00:00.000Z', end: '2045-01-01T00:00:00.000Z' },
   };
   const hidden = buildJyotishaPdfHtml({ featureData, pdfContent: { vimshottariDasha: true } });
   assert.match(hidden, /Exact Dasha date boundaries are hidden/);
   assert.match(hidden, /Venus/);
+  assert.match(hidden, /Dasha calculation timestamp \(UTC\): 2026-12-08T00:00:00\.000Z/);
+  assert.match(hidden, /not ephemeris validation or prediction eligibility/);
   assert.match(hidden, /Age range/);
   assert.doesNotMatch(hidden, /Local period \(/);
   assert.doesNotMatch(hidden, /2025-01-01T00:00:00\.000Z|2045-01-01T00:00:00\.000Z/);
-  assert.doesNotMatch(hidden, /\d{2}:\d{2}:\d{2}/);
 
   const certified = buildJyotishaPdfHtml({
     featureData,
@@ -239,6 +243,21 @@ test('PDF withholds every exact Dasha boundary unless the manifest is strictly c
   assert.match(certified, /2025-01-01T00:00:00\.000Z/);
   assert.match(certified, /Local period \(Asia\/Kathmandu\)/);
   assert.doesNotMatch(certified, /Exact Dasha date boundaries are hidden/);
+
+  const legacy = structuredClone(featureData);
+  delete legacy.vimshottariDasha.asOf;
+  const legacyHtml = buildJyotishaPdfHtml({ featureData: legacy, pdfContent: { vimshottariDasha: true } });
+  assert.doesNotMatch(legacyHtml, /Period at calculation time · mahadasha/);
+  assert.match(legacyHtml, /timestamp or period-boundary checks are missing, invalid, or inconsistent/);
+
+  const stale = structuredClone(featureData);
+  const now = Date.now();
+  stale.vimshottariDasha.asOf = new Date(now - 120_000).toISOString();
+  stale.vimshottariDasha.current.pratyantardasha.start = new Date(now - 86_400_000).toISOString();
+  stale.vimshottariDasha.current.pratyantardasha.end = new Date(now - 60_000).toISOString();
+  const staleHtml = buildJyotishaPdfHtml({ featureData: stale, pdfContent: { vimshottariDasha: true } });
+  assert.doesNotMatch(staleHtml, /Period at calculation time · mahadasha/);
+  assert.match(staleHtml, /returned boundaries no longer contain this report-generation time/);
 });
 
 

@@ -199,6 +199,8 @@ test('local Jyotisha calculation returns documented chart foundations and nested
   assert.ok(data.vimshottariDasha.current.mahadasha);
   assert.ok(data.vimshottariDasha.current.antardasha);
   assert.ok(data.vimshottariDasha.current.pratyantardasha);
+  assert.equal(data.vimshottariDasha.asOf, '2026-12-08T00:00:00.000Z');
+  assert.equal(data.vimshottariDasha.asOf, data.currentTransits.calculatedAt);
   assert.equal(data.yoginiDasha.birthNakshatraName, data.birthSummary.moonNakshatra.name);
   assert.equal(data.yoginiDasha.mahadashaSequence[0].lord, data.yoginiDasha.birthMahadashaLord);
   assert.equal(data.yoginiDasha.mahadashaSequence.reduce((sum, period) => sum + period.years, 0), 36);

@@ -309,8 +309,10 @@ test('saved Vimshottari timelines persist under access and are re-filtered witho
     assert.equal(createdResponse.status, 201);
     const created = (await createdResponse.json()).data;
     const savedTimeline = created.featureData.vimshottariDasha.ageIndexedTimeline;
+    const savedAsOf = created.featureData.vimshottariDasha.asOf;
     const savedYogini = created.featureData.yoginiDasha;
     const savedAshtottari = created.featureData.ashtottariDasha;
+    assert.equal(new Date(savedAsOf).toISOString(), savedAsOf, 'new saved reports persist a canonical calculation timestamp');
     assert.ok(savedYogini && savedYogini.birthMahadashaAntardashas.length === 8);
     assert.ok(savedAshtottari && ['available', 'not_applicable'].includes(savedAshtottari.status));
     assert.equal(savedTimeline.periods.length, 10);
@@ -319,6 +321,17 @@ test('saved Vimshottari timelines persist under access and are re-filtered witho
     assert.ok(storedReport.featureData.vimshottariDasha.ageIndexedTimeline, 'the original snapshot remains stored');
     assert.deepEqual(storedReport.featureData.yoginiDasha, savedYogini, 'the same saved snapshot contains Yogini facts');
     assert.deepEqual(storedReport.featureData.ashtottariDasha, savedAshtottari, 'the same saved snapshot contains versioned Ashtottari facts');
+
+    const storedDasha = storedReport.featureData.vimshottariDasha;
+    delete storedDasha.asOf;
+    const legacyResponse = await send(`/users/jyotisha-reports/${created._id}`, { token });
+    const legacyDasha = (await legacyResponse.json()).data.featureData.vimshottariDasha;
+    assert.equal(legacyDasha.currentSnapshotStatus, 'unverifiable');
+    assert.equal(legacyDasha.current, undefined);
+    assert.equal(legacyDasha.upcomingMahadashas, undefined);
+    assert.ok(legacyDasha.ageIndexedTimeline, 'birth-anchored numeric timeline remains available');
+    assert.ok(storedDasha.current?.mahadasha, 'read projection does not delete the stored current stack');
+    storedDasha.asOf = savedAsOf;
 
     memoryStore.jyotishaConfigs[0].featureAccess.vimshottariDasha = 'disabled';
     const restrictedSingle = await send(`/users/jyotisha-reports/${created._id}`, { token });

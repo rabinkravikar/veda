@@ -1,5 +1,6 @@
 import { buildValidatedCurrentTransitSnapshot } from './jyotisha-transit-snapshot.js';
 import { buildTransitNatalSameSignComparison, buildWholeSignTransitHouseProjection, projectReturnedDivisionalChart } from '../../../shared/jyotisha-transit-projection.js';
+import { canonicalDashaTimestampMs, inspectVimshottariDashaSnapshot } from '../../../shared/jyotisha-dasha-snapshot.js';
 
 const DIVISION_ORDER = Object.freeze(['D1', 'D2', 'D3', 'D4', 'D7', 'D9', 'D10', 'D12', 'D16', 'D20', 'D24', 'D27', 'D30', 'D40', 'D45', 'D60']);
 const EXPLORER_PLANET_ORDER = Object.freeze(['Sun', 'Moon', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Rahu', 'Ketu']);
@@ -149,7 +150,13 @@ export const getLinkedPlanetData = (featureData, planetName) => {
   const transit = transitSnapshot?.positions.find((position) => position.name === planetName) || null;
   const transitHouseProjection = getTransitHouseProjection(featureData);
   const transitHouse = transitHouseProjection?.positions.find((placement) => placement.name === planetName) || null;
-  const currentDasha = featureData?.vimshottariDasha?.current || null;
+  const dasha = featureData?.vimshottariDasha;
+  const inspectedDasha = dasha?.current
+    ? inspectVimshottariDashaSnapshot(dasha)
+    : (['valid', 'stale', 'unverifiable', 'unavailable'].includes(dasha?.currentSnapshotStatus)
+      ? { status: dasha.currentSnapshotStatus, reason: dasha.currentSnapshotReason || null, asOf: canonicalDashaTimestampMs(dasha.asOf) === null ? null : dasha.asOf }
+      : inspectVimshottariDashaSnapshot(dasha));
+  const currentDasha = inspectedDasha.status === 'valid' ? dasha.current : null;
   const currentDashaRoles = currentDasha
     ? Object.entries(currentDasha).flatMap(([level, period]) => period?.lord === planetName ? [{ level, period }] : [])
     : [];
@@ -166,6 +173,9 @@ export const getLinkedPlanetData = (featureData, planetName) => {
     transitHouse,
     transitHouseReferenceSigns: transitHouseProjection?.referenceSigns || null,
     currentDashaRoles,
+    currentDashaSnapshotStatus: inspectedDasha.status,
+    currentDashaSnapshotReason: inspectedDasha.reason,
+    currentDashaAsOf: inspectedDasha.asOf,
     planetsInSameNakshatra,
   };
 };

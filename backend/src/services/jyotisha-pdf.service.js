@@ -17,6 +17,7 @@ import { buildCharaKarakas, validateCharaKarakas } from '../../../shared/jyotish
 import { attachParashariDignityToCharaKarakas } from '../../../shared/jyotisha-chara-dignity.js';
 import { validateParashariCharaDashaSignOrder } from '../../../shared/jyotisha-chara-dasha.js';
 import { getKundaliGenderLabel, isKundaliGenderValue } from '../../../shared/jyotisha-gender.js';
+import { inspectVimshottariDashaSnapshot } from '../../../shared/jyotisha-dasha-snapshot.js';
 
 const FONT_PATH = fileURLToPath(new URL('../../assets/fonts/NotoSansDevanagari-Regular.ttf', import.meta.url));
 const LATIN_FONT_PATH = fileURLToPath(new URL('../../assets/fonts/NotoSans-Regular.ttf', import.meta.url));
@@ -97,6 +98,10 @@ const SECTION_LABELS = Object.freeze({
   combust: ['Combust', 'अस्त'],
   notCombust: ['Not combust', 'अस्त नभएको'],
   dasha: ['Returned Vimshottari and numeric Yogini Dasha facts', 'प्राप्त विम्शोत्तरी र संख्यात्मक योगिनी दशा तथ्य'],
+  dashaAsOf: ['Dasha calculation timestamp (UTC)', 'दशा गणना समय (UTC)'],
+  dashaTimestampDisclosure: ['This timestamp records when the local calculation selected the period stack; it is not ephemeris validation or prediction eligibility.', 'यो समयले स्थानीय गणनाले अवधि क्रम छानेको क्षण अभिलेख गर्छ; यसले इफेमेरिस प्रमाणीकरण वा भविष्यवाणी योग्यता स्थापित गर्दैन।'],
+  dashaSnapshotStale: ['Current-period values omitted because the returned boundaries no longer contain this report-generation time.', 'प्राप्त अवधि सीमाभित्र प्रतिवेदन सिर्जना समय नपरेकाले हालको अवधि मान हटाइएको छ।'],
+  dashaSnapshotUnverifiable: ['Current-period values omitted because timestamp or period-boundary checks are missing, invalid, or inconsistent.', 'समय वा अवधि-सीमा जाँच नभएको, अमान्य वा असंगत भएकाले हालको अवधि मान हटाइएको छ।'],
   dashaTimeline: ['Age-indexed Vimshottari timeline', 'उमेरअनुसार विम्शोत्तरी समयरेखा'],
   yogini: ['Yogini Dasha · numeric sequence and birth balance only', 'योगिनी दशा · संख्यात्मक क्रम र जन्ममा बाँकी अवधि मात्र'],
   yoginiDisclosure: [
@@ -608,11 +613,13 @@ const addDashaSection = (doc, { featureData, pdfContent, language, includedField
   const birthSummary = featureData?.birthSummary || {};
   const timezone = scalar(birthSummary.timeZone, 100) || 'UTC';
   const datesAreVerified = hasCertifiedEphemeris(calculationManifest);
+  const currentSnapshot = inspectVimshottariDashaSnapshot(dasha);
+  const currentStack = currentSnapshot.status === 'valid' ? dasha?.current : null;
   let omittedUnverifiedDates = false;
   const rows = [];
   if (hasText(dasha?.birthMahadashaLord)) rows.push(['Birth Mahadasha lord', scalar(dasha.birthMahadashaLord)]);
   if (hasText(dasha?.birthMahadashaBalanceYears)) rows.push(['Birth balance (years)', scalar(dasha.birthMahadashaBalanceYears)]);
-  for (const [title, stack] of [['Period at birth', dasha?.atBirth], ['Period at calculation time', dasha?.current]]) {
+  for (const [title, stack] of [['Period at birth', dasha?.atBirth], ['Period at calculation time', currentStack]]) {
     if (!stack || typeof stack !== 'object') continue;
     for (const [level, period] of Object.entries(stack)) {
       if (!period || typeof period !== 'object' || !hasText(period.lord)) continue;
@@ -625,6 +632,14 @@ const addDashaSection = (doc, { featureData, pdfContent, language, includedField
   if (!rows.length && !Array.isArray(timeline?.periods) && !yogini) return;
   includedFields.add('vimshottariDasha');
   addSection(doc, localized(SECTION_LABELS.dasha, language));
+  if (currentSnapshot.asOf) {
+    addLine(doc, `${localized(SECTION_LABELS.dashaAsOf, language)}: ${currentSnapshot.asOf}`, { indent: 4, size: 8 });
+    addLine(doc, localized(SECTION_LABELS.dashaTimestampDisclosure, language), { indent: 4, size: 8, color: '#62564e' });
+  }
+  if (currentSnapshot.status === 'stale') addLine(doc, localized(SECTION_LABELS.dashaSnapshotStale, language), { size: 8, color: '#62564e' });
+  if (currentSnapshot.status === 'unverifiable' && dasha) {
+    addLine(doc, localized(SECTION_LABELS.dashaSnapshotUnverifiable, language), { size: 8, color: '#62564e' });
+  }
   for (const [label, value] of rows) addLine(doc, `${label}: ${value}`, { indent: 4 });
   if (yogini) {
     const years = (value) => Number(value).toFixed(6).replace(/0+$/, '').replace(/\.$/, '');

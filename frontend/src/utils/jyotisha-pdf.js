@@ -8,6 +8,7 @@ import { buildCurrentSaturnMoonTransitClassification, formatSaturnMoonTransitCla
 import { validateAshtottariDashaFacts } from '../../../shared/ashtottari-dasha.js';
 import { buildAshtottariPratyantardashaBreakdown } from '../../../shared/ashtottari-pratyantardasha.js';
 import { getKundaliGenderLabel, isKundaliGenderValue } from '../../../shared/jyotisha-gender.js';
+import { inspectVimshottariDashaSnapshot } from '../../../shared/jyotisha-dasha-snapshot.js';
 
 const LABELS = Object.freeze({
   birthName: 'Name', birthGender: 'Gender (user-provided metadata)', birthDateAd: 'Birth date · Gregorian / AD', birthDateBs: 'Birth date · Bikram Sambat / BS',
@@ -135,14 +136,20 @@ export const buildJyotishaPdfHtml = ({ featureData = {}, engine = {}, calculatio
   const planetarySection = section('Returned natal planetary data · local approximation', `${planetTable}${dignityNote}${combustionNote}`);
 
   const dasha = featureData.vimshottariDasha;
+  const currentSnapshot = inspectVimshottariDashaSnapshot(dasha);
+  const currentStack = currentSnapshot.status === 'valid' ? dasha?.current : null;
   const dashaRows = [];
   let ageTimelineSection = '';
   let dashaDateDisclosure = '';
+  let dashaSnapshotDisclosure = '';
   if (dasha && enabled(pdfContent, 'vimshottariDasha')) {
     if (!exactDashaDatesAvailable) dashaDateDisclosure = '<p class="caption">Exact Dasha date boundaries are hidden because this calculation is not independently ephemeris-certified.</p>';
+    if (currentSnapshot.asOf) dashaSnapshotDisclosure += `<p class="caption">Dasha calculation timestamp (UTC): ${esc(currentSnapshot.asOf)}. This timestamp records when the local calculation selected the stack; it is not ephemeris validation or prediction eligibility.</p>`;
+    if (currentSnapshot.status === 'stale') dashaSnapshotDisclosure += '<p class="caption">Current-period values are omitted because the returned boundaries no longer contain this report-generation time.</p>';
+    if (currentSnapshot.status === 'unverifiable') dashaSnapshotDisclosure += '<p class="caption">Current-period values are omitted because timestamp or period-boundary checks are missing, invalid, or inconsistent.</p>';
     if (dasha.birthMahadashaLord) dashaRows.push(row('Birth Mahadasha lord', dasha.birthMahadashaLord));
     if (present(dasha.birthMahadashaBalanceYears)) dashaRows.push(row('Birth balance (years)', dasha.birthMahadashaBalanceYears));
-    for (const [label, stack] of [['Period at birth', dasha.atBirth], ['Period at calculation time', dasha.current]]) {
+    for (const [label, stack] of [['Period at birth', dasha.atBirth], ['Period at calculation time', currentStack]]) {
       for (const [level, period] of Object.entries(stack || {})) dashaRows.push(row(`${label} · ${level}`, period?.lord ? `${period.lord}${exactDashaDatesAvailable ? ` · ${period.start || ''} – ${period.end || ''}` : ''}` : ''));
     }
     const timeline = getAgeIndexedDashaTimeline(featureData);
@@ -175,7 +182,7 @@ export const buildJyotishaPdfHtml = ({ featureData = {}, engine = {}, calculatio
       ageTimelineSection = section('Age-indexed Vimshottari timeline · birth to age 120', `<p class="caption">Age is elapsed time from the exact birth instant in 365.2425-day calculation years. Timing values only; no life-event outcome is inferred. ${esc(dasha.calculationConvention || '')}</p>${table(timelineHeaders, timelineRows)}`, 'dasha-timeline');
     }
   }
-  const dashaSection = section('Returned Vimshottari periods', `${dashaDateDisclosure}${dashaRows.length ? `<table class="key-values"><tbody>${dashaRows.join('')}</tbody></table>` : ''}${ageTimelineSection}`);
+  const dashaSection = section('Returned Vimshottari periods', `${dashaDateDisclosure}${dashaSnapshotDisclosure}${dashaRows.length ? `<table class="key-values"><tbody>${dashaRows.join('')}</tbody></table>` : ''}${ageTimelineSection}`);
   const ashtottari = validateAshtottariDashaFacts(featureData.ashtottariDasha);
   const ashtottariPratyantardashaGroups = ashtottari?.status === 'available'
     ? buildAshtottariPratyantardashaBreakdown(ashtottari.birthMahadashaLord)

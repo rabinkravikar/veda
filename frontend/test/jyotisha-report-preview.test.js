@@ -496,6 +496,7 @@ test('Section 4 shows only canonical, nested server-returned Vimshottari periods
     pratyantardasha: { lord: subLord, start: subStart, end: subEnd },
   });
   const dasha = {
+    asOf: '2026-06-15T00:00:00.000Z',
     birthMahadashaLord: 'Moon',
     birthMahadashaBalanceYears: 6.25,
     atBirth: stack('Moon', '1996-01-01T00:00:00.000Z', '2006-01-01T00:00:00.000Z', 'Venus', '1998-01-01T00:00:00.000Z', '1999-01-01T00:00:00.000Z', 'Sun', '1998-06-01T00:00:00.000Z', '1998-09-01T00:00:00.000Z'),
@@ -506,11 +507,14 @@ test('Section 4 shows only canonical, nested server-returned Vimshottari periods
     ],
     extra: 'must be removed',
   };
-  const report = buildJyotishaReportPreview({ vimshottariDasha: dasha }, {});
+  const report = buildJyotishaReportPreview({ vimshottariDasha: dasha }, {}, dasha.asOf, undefined, undefined, new Date(dasha.asOf));
   assert.equal(report.vimshottariDasha.birthMahadashaLord, 'Moon');
   assert.equal(report.vimshottariDasha.birthMahadashaBalanceYears, 6.25);
   assert.equal(report.vimshottariDasha.current.mahadasha.lord, 'Rahu');
   assert.equal(report.vimshottariDasha.current.antardasha.lord, 'Mercury');
+  assert.equal(report.vimshottariDasha.asOf, dasha.asOf);
+  assert.equal(report.vimshottariDasha.currentSnapshotStatus, 'valid');
+  assert.equal(report.dashaDatesAvailable, false, 'a timestamp never substitutes for the separate ephemeris-certification gate');
   assert.deepEqual(report.vimshottariDasha.upcomingMahadashas.map(({ lord }) => lord), ['Rahu', 'Jupiter']);
   assert.equal('extra' in report.vimshottariDasha, false);
   assert.equal(report.unavailableSections.some((section) => section.number === 4), false);
@@ -530,13 +534,31 @@ test('Section 4 shows only canonical, nested server-returned Vimshottari periods
 
   const overlapping = structuredClone(dasha);
   overlapping.current.pratyantardasha.end = '2028-06-01T00:00:00.000Z';
-  const rejected = buildJyotishaReportPreview({ vimshottariDasha: overlapping }, {});
-  assert.equal(rejected.vimshottariDasha, null);
-  assert.ok(rejected.unavailableSections.some((section) => section.number === 4));
+  const rejected = buildJyotishaReportPreview({ vimshottariDasha: overlapping }, {}, dasha.asOf, undefined, undefined, new Date(dasha.asOf));
+  assert.equal(rejected.vimshottariDasha.current, null);
+  assert.equal(rejected.vimshottariDasha.currentSnapshotStatus, 'unverifiable');
+  assert.equal(rejected.vimshottariDasha.birthMahadashaLord, 'Moon');
+
+  const legacy = structuredClone(dasha);
+  delete legacy.asOf;
+  const legacyPreview = buildJyotishaReportPreview({ vimshottariDasha: legacy }, {}, dasha.asOf, undefined, undefined, new Date(dasha.asOf));
+  assert.equal(legacyPreview.vimshottariDasha.current, null);
+  assert.equal(legacyPreview.vimshottariDasha.currentSnapshotStatus, 'unverifiable');
+  assert.deepEqual(legacyPreview.vimshottariDasha.upcomingMahadashas, []);
+  assert.equal(legacyPreview.vimshottariDasha.birthMahadashaBalanceYears, 6.25);
+
+  const stalePreview = buildJyotishaReportPreview({ vimshottariDasha: dasha }, {}, dasha.asOf, undefined, undefined, new Date('2026-09-01T00:00:00.000Z'));
+  assert.equal(stalePreview.vimshottariDasha.current, null);
+  assert.equal(stalePreview.vimshottariDasha.currentSnapshotStatus, 'stale');
+
+  const future = { ...dasha, asOf: '2027-01-01T00:00:00.000Z' };
+  const futurePreview = buildJyotishaReportPreview({ vimshottariDasha: future }, {}, dasha.asOf, undefined, undefined, new Date(dasha.asOf));
+  assert.equal(futurePreview.vimshottariDasha.current, null);
+  assert.equal(futurePreview.vimshottariDasha.currentSnapshotReason, 'future_timestamp');
 
   const malformedDate = structuredClone(dasha);
   malformedDate.atBirth.mahadasha.start = '1996-01-01';
-  assert.equal(buildJyotishaReportPreview({ vimshottariDasha: malformedDate }, {}).vimshottariDasha, null);
+  assert.equal(buildJyotishaReportPreview({ vimshottariDasha: malformedDate }, {}, dasha.asOf, undefined, undefined, new Date(dasha.asOf)).vimshottariDasha, null);
 });
 
 test('report capability v13 scopes premium-only themes and distinguishes the source-only remedy reference from a personalized plan', () => {
@@ -575,13 +597,13 @@ test('report preview exposes navigation eligibility only for a complete validate
     dateOfBirth: '1996-04-14', exactBirthTime: '07:30', birthCountry: 'Nepal', birthCity: 'Kathmandu',
     latitude: 27.7172, longitude: 85.324, elevationMeters: 1400, timeZone: 'Asia/Kathmandu',
   }, new Date('2026-12-08T00:00:00.000Z')).featureData.vimshottariDasha;
-  const report = buildJyotishaReportPreview({ vimshottariDasha: generatedDasha }, {});
+  const report = buildJyotishaReportPreview({ vimshottariDasha: generatedDasha }, {}, generatedDasha.asOf, undefined, undefined, new Date(generatedDasha.asOf));
   assert.equal(report.vimshottariDasha.ageIndexedTimelineAvailable, true);
   assert.equal('ageIndexedTimeline' in report.vimshottariDasha, false, 'the preview exposes only eligibility, not a duplicate timeline copy');
 
   const incompleteDasha = structuredClone(generatedDasha);
   incompleteDasha.ageIndexedTimeline.periods[0].antardashas[0].pratyantardashas.pop();
-  const incompleteReport = buildJyotishaReportPreview({ vimshottariDasha: incompleteDasha }, {});
+  const incompleteReport = buildJyotishaReportPreview({ vimshottariDasha: incompleteDasha }, {}, incompleteDasha.asOf, undefined, undefined, new Date(incompleteDasha.asOf));
   assert.equal(incompleteReport.vimshottariDasha.ageIndexedTimelineAvailable, false);
   assert.ok(getJyotishaReportCopy('en').dashaTimelineLink.includes('birth-to-age-120'));
   assert.ok(getJyotishaReportCopy('ne').dashaTimelineLink.includes('जन्मदेखि १२० वर्षसम्म'));

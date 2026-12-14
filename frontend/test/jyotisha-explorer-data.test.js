@@ -42,6 +42,7 @@ const validD1Chart = () => ({
   })),
 });
 
+const dashaAsOf = new Date(Date.now() - 60_000).toISOString();
 const fixture = {
   birthSummary: {
     lagna: { sign: 'Mesha', nakshatra: 'Ashwini', pada: 2 },
@@ -70,10 +71,10 @@ const fixture = {
     { division: 'D99', houses: [], placements: [] },
   ],
   currentTransits: validCurrentTransits(),
-  vimshottariDasha: { current: {
-    mahadasha: { lord: 'Jupiter', start: '2026-01-01T00:00:00.000Z', end: '2027-01-01T00:00:00.000Z' },
-    antardasha: { lord: 'Mars', start: '2026-06-01T00:00:00.000Z', end: '2026-12-15T00:00:00.000Z' },
-    pratyantardasha: { lord: 'Venus', start: '2026-11-01T00:00:00.000Z', end: '2026-12-15T00:00:00.000Z' },
+  vimshottariDasha: { asOf: dashaAsOf, current: {
+    mahadasha: { lord: 'Jupiter', start: '2000-01-01T00:00:00.000Z', end: '2100-01-01T00:00:00.000Z' },
+    antardasha: { lord: 'Mars', start: '2000-01-01T00:00:00.000Z', end: '2100-01-01T00:00:00.000Z' },
+    pratyantardasha: { lord: 'Venus', start: '2000-01-01T00:00:00.000Z', end: '2100-01-01T00:00:00.000Z' },
   } },
 };
 
@@ -170,12 +171,29 @@ test('planet lookups connect natal data, all returned vargas, current transit, c
   assert.equal(linked.transit.motionDirection, 'retrograde');
   assert.equal(linked.transit.dailyMotionDegPerDay, -0.524234);
   assert.equal('interpretation' in linked.transit, false);
+  assert.equal(linked.currentDashaSnapshotStatus, 'valid');
+  assert.equal(linked.currentDashaAsOf, fixture.vimshottariDasha.asOf);
   assert.deepEqual(linked.currentDashaRoles.map(({ level }) => level), ['antardasha']);
   assert.deepEqual(linked.planetsInSameNakshatra.map((planet) => planet.name), ['Mars']);
   const saturn = getLinkedPlanetData(fixture, 'Saturn');
   assert.equal(saturn.natal, null);
   assert.equal(saturn.transit.name, 'Saturn');
   assert.equal(getLinkedPlanetData(fixture, ''), null);
+
+  const legacy = structuredClone(fixture);
+  delete legacy.vimshottariDasha.asOf;
+  const legacyLinked = getLinkedPlanetData(legacy, 'Mars');
+  assert.equal(legacyLinked.currentDashaRoles.length, 0);
+  assert.equal(legacyLinked.currentDashaSnapshotStatus, 'unverifiable');
+
+  const stale = structuredClone(fixture);
+  const now = Date.now();
+  stale.vimshottariDasha.asOf = new Date(now - 120_000).toISOString();
+  stale.vimshottariDasha.current.pratyantardasha.start = new Date(now - 86_400_000).toISOString();
+  stale.vimshottariDasha.current.pratyantardasha.end = new Date(now - 60_000).toISOString();
+  const staleLinked = getLinkedPlanetData(stale, 'Mars');
+  assert.equal(staleLinked.currentDashaRoles.length, 0);
+  assert.equal(staleLinked.currentDashaSnapshotStatus, 'stale');
 });
 
 test('explorer exposes whole-sign transit houses only from validated D1 and transit snapshots', () => {
