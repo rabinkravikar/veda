@@ -223,11 +223,12 @@ const jyotishaTemplateShape = {
   detailLevel: z.enum(['basic', 'standard', 'detailed']).optional(),
   viewFields: z.array(z.string().min(1).max(80)).max(80).optional(),
   pdfFields: z.array(z.string().min(1).max(80)).max(80).optional(),
+  printFields: z.array(z.string().min(1).max(80)).max(80).optional(),
   languages: z.array(z.enum(['en', 'ne', 'en_ne'])).min(1).max(3).optional(),
   permissions: templatePermissionsSchema.optional(),
 };
 const validateTemplateFields = (value, context) => {
-  for (const fieldName of ['viewFields', 'pdfFields']) {
+  for (const fieldName of ['viewFields', 'pdfFields', 'printFields']) {
     const values = value[fieldName] || [];
     if (new Set(values).size !== values.length) {
       context.addIssue({ code: z.ZodIssueCode.custom, path: [fieldName], message: 'Template fields must be unique.' });
@@ -236,8 +237,15 @@ const validateTemplateFields = (value, context) => {
       ? !isJyotishaReportViewField(key)
       : !Object.hasOwn(JYOTISHA_PDF_CONTENT_DEFAULTS, key));
     if (unsupported) {
-      const label = fieldName === 'viewFields' ? 'report view field' : 'PDF field';
+      const label = fieldName === 'viewFields' ? 'report view field' : fieldName === 'printFields' ? 'print field' : 'PDF field';
       context.addIssue({ code: z.ZodIssueCode.custom, path: [fieldName], message: `Unsupported ${label}: ${unsupported}` });
+    }
+  }
+  if (Array.isArray(value.pdfFields) && Array.isArray(value.printFields)) {
+    const pdfFields = new Set(value.pdfFields);
+    const outsidePdf = value.printFields.find((field) => !pdfFields.has(field));
+    if (outsidePdf) {
+      context.addIssue({ code: z.ZodIssueCode.custom, path: ['printFields'], message: 'Every printable field must also be enabled as a PDF field.' });
     }
   }
   if (new Set(value.languages || []).size !== (value.languages || []).length) {
@@ -266,11 +274,12 @@ export const jyotishaReportAssignmentSchema = z.object({
   canPrint: z.boolean().optional().default(false),
   viewFields: z.array(z.string().min(1).max(80)).max(80).default([]),
   downloadFields: z.array(z.string().min(1).max(80)).max(80).default([]),
+  printFields: z.array(z.string().min(1).max(80)).max(80).optional(),
   languages: z.array(z.enum(['en', 'ne', 'en_ne'])).min(1).max(3),
   expiresAt: z.string().datetime().nullable().optional(),
   downloadLimit: z.number().int().min(1).max(1000).nullable().optional(),
 }).strict().superRefine((value, context) => {
-  for (const fieldName of ['viewFields', 'downloadFields']) {
+  for (const fieldName of ['viewFields', 'downloadFields', 'printFields']) {
     const fields = value[fieldName] || [];
     if (new Set(fields).size !== fields.length) {
       context.addIssue({ code: z.ZodIssueCode.custom, path: [fieldName], message: 'Assigned fields must be unique.' });
@@ -279,7 +288,7 @@ export const jyotishaReportAssignmentSchema = z.object({
       ? !isJyotishaReportViewField(key)
       : !Object.hasOwn(JYOTISHA_PDF_CONTENT_DEFAULTS, key));
     if (unsupported) {
-      const label = fieldName === 'viewFields' ? 'report view field' : 'PDF field';
+      const label = fieldName === 'viewFields' ? 'report view field' : fieldName === 'printFields' ? 'print field' : 'PDF field';
       context.addIssue({ code: z.ZodIssueCode.custom, path: [fieldName], message: `Unsupported ${label}: ${unsupported}` });
     }
   }
@@ -289,8 +298,11 @@ export const jyotishaReportAssignmentSchema = z.object({
   if (value.canDownload && value.downloadFields.length === 0) {
     context.addIssue({ code: z.ZodIssueCode.custom, path: ['downloadFields'], message: 'Select at least one field when downloading is enabled.' });
   }
-  if (!value.canView && !value.canDownload) {
-    context.addIssue({ code: z.ZodIssueCode.custom, path: ['canView'], message: 'Enable viewing or downloading for an active assignment.' });
+  if (value.canPrint && value.printFields?.length === 0) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ['printFields'], message: 'Select at least one field when printing is enabled.' });
+  }
+  if (!value.canView && !value.canDownload && !value.canPrint) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ['canView'], message: 'Enable viewing, downloading, or printing for an active assignment.' });
   }
   if (new Set(value.languages).size !== value.languages.length) {
     context.addIssue({ code: z.ZodIssueCode.custom, path: ['languages'], message: 'Assigned languages must be unique.' });

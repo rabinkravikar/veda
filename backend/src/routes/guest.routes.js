@@ -5,6 +5,7 @@ import {
   downloadGuestJyotishaReportPdf,
   getGuestJyotishaReport,
   getGuestJyotishaReports,
+  printGuestJyotishaReportPdf,
 } from '../controllers/jyotisha-report.controller.js';
 import { createGuestSession, getGuestSessionActivity, guestSessionCreationLimiter } from '../controllers/guest-session.controller.js';
 import { authenticateGuestSession } from '../middleware/guest-session.middleware.js';
@@ -19,6 +20,7 @@ router.get('/sessions/activity', getGuestSessionActivity);
 router.post('/sessions/reports', validateRequest(jyotishaCalculateSchema), createGuestJyotishaReport);
 router.get('/sessions/reports', getGuestJyotishaReports);
 router.get('/sessions/reports/:id/pdf', downloadGuestJyotishaReportPdf);
+router.get('/sessions/reports/:id/print', printGuestJyotishaReportPdf);
 router.get('/sessions/reports/:id', getGuestJyotishaReport);
 router.delete('/sessions/reports/:id', deleteGuestJyotishaReport);
 

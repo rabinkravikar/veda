@@ -16,6 +16,7 @@ const jyotishaReportTemplateSchema = new mongoose.Schema({
   detailLevel: { type: String, enum: ['basic', 'standard', 'detailed'], default: 'standard' },
   viewFields: { type: [{ type: String, trim: true, maxlength: 80 }], default: [] },
   pdfFields: { type: [{ type: String, trim: true, maxlength: 80 }], default: [] },
+  printFields: { type: [{ type: String, trim: true, maxlength: 80 }], default: undefined },
   languages: { type: [{ type: String, enum: ['en', 'ne', 'en_ne'] }], default: ['en', 'ne', 'en_ne'] },
   permissions: { type: templatePermissionsSchema, default: () => ({}) },
   createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, immutable: true },

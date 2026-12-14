@@ -11,7 +11,8 @@ import { authService, GUEST_SESSION_STORAGE_KEY, getStoredGuestSession } from '.
 import { hasVerifiedJyotishaSettings } from '../services/configurationGuards.js';
 import { getNorthIndianChartCells, getSouthIndianChartCells } from '../utils/kundali-chart-layout.js';
 import { buildJyotishaReportPreview, getJyotishaReportCopy, JYOTISHA_REPORT_LANGUAGES, localizeReportText } from '../utils/jyotisha-report-preview.js';
-import { buildAssignedBirthSummaryModel, canDownloadReport, canViewReport, isAssignedReport, selectAllowedReportLanguage, shouldShowJyotishaReportDownload, shouldShowJyotishaReportView } from '../utils/jyotisha-report-access.js';
+import { buildAssignedBirthSummaryModel, canDownloadReport, canViewReport, isAssignedReport, selectAllowedReportLanguage, shouldShowJyotishaReportDownload, shouldShowJyotishaReportPrint, shouldShowJyotishaReportView } from '../utils/jyotisha-report-access.js';
+import { openJyotishaPdfForPrinting } from '../utils/jyotisha-pdf-actions.js';
 import { hasProfessionalEphemerisCertification } from '../utils/jyotisha-certification.js';
 import { PARASHARI_DIGNITY_CATEGORY_LABELS } from '../../../shared/jyotisha-planetary-dignity.js';
 
@@ -300,10 +301,15 @@ export default function AstrologyPage() {
   const [loadingSavedKundalis, setLoadingSavedKundalis] = useState(true);
   const [openingSavedKundaliId, setOpeningSavedKundaliId] = useState('');
   const [reportLanguage, setReportLanguage] = useState('en_ne');
+  const [reportPdfLanguage, setReportPdfLanguage] = useState('en_ne');
+  const [reportPrintPdfLanguage, setReportPrintPdfLanguage] = useState('en_ne');
   const [pdfMessage, setPdfMessage] = useState('');
   const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const [printingPdf, setPrintingPdf] = useState(false);
   const [reportDownloadState, setReportDownloadState] = useState({});
+  const [reportPrintState, setReportPrintState] = useState({});
   const [reportDownloadLanguage, setReportDownloadLanguage] = useState({});
+  const [reportPrintLanguage, setReportPrintLanguage] = useState({});
   const [savedReport, setSavedReport] = useState(null);
   const [guestSession, setGuestSession] = useState(null);
   const [guestActivity, setGuestActivity] = useState([]);
@@ -673,6 +679,31 @@ export default function AstrologyPage() {
     }
   };
 
+  const printListedReport = async (report) => {
+    const id = String(report?._id || '');
+    const guestCredential = guestSession?.credential || getStoredGuestSession()?.credential;
+    const languages = reportLanguages(report);
+    const language = selectAllowedReportLanguage(reportPrintLanguage[id], languages, 'en_ne');
+    const printAllowed = shouldShowJyotishaReportPrint(report, settings?.publicVisibility?.pdfDownload !== false);
+    if (!id || !printAllowed || languages.length === 0) return;
+    if (!user && !guestCredential) {
+      setSaveMessage('An active guest credential is required to print this report.');
+      return;
+    }
+    setReportPrintState((current) => ({ ...current, [id]: 'loading' }));
+    setSaveMessage('');
+    try {
+      await openJyotishaPdfForPrinting(() => user
+        ? authService.printMyJyotishaReportPdf(id, language)
+        : authService.printMyGuestJyotishaReportPdf(guestCredential, id, language));
+      setSaveMessage('A print-ready PDF opened in a new tab using its assigned fields and language.');
+    } catch (requestError) {
+      setSaveMessage(requestError.message || 'The assigned report PDF could not be opened for printing.');
+    } finally {
+      setReportPrintState((current) => ({ ...current, [id]: '' }));
+    }
+  };
+
   const data = result?.featureData || {};
   const reportData = savedReport ? (savedReport.featureData || {}) : data;
   const calculationManifest = savedReport?.calculationManifest || result?.calculationManifest || null;
@@ -682,6 +713,8 @@ export default function AstrologyPage() {
   const reportPreview = useMemo(() => result ? buildJyotishaReportPreview(reportData, savedReport?.engine || result.engine, savedReport?.createdAt || result.reportGeneratedAt, reportCapabilitySnapshot, calculationManifest) : null, [reportData, result, savedReport, reportCapabilitySnapshot, calculationManifest]);
   const downloadServerPdf = async () => {
     const guestCredential = guestSession?.credential || getStoredGuestSession()?.credential;
+    const languages = reportLanguages(savedReport);
+    const language = selectAllowedReportLanguage(reportPdfLanguage, languages, 'en_ne');
     if (!user && !guestCredential) {
       setPdfMessage('An active guest credential or signed-in account is required to download this private report.');
       return;
@@ -690,7 +723,7 @@ export default function AstrologyPage() {
       setPdfMessage('Save this chart first; the server generates PDFs only from owner-verified saved reports.');
       return;
     }
-    if (!reportLanguages(savedReport).some((option) => option.value === reportLanguage)) {
+    if (!languages.some((option) => option.value === language)) {
       setPdfMessage('This language is not included in the assigned report.');
       return;
     }
@@ -698,8 +731,8 @@ export default function AstrologyPage() {
     setPdfMessage('');
     try {
       const blob = user
-        ? await authService.downloadMyJyotishaReportPdf(savedChartId, reportLanguage)
-        : await authService.downloadMyGuestJyotishaReportPdf(guestCredential, savedChartId, reportLanguage);
+        ? await authService.downloadMyJyotishaReportPdf(savedChartId, language)
+        : await authService.downloadMyGuestJyotishaReportPdf(guestCredential, savedChartId, language);
       const objectUrl = URL.createObjectURL(blob);
       const anchor = document.createElement('a');
       const safeId = savedChartId.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 60) || 'saved';
@@ -729,6 +762,39 @@ export default function AstrologyPage() {
       setDownloadingPdf(false);
     }
   };
+  const printServerPdf = async () => {
+    const guestCredential = guestSession?.credential || getStoredGuestSession()?.credential;
+    const languages = reportLanguages(savedReport);
+    const language = selectAllowedReportLanguage(reportPrintPdfLanguage, languages, 'en_ne');
+    if (!savedChartId) {
+      setPdfMessage('Save this chart first; the server generates PDFs only from owner-verified saved reports.');
+      return;
+    }
+    if (!shouldShowJyotishaReportPrint(savedReport, settings?.publicVisibility?.pdfDownload !== false)) {
+      setPdfMessage('Printing is not enabled for this report assignment.');
+      return;
+    }
+    if (!languages.some((option) => option.value === language)) {
+      setPdfMessage('This language is not included in the assigned report.');
+      return;
+    }
+    if (!user && !guestCredential) {
+      setPdfMessage('An active guest credential is required to print this private report.');
+      return;
+    }
+    setPrintingPdf(true);
+    setPdfMessage('');
+    try {
+      await openJyotishaPdfForPrinting(() => user
+        ? authService.printMyJyotishaReportPdf(savedChartId, language)
+        : authService.printMyGuestJyotishaReportPdf(guestCredential, savedChartId, language));
+      setPdfMessage('A print-ready PDF opened in a new tab using the fields assigned to this report.');
+    } catch (requestError) {
+      setPdfMessage(requestError.message || 'The server could not open this report for printing.');
+    } finally {
+      setPrintingPdf(false);
+    }
+  };
   const d1 = data.d1Chart;
   const planetaryPositions = data.planetaryPositions || [];
   const dasha = data.vimshottariDasha;
@@ -744,7 +810,14 @@ export default function AstrologyPage() {
       {(user || guestSession) && <section className="mb-7 sacred-manuscript-card rounded-2xl p-5" aria-labelledby="saved-kundalis-heading">
         <div className="flex items-center gap-2"><FolderOpen className="h-5 w-5 text-maroon-800" /><h2 id="saved-kundalis-heading" className="font-sacred text-xl font-bold text-maroon-900">{user ? 'My saved Kundalis' : 'Guest saved Kundalis'}</h2></div>
         <p className="mt-1 text-xs text-earth-600">{user ? 'Saved birth details and chart snapshots are private to your account.' : 'Saved birth details and chart snapshots are private to this guest credential in this browser. Register here to transfer them into your account.'}</p>
-        {loadingSavedKundalis ? <p role="status" className="mt-3 text-sm text-earth-600">Loading your saved Kundalis and assigned reports…</p> : savedKundalis.length ? <div className="mt-3 grid gap-2 sm:grid-cols-2">{savedKundalis.map((item) => { const assigned = isAssignedReport(item); const languages = reportLanguages(item); const id = String(item._id); const listDownloadAllowed = shouldShowJyotishaReportDownload(item, settings?.publicVisibility?.pdfDownload !== false) && languages.length > 0; return <article key={item._id} className="rounded-xl border border-gold-500/25 bg-ivory-50 p-3"><div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><p className="break-words text-sm font-semibold text-maroon-900">{item.title || 'Jyotisha report'}</p><p className="mt-1 text-xs text-earth-600">{reportListLabel(item) || 'Location not included'} · {item.createdAt ? new Date(item.createdAt).toLocaleDateString() : 'Saved'}</p>{assigned && <p className="mt-1 text-[11px] text-earth-700">Assigned template: {item.access.templateName || 'Unnamed'} · version {item.access.templateVersion ?? '—'}</p>}{assigned && <p className="mt-1 text-[11px] text-earth-700">Granted fields: {item.access.viewFields?.length ? item.access.viewFields.join(', ') : 'No view fields'} · languages: {languages.map((language) => language.value).join(', ') || 'none'}</p>}</div><div className="flex flex-wrap items-center justify-end gap-2"><button type="button" disabled={Boolean(openingSavedKundaliId) || !canViewReport(item)} onClick={() => openSavedKundali(item._id)} className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-maroon-700 px-3 py-1.5 text-xs font-semibold text-maroon-800 disabled:cursor-not-allowed disabled:opacity-50"><FolderOpen className="h-3.5 w-3.5" />{!canViewReport(item) ? 'View not granted' : openingSavedKundaliId === String(item._id) ? 'Opening…' : 'Open / Load'}</button>{listDownloadAllowed && <><label className="sr-only" htmlFor={`report-language-${id}`}>Download language for {item.title || 'report'}</label><select id={`report-language-${id}`} value={selectAllowedReportLanguage(reportDownloadLanguage[id], languages, '')} onChange={(event) => setReportDownloadLanguage((current) => ({ ...current, [id]: event.target.value }))} className="rounded-lg border border-gold-500/40 bg-white px-2 py-1.5 text-xs">{languages.map((language) => <option key={language.value} value={language.value}>{language.label}</option>)}</select><button type="button" disabled={reportDownloadState[id] === 'loading'} onClick={() => downloadListedReport(item)} className="rounded-lg bg-maroon-800 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">{reportDownloadState[id] === 'loading' ? 'Downloading…' : 'Download PDF'}</button></>}</div></div></article>; })}</div> : <p className="mt-3 text-sm text-earth-600">No saved Kundalis or assigned reports yet. Calculate a chart and choose “Save” to keep it here.</p>}
+        {loadingSavedKundalis ? <p role="status" className="mt-3 text-sm text-earth-600">Loading your saved Kundalis and assigned reports…</p> : savedKundalis.length ? <div className="mt-3 grid gap-2 sm:grid-cols-2">{savedKundalis.map((item) => {
+          const assigned = isAssignedReport(item);
+          const languages = reportLanguages(item);
+          const id = String(item._id);
+          const listDownloadAllowed = shouldShowJyotishaReportDownload(item, settings?.publicVisibility?.pdfDownload !== false);
+          const listPrintAllowed = shouldShowJyotishaReportPrint(item, settings?.publicVisibility?.pdfDownload !== false);
+          return <article key={item._id} className="rounded-xl border border-gold-500/25 bg-ivory-50 p-3"><div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><p className="break-words text-sm font-semibold text-maroon-900">{item.title || 'Jyotisha report'}</p><p className="mt-1 text-xs text-earth-600">{reportListLabel(item) || 'Location not included'} · {item.createdAt ? new Date(item.createdAt).toLocaleDateString() : 'Saved'}</p>{assigned && <p className="mt-1 text-[11px] text-earth-700">Assigned template: {item.access.templateName || 'Unnamed'} · version {item.access.templateVersion ?? '—'}</p>}{assigned && <p className="mt-1 text-[11px] text-earth-700">Granted fields: {item.access.viewFields?.length ? item.access.viewFields.join(', ') : 'No view fields'} · languages: {languages.map((language) => language.value).join(', ') || 'none'}</p>}</div><div className="flex flex-wrap items-center justify-end gap-2"><button type="button" disabled={Boolean(openingSavedKundaliId) || !canViewReport(item)} onClick={() => openSavedKundali(item._id)} className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-maroon-700 px-3 py-1.5 text-xs font-semibold text-maroon-800 disabled:cursor-not-allowed disabled:opacity-50"><FolderOpen className="h-3.5 w-3.5" />{!canViewReport(item) ? 'View not granted' : openingSavedKundaliId === String(item._id) ? 'Opening…' : 'Open / Load'}</button>{listDownloadAllowed && languages.length > 0 && <><label className="sr-only" htmlFor={`report-download-language-${id}`}>Download language for {item.title || 'report'}</label><select id={`report-download-language-${id}`} value={selectAllowedReportLanguage(reportDownloadLanguage[id], languages, '')} onChange={(event) => setReportDownloadLanguage((current) => ({ ...current, [id]: event.target.value }))} className="rounded-lg border border-gold-500/40 bg-white px-2 py-1.5 text-xs">{languages.map((language) => <option key={language.value} value={language.value}>{language.label}</option>)}</select><button type="button" disabled={reportDownloadState[id] === 'loading'} onClick={() => downloadListedReport(item)} className="rounded-lg bg-maroon-800 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">{reportDownloadState[id] === 'loading' ? 'Downloading…' : 'Download PDF'}</button></>}{listPrintAllowed && languages.length > 0 && <><label className="sr-only" htmlFor={`report-print-language-${id}`}>Print language for {item.title || 'report'}</label><select id={`report-print-language-${id}`} value={selectAllowedReportLanguage(reportPrintLanguage[id], languages, '')} onChange={(event) => setReportPrintLanguage((current) => ({ ...current, [id]: event.target.value }))} className="rounded-lg border border-gold-500/40 bg-white px-2 py-1.5 text-xs">{languages.map((language) => <option key={language.value} value={language.value}>{language.label}</option>)}</select><button type="button" disabled={reportPrintState[id] === 'loading'} onClick={() => printListedReport(item)} className="rounded-lg border border-maroon-700 px-3 py-1.5 text-xs font-semibold text-maroon-800 disabled:opacity-50">{reportPrintState[id] === 'loading' ? 'Opening…' : 'Print PDF'}</button></>}</div></div></article>;
+        })}</div> : <p className="mt-3 text-sm text-earth-600">No saved Kundalis or assigned reports yet. Calculate a chart and choose “Save” to keep it here.</p>}
         {!user && guestSession?.guestId && <p className="mt-2 text-[11px] text-earth-600">Guest ID for Admin access assignments: <code className="select-all break-all font-mono">{guestSession.guestId}</code> · this ID is not the guest credential.</p>}
         {!user && guestSession?.expiresAt && <p className="mt-2 text-[11px] text-earth-600">Guest access expires {new Date(guestSession.expiresAt).toLocaleDateString()}.</p>}
         {!user && <Link to="/register" className="mt-3 inline-block text-xs font-semibold text-maroon-800 hover:underline">Create a free account and transfer these Kundalis</Link>}
@@ -837,7 +910,29 @@ export default function AstrologyPage() {
             {planetaryPositions.length > 0 && <section className="sacred-manuscript-card overflow-hidden rounded-2xl p-5 sm:p-6"><h2 className="font-sacred text-2xl font-bold text-maroon-900">Planetary positions</h2><div className="mt-3 overflow-x-auto"><table className="w-full min-w-[34rem] text-left text-xs"><thead><tr className="border-b border-gold-500/30 text-maroon-900"><th className="py-2">Graha</th><th>Sidereal longitude</th><th>Rashi</th><th>Degree</th><th>Nakshatra / Pada</th><th>House</th></tr></thead><tbody className="divide-y divide-gold-500/15">{[...planetaryPositions].sort((a, b) => planetaryOrder.indexOf(a.name) - planetaryOrder.indexOf(b.name)).map((planet) => <tr key={planet.name}><td className="py-2 font-semibold">{planet.name}</td><td>{planet.longitude}°</td><td>{planet.sign}</td><td>{planet.degreeInSign}°</td><td>{planet.nakshatra} · {planet.pada}</td><td>{planet.house}</td></tr>)}</tbody></table></div></section>}
 
             {shouldShowJyotishaReportView(savedReport, settings?.publicVisibility?.reportPreview !== false) && reportPreview && (reportData.birthSummary || savedReport) && <JyotishaReportPreview report={reportPreview} language={reportLanguage} languageOptions={reportLanguages(savedReport)} onLanguageChange={setReportLanguage} layout={savedReport?.chartLayout || layout} showDashaTimelineLink={shouldShowJyotishaReportView(savedReport, settings?.publicVisibility?.interactiveExplorer !== false)} />}
-            {result && shouldShowJyotishaReportDownload(savedReport, settings?.publicVisibility?.pdfDownload !== false) && reportLanguages(savedReport).length > 0 && <section className="sacred-manuscript-card rounded-2xl p-4"><h2 className="font-semibold text-maroon-900">Server-generated PDF</h2><p className="mt-1 text-xs text-earth-700">The server applies current Admin-selected fields and rechecks ownership and access. Guest sessions also need an individual field grant.</p>{!savedChartId && <p className="mt-2 text-xs text-earth-700">Save this chart before downloading.</p>}{!user && !guestSession?.credential && <p className="mt-2 text-xs text-amber-900">An active guest session is required; guest downloads need a separate Admin assignment.</p>}<button type="button" disabled={downloadingPdf || !savedChartId || (!user && !guestSession?.credential)} onClick={downloadServerPdf} className="mt-3 rounded-xl bg-maroon-800 px-4 py-2.5 text-sm font-semibold text-white hover:bg-maroon-900 disabled:cursor-not-allowed disabled:opacity-50">{downloadingPdf ? 'Generating PDF…' : 'Download server PDF'}</button>{pdfMessage && <p role="status" className="mt-2 text-xs text-earth-700">{pdfMessage}</p>}</section>}
+            {result && (shouldShowJyotishaReportDownload(savedReport, settings?.publicVisibility?.pdfDownload !== false) || shouldShowJyotishaReportPrint(savedReport, settings?.publicVisibility?.pdfDownload !== false)) && reportLanguages(savedReport).length > 0 && (
+              <section className="sacred-manuscript-card rounded-2xl p-4">
+                <h2 className="font-semibold text-maroon-900">Server-generated PDF</h2>
+                <p className="mt-1 text-xs text-earth-700">The server applies the report’s current or assigned fields and rechecks access. Printing opens an inline PDF; downloading remains a separate action.</p>
+                {!savedChartId && <p className="mt-2 text-xs text-earth-700">Save this chart before printing or downloading.</p>}
+                {!user && !guestSession?.credential && <p className="mt-2 text-xs text-amber-900">An active guest session and its assigned PDF permission are required.</p>}
+                {shouldShowJyotishaReportDownload(savedReport, settings?.publicVisibility?.pdfDownload !== false) && <label htmlFor="report-download-pdf-language" className="mt-3 block text-xs font-semibold text-earth-800">Download language
+                  <select id="report-download-pdf-language" value={selectAllowedReportLanguage(reportPdfLanguage, reportLanguages(savedReport), 'en_ne')} onChange={(event) => setReportPdfLanguage(event.target.value)} className="mt-1 block rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm">
+                    {reportLanguages(savedReport).map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                  </select>
+                </label>}
+                {shouldShowJyotishaReportPrint(savedReport, settings?.publicVisibility?.pdfDownload !== false) && <label htmlFor="report-print-pdf-language" className="mt-3 block text-xs font-semibold text-earth-800">Print language
+                  <select id="report-print-pdf-language" value={selectAllowedReportLanguage(reportPrintPdfLanguage, reportLanguages(savedReport), 'en_ne')} onChange={(event) => setReportPrintPdfLanguage(event.target.value)} className="mt-1 block rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm">
+                    {reportLanguages(savedReport).map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                  </select>
+                </label>}
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {shouldShowJyotishaReportDownload(savedReport, settings?.publicVisibility?.pdfDownload !== false) && <button type="button" disabled={downloadingPdf || !savedChartId || (!user && !guestSession?.credential)} onClick={downloadServerPdf} className="rounded-xl bg-maroon-800 px-4 py-2.5 text-sm font-semibold text-white hover:bg-maroon-900 disabled:cursor-not-allowed disabled:opacity-50">{downloadingPdf ? 'Downloading…' : 'Download PDF'}</button>}
+                  {shouldShowJyotishaReportPrint(savedReport, settings?.publicVisibility?.pdfDownload !== false) && <button type="button" disabled={printingPdf || !savedChartId || (!user && !guestSession?.credential)} onClick={printServerPdf} className="rounded-xl border border-maroon-700 px-4 py-2.5 text-sm font-semibold text-maroon-800 disabled:cursor-not-allowed disabled:opacity-50">{printingPdf ? 'Opening…' : 'Open printable PDF'}</button>}
+                </div>
+                {pdfMessage && <p role="status" className="mt-2 text-xs text-earth-700">{pdfMessage}</p>}
+              </section>
+            )}
 
             {dasha && <section className="sacred-manuscript-card rounded-2xl p-5"><h2 className="font-sacred text-2xl font-bold text-maroon-900">Vimshottari Dasha</h2><p className="mt-1 text-xs text-earth-700">Birth Mahadasha: {dasha.birthMahadashaLord} · balance {dasha.birthMahadashaBalanceYears} years</p>{!exactDashaDatesAvailable && <p className="mt-2 text-[10px] text-amber-900">Exact Dasha date boundaries are hidden until the calculation is independently ephemeris-certified.</p>}{dasha.current ? <div className="mt-3 grid gap-2 sm:grid-cols-3">{[['Maha', dasha.current.mahadasha], ['Antar', dasha.current.antardasha], ['Pratyantar', dasha.current.pratyantardasha]].map(([label, period]) => <div key={label} className="rounded-xl bg-ivory-200/50 p-3"><span className="text-xs text-earth-600">Current {label} Dasha</span><p className="font-semibold text-maroon-900">{period.lord}</p>{exactDashaDatesAvailable && <p className="text-[10px] text-earth-600">{formatDashaDateRange(period, birth.timeZone, reportLanguage)}</p>}</div>)}</div> : <p className="mt-2 text-sm text-earth-700">No current period fell in the calculator’s generated date range.</p>}<p className="mt-3 text-[11px] text-earth-600">{dasha.calculationConvention}</p></section>}
 

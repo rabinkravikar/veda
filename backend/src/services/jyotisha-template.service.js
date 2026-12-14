@@ -19,6 +19,9 @@ const sanitizeViewFields = (fields = []) => [...new Set((Array.isArray(fields) ?
 
 export const templatePayload = (record) => {
   const item = plain(record) || {};
+  const pdfFields = sanitizeTemplateFields(item.pdfFields);
+  const printFields = sanitizeTemplateFields(item.printFields === undefined ? item.pdfFields : item.printFields)
+    .filter((field) => pdfFields.includes(field));
   return {
     id: String(item._id || ''),
     templateId: String(item.templateId || ''),
@@ -29,7 +32,8 @@ export const templatePayload = (record) => {
     classification: item.classification === 'paid' ? 'paid' : 'free',
     detailLevel: ['basic', 'standard', 'detailed'].includes(item.detailLevel) ? item.detailLevel : 'standard',
     viewFields: sanitizeViewFields(item.viewFields),
-    pdfFields: sanitizeTemplateFields(item.pdfFields),
+    pdfFields,
+    printFields,
     languages: Array.isArray(item.languages) ? item.languages.filter((language) => SUPPORTED_LANGUAGES.includes(language)) : ['en', 'ne', 'en_ne'],
     permissions: {
       canView: item.permissions?.canView !== false,
@@ -45,13 +49,22 @@ export const templatePayload = (record) => {
 const normalizeTemplate = (source, prior = {}) => {
   const input = source || {};
   const permissions = input.permissions || prior.permissions || {};
+  const pdfFields = sanitizeTemplateFields(input.pdfFields === undefined ? prior.pdfFields : input.pdfFields);
+  const printFields = sanitizeTemplateFields(input.printFields === undefined
+    ? (prior.printFields === undefined ? pdfFields : prior.printFields)
+    : input.printFields);
+  const invalidPrintField = printFields.find((field) => !pdfFields.includes(field));
+  if (invalidPrintField) {
+    throw new ApiError(400, 'Every printable field must also be enabled as a PDF field.', [], 'TEMPLATE_PRINT_FIELD_OUTSIDE_PDF');
+  }
   return {
     name: input.name === undefined ? prior.name : String(input.name).trim(),
     description: input.description === undefined ? (prior.description || '') : String(input.description).trim(),
     classification: input.classification || prior.classification || 'free',
     detailLevel: input.detailLevel || prior.detailLevel || 'standard',
     viewFields: sanitizeViewFields(input.viewFields === undefined ? prior.viewFields : input.viewFields),
-    pdfFields: sanitizeTemplateFields(input.pdfFields === undefined ? prior.pdfFields : input.pdfFields),
+    pdfFields,
+    printFields,
     languages: [...new Set((input.languages === undefined ? prior.languages : input.languages) || ['en', 'ne', 'en_ne'])].filter((language) => SUPPORTED_LANGUAGES.includes(language)),
     permissions: {
       canView: permissions.canView !== false,
@@ -159,7 +172,9 @@ export const publishJyotishaTemplateVersion = async (templateId, version, actorI
   if (!prior) throw new ApiError(404, 'Jyotisha template version not found.', [], 'TEMPLATE_VERSION_NOT_FOUND');
   if (prior.status === 'published') return templatePayload(prior);
   const fields = normalizeTemplate(prior);
-  if (fields.languages.length === 0 || (fields.permissions.canView && fields.viewFields.length === 0) || (fields.permissions.canDownload && fields.pdfFields.length === 0)) {
+  if (fields.languages.length === 0 || (fields.permissions.canView && fields.viewFields.length === 0)
+    || (fields.permissions.canDownload && fields.pdfFields.length === 0)
+    || (fields.permissions.canPrint && fields.printFields.length === 0)) {
     throw new ApiError(400, 'A published template needs supported language and field selections for every enabled permission.', [], 'TEMPLATE_CONFIGURATION_INCOMPLETE');
   }
   const publishedAt = isMongoConnected() ? new Date() : nowIso();
@@ -193,6 +208,7 @@ const assignmentPlain = (record) => {
     canPrint: item.canPrint === true,
     viewFields: sanitizeViewFields(item.viewFields),
     downloadFields: sanitizeTemplateFields(item.downloadFields),
+    printFields: Array.isArray(item.printFields) ? sanitizeTemplateFields(item.printFields) : undefined,
     languages: Array.isArray(item.languages) ? item.languages.filter((language) => SUPPORTED_LANGUAGES.includes(language)) : [],
     expiresAt: item.expiresAt || null,
     downloadLimit: Number.isInteger(item.downloadLimit) ? item.downloadLimit : null,
@@ -233,11 +249,15 @@ export const upsertJyotishaReportAssignment = async ({ reportId, recipient, reci
   const templateConfig = templatePayload(template);
   const viewFields = sanitizeViewFields(values.viewFields);
   const downloadFields = sanitizeTemplateFields(values.downloadFields);
+  const printFields = sanitizeTemplateFields(values.printFields === undefined ? templateConfig.printFields : values.printFields);
   if (viewFields.some((field) => !templateConfig.viewFields.includes(field))) {
     throw new ApiError(400, 'A viewing field is not included in the selected published template.', [], 'ASSIGNMENT_FIELD_OUTSIDE_TEMPLATE');
   }
   if (downloadFields.some((field) => !templateConfig.pdfFields.includes(field))) {
     throw new ApiError(400, 'A download field is not included in the selected published template.', [], 'ASSIGNMENT_FIELD_OUTSIDE_TEMPLATE');
+  }
+  if (printFields.some((field) => !templateConfig.printFields.includes(field))) {
+    throw new ApiError(400, 'A print field is not included in the selected published template.', [], 'ASSIGNMENT_FIELD_OUTSIDE_TEMPLATE');
   }
   if (values.canView && !templateConfig.permissions.canView) {
     throw new ApiError(400, 'This template version does not allow report viewing.', [], 'TEMPLATE_VIEW_DISABLED');
@@ -247,6 +267,9 @@ export const upsertJyotishaReportAssignment = async ({ reportId, recipient, reci
   }
   if (values.canPrint && !templateConfig.permissions.canPrint) {
     throw new ApiError(400, 'This template version does not allow printing.', [], 'TEMPLATE_PRINT_DISABLED');
+  }
+  if (values.canPrint && printFields.length === 0) {
+    throw new ApiError(400, 'Select at least one print field when printing is enabled.', [], 'ASSIGNMENT_PRINT_FIELDS_REQUIRED');
   }
   if (values.languages.some((language) => !templateConfig.languages.includes(language))) {
     throw new ApiError(400, 'An assigned language is not enabled in this template version.', [], 'ASSIGNMENT_LANGUAGE_OUTSIDE_TEMPLATE');
@@ -261,6 +284,7 @@ export const upsertJyotishaReportAssignment = async ({ reportId, recipient, reci
     canPrint: values.canPrint === true,
     viewFields,
     downloadFields,
+    printFields,
     languages: [...values.languages],
     expiresAt,
     downloadLimit: values.downloadLimit ?? null,
@@ -321,6 +345,7 @@ export const assertJyotishaAssignmentUsable = (assignment, action) => {
   }
   if (action === 'view' && assignment.canView !== true) throw new ApiError(403, 'Report viewing is not included in this assignment.', [], 'REPORT_VIEW_NOT_ASSIGNED');
   if (action === 'download' && assignment.canDownload !== true) throw new ApiError(403, 'PDF downloading is not included in this assignment.', [], 'REPORT_DOWNLOAD_NOT_ASSIGNED');
+  if (action === 'print' && assignment.canPrint !== true) throw new ApiError(403, 'Printing is not included in this assignment.', [], 'REPORT_PRINT_NOT_ASSIGNED');
 };
 
 export const claimJyotishaAssignmentDownload = async (assignment) => {

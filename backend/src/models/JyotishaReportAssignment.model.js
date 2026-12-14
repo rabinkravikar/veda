@@ -13,6 +13,7 @@ const jyotishaReportAssignmentSchema = new mongoose.Schema({
   canPrint: { type: Boolean, default: false },
   viewFields: { type: [{ type: String, trim: true, maxlength: 80 }], default: [] },
   downloadFields: { type: [{ type: String, trim: true, maxlength: 80 }], default: [] },
+  printFields: { type: [{ type: String, trim: true, maxlength: 80 }], default: undefined },
   languages: { type: [{ type: String, enum: ['en', 'ne', 'en_ne'] }], default: ['en_ne'] },
   expiresAt: { type: Date, default: null },
   downloadLimit: { type: Number, min: 1, max: 1000, default: null },

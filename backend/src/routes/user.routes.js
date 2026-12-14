@@ -37,6 +37,7 @@ import {
   downloadMyJyotishaReportPdf,
   getMyJyotishaReport,
   getMyJyotishaReports,
+  printMyJyotishaReportPdf,
 } from '../controllers/jyotisha-report.controller.js';
 import { associatedPersonCreateSchema, associatedPersonUpdateSchema } from '../validators/associated-person.validator.js';
 
@@ -66,6 +67,7 @@ router.delete('/numerology-reports/:id', deleteMyNumerologyReport);
 router.post('/jyotisha-reports', validateRequest(jyotishaCalculateSchema), createMyJyotishaReport);
 router.get('/jyotisha-reports', getMyJyotishaReports);
 router.get('/jyotisha-reports/:id/pdf', downloadMyJyotishaReportPdf);
+router.get('/jyotisha-reports/:id/print', printMyJyotishaReportPdf);
 router.get('/jyotisha-reports/:id', getMyJyotishaReport);
 router.delete('/jyotisha-reports/:id', deleteMyJyotishaReport);
 

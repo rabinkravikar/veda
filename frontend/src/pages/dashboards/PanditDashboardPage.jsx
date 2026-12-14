@@ -11,6 +11,7 @@ import { showToast } from '../../features/ui/uiSlice.js';
 import { getPujaBookingActions } from '../../utils/bookingActions.js';
 import ActivityHistoryPanel from './ActivityHistoryPanel.jsx';
 import EditorialDraftsPanel from './EditorialDraftsPanel.jsx';
+import { openJyotishaPdfForPrinting } from '../../utils/jyotisha-pdf-actions.js';
 
 const REPORT_LANGUAGE_OPTIONS = [
   { value: 'en', label: 'English' },
@@ -28,7 +29,9 @@ export default function PanditDashboardPage() {
   const [assignedReportsLoading, setAssignedReportsLoading] = useState(false);
   const [assignedReportsError, setAssignedReportsError] = useState('');
   const [assignedReportDownloadState, setAssignedReportDownloadState] = useState({});
+  const [assignedReportPrintState, setAssignedReportPrintState] = useState({});
   const [assignedReportLanguage, setAssignedReportLanguage] = useState({});
+  const [assignedReportPrintLanguage, setAssignedReportPrintLanguage] = useState({});
   const [noteDrafts, setNoteDrafts] = useState({});
   const [reportDrafts, setReportDrafts] = useState({});
   const [savingNoteId, setSavingNoteId] = useState('');
@@ -120,6 +123,23 @@ export default function PanditDashboardPage() {
       dispatch(showToast({ type: 'error', message: error.message || 'The assigned report PDF could not be downloaded.' }));
     } finally {
       setAssignedReportDownloadState((current) => ({ ...current, [id]: '' }));
+    }
+  };
+
+  const printAssignedReport = async (report) => {
+    const id = String(report?._id || '');
+    if (!id || report?.access?.canPrint !== true) return;
+    const languages = REPORT_LANGUAGE_OPTIONS.filter((option) => report.access.languages?.includes(option.value));
+    const language = assignedReportPrintLanguage[id] || languages[0]?.value;
+    if (!language || !languages.some((option) => option.value === language)) return;
+    setAssignedReportPrintState((current) => ({ ...current, [id]: 'loading' }));
+    try {
+      await openJyotishaPdfForPrinting(() => authService.printMyJyotishaReportPdf(id, language));
+      dispatch(showToast({ type: 'success', message: 'A print-ready assigned report opened in a new tab.' }));
+    } catch (error) {
+      dispatch(showToast({ type: 'error', message: error.message || 'The assigned report PDF could not be opened for printing.' }));
+    } finally {
+      setAssignedReportPrintState((current) => ({ ...current, [id]: '' }));
     }
   };
 
@@ -283,10 +303,10 @@ export default function PanditDashboardPage() {
               const access = report.access || {};
               const languages = REPORT_LANGUAGE_OPTIONS.filter((option) => access.languages?.includes(option.value));
               return <article key={id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gold-500/30 bg-ivory-50 p-4 text-sm">
-                <div className="min-w-0"><p className="break-words font-semibold text-maroon-900">{report.title || 'Jyotisha report'}</p><p className="mt-1 text-xs text-earth-600">{access.templateName || 'Assigned template'} · version {access.templateVersion ?? '—'} · {access.canView ? 'Viewing assigned' : 'Download only'}</p></div>
+                <div className="min-w-0"><p className="break-words font-semibold text-maroon-900">{report.title || 'Jyotisha report'}</p><p className="mt-1 text-xs text-earth-600">{access.templateName || 'Assigned template'} · version {access.templateVersion ?? '—'} · {access.canView ? 'Viewing assigned' : access.canPrint ? 'Print only' : 'Download only'}</p></div>
                 <div className="flex flex-wrap items-center gap-2">
                   {access.canView === true && <button type="button" onClick={() => navigate(`/astrology?report=${encodeURIComponent(id)}`)} className="rounded-lg border border-maroon-700 px-3 py-1.5 text-xs font-semibold text-maroon-800">Open in Jyotisha</button>}
-                  {access.canDownload === true && <><label className="sr-only" htmlFor={`astrologer-report-language-${id}`}>Download language for {report.title || 'report'}</label><select id={`astrologer-report-language-${id}`} value={assignedReportLanguage[id] || languages[0]?.value || ''} onChange={(event) => setAssignedReportLanguage((current) => ({ ...current, [id]: event.target.value }))} className="rounded-lg border border-gold-500/40 bg-white px-2 py-1.5 text-xs">{languages.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select><button type="button" disabled={assignedReportDownloadState[id] === 'loading' || !languages.length} onClick={() => downloadAssignedReport(report)} className="rounded-lg bg-maroon-800 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">{assignedReportDownloadState[id] === 'loading' ? 'Downloading…' : 'Download PDF'}</button></>}
+                  {access.canDownload === true && <><label className="sr-only" htmlFor={`astrologer-report-language-${id}`}>Download language for {report.title || 'report'}</label><select id={`astrologer-report-language-${id}`} value={assignedReportLanguage[id] || languages[0]?.value || ''} onChange={(event) => setAssignedReportLanguage((current) => ({ ...current, [id]: event.target.value }))} className="rounded-lg border border-gold-500/40 bg-white px-2 py-1.5 text-xs">{languages.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select><button type="button" disabled={assignedReportDownloadState[id] === 'loading' || !languages.length} onClick={() => downloadAssignedReport(report)} className="rounded-lg bg-maroon-800 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">{assignedReportDownloadState[id] === 'loading' ? 'Downloading…' : 'Download PDF'}</button></>}{access.canPrint === true && <><label className="sr-only" htmlFor={`astrologer-report-print-language-${id}`}>Print language for {report.title || 'report'}</label><select id={`astrologer-report-print-language-${id}`} value={assignedReportPrintLanguage[id] || languages[0]?.value || ''} onChange={(event) => setAssignedReportPrintLanguage((current) => ({ ...current, [id]: event.target.value }))} className="rounded-lg border border-gold-500/40 bg-white px-2 py-1.5 text-xs">{languages.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select><button type="button" disabled={assignedReportPrintState[id] === 'loading' || !languages.length} onClick={() => printAssignedReport(report)} className="rounded-lg border border-maroon-700 px-3 py-1.5 text-xs font-semibold text-maroon-800 disabled:opacity-50">{assignedReportPrintState[id] === 'loading' ? 'Opening…' : 'Print PDF'}</button></>}
                 </div>
               </article>;
             })}</div> : <p className="mt-3 text-sm text-earth-600">No active report assignments.</p>}

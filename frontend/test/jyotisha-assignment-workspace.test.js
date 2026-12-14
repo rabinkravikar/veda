@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { PDF_FIELD_GROUPS, VIEW_FIELD_GROUPS } from '../src/pages/dashboards/jyotishaAdminConstants.js';
-import { buildAssignedBirthSummaryModel, selectAllowedReportLanguage, shouldShowJyotishaReportDownload, shouldShowJyotishaReportView } from '../src/utils/jyotisha-report-access.js';
+import { openJyotishaPdfForPrinting } from '../src/utils/jyotisha-pdf-actions.js';
+import { buildAssignedBirthSummaryModel, selectAllowedReportLanguage, shouldShowJyotishaReportDownload, shouldShowJyotishaReportPrint, shouldShowJyotishaReportView } from '../src/utils/jyotisha-report-access.js';
 
 test('interactive view fields exclude PDF-only identifiers and allow selected numeric facts', () => {
   const viewFields = new Set(VIEW_FIELD_GROUPS.flatMap((group) => group.keys));
@@ -52,6 +53,83 @@ test('assigned view and download grants override global flags while legacy repor
   assert.match(astrologyPage, /shouldShowJyotishaReportDownload\(savedReport,/);
 });
 
+test('print permission and print language controls are independent from downloads', async () => {
+  const astrologyPage = await readFile(new URL('../src/pages/AstrologyPage.jsx', import.meta.url), 'utf8');
+  const userDashboard = await readFile(new URL('../src/pages/dashboards/UserDashboardPage.jsx', import.meta.url), 'utf8');
+  const astrologerDashboard = await readFile(new URL('../src/pages/dashboards/PanditDashboardPage.jsx', import.meta.url), 'utf8');
+  const templateManager = await readFile(new URL('../src/pages/dashboards/AdminJyotishaTemplateManager.jsx', import.meta.url), 'utf8');
+  const printOnly = { access: { canView: false, canDownload: false, canPrint: true } };
+
+  assert.equal(shouldShowJyotishaReportPrint(printOnly, false), true, 'assigned printing is not coupled to global legacy download visibility');
+  assert.equal(shouldShowJyotishaReportDownload(printOnly, true), false, 'print-only recipients do not receive download controls');
+  assert.equal(shouldShowJyotishaReportPrint({ access: { canPrint: false } }, true), false);
+  assert.equal(shouldShowJyotishaReportPrint({ _id: 'legacy' }, false), false);
+  assert.match(astrologyPage, /report-download-pdf-language/);
+  assert.match(astrologyPage, /report-print-pdf-language/);
+  assert.match(astrologyPage, /selectAllowedReportLanguage\(reportPdfLanguage,/);
+  assert.match(astrologyPage, /selectAllowedReportLanguage\(reportPrintPdfLanguage,/);
+  assert.match(userDashboard, /dashboard-report-language-\$\{id\}/);
+  assert.match(userDashboard, /dashboard-report-print-language-\$\{id\}/);
+  assert.match(astrologerDashboard, /astrologer-report-language-\$\{id\}/);
+  assert.match(astrologerDashboard, /astrologer-report-print-language-\$\{id\}/);
+  assert.match(templateManager, /printFields: current\.printFields\.filter\(\(field\) => value\.includes\(field\)\)/);
+});
+
+test('print helper reports popup blocking before making a PDF request', async () => {
+  let requestCount = 0;
+  await assert.rejects(
+    openJyotishaPdfForPrinting(() => { requestCount += 1; }, { open: () => null }),
+    /Allow pop-ups/,
+  );
+  assert.equal(requestCount, 0);
+});
+
+test('print helper closes its pre-opened tab when the PDF request fails', async () => {
+  const tab = { opener: {}, closed: false, location: { replace() {} }, close() { this.closed = true; } };
+  const browserWindow = { open: () => tab };
+  await assert.rejects(openJyotishaPdfForPrinting(async () => { throw new Error('request failed'); }, browserWindow), /request failed/);
+  assert.equal(tab.opener, null);
+  assert.equal(tab.closed, true);
+});
+
+test('print helper opens an inline PDF Blob in the pre-opened tab and schedules URL cleanup', async () => {
+  const replaced = [];
+  const timeouts = [];
+  const tab = { opener: {}, closed: false, location: { replace: (url) => replaced.push(url) } };
+  let blobType = '';
+  const browserWindow = {
+    open: () => tab,
+    URL: {
+      createObjectURL(blob) { blobType = blob.type; return 'blob:jyotisha-print'; },
+      revokeObjectURL() {},
+    },
+    setTimeout(callback, delay) { timeouts.push({ callback, delay }); },
+  };
+  const opened = await openJyotishaPdfForPrinting(async () => new Uint8Array([37, 80, 68, 70]), browserWindow);
+  assert.equal(opened, true);
+  assert.equal(tab.opener, null);
+  assert.equal(blobType, 'application/pdf');
+  assert.deepEqual(replaced, ['blob:jyotisha-print']);
+  assert.equal(timeouts[0].delay, 10 * 60 * 1000);
+});
+
+test('print helper revokes the object URL when the tab closes during the request', async () => {
+  let closed = false;
+  let revoked = '';
+  const tab = { opener: null, get closed() { return closed; }, location: { replace() { throw new Error('closed tab must not navigate'); } } };
+  const browserWindow = {
+    open: () => tab,
+    URL: {
+      createObjectURL: () => 'blob:closed-print-tab',
+      revokeObjectURL: (url) => { revoked = url; },
+    },
+    setTimeout() { throw new Error('closed tabs must not schedule cleanup'); },
+  };
+  const opened = await openJyotishaPdfForPrinting(async () => { closed = true; return new Blob(['%PDF']); }, browserWindow);
+  assert.equal(opened, false);
+  assert.equal(revoked, 'blob:closed-print-tab');
+});
+
 test('sparse assigned birth summaries render only projected values', async () => {
   const astrologyPage = await readFile(new URL('../src/pages/AstrologyPage.jsx', import.meta.url), 'utf8');
   const sparse = buildAssignedBirthSummaryModel({ name: 'Rabin', lagna: { sign: 'Mesha' }, moonNakshatra: { name: 'Ashwini' } });
@@ -76,5 +154,5 @@ test('assigned report language selection and PDF controls respect the recipient 
   assert.match(astrologyPage, /languageOptions=\{reportLanguages\(savedReport\)\}/);
   assert.match(astrologyPage, /languageOptions\.map\(\(option\)/);
   assert.match(astrologyPage, /reportLanguages\(savedReport\)\.length > 0/);
-  assert.match(astrologyPage, /!reportLanguages\(savedReport\)\.some\(\(option\) => option\.value === reportLanguage\)/);
+  assert.match(astrologyPage, /setReportLanguage\(\(current\) => selectAllowedReportLanguage\(current, reportLanguages\(saved\)/);
 });

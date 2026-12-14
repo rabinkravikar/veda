@@ -5,8 +5,8 @@ import { FIELD_LABELS, LANGUAGE_OPTIONS, PDF_FIELD_GROUPS, toLocalDateTimeInput,
 const fieldClass = 'rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm';
 const buttonClass = 'rounded-lg border border-maroon-700 px-3 py-2 text-xs font-semibold text-maroon-800 disabled:cursor-not-allowed disabled:opacity-50';
 const primaryButtonClass = 'rounded-lg bg-maroon-800 px-3 py-2 text-xs font-semibold text-white hover:bg-maroon-900 disabled:cursor-not-allowed disabled:opacity-50';
-const blankDraft = { name: '', description: '', classification: 'free', detailLevel: 'standard', viewFields: [], pdfFields: [], languages: ['en_ne'], permissions: { canView: true, canDownload: true, canPrint: false } };
-const emptyAssignment = { reportId: '', recipientType: 'user', recipientId: '', templateId: '', templateVersion: '', canView: true, canDownload: false, canPrint: false, viewFields: [], downloadFields: [], languages: ['en_ne'], expiresAt: '', downloadLimit: '' };
+const blankDraft = { name: '', description: '', classification: 'free', detailLevel: 'standard', viewFields: [], pdfFields: [], printFields: [], languages: ['en_ne'], permissions: { canView: true, canDownload: true, canPrint: false } };
+const emptyAssignment = { reportId: '', recipientType: 'user', recipientId: '', templateId: '', templateVersion: '', canView: true, canDownload: false, canPrint: false, viewFields: [], downloadFields: [], printFields: [], languages: ['en_ne'], expiresAt: '', downloadLimit: '' };
 
 const responseItems = (response) => Array.isArray(response?.data?.items) ? response.data.items : [];
 const idOf = (item) => item?.id || item?._id || '';
@@ -90,13 +90,19 @@ export default function AdminJyotishaTemplateManager() {
     if (item) setDraft({ ...blankDraft, ...item, permissions: { ...blankDraft.permissions, ...item.permissions } });
     setTemplateMessage(''); setTemplateError(''); setPreviewUrl(''); setPreviewError('');
   };
-  const updateDraft = (key, value) => { setDraft((current) => ({ ...current, [key]: value })); setPreviewUrl(''); setPreviewError(''); };
+  const updateDraft = (key, value) => {
+    setDraft((current) => key === 'pdfFields'
+      ? { ...current, pdfFields: value, printFields: current.printFields.filter((field) => value.includes(field)) }
+      : { ...current, [key]: value });
+    setPreviewUrl(''); setPreviewError('');
+  };
   const updatePermission = (key, value) => { setDraft((current) => ({ ...current, permissions: { ...current.permissions, [key]: value } })); setPreviewUrl(''); setPreviewError(''); };
-  const templatePayload = () => ({ name: draft.name.trim(), description: draft.description.trim(), classification: draft.classification, detailLevel: draft.detailLevel, viewFields: draft.viewFields, pdfFields: draft.pdfFields, languages: draft.languages, permissions: draft.permissions });
+  const templatePayload = () => ({ name: draft.name.trim(), description: draft.description.trim(), classification: draft.classification, detailLevel: draft.detailLevel, viewFields: draft.viewFields, pdfFields: draft.pdfFields, printFields: draft.printFields, languages: draft.languages, permissions: draft.permissions });
   const savedTemplatePayload = selectedTemplate ? {
     name: selectedTemplate.name || '', description: selectedTemplate.description || '',
     classification: selectedTemplate.classification, detailLevel: selectedTemplate.detailLevel,
     viewFields: selectedTemplate.viewFields || [], pdfFields: selectedTemplate.pdfFields || [],
+    printFields: selectedTemplate.printFields || selectedTemplate.pdfFields || [],
     languages: selectedTemplate.languages || [], permissions: { ...blankDraft.permissions, ...selectedTemplate.permissions },
   } : null;
   const draftHasUnsavedChanges = selectedTemplate?.status === 'draft' && JSON.stringify(templatePayload()) !== JSON.stringify(savedTemplatePayload);
@@ -181,13 +187,13 @@ export default function AdminJyotishaTemplateManager() {
   };
   const chooseAssignmentTemplate = (value) => {
     const item = publishedTemplates.find((entry) => `${entry.templateId}:${entry.version}` === value);
-    setAssignment((current) => ({ ...current, templateId: item?.templateId || '', templateVersion: item?.version || '', viewFields: [], downloadFields: [], languages: item?.languages?.length ? [item.languages[0]] : ['en_ne'], canView: item?.permissions?.canView !== false, canDownload: false, canPrint: false }));
+    setAssignment((current) => ({ ...current, templateId: item?.templateId || '', templateVersion: item?.version || '', viewFields: [], downloadFields: [], printFields: [], languages: item?.languages?.length ? [item.languages[0]] : ['en_ne'], canView: item?.permissions?.canView !== false, canDownload: false, canPrint: false }));
   };
   const updateAssignment = (key, value) => setAssignment((current) => ({ ...current, [key]: value }));
   const createAssignment = async (event) => {
     event.preventDefault();
     const payload = { ...assignment, reportId: assignment.reportId.trim(), recipientId: assignment.recipientId.trim(), templateVersion: Number(assignment.templateVersion), expiresAt: assignment.expiresAt ? new Date(assignment.expiresAt).toISOString() : null, downloadLimit: assignment.downloadLimit ? Number(assignment.downloadLimit) : null };
-    if (!payload.reportId || !payload.recipientId || !payload.templateId || !payload.templateVersion || !payload.languages.length || (payload.canView && !payload.viewFields.length) || (payload.canDownload && !payload.downloadFields.length)) return;
+    if (!payload.reportId || !payload.recipientId || !payload.templateId || !payload.templateVersion || !payload.languages.length || (payload.canView && !payload.viewFields.length) || (payload.canDownload && !payload.downloadFields.length) || (payload.canPrint && !payload.printFields.length)) return;
     setAssignmentBusy(true); setAssignmentError(''); setAssignmentMessage('');
     try {
       await apiClient.post('/admin/jyotisha-report-assignments', payload);
@@ -205,8 +211,8 @@ export default function AdminJyotishaTemplateManager() {
   };
 
   const draftLocked = !selectedTemplate || selectedTemplate.status !== 'draft';
-  const templateValid = draft.name.trim() && draft.languages.length && (!draft.permissions.canView || draft.viewFields.length) && (!draft.permissions.canDownload || draft.pdfFields.length);
-  const assignmentReady = assignment.reportId.trim() && assignment.recipientId.trim() && selectedAssignmentTemplate && assignment.languages.length && (!assignment.canView || assignment.viewFields.length) && (!assignment.canDownload || assignment.downloadFields.length);
+  const templateValid = draft.name.trim() && draft.languages.length && (!draft.permissions.canView || draft.viewFields.length) && (!(draft.permissions.canDownload || draft.permissions.canPrint) || draft.pdfFields.length) && (!draft.permissions.canPrint || draft.printFields.length) && draft.printFields.every((field) => draft.pdfFields.includes(field));
+  const assignmentReady = assignment.reportId.trim() && assignment.recipientId.trim() && selectedAssignmentTemplate && assignment.languages.length && (!assignment.canView || assignment.viewFields.length) && (!assignment.canDownload || assignment.downloadFields.length) && (!assignment.canPrint || assignment.printFields.length);
 
   return <section aria-label="Jyotisha template and recipient grant manager" className="space-y-5 rounded-xl border border-gold-500/25 bg-white/70 p-4">
     <div><h3 className="font-semibold text-maroon-900">Report templates, immutable versions, and recipient grants</h3><p className="mt-1 text-xs leading-relaxed text-earth-600">Create a draft, explicitly select a version, configure only returned report fields, then publish to lock it. Grants are independent per report and recipient.</p></div>
@@ -225,9 +231,10 @@ export default function AdminJyotishaTemplateManager() {
         <div><p className="mb-2 text-xs font-semibold text-maroon-900">Languages</p><LanguageChecklist selected={draft.languages} disabled={draftLocked} onChange={(value) => updateDraft('languages', value)} /></div>
         <div className="grid gap-2 sm:grid-cols-3">{[['canView', 'Allow report viewing'], ['canDownload', 'Allow PDF download'], ['canPrint', 'Allow printing']].map(([key, label]) => <label key={key} className="flex items-center gap-2 rounded-lg bg-ivory-50 p-3 text-xs font-medium text-earth-800"><input type="checkbox" checked={Boolean(draft.permissions[key])} disabled={draftLocked} onChange={(event) => updatePermission(key, event.target.checked)} />{label}</label>)}</div>
         <FieldChecklist title="View fields" fields={VIEW_FIELD_GROUPS.flatMap((group) => group.keys)} selected={draft.viewFields} disabled={draftLocked || !draft.permissions.canView} onChange={(value) => updateDraft('viewFields', value)} />
-        <FieldChecklist title="PDF fields" fields={PDF_FIELD_GROUPS.flatMap((group) => group.keys)} selected={draft.pdfFields} disabled={draftLocked || !draft.permissions.canDownload} onChange={(value) => updateDraft('pdfFields', value)} />
+        <FieldChecklist title="PDF fields available to downloads or printing" fields={PDF_FIELD_GROUPS.flatMap((group) => group.keys)} selected={draft.pdfFields} disabled={draftLocked || !(draft.permissions.canDownload || draft.permissions.canPrint)} onChange={(value) => updateDraft('pdfFields', value)} />
+        <FieldChecklist title="Printable fields" fields={draft.pdfFields} selected={draft.printFields} disabled={draftLocked || !draft.permissions.canPrint} onChange={(value) => updateDraft('printFields', value)} />
         <div className="flex flex-wrap gap-2"><button type="button" onClick={saveDraft} disabled={templateBusy || draftLocked || !templateValid} className={primaryButtonClass}>{templateBusy ? 'Working…' : 'Save draft'}</button><button type="button" onClick={publish} disabled={templateBusy || draftLocked || !templateValid} className={buttonClass}>Publish and lock version</button><button type="button" onClick={createNextVersion} disabled={templateBusy || !selectedTemplate || selectedTemplate.status !== 'published'} className={buttonClass}>Create next version</button></div>
-        {!templateValid && !draftLocked && <p className="text-[11px] text-amber-800">Select at least one language; enabled view/download permissions also require corresponding fields.</p>}
+        {!templateValid && !draftLocked && <p className="text-[11px] text-amber-800">Select at least one language; each enabled view, download, or print permission requires its own fields.</p>}
       </div>
     </div>
 
@@ -254,10 +261,11 @@ export default function AdminJyotishaTemplateManager() {
           <div className="grid gap-2 sm:grid-cols-3">{[['canView', 'View'], ['canDownload', 'PDF download'], ['canPrint', 'Print']].map(([key, label]) => <label key={key} className="flex items-center gap-2 rounded-lg bg-white p-3 text-xs font-medium text-earth-800"><input type="checkbox" checked={Boolean(assignment[key])} disabled={key === 'canView' ? selectedAssignmentTemplate?.permissions?.canView === false : key === 'canDownload' ? selectedAssignmentTemplate?.permissions?.canDownload === false : selectedAssignmentTemplate?.permissions?.canPrint === false} onChange={(event) => updateAssignment(key, event.target.checked)} />{label}</label>)}</div>
           <div><p className="mb-2 text-xs font-semibold text-maroon-900">Granted languages</p><LanguageChecklist selected={assignment.languages} disabled={!selectedAssignmentTemplate} onChange={(value) => updateAssignment('languages', value.filter((language) => selectedAssignmentTemplate?.languages?.includes(language)))} /></div>
           <FieldChecklist title="Granted view fields" fields={selectedAssignmentTemplate?.viewFields || []} selected={assignment.viewFields} disabled={!assignment.canView || !selectedAssignmentTemplate} onChange={(value) => updateAssignment('viewFields', value)} />
-          <FieldChecklist title="Granted PDF fields" fields={selectedAssignmentTemplate?.pdfFields || []} selected={assignment.downloadFields} disabled={!assignment.canDownload || !selectedAssignmentTemplate} onChange={(value) => updateAssignment('downloadFields', value)} />
+          <FieldChecklist title="Granted PDF download fields" fields={selectedAssignmentTemplate?.pdfFields || []} selected={assignment.downloadFields} disabled={!assignment.canDownload || !selectedAssignmentTemplate} onChange={(value) => updateAssignment('downloadFields', value)} />
+          <FieldChecklist title="Granted printable fields" fields={selectedAssignmentTemplate?.printFields || []} selected={assignment.printFields} disabled={!assignment.canPrint || !selectedAssignmentTemplate} onChange={(value) => updateAssignment('printFields', value)} />
           <div className="grid gap-3 sm:grid-cols-2"><label className="text-xs font-semibold text-earth-800">Optional expiry<input type="datetime-local" value={assignment.expiresAt} onChange={(event) => updateAssignment('expiresAt', event.target.value)} className={`${fieldClass} mt-1 w-full`} /></label><label className="text-xs font-semibold text-earth-800">Download quota<input type="number" min="1" max="1000" step="1" value={assignment.downloadLimit} onChange={(event) => updateAssignment('downloadLimit', event.target.value)} placeholder="Unlimited" className={`${fieldClass} mt-1 w-full`} /></label></div>
           <button type="submit" disabled={assignmentBusy || !assignmentReady} className={primaryButtonClass}>{assignmentBusy ? 'Saving…' : 'Save recipient grant'}</button>
-          {!assignmentReady && <p className="text-[11px] text-amber-800">Choose a published version, recipient, language, and fields required by enabled permissions.</p>}
+          {!assignmentReady && <p className="text-[11px] text-amber-800">Choose a published version, recipient, language, and independent fields required by each enabled permission.</p>}
         </form>
         <div className="space-y-3 rounded-xl border border-gold-500/20 bg-white p-4"><div className="flex flex-wrap items-center justify-between gap-2"><div><h5 className="text-sm font-semibold text-maroon-900">Existing grants for report</h5><p className="mt-1 text-[11px] text-earth-600">Load a report ID to inspect active and revoked grants.</p></div><button type="button" onClick={loadAssignments} disabled={assignmentLoading || !assignment.reportId.trim()} className={buttonClass}>{assignmentLoading ? 'Loading…' : 'Load grants'}</button></div>{assignmentLoading && <p className="text-sm text-earth-600">Loading grants…</p>}{!assignmentLoading && !assignments.length && <p className="rounded-lg bg-ivory-50 p-3 text-xs text-earth-600">No grants loaded for this report.</p>}{assignments.length > 0 && <div className="space-y-2">{assignments.map((item) => <article key={idOf(item)} className="rounded-lg border border-gold-500/20 bg-ivory-50 p-3 text-xs"><div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-semibold text-maroon-900">{item.recipientType} · {item.recipientType === 'guest' ? item.guestId || item.recipientId : item.recipientId}</p><p className="mt-1 text-earth-600">{item.templateId} · v{item.templateVersion} · {item.status}</p></div>{item.status === 'active' && <button type="button" onClick={() => revokeAssignment(item)} disabled={assignmentBusy} className="rounded-lg border border-red-400 px-2 py-1 text-[11px] font-semibold text-red-800 disabled:opacity-50">Revoke</button>}</div><p className="mt-2 text-earth-700">Permissions: {[item.canView && 'view', item.canDownload && 'PDF', item.canPrint && 'print'].filter(Boolean).join(', ') || 'none'} · languages: {(item.languages || []).join(', ') || '—'}</p><p className="mt-1 text-earth-600">View fields: {(item.viewFields || []).length} · PDF fields: {(item.downloadFields || []).length} · downloads: {item.downloadsUsed || 0}{item.downloadLimit ? `/${item.downloadLimit}` : ''} · expires: {displayDate(item.expiresAt)}</p></article>)}</div>}</div>
       </div>

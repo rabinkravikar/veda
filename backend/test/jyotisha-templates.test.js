@@ -52,13 +52,14 @@ const templateBody = {
   detailLevel: 'detailed',
   viewFields: ['birthName', 'birthDateAd', 'chartD1', 'charaKarakas', 'planetaryDignity', 'vimshottariDasha', 'ashtottariDasha'],
   pdfFields: ['birthName', 'birthDateAd', 'chartD1', 'planetarySign', 'planetaryDignity', 'charaKarakas', 'vimshottariDasha', 'ashtottariDasha', 'transitNatalSameSign'],
+  printFields: ['birthName', 'charaKarakas'],
   languages: ['en', 'ne'],
   permissions: { canView: true, canDownload: true, canPrint: true },
 };
 
-const assignmentBody = ({ reportId, recipientType, recipientId, templateId, templateVersion = 1, canView, canDownload, viewFields = [], downloadFields = [], languages = ['en'], downloadLimit = null, expiresAt = null }) => ({
+const assignmentBody = ({ reportId, recipientType, recipientId, templateId, templateVersion = 1, canView, canDownload, canPrint = false, viewFields = [], downloadFields = [], printFields = [], languages = ['en'], downloadLimit = null, expiresAt = null }) => ({
   reportId, recipientType, recipientId, templateId, templateVersion,
-  canView, canDownload, canPrint: false, viewFields, downloadFields, languages,
+  canView, canDownload, canPrint, viewFields, downloadFields, printFields, languages,
   downloadLimit, expiresAt,
 });
 
@@ -70,12 +71,13 @@ test('versioned templates enforce immutable publications and recipient-specific 
   const saved = Object.fromEntries(collections.map((key) => [key, [...(memoryStore[key] || [])]]));
   const owner = { _id: 'jyt-owner', email: 'jyt-owner@example.test', role: 'user', fullName: 'Report Owner', isActive: true };
   const viewer = { _id: 'jyt-viewer', email: 'jyt-viewer@example.test', role: 'user', fullName: 'Limited Viewer', isActive: true };
+  const printOnlyUser = { _id: 'jyt-print-only-user', email: 'jyt-print-only@example.test', role: 'user', fullName: 'Print Only User', isActive: true };
   const expiredViewer = { _id: 'jyt-expired-viewer', email: 'jyt-expired@example.test', role: 'user', fullName: 'Expired Viewer', isActive: true };
   const astrologer = { _id: 'jyt-astrologer', email: 'jyt-astrologer@example.test', role: 'astrologer', fullName: 'Assigned Astrologer', isActive: true };
   const stranger = { _id: 'jyt-stranger', email: 'jyt-stranger@example.test', role: 'user', fullName: 'Unassigned User', isActive: true };
   const scopedAdmin = { _id: 'jyt-scoped-admin', email: 'jyt-scoped-admin@example.test', role: 'admin', fullName: 'Scoped Admin', isActive: true, adminAccess: { permissions: ['admin.astrology.manage'], workspaces: ['astrology'] } };
   const admin = { _id: 'jyt-admin', email: 'jyt-admin@example.test', role: 'super_admin', fullName: 'Master Admin', isActive: true };
-  memoryStore.users.push(owner, viewer, expiredViewer, astrologer, stranger, scopedAdmin, admin);
+  memoryStore.users.push(owner, viewer, printOnlyUser, expiredViewer, astrologer, stranger, scopedAdmin, admin);
   memoryStore.jyotishaReports.splice(0);
   memoryStore.jyotishaReportDownloads.splice(0);
   memoryStore.jyotishaReportTemplates.splice(0);
@@ -111,6 +113,7 @@ test('versioned templates enforce immutable publications and recipient-specific 
 
     const ownerToken = tokenFor(owner);
     const viewerToken = tokenFor(viewer);
+    const printOnlyToken = tokenFor(printOnlyUser);
     const expiredToken = tokenFor(expiredViewer);
     const astrologerToken = tokenFor(astrologer);
     const strangerToken = tokenFor(stranger);
@@ -119,6 +122,14 @@ test('versioned templates enforce immutable publications and recipient-specific 
 
     assert.equal((await send('/admin/jyotisha-templates', { token: viewerToken })).status, 403, 'recipient accounts cannot administer templates');
     assert.equal((await send('/admin/jyotisha-templates', { token: scopedAdminToken })).status, 403, 'the mapped workspace does not weaken the route-level Master Admin-only guard');
+    assert.equal((await send('/admin/jyotisha-templates', {
+      token: adminToken, method: 'POST',
+      body: { ...templateBody, name: 'Invalid print subset', pdfFields: ['birthName'], printFields: ['charaKarakas'] },
+    })).status, 400, 'template validation rejects printable fields absent from the PDF field set');
+    assert.equal((await send('/admin/jyotisha-templates', {
+      token: adminToken, method: 'POST',
+      body: { ...templateBody, name: 'Invalid print key', printFields: ['notASupportedField'] },
+    })).status, 400, 'template validation rejects unsupported print fields');
 
     const reportResponse = await send('/users/jyotisha-reports', { token: ownerToken, method: 'POST', body: birthInput });
     assert.equal(reportResponse.status, 201);
@@ -139,6 +150,8 @@ test('versioned templates enforce immutable publications and recipient-specific 
     const createdTemplate = (await createdTemplateResponse.json()).data;
     assert.equal(createdTemplate.status, 'draft');
     assert.equal(createdTemplate.version, 1);
+    assert.deepEqual(createdTemplate.printFields, ['birthName', 'charaKarakas']);
+    assert.ok(createdTemplate.printFields.every((field) => createdTemplate.pdfFields.includes(field)));
     assert.ok(createdTemplate.pdfFields.includes('transitNatalSameSign'), 'the comparison is independently selectable in versioned templates');
     assert.ok(createdTemplate.pdfFields.includes('planetaryDignity'), 'the limited classifier is accepted as a selectable PDF field');
     assert.ok(createdTemplate.viewFields.includes('charaKarakas'), 'the numeric Chara ranking is an independently selectable recipient-view field');
@@ -152,6 +165,21 @@ test('versioned templates enforce immutable publications and recipient-specific 
       token: adminToken, method: 'PATCH', body: { name: 'Scoped Kundali v1', ...templateBody },
     });
     assert.equal(updatedDraft.status, 200);
+    assert.equal((await send(`/admin/jyotisha-templates/${templateId}/versions/1`, {
+      token: adminToken, method: 'PATCH', body: { pdfFields: ['birthName'] },
+    })).status, 400, 'merged draft normalization rejects a PDF edit that strands existing print fields');
+    const legacyTemplateBody = { ...templateBody };
+    delete legacyTemplateBody.printFields;
+    const legacyTemplateResponse = await send('/admin/jyotisha-templates', {
+      token: adminToken, method: 'POST', body: { ...legacyTemplateBody, name: 'Legacy print-field fallback' },
+    });
+    assert.equal(legacyTemplateResponse.status, 201);
+    const legacyTemplate = (await legacyTemplateResponse.json()).data;
+    assert.deepEqual(legacyTemplate.printFields, legacyTemplate.pdfFields, 'templates created without a printFields property retain PDF fields as the legacy fallback');
+    delete memoryStore.jyotishaReportTemplates.find((item) => item.templateId === legacyTemplate.templateId).printFields;
+    const legacyTemplateList = (await (await send('/admin/jyotisha-templates', { token: adminToken })).json()).data.items;
+    const legacyTemplateListed = legacyTemplateList.find((item) => item.templateId === legacyTemplate.templateId);
+    assert.deepEqual(legacyTemplateListed.printFields, legacyTemplateListed.pdfFields, 'stored legacy templates without printFields are normalized to their PDF fields');
     const previewPath = `/admin/jyotisha-templates/${templateId}/versions/1/preview`;
     const previewQuery = `?reportId=${encodeURIComponent(report._id)}&language=en`;
     assert.equal((await send(`${previewPath}${previewQuery}`)).status, 401, 'template preview requires authentication');
@@ -189,7 +217,7 @@ test('versioned templates enforce immutable publications and recipient-specific 
     assert.equal((await send(`${previewPath}${previewQuery}&extra=1`, { token: adminToken })).status, 400, 'unexpected query parameters are rejected');
     const emptyDraftResponse = await send('/admin/jyotisha-templates', {
       token: adminToken, method: 'POST',
-      body: { ...templateBody, name: 'Empty PDF Preview Draft', pdfFields: [], permissions: { ...templateBody.permissions, canDownload: false } },
+      body: { ...templateBody, name: 'Empty PDF Preview Draft', pdfFields: [], printFields: [], permissions: { ...templateBody.permissions, canDownload: false, canPrint: false } },
     });
     assert.equal(emptyDraftResponse.status, 201);
     const emptyDraft = (await emptyDraftResponse.json()).data;
@@ -210,8 +238,23 @@ test('versioned templates enforce immutable publications and recipient-specific 
     assert.equal(nextVersion.status, 'draft');
     assert.equal((await send(`/admin/jyotisha-templates/${templateId}/versions/2/publish`, { token: adminToken, method: 'POST' })).status, 200);
     assert.deepEqual(memoryStore.jyotishaReportTemplates.map((item) => [item.templateId, item.version, item.status]), [
-      [templateId, 1, 'published'], [emptyDraft.templateId, 1, 'draft'], [templateId, 2, 'published'],
+      [templateId, 1, 'published'], [legacyTemplate.templateId, 1, 'draft'], [emptyDraft.templateId, 1, 'draft'], [templateId, 2, 'published'],
     ]);
+    const printGrantBase = { reportId: report._id, recipientType: 'user', recipientId: stranger._id, templateId, templateVersion: 2, canView: false, canDownload: false, canPrint: true, languages: ['en'] };
+    assert.equal((await send('/admin/jyotisha-report-assignments', {
+      token: adminToken, method: 'POST', body: assignmentBody({ ...printGrantBase, printFields: [] }),
+    })).status, 400, 'a print-enabled assignment requires at least one print field');
+    assert.equal((await send('/admin/jyotisha-report-assignments', {
+      token: adminToken, method: 'POST', body: assignmentBody({ ...printGrantBase, printFields: ['birthDateAd'] }),
+    })).status, 400, 'an assignment cannot print a PDF field omitted from the template print selection');
+    const publishedTemplateRecord = memoryStore.jyotishaReportTemplates.find((item) => item.templateId === templateId && item.version === 2);
+    const originalTemplatePrintPermission = publishedTemplateRecord.permissions.canPrint;
+    publishedTemplateRecord.permissions.canPrint = false;
+    const disabledPrintGrantResponse = await send('/admin/jyotisha-report-assignments', {
+      token: adminToken, method: 'POST', body: assignmentBody({ ...printGrantBase, printFields: ['birthName'] }),
+    });
+    publishedTemplateRecord.permissions.canPrint = originalTemplatePrintPermission;
+    assert.equal(disabledPrintGrantResponse.status, 400, 'assignments cannot enable print when the template disables it');
 
     const userGrantResponse = await send('/admin/jyotisha-report-assignments', {
       token: adminToken, method: 'POST',
@@ -247,6 +290,45 @@ test('versioned templates enforce immutable publications and recipient-specific 
     assert.deepEqual((await (await send('/users/jyotisha-reports', { token: strangerToken })).json()).data, []);
     assert.equal((await send(`/users/jyotisha-reports/${report._id}`, { token: strangerToken })).status, 404, 'unassigned accounts cannot read a report');
 
+    const printOnlyUserGrantResponse = await send('/admin/jyotisha-report-assignments', {
+      token: adminToken, method: 'POST',
+      body: assignmentBody({ reportId: report._id, recipientType: 'user', recipientId: printOnlyUser._id, templateId, canView: false, canDownload: false, canPrint: true, printFields: ['birthName'], languages: ['en', 'ne'] }),
+    });
+    assert.equal(printOnlyUserGrantResponse.status, 201);
+    const printOnlyUserGrant = (await printOnlyUserGrantResponse.json()).data;
+    assert.equal(printOnlyUserGrant.canPrint, true);
+    assert.equal(printOnlyUserGrant.canDownload, false, 'print-only grants do not require download permission');
+    assert.deepEqual((await (await send('/users/jyotisha-reports', { token: printOnlyToken })).json()).data[0].access.canPrint, true);
+    assert.equal((await send(`/users/jyotisha-reports/${report._id}/pdf?language=en`, { token: printOnlyToken })).status, 403);
+    const printOnlyAssignmentRecord = memoryStore.jyotishaReportAssignments.find((item) => String(item._id) === printOnlyUserGrant.id);
+    const userPrintAuditCount = memoryStore.jyotishaReportDownloads.length;
+    const userPrintActivityCount = memoryStore.activityLogs.length;
+    printOnlyAssignmentRecord.printFields = ['birthName', 'birthDateAd'];
+    const userPrintResponse = await send(`/users/jyotisha-reports/${report._id}/print?language=en`, { token: printOnlyToken });
+    assert.equal(userPrintResponse.status, 200, 'assigned print remains available while global legacy visibility and downloads are disabled');
+    assert.match(userPrintResponse.headers.get('content-type'), /application\/pdf/);
+    assert.match(userPrintResponse.headers.get('content-disposition'), /^inline;/);
+    assert.match(userPrintResponse.headers.get('cache-control'), /no-store/);
+    const userPrintPdf = Buffer.from(await userPrintResponse.arrayBuffer());
+    assert.ok(userPrintPdf.subarray(0, 8).toString('ascii').startsWith('%PDF-'));
+    const userPrintText = spawnSync('pdftotext', ['-', '-'], { input: userPrintPdf, encoding: 'utf8' });
+    if (!userPrintText.error) {
+      assert.equal(userPrintText.status, 0, userPrintText.stderr);
+      assert.match(userPrintText.stdout, /Template Test Person/);
+      assert.doesNotMatch(userPrintText.stdout, /14 Apr 1996|birthDateAd/, 'print fields intersect the template print allowlist and omit a field outside it');
+    }
+    assert.equal(printOnlyAssignmentRecord.downloadsUsed, 0);
+    assert.equal(memoryStore.jyotishaReportDownloads.length, userPrintAuditCount, 'printing does not create download audit records');
+    assert.equal(memoryStore.activityLogs.length, userPrintActivityCount, 'printing does not create download activity records');
+    assert.equal((await send(`/users/jyotisha-reports/${report._id}/print?language=ne`, { token: printOnlyToken })).status, 200, 'print has its own granted-language allowlist');
+    assert.equal((await send(`/users/jyotisha-reports/${report._id}/print?language=en_ne`, { token: printOnlyToken })).status, 403, 'supported but unassigned print languages are denied');
+    assert.equal((await send(`/users/jyotisha-reports/${report._id}/print?language=fr`, { token: printOnlyToken })).status, 400, 'unsupported print languages are rejected');
+    printOnlyAssignmentRecord.printFields = ['birthName'];
+    delete printOnlyAssignmentRecord.printFields;
+    const legacyAssignmentPrintResponse = await send(`/users/jyotisha-reports/${report._id}/print?language=ne`, { token: printOnlyToken });
+    assert.equal(legacyAssignmentPrintResponse.status, 200, 'legacy assignments without printFields fall back to the selected template print fields');
+    printOnlyAssignmentRecord.printFields = ['birthName'];
+
     const expiredGrantResponse = await send('/admin/jyotisha-report-assignments', {
       token: adminToken, method: 'POST',
       body: assignmentBody({ reportId: report._id, recipientType: 'user', recipientId: expiredViewer._id, templateId, canView: true, canDownload: false, viewFields: ['birthName'], languages: ['en'], expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString() }),
@@ -275,7 +357,7 @@ test('versioned templates enforce immutable publications and recipient-specific 
 
     const astrologerViewGrantResponse = await send('/admin/jyotisha-report-assignments', {
       token: adminToken, method: 'POST',
-      body: assignmentBody({ reportId: report._id, recipientType: 'astrologer', recipientId: astrologer._id, templateId, templateVersion: 2, canView: true, canDownload: true, viewFields: ['birthName', 'planetaryDignity'], downloadFields: ['birthName', 'chartD1', 'planetaryDignity', 'charaKarakas', 'vimshottariDasha', 'ashtottariDasha'], languages: ['ne'], downloadLimit: 1 }),
+      body: assignmentBody({ reportId: report._id, recipientType: 'astrologer', recipientId: astrologer._id, templateId, templateVersion: 2, canView: true, canDownload: true, canPrint: true, viewFields: ['birthName', 'planetaryDignity'], downloadFields: ['birthName', 'chartD1', 'planetaryDignity', 'charaKarakas', 'vimshottariDasha', 'ashtottariDasha'], printFields: ['birthName'], languages: ['ne'], downloadLimit: 1 }),
     });
     assert.equal(astrologerViewGrantResponse.status, 201);
     const astrologerViewedReport = (await (await send(`/users/jyotisha-reports/${report._id}`, { token: astrologerToken })).json()).data;
@@ -355,11 +437,30 @@ test('versioned templates enforce immutable publications and recipient-specific 
     assert.equal(downloadAudit.assignedTemplateVersion, 2);
     assert.deepEqual(downloadAudit.includedFields, ['ashtottariDasha', 'birthName', 'charaKarakas', 'chartD1', 'planetaryDignity', 'vimshottariDasha']);
     assert.equal((await send(`/users/jyotisha-reports/${report._id}/pdf?language=ne`, { token: astrologerToken })).status, 403, 'the assigned download quota is enforced after one successful PDF');
+    const astrologerAssignmentRecord = memoryStore.jyotishaReportAssignments.find((item) => String(item.recipientId) === String(astrologer._id));
+    assert.equal(astrologerAssignmentRecord.downloadsUsed, 1);
+    const printAfterQuotaAuditCount = memoryStore.jyotishaReportDownloads.length;
+    const printAfterQuotaActivityCount = memoryStore.activityLogs.length;
+    const astrologerPrintResponse = await send(`/users/jyotisha-reports/${report._id}/print?language=ne`, { token: astrologerToken });
+    assert.equal(astrologerPrintResponse.status, 200, 'printing is independent of the exhausted download quota');
+    assert.match(astrologerPrintResponse.headers.get('content-disposition'), /^inline;/);
+    const astrologerPrintPdf = Buffer.from(await astrologerPrintResponse.arrayBuffer());
+    assert.ok(astrologerPrintPdf.subarray(0, 8).toString('ascii').startsWith('%PDF-'));
+    const astrologerPrintText = spawnSync('pdftotext', ['-', '-'], { input: astrologerPrintPdf, encoding: 'utf8' });
+    if (!astrologerPrintText.error) {
+      assert.equal(astrologerPrintText.status, 0, astrologerPrintText.stderr);
+      assert.match(astrologerPrintText.stdout, /Template Test Person/);
+      assert.doesNotMatch(astrologerPrintText.stdout, /Dasha|14 Apr 1996|planetarySign/, 'astrologer print output contains only its separate print-field grant');
+    }
+    assert.equal(astrologerAssignmentRecord.downloadsUsed, 1, 'print does not consume assignment download quota');
+    assert.equal(memoryStore.jyotishaReportDownloads.length, printAfterQuotaAuditCount, 'print adds no download audit row');
+    assert.equal(memoryStore.activityLogs.length, printAfterQuotaActivityCount, 'print adds no download activity event');
 
     const guestViewerIssued = (await (await send('/guest/sessions', { method: 'POST', body: {} })).json()).data;
     const guestDownloaderIssued = (await (await send('/guest/sessions', { method: 'POST', body: {} })).json()).data;
+    const guestPrinterIssued = (await (await send('/guest/sessions', { method: 'POST', body: {} })).json()).data;
     const guestStrangerIssued = (await (await send('/guest/sessions', { method: 'POST', body: {} })).json()).data;
-    for (const guest of [guestViewerIssued, guestDownloaderIssued, guestStrangerIssued]) assert.ok(guest.credential && guest.guestId);
+    for (const guest of [guestViewerIssued, guestDownloaderIssued, guestPrinterIssued, guestStrangerIssued]) assert.ok(guest.credential && guest.guestId);
 
     const guestViewerGrant = await send('/admin/jyotisha-report-assignments', {
       token: adminToken, method: 'POST',
@@ -378,6 +479,31 @@ test('versioned templates enforce immutable publications and recipient-specific 
     assert.equal(guestViewedReport.featureData.planetaryDignity.length, 7, 'guest views receive the selected numeric dignity field');
     assert.equal(guestViewedReport.featureData.planetaryPositions, undefined, 'guest views do not receive unselected raw planetary positions');
     assert.equal((await send(`/guest/sessions/reports/${report._id}/pdf`, { credential: guestViewerIssued.credential })).status, 403);
+
+    const guestPrintOnlyGrantResponse = await send('/admin/jyotisha-report-assignments', {
+      token: adminToken, method: 'POST',
+      body: assignmentBody({ reportId: report._id, recipientType: 'guest', recipientId: guestPrinterIssued.guestId, templateId, canView: false, canDownload: false, canPrint: true, printFields: ['birthName'], languages: ['en'] }),
+    });
+    assert.equal(guestPrintOnlyGrantResponse.status, 201);
+    const guestPrintOnlyGrant = (await guestPrintOnlyGrantResponse.json()).data;
+    const guestPrintList = (await (await send('/guest/sessions/reports', { credential: guestPrinterIssued.credential })).json()).data;
+    assert.equal(guestPrintList.length, 1);
+    assert.equal(guestPrintList[0].access.canPrint, true);
+    assert.equal(guestPrintList[0].access.canDownload, false);
+    assert.equal(guestPrintList[0].featureData, undefined, 'print-only guests do not receive view data in the report list');
+    assert.equal((await send(`/guest/sessions/reports/${report._id}/pdf`, { credential: guestPrinterIssued.credential })).status, 403);
+    const guestPrintAssignment = memoryStore.jyotishaReportAssignments.find((item) => String(item._id) === guestPrintOnlyGrant.id);
+    const guestPrintAuditCount = memoryStore.jyotishaReportDownloads.length;
+    const guestPrintActivityCount = memoryStore.activityLogs.length;
+    const guestPrintResponse = await send(`/guest/sessions/reports/${report._id}/print?language=en`, { credential: guestPrinterIssued.credential });
+    assert.equal(guestPrintResponse.status, 200, 'a guest print assignment works while legacy guest PDF access is disabled');
+    assert.match(guestPrintResponse.headers.get('content-disposition'), /^inline;/);
+    assert.ok(Buffer.from(await guestPrintResponse.arrayBuffer()).subarray(0, 8).toString('ascii').startsWith('%PDF-'));
+    assert.equal(guestPrintAssignment.downloadsUsed, 0);
+    assert.equal(memoryStore.jyotishaReportDownloads.length, guestPrintAuditCount, 'guest printing creates no download audit row');
+    assert.equal(memoryStore.activityLogs.length, guestPrintActivityCount, 'guest printing creates no download activity event');
+    assert.equal((await send(`/guest/sessions/reports/${report._id}/print?language=ne`, { credential: guestPrinterIssued.credential })).status, 403);
+    assert.equal((await send(`/guest/sessions/reports/${report._id}/print`, { credential: guestStrangerIssued.credential })).status, 404, 'guest printing still requires report ownership or an active assignment');
 
     const guestDownloadGrantResponse = await send('/admin/jyotisha-report-assignments', {
       token: adminToken, method: 'POST',
@@ -428,6 +554,7 @@ test('versioned templates enforce immutable publications and recipient-specific 
     assert.equal(ownerList[0].featureData.birthSummary.name, birthInput.name);
     assert.equal(ownerList[0].featureData.yoginiDasha, undefined, 'legacy fallback respects the current disabled Dasha access setting');
     assert.equal((await send(`/users/jyotisha-reports/${report._id}/pdf?language=en`, { token: ownerToken })).status, 403, 'legacy PDF access still follows the global download-visibility setting');
+    assert.equal((await send(`/users/jyotisha-reports/${report._id}/print?language=en`, { token: ownerToken })).status, 403, 'legacy print access still follows the global PDF visibility setting');
     globalConfig.publicVisibility.pdfDownload = true;
     const legacyPdf = await send(`/users/jyotisha-reports/${report._id}/pdf?language=en`, { token: ownerToken });
     assert.equal(legacyPdf.status, 200, 'legacy owner PDF continues to use global Jyotisha visibility and PDF fields');
@@ -436,6 +563,20 @@ test('versioned templates enforce immutable publications and recipient-specific 
     assert.ok(legacyAudit.includedFields.includes('birthDateAd'));
     assert.ok(!legacyAudit.includedFields.includes('birthName') && !legacyAudit.includedFields.includes('chartD1'), 'legacy PDF fields continue to follow global content toggles');
     assert.ok(!legacyAudit.includedFields.includes('planetaryDignity'), 'legacy PDFs retain the new field’s off-by-default global fallback');
+    const legacyPrintAuditCount = memoryStore.jyotishaReportDownloads.length;
+    const legacyPrintActivityCount = memoryStore.activityLogs.length;
+    const legacyPrint = await send(`/users/jyotisha-reports/${report._id}/print?language=en`, { token: ownerToken });
+    assert.equal(legacyPrint.status, 200, 'legacy owner printing continues to use global Jyotisha visibility and PDF fields');
+    assert.match(legacyPrint.headers.get('content-disposition'), /^inline;/);
+    const legacyPrintPdf = Buffer.from(await legacyPrint.arrayBuffer());
+    assert.ok(legacyPrintPdf.subarray(0, 8).toString('ascii').startsWith('%PDF-'));
+    const legacyPrintText = spawnSync('pdftotext', ['-', '-'], { input: legacyPrintPdf, encoding: 'utf8' });
+    if (!legacyPrintText.error) {
+      assert.equal(legacyPrintText.status, 0, legacyPrintText.stderr);
+      assert.doesNotMatch(legacyPrintText.stdout, /Template Test Person|Birth Mahadasha lord:|North Indian house-first layout|House \d+ · Sign:/, 'legacy print follows globally disabled PDF fields');
+    }
+    assert.equal(memoryStore.jyotishaReportDownloads.length, legacyPrintAuditCount, 'legacy printing creates no download audit row');
+    assert.equal(memoryStore.activityLogs.length, legacyPrintActivityCount, 'legacy printing creates no download activity event');
 
     const adminAssignments = await send(`/admin/jyotisha-report-assignments?reportId=${encodeURIComponent(report._id)}`, { token: adminToken });
     assert.equal(adminAssignments.status, 200);

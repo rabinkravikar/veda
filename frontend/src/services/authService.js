@@ -39,6 +39,7 @@ export const authService = {
   getMyJyotishaReports: () => apiClient.get('/users/jyotisha-reports'),
   getMyJyotishaReport: (id) => apiClient.get(`/users/jyotisha-reports/${encodeURIComponent(id)}`),
   downloadMyJyotishaReportPdf: (id, language = 'en_ne') => apiClient.get(`/users/jyotisha-reports/${encodeURIComponent(id)}/pdf`, { params: { language }, responseType: 'blob' }),
+  printMyJyotishaReportPdf: (id, language = 'en_ne') => apiClient.get(`/users/jyotisha-reports/${encodeURIComponent(id)}/print`, { params: { language }, responseType: 'blob' }),
   createMyJyotishaReport: (payload) => apiClient.post('/users/jyotisha-reports', payload),
   deleteMyJyotishaReport: (id) => apiClient.delete(`/users/jyotisha-reports/${encodeURIComponent(id)}`),
   createGuestSession: () => apiClient.post('/guest/sessions', {}),
@@ -47,5 +48,6 @@ export const authService = {
   getMyGuestJyotishaReports: (credential) => apiClient.get('/guest/sessions/reports', { headers: { 'X-Guest-Session': credential } }),
   getMyGuestJyotishaReport: (credential, id) => apiClient.get(`/guest/sessions/reports/${encodeURIComponent(id)}`, { headers: { 'X-Guest-Session': credential } }),
   downloadMyGuestJyotishaReportPdf: (credential, id, language = 'en_ne') => apiClient.get(`/guest/sessions/reports/${encodeURIComponent(id)}/pdf`, { params: { language }, headers: { 'X-Guest-Session': credential }, responseType: 'blob' }),
+  printMyGuestJyotishaReportPdf: (credential, id, language = 'en_ne') => apiClient.get(`/guest/sessions/reports/${encodeURIComponent(id)}/print`, { params: { language }, headers: { 'X-Guest-Session': credential }, responseType: 'blob' }),
   deleteMyGuestJyotishaReport: (credential, id) => apiClient.delete(`/guest/sessions/reports/${encodeURIComponent(id)}`, { headers: { 'X-Guest-Session': credential } }),
 };

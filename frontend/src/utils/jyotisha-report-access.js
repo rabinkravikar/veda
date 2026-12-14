@@ -5,6 +5,7 @@ export const isAssignedReport = (report) => Boolean(report?.access && typeof rep
 export const canViewReport = (report) => !isAssignedReport(report) || report.access.canView === true;
 
 export const canDownloadReport = (report) => !isAssignedReport(report) || report.access.canDownload === true;
+export const canPrintReport = (report) => !isAssignedReport(report) || report.access.canPrint === true;
 
 export const shouldShowJyotishaReportView = (report, globalVisible) => (
   isAssignedReport(report) ? canViewReport(report) : globalVisible !== false
@@ -12,6 +13,9 @@ export const shouldShowJyotishaReportView = (report, globalVisible) => (
 
 export const shouldShowJyotishaReportDownload = (report, globalVisible) => (
   isAssignedReport(report) ? canDownloadReport(report) : globalVisible !== false
+);
+export const shouldShowJyotishaReportPrint = (report, globalVisible) => (
+  isAssignedReport(report) ? canPrintReport(report) : globalVisible !== false
 );
 
 export const selectAllowedReportLanguage = (requested, languageOptions, fallback = 'en') => (

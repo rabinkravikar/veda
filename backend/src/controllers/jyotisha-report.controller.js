@@ -180,6 +180,26 @@ const reportView = (record, available) => {
   };
 };
 
+const assignedPrintFields = (assignment, templateConfig) => {
+  const granted = Array.isArray(assignment.printFields) ? assignment.printFields : templateConfig.printFields;
+  return templateConfig.printFields.filter((field) => granted.includes(field));
+};
+const pdfContentForFields = (fields) => {
+  const allowed = new Set(fields);
+  return Object.fromEntries(Object.keys(JYOTISHA_PDF_CONTENT_DEFAULTS).map((key) => [key, allowed.has(key)]));
+};
+const sendInlineJyotishaPdf = (res, reportId, buffer) => {
+  const safeReportId = String(reportId).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 60) || 'saved';
+  res.set({
+    'Content-Type': 'application/pdf',
+    'Content-Disposition': `inline; filename="veda-dharma-kundali-${safeReportId}.pdf"`,
+    'Content-Length': String(buffer.length),
+    'Cache-Control': 'private, no-store, max-age=0',
+    'X-Content-Type-Options': 'nosniff',
+  });
+  return res.status(200).send(buffer);
+};
+
 const findReportById = async (id) => {
   if (isMongoConnected()) {
     if (!validObjectId(id)) return null;
@@ -245,25 +265,30 @@ const buildRecipientReportList = async (records, available, recipientType, recip
         throw error;
       }
     }
-    if (assignment.canDownload !== true) return null;
+    if (assignment.canDownload !== true && assignment.canPrint !== true) return null;
     try {
       const template = await findPublishedJyotishaTemplate(assignment.templateId, assignment.templateVersion);
-      if (!template || template.permissions?.canDownload === false) return null;
+      if (!template) return null;
       const config = templatePayload(template);
+      const canDownload = assignment.canDownload === true && config.permissions?.canDownload !== false;
+      const canPrint = assignment.canPrint === true && config.permissions?.canPrint === true;
+      if (!canDownload && !canPrint) return null;
+      const assignedPrintFields = Array.isArray(assignment.printFields) ? assignment.printFields : config.printFields;
       return {
         _id: plain._id,
-        title: `${config.name} · PDF download only`,
+        title: `${config.name} · ${canDownload && canPrint ? 'PDF access' : canDownload ? 'PDF download only' : 'print only'}`,
         createdAt: plain.createdAt,
         access: {
           canView: false,
-          canDownload: true,
-          canPrint: assignment.canPrint === true && config.permissions?.canPrint === true,
+          canDownload,
+          canPrint,
           languages: assignment.languages || [],
           templateId: config.templateId,
           templateVersion: config.version,
           templateName: config.name,
           viewFields: [],
-          downloadFields: assignment.downloadFields || [],
+          downloadFields: canDownload ? assignment.downloadFields || [] : [],
+          printFields: canPrint ? [...new Set(assignedPrintFields.filter((field) => config.printFields.includes(field)))] : [],
         },
       };
     } catch (error) {
@@ -547,6 +572,54 @@ export const downloadMyJyotishaReportPdf = asyncHandler(async (req, res) => {
   return res.status(200).send(buffer);
 });
 
+export const printMyJyotishaReportPdf = asyncHandler(async (req, res) => {
+  const { config, available } = await getAvailableFeatures(req.user);
+  if (isMongoConnected()) requireMongoUserId(req.user.id);
+  const recipientType = req.user.role === 'astrologer' ? 'astrologer' : 'user';
+  const record = await findReportById(req.params.id);
+  if (!record) throw new ApiError(404, 'Saved Kundali not found.');
+  const assignment = await getJyotishaReportAssignment(record._id, recipientType, req.user.id);
+  const owned = reportOwnedByRecipient(record, recipientType, req.user.id);
+  if (!assignment && !config.isVisible) throw new ApiError(404, 'The Jyotisha calculator is currently not available.', [], 'MODULE_DISABLED');
+
+  let template = null;
+  let pdfContent;
+  if (assignment) {
+    assertJyotishaAssignmentUsable(assignment, 'print');
+    template = await findPublishedJyotishaTemplate(assignment.templateId, assignment.templateVersion);
+    if (!template || template.permissions?.canPrint !== true) {
+      throw new ApiError(403, 'The assigned report template does not allow printing.', [], 'TEMPLATE_PRINT_DISABLED');
+    }
+    const templateConfig = templatePayload(template);
+    const fields = assignedPrintFields(assignment, templateConfig);
+    if (!fields.length) throw new ApiError(409, 'No report fields are both assigned and enabled for printing.', [], 'PDF_HAS_NO_ENABLED_FIELDS');
+    pdfContent = pdfContentForFields(fields);
+  } else {
+    if (!owned) throw new ApiError(404, 'Saved Kundali not found.');
+    if (!config.publicVisibility?.pdfDownload) throw new ApiError(403, 'PDF printing is disabled by the Master Admin.', [], 'PDF_PRINT_DISABLED');
+    pdfContent = config.pdfContent;
+  }
+
+  const language = req.query.language === undefined ? 'en_ne' : req.query.language;
+  if (typeof language !== 'string' || !['en', 'ne', 'en_ne'].includes(language)) {
+    throw new ApiError(400, 'Choose English, Nepali, or bilingual PDF language.', [], 'INVALID_PDF_LANGUAGE');
+  }
+  if (assignment && (!assignment.languages?.includes(language) || !template.languages?.includes(language))) {
+    throw new ApiError(403, 'This language is not included in the assigned template and access grant.', [], 'REPORT_LANGUAGE_NOT_ASSIGNED');
+  }
+
+  const visibleReport = reportView(record, assignment ? (() => true) : available);
+  const { buffer, includedFields } = await renderJyotishaReportPdf({
+    reportView: visibleReport,
+    pdfContent,
+    language,
+    template: template ? templatePayload(template) : null,
+    strictFieldsOnly: Boolean(assignment),
+  });
+  if (!includedFields.length) throw new ApiError(409, 'No report fields are both enabled and available for printing.', [], 'PDF_HAS_NO_ENABLED_FIELDS');
+  return sendInlineJyotishaPdf(res, record._id, buffer);
+});
+
 export const downloadGuestJyotishaReportPdf = asyncHandler(async (req, res) => withGuestWriteLock(req.guestSession, async () => {
   const { config, available } = await getAvailableFeatures(null);
   let session;
@@ -647,6 +720,65 @@ export const downloadGuestJyotishaReportPdf = asyncHandler(async (req, res) => w
   });
   return res.status(200).send(buffer);
 }));
+
+export const printGuestJyotishaReportPdf = asyncHandler(async (req, res) => {
+  const { config, available } = await getAvailableFeatures(null);
+  const session = isMongoConnected()
+    ? await GuestSession.findById(req.guestSession._id).select('_id publicId status expiresAt pdfAccess').lean()
+    : memoryStore.guestSessions.find((item) => String(item._id) === String(req.guestSession._id));
+  if (!session) throw new ApiError(404, 'Guest session not found.', [], 'GUEST_SESSION_NOT_FOUND');
+  const record = await findReportById(req.params.id);
+  if (!record) throw new ApiError(404, 'Saved Kundali not found for this guest session.');
+  const assignment = await getJyotishaReportAssignment(record._id, 'guest', req.guestSession._id);
+  const owned = reportOwnedByRecipient(record, 'guest', req.guestSession._id);
+  if (!assignment && !owned) throw new ApiError(404, 'Saved Kundali not found for this guest session.');
+  if (!assignment && !config.isVisible) throw new ApiError(404, 'The Jyotisha calculator is currently not available.', [], 'MODULE_DISABLED');
+
+  let template = null;
+  let pdfContent;
+  if (assignment) {
+    assertJyotishaAssignmentUsable(assignment, 'print');
+    template = await findPublishedJyotishaTemplate(assignment.templateId, assignment.templateVersion);
+    if (!template || template.permissions?.canPrint !== true) {
+      throw new ApiError(403, 'The assigned report template does not allow printing.', [], 'TEMPLATE_PRINT_DISABLED');
+    }
+    const templateConfig = templatePayload(template);
+    const fields = assignedPrintFields(assignment, templateConfig);
+    if (!fields.length) throw new ApiError(409, 'No report fields are both assigned and enabled for printing.', [], 'PDF_HAS_NO_ENABLED_FIELDS');
+    pdfContent = pdfContentForFields(fields);
+  } else {
+    if (!config.publicVisibility?.pdfDownload) throw new ApiError(403, 'PDF printing is disabled by the Master Admin.', [], 'PDF_PRINT_DISABLED');
+    const grant = session.pdfAccess || {};
+    if (grant.enabled !== true) throw new ApiError(403, 'A Master Admin has not assigned PDF access to this guest session.', [], 'GUEST_PDF_NOT_ASSIGNED');
+    if (grant.expiresAt) {
+      const grantExpiresAt = new Date(grant.expiresAt).getTime();
+      if (!Number.isFinite(grantExpiresAt) || grantExpiresAt <= Date.now()) {
+        throw new ApiError(403, 'The assigned guest PDF access has expired.', [], 'GUEST_PDF_ACCESS_EXPIRED');
+      }
+    }
+    const allowedFields = new Set(Array.isArray(grant.allowedFields) ? grant.allowedFields : []);
+    pdfContent = Object.fromEntries(Object.entries(config.pdfContent || {}).map(([key, enabled]) => [key, enabled === true && allowedFields.has(key)]));
+  }
+
+  const language = req.query.language === undefined ? 'en_ne' : req.query.language;
+  if (typeof language !== 'string' || !['en', 'ne', 'en_ne'].includes(language)) {
+    throw new ApiError(400, 'Choose English, Nepali, or bilingual PDF language.', [], 'INVALID_PDF_LANGUAGE');
+  }
+  if (assignment && (!assignment.languages?.includes(language) || !template.languages?.includes(language))) {
+    throw new ApiError(403, 'This language is not included in the assigned template and access grant.', [], 'REPORT_LANGUAGE_NOT_ASSIGNED');
+  }
+
+  const visibleReport = reportView(record, assignment ? (() => true) : available);
+  const { buffer, includedFields } = await renderJyotishaReportPdf({
+    reportView: visibleReport,
+    pdfContent,
+    language,
+    template: template ? templatePayload(template) : null,
+    strictFieldsOnly: Boolean(assignment),
+  });
+  if (!includedFields.length) throw new ApiError(409, 'No report fields are both enabled and available for printing.', [], 'PDF_HAS_NO_ENABLED_FIELDS');
+  return sendInlineJyotishaPdf(res, record._id, buffer);
+});
 
 export const getAdminJyotishaReportDownloads = asyncHandler(async (_req, res) => {
   let records;

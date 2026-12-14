@@ -43,6 +43,10 @@ const clone = (value) => value === undefined ? undefined : structuredClone(value
 
 export const projectAssignedJyotishaReportView = (source, assignment, template) => {
   const viewFields = new Set((assignment.viewFields || []).filter((field) => (template.viewFields || []).includes(field)));
+  const templatePrintFields = Array.isArray(template.printFields) ? template.printFields : (template.pdfFields || []);
+  const assignedPrintFields = Array.isArray(assignment.printFields) ? assignment.printFields : templatePrintFields;
+  const canPrint = assignment.canPrint === true && template.permissions?.canPrint === true;
+  const printFields = canPrint ? [...new Set(assignedPrintFields.filter((field) => templatePrintFields.includes(field)))] : [];
   const originalData = source.featureData || {};
   const featureData = {};
   const birthSummary = {};
@@ -125,12 +129,13 @@ export const projectAssignedJyotishaReportView = (source, assignment, template) 
     access: {
       canView: assignment.canView === true,
       canDownload: assignment.canDownload === true && template.permissions?.canDownload !== false,
-      canPrint: assignment.canPrint === true && template.permissions?.canPrint === true,
+      canPrint,
       languages: assignment.languages || [],
       templateId: template.templateId,
       templateVersion: template.version,
       templateName: template.name,
       viewFields: [...viewFields],
+      printFields,
     },
   };
 };
