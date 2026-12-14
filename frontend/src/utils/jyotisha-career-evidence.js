@@ -142,14 +142,22 @@ const buildDashaOutlook = (report) => {
   const topicLineNe = topicsNe.length
     ? `D1 का प्राप्त सम्बन्धले ${joinNepali(topicsNe)} विषयलाई छुन्छन्, त्यसैले यो अवधिलाई ती करियर विषयमा सशर्त जोडका रूपमा पढ्न सकिन्छ।`
     : 'प्राप्त D1 स्थितिले यी दुई अवधि स्वामीलाई यस पठनका करियर भावसँग जोड्दैन, त्यसैले करियर-विशेष जोड बताइएको छैन।';
+  const returnedFacts = {
+    en: `At this report’s calculation snapshot, the returned Vimshottari stack is ${stack}. The Mahadasha lord ${mahaFact.en}; the Antardasha lord ${antarFact.en}.`,
+    ne: `यस प्रतिवेदनको गणना स्न्यापसटमा प्राप्त विम्शोत्तरी क्रम ${stack} हो। महादशा स्वामी ${mahaFact.ne}; अन्तर्दशा स्वामी ${antarFact.ne}।`,
+  };
+  const interpretation = { en: topicLineEn, ne: topicLineNe };
+  const summary = {
+    en: `${returnedFacts.en} ${interpretation.en}`,
+    ne: `${returnedFacts.ne} ${interpretation.ne}`,
+  };
 
   return {
     status: 'available',
     stack,
-    summary: {
-      en: `At this report’s calculation snapshot, the returned Vimshottari stack is ${stack}. The Mahadasha lord ${mahaFact.en}; the Antardasha lord ${antarFact.en}. ${topicLineEn}`,
-      ne: `यस प्रतिवेदनको गणना स्न्यापसटमा प्राप्त विम्शोत्तरी क्रम ${stack} हो। महादशा स्वामी ${mahaFact.ne}; अन्तर्दशा स्वामी ${antarFact.ne}। ${topicLineNe}`,
-    },
+    returnedFacts,
+    interpretation,
+    summary,
     pratyantardashaContext: buildCurrentPratyantardashaContext(report),
     d10Context,
     yoginiContext: yogini,

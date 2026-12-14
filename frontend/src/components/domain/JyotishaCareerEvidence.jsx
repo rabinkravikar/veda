@@ -34,6 +34,9 @@ const copy = Object.freeze({
   openTimeline: { en: 'Open full age-indexed timeline below', ne: 'तलको पूर्ण उमेरअनुसार समयरेखा खोल्नुहोस्' },
   extraCharts: { en: 'Other returned vargas', ne: 'अन्य प्राप्त वर्गहरू' },
   outlookTitle: { en: 'Written career outlook · Premium only · non-AI and conditional', ne: 'लिखित करियर पठन · प्रिमियम-मात्र · AI-विहीन र सशर्त' },
+  returnedFacts: { en: 'Returned chart and Dasha facts', ne: 'प्राप्त कुण्डली तथा दशा तथ्य' },
+  interpretation: { en: 'Conditional interpretation · D1 links only', ne: 'सशर्त व्याख्या · D1 सम्बन्ध मात्र' },
+  contextOnly: { en: 'Context only · not an independent trigger', ne: 'सन्दर्भ मात्र · स्वतन्त्र सक्रियकर्ता होइन' },
   outlookSources: { en: 'Classical source references', ne: 'शास्त्रीय स्रोत सन्दर्भ' },
   chartLabelD1: { en: 'D1 Rashi', ne: 'D1 राशि' },
   chartLabelD9: { en: 'D9 Navamsha', ne: 'D9 नवांश' },
@@ -138,10 +141,14 @@ export default function JyotishaCareerEvidence({ evidence, selection, onOpenHous
       {premiumPredictionsAvailable ? <section className="mt-4 rounded-xl border border-gold-500/30 bg-white p-4" aria-label={t('outlookTitle', language)}>
         <h5 className="text-sm font-semibold text-maroon-900">{t('outlookTitle', language)}</h5>
         {evidence.dashaOutlook?.status === 'available' ? <>
-          <p className="mt-2 text-xs leading-relaxed text-earth-800">{localizeReportText(evidence.dashaOutlook.summary, language)}</p>
-          <p className="mt-2 text-[10px] leading-relaxed text-earth-700">{localizeReportText(evidence.dashaOutlook.pratyantardashaContext, language)}</p>
-          <p className="mt-2 text-xs leading-relaxed text-earth-700">{localizeReportText(evidence.dashaOutlook.d10Context, language)}</p>
-          <p className="mt-2 text-xs leading-relaxed text-earth-700">{localizeReportText(evidence.dashaOutlook.yoginiContext, language)}</p>
+          <p className="mt-2 text-xs leading-relaxed text-earth-800"><strong>{t('returnedFacts', language)}:</strong> {localizeReportText(evidence.dashaOutlook.returnedFacts, language)}</p>
+          <p className="mt-2 text-xs leading-relaxed text-earth-800"><strong>{t('interpretation', language)}:</strong> {localizeReportText(evidence.dashaOutlook.interpretation, language)}</p>
+          <div className="mt-2 border-l-2 border-gold-500/40 pl-3 text-[10px] leading-relaxed text-earth-700">
+            <p className="font-semibold">{t('contextOnly', language)}</p>
+            <p className="mt-1">{localizeReportText(evidence.dashaOutlook.pratyantardashaContext, language)}</p>
+            <p className="mt-1">{localizeReportText(evidence.dashaOutlook.d10Context, language)}</p>
+            <p className="mt-1">{localizeReportText(evidence.dashaOutlook.yoginiContext, language)}</p>
+          </div>
           <p className="mt-2 text-[10px] leading-relaxed text-earth-600">{localizeReportText(evidence.dashaOutlook.disclosure, language)}</p>
           <div className="mt-3 border-t border-gold-500/20 pt-3"><p className="text-[10px] font-semibold text-earth-700">{t('outlookSources')}</p><ul className="mt-1 space-y-1">{evidence.dashaOutlook.sources.map((source) => <li key={source.url}><a href={source.url} target="_blank" rel="noreferrer" className="text-[10px] text-maroon-800 underline decoration-dotted underline-offset-2">{localizeReportText(source.label, language)}</a></li>)}</ul></div>
         </> : <p className="mt-2 rounded-lg bg-amber-50 p-3 text-xs leading-relaxed text-amber-950">{localizeReportText(evidence.dashaOutlook?.reason || { en: 'The validated D1, current Vimshottari, or period-lord planetary facts required for this reading are not available in this view.', ne: 'यो पठनका लागि आवश्यक मान्य D1, हालको विम्शोत्तरी वा अवधि स्वामीका ग्रह तथ्य यस दृश्यमा उपलब्ध छैनन्।' }, language)}</p>}

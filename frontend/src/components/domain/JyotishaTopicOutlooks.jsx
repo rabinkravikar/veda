@@ -19,8 +19,11 @@ const COPY = Object.freeze({
   education: { en: 'Education and learning · D1 fifth-house link', ne: 'शिक्षा र अध्ययन · D1 पाँचौँ-भाव सम्बन्ध' },
   wealth: { en: 'Wealth and resources · D1 second/eleventh-house links', ne: 'धन र स्रोत · D1 दोस्रो/एघारौँ-भाव सम्बन्ध' },
   unavailable: { en: 'Unavailable for this report view', ne: 'यस प्रतिवेदन दृश्यमा उपलब्ध छैन' },
-  context: { en: 'D1 topic rule', ne: 'D1 विषय नियम' },
-  varga: { en: 'Divisional-chart context', ne: 'वर्ग कुण्डली सन्दर्भ' },
+  returnedFacts: { en: 'Returned chart and Dasha facts', ne: 'प्राप्त कुण्डली तथा दशा तथ्य' },
+  interpretation: { en: 'Conditional interpretation · D1 links only', ne: 'सशर्त व्याख्या · D1 सम्बन्ध मात्र' },
+  contextOnly: { en: 'Context only · not an independent trigger', ne: 'सन्दर्भ मात्र · स्वतन्त्र सक्रियकर्ता होइन' },
+  context: { en: 'D1 activation rule', ne: 'D1 सक्रियता नियम' },
+  varga: { en: 'Context only · divisional-chart evidence', ne: 'सन्दर्भ मात्र · वर्ग कुण्डली तथ्य' },
   sources: { en: 'Classical source references', ne: 'शास्त्रीय स्रोत सन्दर्भ' },
   remedyTitle: { en: 'BPHS Graha Shanti text reference · premium only', ne: 'BPHS ग्रहशान्ति पाठ-सन्दर्भ · प्रिमियम-मात्र' },
   remedyDisclosure: {
@@ -52,7 +55,8 @@ function TopicCard({ outlook, title, language }) {
   return <article className="rounded-xl border border-gold-500/30 bg-white p-4" aria-label={text(title, language)}>
     <h4 className="font-semibold text-maroon-900">{text(title, language)}</h4>
     {outlook?.status === 'available' ? <>
-      <p className="mt-2 text-xs leading-relaxed text-earth-800">{text(outlook.summary, language)}</p>
+      <p className="mt-2 text-xs leading-relaxed text-earth-800"><strong>{text(COPY.returnedFacts, language)}:</strong> {text(outlook.returnedFacts, language)}</p>
+      <p className="mt-2 text-xs leading-relaxed text-earth-800"><strong>{text(COPY.interpretation, language)}:</strong> {text(outlook.interpretation, language)}</p>
       <p className="mt-2 text-[10px] leading-relaxed text-earth-700"><strong>{text(COPY.context, language)}:</strong> {text(outlook.d1Context, language)}</p>
       {outlook.divisionalContext && <p className="mt-2 text-[10px] leading-relaxed text-earth-700"><strong>{text(COPY.varga, language)}:</strong> {text(outlook.divisionalContext, language)}</p>}
       <p className="mt-2 border-t border-gold-500/20 pt-2 text-[10px] leading-relaxed text-earth-600">{text(outlook.disclosure, language)}</p>
@@ -76,7 +80,7 @@ export default function JyotishaTopicOutlooks({ outlooks, language = 'en_ne', pr
   return <section id="jyotisha-topic-outlooks" className="rounded-xl border border-maroon-800/20 bg-ivory-50/80 p-4 sm:p-5" aria-label={text(COPY.title, language)}>
     <div className="mb-4"><h3 className="font-sacred text-xl font-bold text-maroon-900">{text(COPY.title, language)}</h3><p className="mt-1 text-xs leading-relaxed text-earth-700">{text(COPY.intro, language)}</p></div>
     <p className="-mt-2 text-xs leading-relaxed text-earth-700">{text(COPY.spiritualityDisclosure, language)}</p>
-    {pratyantardashaContext && <p className="text-[10px] leading-relaxed text-earth-700">{text(pratyantardashaContext, language)}</p>}
+    {pratyantardashaContext && <p className="text-[10px] leading-relaxed text-earth-700"><strong>{text(COPY.contextOnly, language)}:</strong> {text(pratyantardashaContext, language)}</p>}
     <div className="grid gap-3 lg:grid-cols-2">
       <TopicCard outlook={outlooks?.family} title={COPY.family} language={language} />
       <TopicCard outlook={outlooks?.travel} title={COPY.travel} language={language} />

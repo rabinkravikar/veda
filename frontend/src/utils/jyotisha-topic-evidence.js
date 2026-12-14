@@ -255,15 +255,20 @@ const buildTopicOutlook = (report, topic, evidence) => {
   const factsEn = periodEvidence.map(periodLordFact).map((item) => item.en);
   const factsNe = periodEvidence.map(periodLordFact).map((item) => item.ne);
   const stack = `${current.mahadasha.lord} / ${current.antardasha.lord}`;
-  const summary = d1Links.length
+  const returnedFacts = {
+    en: `At this report’s calculation snapshot, the current Vimshottari Mahadasha / Antardasha is ${stack}. ${factsEn.join('; ')}.`,
+    ne: `यस प्रतिवेदनको गणना स्न्यापसटमा हालको विम्शोत्तरी महादशा / अन्तर्दशा ${stack} हो। ${factsNe.join('; ')}।`,
+  };
+  const interpretation = d1Links.length
     ? {
-      en: `At this report’s calculation snapshot, the current Vimshottari Mahadasha / Antardasha is ${stack}. ${factsEn.join('; ')}. ${topic.linkIntroEn} (${d1Links.join('; ')}), so the period may be read as a conditional emphasis on ${topic.subjectEn}. This does not state a particular result or event.`,
-      ne: `यस प्रतिवेदनको गणना स्न्यापसटमा हालको विम्शोत्तरी महादशा / अन्तर्दशा ${stack} हो। ${factsNe.join('; ')}। ${topic.linkIntroNe} (${d1Links.join('; ')}), त्यसैले यस अवधिलाई ${topic.subjectNe} मा सशर्त जोडका रूपमा पढ्न सकिन्छ। यसले कुनै विशेष परिणाम वा घटना बताउँदैन।`,
+      en: `${topic.linkIntroEn.charAt(0).toUpperCase()}${topic.linkIntroEn.slice(1)} (${d1Links.join('; ')}), so the period may be read as a conditional emphasis on ${topic.subjectEn}. This does not state a particular result or event.`,
+      ne: `${topic.linkIntroNe} (${d1Links.join('; ')}), त्यसैले यस अवधिलाई ${topic.subjectNe} मा सशर्त जोडका रूपमा पढ्न सकिन्छ। यसले कुनै विशेष परिणाम वा घटना बताउँदैन।`,
     }
-    : {
-      en: `At this report’s calculation snapshot, the current Vimshottari Mahadasha / Antardasha is ${stack}. ${factsEn.join('; ')}. ${topic.noLinkEn}`,
-      ne: `यस प्रतिवेदनको गणना स्न्यापसटमा हालको विम्शोत्तरी महादशा / अन्तर्दशा ${stack} हो। ${factsNe.join('; ')}। ${topic.noLinkNe}`,
-    };
+    : { en: topic.noLinkEn, ne: topic.noLinkNe };
+  const summary = {
+    en: `${returnedFacts.en} ${interpretation.en}`,
+    ne: `${returnedFacts.ne} ${interpretation.ne}`,
+  };
 
   return {
     status: 'available',
@@ -271,6 +276,8 @@ const buildTopicOutlook = (report, topic, evidence) => {
     summary,
     pratyantardashaContext: buildCurrentPratyantardashaContext(report),
     d1Context: { en: topic.dashaContextEn, ne: topic.dashaContextNe },
+    returnedFacts,
+    interpretation,
     divisionalContext: topic.divisions?.length ? buildVargaContext(report, topic.divisions[0], periodEvidence) : null,
     disclosure: {
       en: `Deterministic, source-linked, non-AI conditional ${topic.title.en.toLowerCase()} theme; not an event, date, academic-result, money-amount, or financial-advice forecast. The classical framework considers additional chart factors, including strength and aspects/associations, which this view does not assess. ${topic.limitationEn} Local positions and Dasha timing are approximate and not ephemeris-certified.`,
@@ -330,15 +337,20 @@ const buildRelationshipOutlook = (report, topic, evidence) => {
   const factsEn = periodEvidence.map(periodLordFact).map((item) => item.en);
   const factsNe = periodEvidence.map(periodLordFact).map((item) => item.ne);
   const stack = `${current.mahadasha.lord} / ${current.antardasha.lord}`;
-  const summary = d1Links.length
+  const returnedFacts = {
+    en: `At this report’s calculation snapshot, the current Vimshottari Mahadasha / Antardasha is ${stack}. ${factsEn.join('; ')}.`,
+    ne: `यस प्रतिवेदनको गणना स्न्यापसटमा हालको विम्शोत्तरी महादशा / अन्तर्दशा ${stack} हो। ${factsNe.join('; ')}।`,
+  };
+  const interpretation = d1Links.length
     ? {
-      en: `At this report’s calculation snapshot, the current Vimshottari Mahadasha / Antardasha is ${stack}. ${factsEn.join('; ')}. ${topic.linkIntroEn} (${d1Links.join('; ')}), so the period may be read as a conditional emphasis on ${topic.subjectEn}. This does not state relationship status or a particular event or outcome.`,
-      ne: `यस प्रतिवेदनको गणना स्न्यापसटमा हालको विम्शोत्तरी महादशा / अन्तर्दशा ${stack} हो। ${factsNe.join('; ')}। ${topic.linkIntroNe} (${d1Links.join('; ')}), त्यसैले यस अवधिलाई ${topic.subjectNe} मा सशर्त जोडका रूपमा पढ्न सकिन्छ। यसले सम्बन्धको अवस्था वा कुनै विशेष घटना/परिणाम बताउँदैन।`,
+      en: `${topic.linkIntroEn.charAt(0).toUpperCase()}${topic.linkIntroEn.slice(1)} (${d1Links.join('; ')}), so the period may be read as a conditional emphasis on ${topic.subjectEn}. This does not state relationship status or a particular event or outcome.`,
+      ne: `${topic.linkIntroNe} (${d1Links.join('; ')}), त्यसैले यस अवधिलाई ${topic.subjectNe} मा सशर्त जोडका रूपमा पढ्न सकिन्छ। यसले सम्बन्धको अवस्था वा कुनै विशेष घटना/परिणाम बताउँदैन।`,
     }
-    : {
-      en: `At this report’s calculation snapshot, the current Vimshottari Mahadasha / Antardasha is ${stack}. ${factsEn.join('; ')}. ${topic.noLinkEn}`,
-      ne: `यस प्रतिवेदनको गणना स्न्यापसटमा हालको विम्शोत्तरी महादशा / अन्तर्दशा ${stack} हो। ${factsNe.join('; ')}। ${topic.noLinkNe}`,
-    };
+    : { en: topic.noLinkEn, ne: topic.noLinkNe };
+  const summary = {
+    en: `${returnedFacts.en} ${interpretation.en}`,
+    ne: `${returnedFacts.ne} ${interpretation.ne}`,
+  };
   const houseContextEn = `D1 House 7 (${seventhHouse.sign}; lord ${RASHI_LORDS[seventhHouse.signIndex]}) and D1 House ${seventhFromVenus.house} (${seventhFromVenus.sign}; lord ${RASHI_LORDS[seventhFromVenus.signIndex]}), counted as the whole-sign seventh from returned Venus in House ${venusPlacement.house}, are the only D1 topic links used.`;
   const houseContextNe = `D1 भाव ७ (${seventhHouse.sign}; स्वामी ${RASHI_LORDS[seventhHouse.signIndex]}) र D1 भाव ${seventhFromVenus.house} (${seventhFromVenus.sign}; स्वामी ${RASHI_LORDS[seventhFromVenus.signIndex]}), प्राप्त शुक्रको भाव ${venusPlacement.house} बाट समराशि गणनाको सातौँ, मात्र D1 विषयगत सम्बन्ध हुन्।`;
 
@@ -348,6 +360,8 @@ const buildRelationshipOutlook = (report, topic, evidence) => {
     summary,
     pratyantardashaContext: buildCurrentPratyantardashaContext(report),
     d1Context: { en: houseContextEn, ne: houseContextNe },
+    returnedFacts,
+    interpretation,
     divisionalContext: buildD9RelationshipContext(report, periodEvidence),
     disclosure: {
       en: `Deterministic, source-linked, non-AI conditional relationship theme; not a relationship-status, marriage-timing, event, or outcome forecast. Classical judgment considers additional factors, including strength, aspects, and associations, which this view does not assess. ${topic.limitationEn} Local positions and Dasha timing are approximate and not ephemeris-certified.`,
