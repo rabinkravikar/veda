@@ -474,7 +474,7 @@ export default function JyotishaInteractiveExplorer({ featureData, engine, calcu
       {transitNatalSameSignComparison ? <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
         {transitNatalSameSignComparison.positions.map((position) => <article key={position.name} className="rounded-lg bg-ivory-100 p-3">
           <h4 className="text-xs font-bold text-maroon-900">{position.name} · {position.sign}</h4>
-          <p className="mt-1 text-xs text-earth-700">{localizedCopy(TRANSIT_NATAL_COPY.sameSignLabel, language)}: {position.natalPlanetsSameSign.length ? position.natalPlanetsSameSign.join(', ') : localizedCopy(TRANSIT_NATAL_COPY.none, language)}</p>
+          <p className="mt-1 text-xs text-earth-700">{localizedCopy(TRANSIT_NATAL_COPY.sameSignLabel, language)}: {position.natalPlanetsSameSign.length ? position.natalPlanetsSameSign.map((planet, index) => <React.Fragment key={planet}>{index > 0 ? ', ' : null}<SelectableLabel label={`Open natal ${planet} details from same-sign comparison`} selected={selection?.type === 'planet' && selection.planet === planet} onClick={() => openPlanetInExplorer(planet, 'D1')}>{planet}</SelectableLabel></React.Fragment>) : localizedCopy(TRANSIT_NATAL_COPY.none, language)}</p>
         </article>)}
       </div> : <p role="status" className="mt-2 rounded-lg bg-amber-50 p-3 text-xs text-amber-950">{localizedCopy(TRANSIT_NATAL_COPY.unavailable, language)}</p>}
     </section>}
