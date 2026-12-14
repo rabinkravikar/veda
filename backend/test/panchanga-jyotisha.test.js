@@ -8,6 +8,7 @@ import { getAgeIndexedDashaTimeline } from '../../frontend/src/utils/jyotisha-ex
 import { memoryStore } from '../src/utils/seedData.js';
 import { signAccessToken } from './helpers/auth.js';
 import { JYOTISHA_REPORT_CAPABILITY_VERSION } from '../../shared/jyotisha-report-capabilities.js';
+import { inspectVimshottariDashaSnapshot } from '../../shared/jyotisha-dasha-snapshot.js';
 import { readFileSync } from 'node:fs';
 import { MakeTime, RotateVector, Rotation_EQJ_ECT } from 'astronomy-engine';
 
@@ -375,6 +376,76 @@ test('local Jyotisha calculation returns documented chart foundations and nested
   assert.match(result.engine.calculationMethod, /Drik-style/);
   assert.match(result.engine.calculationMethod, /Surya Siddhanta is not configured/);
   assert.throws(() => calculateVedicKundali({ ...chartInput, dateOfBirth: '1799-01-01' }, new Date('2026-12-08T00:00:00.000Z')), /1800–2100/);
+});
+
+test('backend-generated Vimshottari schedule reconciles at every nested interval boundary through age 120', () => {
+  const dasha = calculateVedicKundali(chartInput, new Date('2026-12-08T00:00:00.000Z')).featureData.vimshottariDasha;
+  const timeline = dasha.ageIndexedTimeline;
+  const yearMs = 365.2425 * 86400000;
+  const birthMs = Date.parse(timeline.birthInstant);
+  const horizonMs = birthMs + timeline.horizonAgeYears * yearMs;
+  const intervalCounts = { mahadasha: 0, antardasha: 0, pratyantardasha: 0 };
+  const samples = [];
+
+  assert.equal(timeline.horizonAgeYears, 120);
+  const addIntervalSamples = (level, period, label) => {
+    const periodStartMs = Date.parse(period.start);
+    const periodEndMs = Date.parse(period.end);
+    assert.ok(Number.isFinite(periodStartMs) && Number.isFinite(periodEndMs) && periodEndMs > periodStartMs, `${label} has canonical boundaries`);
+    const visibleStartMs = Math.max(birthMs, periodStartMs);
+    const visibleEndMs = Math.min(horizonMs, periodEndMs);
+    if (visibleEndMs <= visibleStartMs) return;
+
+    intervalCounts[level] += 1;
+    samples.push(
+      { level, label, point: 'start', asOfMs: visibleStartMs },
+      { level, label, point: 'midpoint', asOfMs: visibleStartMs + Math.floor((visibleEndMs - visibleStartMs) / 2) },
+      { level, label, point: 'end-minus-1ms', asOfMs: visibleEndMs - 1 },
+    );
+  };
+
+  for (const [mahaIndex, mahadasha] of timeline.periods.entries()) {
+    addIntervalSamples('mahadasha', mahadasha, `Mahadasha ${mahaIndex + 1} ${mahadasha.lord}`);
+    for (const [antarIndex, antardasha] of mahadasha.antardashas.entries()) {
+      addIntervalSamples('antardasha', antardasha, `Mahadasha ${mahaIndex + 1} / Antardasha ${antarIndex + 1}`);
+      for (const [subIndex, pratyantardasha] of antardasha.pratyantardashas.entries()) {
+        addIntervalSamples('pratyantardasha', pratyantardasha, `Mahadasha ${mahaIndex + 1} / Antardasha ${antarIndex + 1} / Pratyantardasha ${subIndex + 1}`);
+      }
+    }
+  }
+
+  const expectedIntervalCounts = {
+    mahadasha: timeline.periods.length,
+    antardasha: timeline.periods.reduce((total, period) => total + period.antardashas.length, 0),
+    pratyantardasha: timeline.periods.reduce((total, period) => total + period.antardashas.reduce((sum, antar) => sum + antar.pratyantardashas.length, 0), 0),
+  };
+  assert.deepEqual(intervalCounts, expectedIntervalCounts, 'every returned nested interval overlaps the birth-to-120-year range');
+  assert.equal(samples.length, Object.values(intervalCounts).reduce((total, count) => total + count, 0) * 3);
+
+  const periodAt = (periods, asOfMs) => periods.find((period) => asOfMs >= Date.parse(period.start) && asOfMs < Date.parse(period.end)) || null;
+  const publicPeriod = ({ lord, start, end }) => ({ lord, start, end });
+  for (const sample of samples) {
+    const mahadasha = periodAt(timeline.periods, sample.asOfMs);
+    const antardasha = periodAt(mahadasha?.antardashas || [], sample.asOfMs);
+    const pratyantardasha = periodAt(antardasha?.pratyantardashas || [], sample.asOfMs);
+    assert.ok(mahadasha && antardasha && pratyantardasha, `${sample.label} ${sample.point} resolves one nested stack`);
+
+    const asOf = new Date(sample.asOfMs);
+    const snapshot = {
+      ...dasha,
+      asOf: asOf.toISOString(),
+      current: {
+        mahadasha: publicPeriod(mahadasha),
+        antardasha: publicPeriod(antardasha),
+        pratyantardasha: publicPeriod(pratyantardasha),
+      },
+    };
+    const inspected = inspectVimshottariDashaSnapshot(snapshot, asOf);
+    assert.equal(inspected.status, 'valid', `${sample.label} ${sample.point} at ${asOf.toISOString()}: ${inspected.reason || 'unexpected status'}`);
+  }
+
+  // This checks internal schedule/current-stack consistency under the local 365.2425-day
+  // convention only; it does not validate Moon, Lahiri, ephemeris accuracy, or predictions.
 });
 
 test('calendar APIs are public, validate date/location/range inputs, and keep editorial records separate', async () => {
