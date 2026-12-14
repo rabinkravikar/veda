@@ -7,6 +7,7 @@ import {
   getLinkedPlanetData,
   getLinkedSignData,
   getNakshatraData,
+  getReturnedNatalPlanetCell,
   getReturnedChartSelection,
   getReturnedPlanetDivision,
   getReturnedSignSelection,
@@ -140,6 +141,25 @@ test('Nakshatra planet chart links prefer returned D1 and otherwise require a ma
   }, 'Mars'), null);
   assert.equal(getReturnedPlanetDivision(fixture, 'Pluto'), null);
   assert.equal(getReturnedPlanetDivision(fixture, ''), null);
+});
+
+test('natal Rashi and house links require an exact returned D1 cell containing that planet', () => {
+  assert.deepEqual(getReturnedNatalPlanetCell(fixture, 'Mars'), { division: 'D1', house: 1, sign: 'Mesha' });
+  assert.deepEqual(getReturnedNatalPlanetCell(fixture, 'Moon'), { division: 'D1', house: 1, sign: 'Mesha' });
+  assert.equal(getReturnedNatalPlanetCell(fixture, 'Pluto'), null);
+  assert.equal(getReturnedNatalPlanetCell({ planetaryPositions: fixture.planetaryPositions, d9Chart: fixture.d9Chart }, 'Mars'), null);
+  assert.equal(getReturnedNatalPlanetCell({
+    ...fixture,
+    planetaryPositions: fixture.planetaryPositions.map((planet) => planet.name === 'Mars' ? { ...planet, sign: 'Tula' } : planet),
+  }, 'Mars'), null);
+  assert.equal(getReturnedNatalPlanetCell({
+    ...fixture,
+    planetaryPositions: fixture.planetaryPositions.map((planet) => planet.name === 'Mars' ? { ...planet, house: 7 } : planet),
+  }, 'Mars'), null);
+  const missingD1Planet = structuredClone(fixture);
+  missingD1Planet.d1Chart.houses[0].planets = ['Moon'];
+  assert.equal(getReturnedNatalPlanetCell(missingD1Planet, 'Mars'), null);
+  assert.equal(getReturnedNatalPlanetCell(fixture, ''), null);
 });
 
 test('direct selector options contain only returned items and link each item to an actual returned chart', () => {

@@ -20,6 +20,7 @@ import {
   getExplorerSelectorData,
   getReturnedChartSelection,
   getReturnedPlanetDivision,
+  getReturnedNatalPlanetCell,
   getReturnedSignSelection,
   getTransitHouseProjection,
   getTransitNatalSameSignComparison,
@@ -472,7 +473,17 @@ export default function JyotishaInteractiveExplorer({ featureData, engine, calcu
     <JyotishaTopicOutlooks outlooks={topicOutlooks} language={language} premiumPredictionsAvailable={premiumPredictionsAvailable} premiumPredictionAccessChecked={premiumPredictionAccessChecked} />
     <JyotishaRelationshipEvidence evidence={relationshipEvidence} selection={selection} onOpenHouse={openHouseInExplorer} onOpenPlanet={openPlanetInExplorer} onOpenDivision={openDivisionInExplorer} savedSnapshot={savedSnapshot} exactDashaDatesAvailable={exactDashaDatesAvailable} language={language} />
 
-    {displayOrder.length > 0 && <div><h3 className="font-semibold text-maroon-900">Returned natal planets · select a planet or Nakshatra</h3><div className="mt-2 overflow-x-auto rounded-lg border border-gold-500/20"><table className="w-full min-w-[42rem] text-left text-xs"><thead className="bg-ivory-100"><tr><th className="p-2">Graha</th><th className="p-2">Rashi / degree</th><th className="p-2">House</th><th className="p-2">Nakshatra</th><th className="p-2">Pada</th></tr></thead><tbody className="divide-y divide-gold-500/15">{displayOrder.map((planet) => <tr key={planet.name}><td className="p-2"><SelectableLabel label={`Explore ${planet.name}`} selected={selection?.type === 'planet' && selection.planet === planet.name} onClick={() => selectPlanet(planet.name)}>{planet.name}</SelectableLabel></td><td className="p-2">{displayValue(planet.sign)} · {degrees(planet.degreeInSign, 3)}</td><td className="p-2">{displayValue(planet.house)}</td><td className="p-2"><SelectableLabel label={`Explore ${planet.nakshatra || 'unavailable Nakshatra'}`} onClick={() => planet.nakshatra && setSelection({ type: 'nakshatra', nakshatra: planet.nakshatra })}>{displayValue(planet.nakshatra)}</SelectableLabel></td><td className="p-2">{displayValue(planet.pada)}</td></tr>)}</tbody></table></div></div>}
+    {displayOrder.length > 0 && <div><h3 className="font-semibold text-maroon-900">Returned natal planets · select a planet or Nakshatra</h3><div className="mt-2 overflow-x-auto rounded-lg border border-gold-500/20"><table className="w-full min-w-[42rem] text-left text-xs"><thead className="bg-ivory-100"><tr><th className="p-2">Graha</th><th className="p-2">Rashi / degree</th><th className="p-2">House</th><th className="p-2">Nakshatra</th><th className="p-2">Pada</th></tr></thead><tbody className="divide-y divide-gold-500/15">{displayOrder.map((planet) => {
+      const natalD1Cell = getReturnedNatalPlanetCell(featureData, planet.name);
+      const returnedDivision = getReturnedPlanetDivision(featureData, planet.name);
+      return <tr key={planet.name}>
+        <td className="p-2"><ReturnedPlanetChartLink featureData={featureData} planet={planet} onOpenPlanet={openPlanetInExplorer} selected={selection?.type === 'planet' && selection.planet === planet.name && selection.division === returnedDivision}>{planet.name}</ReturnedPlanetChartLink></td>
+        <td className="p-2">{natalD1Cell ? <SelectableLabel label={`Open ${planet.name} Rashi ${natalD1Cell.sign} in returned D1 chart`} selected={selection?.type === 'sign' && selection.sign === natalD1Cell.sign && selection.division === natalD1Cell.division} onClick={() => openSignInExplorer(natalD1Cell.sign, natalD1Cell.division)}>{displayValue(planet.sign)}</SelectableLabel> : displayValue(planet.sign)} · {degrees(planet.degreeInSign, 3)}</td>
+        <td className="p-2">{natalD1Cell ? <SelectableLabel label={`Open House ${natalD1Cell.house} for ${planet.name} in returned D1 chart`} selected={selection?.type === 'house' && selection.house === natalD1Cell.house && selection.division === natalD1Cell.division} onClick={() => openHouseInExplorer(natalD1Cell.house, natalD1Cell.division)}>{displayValue(planet.house)}</SelectableLabel> : displayValue(planet.house)}</td>
+        <td className="p-2">{typeof planet.nakshatra === 'string' && planet.nakshatra.trim() ? <SelectableLabel label={`Explore ${planet.nakshatra}`} onClick={() => setSelection({ type: 'nakshatra', nakshatra: planet.nakshatra })}>{planet.nakshatra}</SelectableLabel> : displayValue(planet.nakshatra)}</td>
+        <td className="p-2">{Number.isInteger(planet.pada) && planet.pada >= 1 && planet.pada <= 4 ? <ReturnedPlanetChartLink featureData={featureData} planet={planet} onOpenPlanet={openPlanetInExplorer} selected={selection?.type === 'planet' && selection.planet === planet.name && selection.division === returnedDivision}>{planet.pada}</ReturnedPlanetChartLink> : displayValue(planet.pada)}</td>
+      </tr>;
+    })}</tbody></table></div></div>}
 
     {currentNakshatra && <div className="rounded-lg bg-ivory-100 p-3 text-xs"><span className="text-[10px] text-earth-600">Returned Moon Nakshatra</span><p className="mt-1"><SelectableLabel label={`Explore Moon Nakshatra ${currentNakshatra}`} onClick={() => setSelection({ type: 'nakshatra', nakshatra: currentNakshatra })}>{currentNakshatra} · Pada {displayValue(featureData?.birthSummary?.moonNakshatra?.pada)}</SelectableLabel></p></div>}
 

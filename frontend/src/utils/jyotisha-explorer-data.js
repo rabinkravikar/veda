@@ -73,6 +73,21 @@ export const getReturnedPlanetDivision = (featureData, planetName) => {
   return matchingCharts.find((chart) => chart.division === 'D1')?.division || matchingCharts[0]?.division || null;
 };
 
+export const getReturnedNatalPlanetCell = (featureData, planetName) => {
+  if (typeof planetName !== 'string' || !planetName.trim()) return null;
+  const natal = Array.isArray(featureData?.planetaryPositions)
+    ? featureData.planetaryPositions.find((planet) => planet?.name === planetName)
+    : null;
+  if (!natal || typeof natal.sign !== 'string' || !natal.sign.trim()
+    || !Number.isInteger(natal.house) || natal.house < 1 || natal.house > 12) return null;
+  const d1Chart = getReturnedVargaCharts(featureData).find((chart) => chart.division === 'D1');
+  const cell = d1Chart?.houses.find((house) => house?.house === natal.house
+    && house?.sign === natal.sign
+    && Array.isArray(house?.planets)
+    && house.planets.includes(planetName));
+  return cell ? { division: 'D1', house: cell.house, sign: cell.sign } : null;
+};
+
 export const getExplorerSelectorData = (featureData) => {
   const charts = getReturnedVargaCharts(featureData);
   const positions = Array.isArray(featureData?.planetaryPositions) ? featureData.planetaryPositions : [];

@@ -62,6 +62,17 @@ test('Nakshatra and same-Nakshatra planet links open only a chart with that retu
   assert.match(source, /NakshatraDetails featureData=\{featureData\} selection=\{selection\} onOpenPlanet=\{openPlanetInExplorer\}/);
 });
 
+test('returned natal planet table links only to returned planet charts and corroborated D1 cells', async () => {
+  const source = await readFile(explorer, 'utf8');
+  assert.match(source, /const natalD1Cell = getReturnedNatalPlanetCell\(featureData, planet\.name\);/);
+  assert.match(source, /const returnedDivision = getReturnedPlanetDivision\(featureData, planet\.name\);/);
+  assert.match(source, /<ReturnedPlanetChartLink featureData=\{featureData\} planet=\{planet\} onOpenPlanet=\{openPlanetInExplorer\}/);
+  assert.match(source, /onClick=\{\(\) => openSignInExplorer\(natalD1Cell\.sign, natalD1Cell\.division\)\}/);
+  assert.match(source, /onClick=\{\(\) => openHouseInExplorer\(natalD1Cell\.house, natalD1Cell\.division\)\}/);
+  assert.match(source, /Number\.isInteger\(planet\.pada\) && planet\.pada >= 1 && planet\.pada <= 4 \? <ReturnedPlanetChartLink/);
+  assert.match(source, /typeof planet\.nakshatra === 'string' && planet\.nakshatra\.trim\(\) \? <SelectableLabel/);
+});
+
 test('interactive explorer validates transit snapshots and displays house counts only from the validated projection', async () => {
   const source = await readFile(explorer, 'utf8');
   assert.match(source, /buildValidatedCurrentTransitSnapshot\(featureData\?\.currentTransits, \{ includeMotion: true \}\)/);
