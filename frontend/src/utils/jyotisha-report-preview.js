@@ -6,6 +6,7 @@ import {
 import { getAgeIndexedDashaTimeline } from './jyotisha-explorer-data.js';
 import { hasProfessionalEphemerisCertification } from './jyotisha-certification.js';
 import { buildValidatedCurrentTransitSnapshot, RASHI_NAMES } from './jyotisha-transit-snapshot.js';
+import { buildWholeSignTransitHouseProjection, projectReturnedDivisionalChart } from '../../../shared/jyotisha-transit-projection.js';
 
 export const JYOTISHA_REPORT_LANGUAGES = Object.freeze([
   { value: 'en_ne', label: 'English + नेपाली' },
@@ -35,7 +36,10 @@ const copy = Object.freeze({
   dashaDatesWithheld: { en: 'Exact Dasha date boundaries are hidden because this calculation is not independently ephemeris-certified.', ne: 'यो गणना स्वतन्त्र रूपमा इफेमेरिस प्रमाणित नभएकाले दशाका ठ्याक्कै मिति सीमाहरू लुकाइएका छन्।' },
   section7: { en: 'Section 7 · Current sidereal transit snapshot', ne: 'खण्ड ७ · हालको सायन गोचर स्न्यापसट' },
   transitAsOf: { en: 'Server calculation time', ne: 'सर्भर गणना समय' },
-  transitDisclosure: { en: 'Current sidereal sky positions only, copied from the server-returned snapshot. The local Drik-style astronomical approximation is not ephemeris-certified. No transit windows, event timing, or personal outcome predictions are inferred.', ne: 'सर्भरबाट प्राप्त स्न्यापसटबाट लिइएका हालका सायन आकाशीय स्थिति मात्र। स्थानीय द्रिक-शैली खगोलीय अनुमान प्रमाणित इफेमेरिस होइन। कुनै गोचर अवधि, घटना समय वा व्यक्तिगत परिणाम भविष्यवाणी गरिएको छैन।' },
+  transitDisclosure: { en: 'Whole-sign house numbers are counted from the validated D1 Lagna/Moon signs to each validated transit sign. Transit positions use the local Drik-style astronomical approximation, which is not ephemeris-certified. No transit windows, event timing, or personal outcome predictions are inferred.', ne: 'समराशि भाव संख्या मान्य D1 लग्न/चन्द्र राशिदेखि प्रत्येक मान्य गोचर राशिसम्म राशि गनेर निकालिन्छ। गोचर स्थिति स्थानीय द्रिक-शैली खगोलीय अनुमानमा आधारित छन्, जुन इफेमेरिसबाट प्रमाणित छैन। कुनै गोचर अवधि, घटना समय वा व्यक्तिगत परिणाम भविष्यवाणी गरिएको छैन।' },
+  transitHouseFromLagna: { en: 'Whole-sign house from Lagna', ne: 'लग्नबाट समराशि भाव' },
+  transitHouseFromMoon: { en: 'Whole-sign house from Moon', ne: 'चन्द्रबाट समराशि भाव' },
+  transitHouseUnavailable: { en: 'Whole-sign house numbers are not shown because no validated D1 chart with both Lagna and Moon placements is available.', ne: 'मान्य D1 कुण्डलीमा लग्न र चन्द्र दुवैको स्थिति उपलब्ध नभएकाले समराशि भाव संख्या देखाइएको छैन।' },
   invalidTransitData: { en: 'Returned transit data failed validation', ne: 'प्राप्त गोचर विवरण प्रमाणीकरणमा असफल भयो' },
   section10: { en: 'Section 10 · Jaimini Chara Karakas', ne: 'खण्ड १० · जैमिनी चर कारक' },
   charaKarakasTitle: { en: 'Seven Chara Karakas · numeric ranking only', ne: 'सात चर कारक · संख्यात्मक क्रम मात्र' },
@@ -126,28 +130,11 @@ const DASHA_LORDS = new Set(['Ketu', 'Venus', 'Sun', 'Moon', 'Mars', 'Rahu', 'Ju
 
 const buildCurrentTransitSnapshot = buildValidatedCurrentTransitSnapshot;
 
-const projectDivisionalChart = (source, expectedDivision) => {
-  if (!source || source.division !== expectedDivision || !Array.isArray(source.houses) || source.houses.length !== 12) return null;
-  const ascendantSignIndex = source.ascendantSignIndex;
-  if (!Number.isInteger(ascendantSignIndex) || ascendantSignIndex < 0 || ascendantSignIndex > 11 || source.ascendantSign !== RASHI_NAMES[ascendantSignIndex]) return null;
-  const houses = [];
-  for (let index = 0; index < 12; index += 1) {
-    const sourceHouse = source.houses[index];
-    const signIndex = (ascendantSignIndex + index) % 12;
-    if (sourceHouse?.house !== index + 1 || sourceHouse.signIndex !== signIndex || sourceHouse.sign !== RASHI_NAMES[signIndex] || sourceHouse.isLagna !== (index === 0)) return null;
-    if (!Array.isArray(sourceHouse.planets) || !sourceHouse.planets.every((planet) => PLANET_NAMES.includes(planet)) || new Set(sourceHouse.planets).size !== sourceHouse.planets.length) return null;
-    houses.push({ house: index + 1, signIndex, sign: RASHI_NAMES[signIndex], isLagna: index === 0, planets: [...sourceHouse.planets] });
-  }
-  const chartPlanets = houses.flatMap((house) => house.planets);
-  if (chartPlanets.length !== PLANET_NAMES.length || PLANET_NAMES.some((planet) => chartPlanets.filter((found) => found === planet).length !== 1)) return null;
-  return { division: expectedDivision, ascendantSignIndex, ascendantSign: RASHI_NAMES[ascendantSignIndex], houses };
-};
-
 const buildDivisionalChartPreviews = (featureData) => {
   const validByDivision = new Map();
   const add = (source, division) => {
     if (validByDivision.has(division)) return;
-    const projected = projectDivisionalChart(source, division);
+    const projected = projectReturnedDivisionalChart(source, division);
     if (projected) validByDivision.set(division, projected);
   };
   add(featureData?.d1Chart, 'D1');
@@ -406,7 +393,15 @@ export const buildJyotishaReportPreview = (featureData, engine, generatedAt = ne
   const charaKarakas = buildCharaKarakasPreview(featureData?.planetaryPositions, d1);
   const vimshottariDasha = buildVimshottariPreview(featureData?.vimshottariDasha);
   const dashaDatesAvailable = hasProfessionalEphemerisCertification(calculationManifest);
-  const currentTransitSnapshot = buildCurrentTransitSnapshot(featureData?.currentTransits);
+  const validatedTransitSnapshot = buildCurrentTransitSnapshot(featureData?.currentTransits);
+  const transitHouseProjection = validatedTransitSnapshot
+    ? buildWholeSignTransitHouseProjection(d1, featureData?.currentTransits)
+    : null;
+  const currentTransitSnapshot = validatedTransitSnapshot ? {
+    ...validatedTransitSnapshot,
+    wholeSignHousePlacements: transitHouseProjection?.positions || null,
+    wholeSignReferenceSigns: transitHouseProjection?.referenceSigns || null,
+  } : null;
   const coordinates = summary.coordinates && Number.isFinite(summary.coordinates.latitude) && Number.isFinite(summary.coordinates.longitude)
     ? { latitude: summary.coordinates.latitude, longitude: summary.coordinates.longitude }
     : null;

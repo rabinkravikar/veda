@@ -382,8 +382,8 @@ test('server PDF excludes malformed transit snapshots and audits only a valid sa
     calculatedAt: '2026-12-08T00:00:00.000Z',
     positions: [{ name: 'Mars', longitude: 999, sign: 'Invented', degreeInSign: 77, motionDirection: 'stationary', marker: 'MALFORMED_TRANSIT_SENTINEL' }],
   };
-  const render = (currentTransits) => renderJyotishaReportPdf({
-    reportView: { _id: 'isolated-transit-validation-test', featureData: { currentTransits } },
+  const render = (currentTransits, d1Chart) => renderJyotishaReportPdf({
+    reportView: { _id: 'isolated-transit-validation-test', featureData: { currentTransits, ...(d1Chart ? { d1Chart } : {}) } },
     pdfContent: isolatedPdfContent(['currentTransits']),
     language: 'en',
   });
@@ -423,15 +423,48 @@ test('server PDF excludes malformed transit snapshots and audits only a valid sa
       };
     }),
   };
-  const included = await render(validTransit);
+  const validD1 = {
+    division: 'D1',
+    ascendantSignIndex: 0,
+    ascendantSign: 'Mesha',
+    houses: signs.map((sign, index) => ({
+      house: index + 1,
+      signIndex: index,
+      sign,
+      isLagna: index === 0,
+      planets: names[index] ? [names[index]] : [],
+    })),
+  };
+  const included = await render(validTransit, validD1);
   assert.deepEqual(included.includedFields, ['currentTransits']);
   const includedText = textFrom(included.buffer);
   if (includedText !== null) {
     assert.match(includedText, /Returned transit snapshot/);
     assert.match(includedText, /Saturn/);
     assert.match(includedText, /retrograde/);
+    assert.match(includedText, /Whole-sign houses are numeric sign counts/);
+    assert.match(includedText, /D1 Lagna sign: Mesha/);
+    assert.match(includedText, /D1 Moon sign: Vrishabha/);
+    assert.match(includedText, /Transit house\s+from Lagna:\s+1/);
+    assert.match(includedText, /Transit house\s+from Moon:\s+12/);
     assert.doesNotMatch(includedText, /UNTRUSTED_TRANSIT_NOTE|UNTRUSTED_TRANSIT_INTERPRETATION|stationary/);
   } else {
     assert.ok(included.buffer.toString('latin1').includes('/FontFile2'), 'the PDF embeds the chart fonts');
+  }
+
+  const withoutD1 = await render(validTransit);
+  const withoutD1Text = textFrom(withoutD1.buffer);
+  if (withoutD1Text !== null) {
+    assert.match(withoutD1Text, /validated D1 chart with both Lagna and Moon references is not available/);
+    assert.doesNotMatch(withoutD1Text, /Transit house\s+from Lagna:|Transit house\s+from Moon:/);
+  }
+
+  const invalidD1 = structuredClone(validD1);
+  invalidD1.houses[0].sign = 'Invented';
+  const withInvalidD1 = await render(validTransit, invalidD1);
+  const withInvalidD1Text = textFrom(withInvalidD1.buffer);
+  if (withInvalidD1Text !== null) {
+    assert.match(withInvalidD1Text, /validated D1 chart with both Lagna and Moon references is not available/);
+    assert.doesNotMatch(withInvalidD1Text, /Transit house\s+from Lagna:|Transit house\s+from Moon:/);
   }
 });

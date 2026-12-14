@@ -181,6 +181,18 @@ const completeTransitSnapshot = () => ({
     };
   }),
 });
+const completeD1Chart = () => ({
+  division: 'D1',
+  ascendantSignIndex: 0,
+  ascendantSign: 'Mesha',
+  houses: transitRashiNames.map((sign, index) => ({
+    house: index + 1,
+    signIndex: index,
+    sign,
+    isLagna: index === 0,
+    planets: transitPlanetNames[index] ? [transitPlanetNames[index]] : [],
+  })),
+});
 
 test('PDF transit projection rejects malformed snapshots and sanitizes complete validated snapshots', () => {
   const malformedTransit = {
@@ -192,13 +204,20 @@ test('PDF transit projection rejects malformed snapshots and sanitizes complete 
   assert.doesNotMatch(omitted, /MALFORMED_TRANSIT_SENTINEL|Invented|999|stationary/);
 
   const validTransit = completeTransitSnapshot();
-  const html = buildJyotishaPdfHtml({ featureData: { currentTransits: validTransit }, pdfContent: { currentTransits: true } });
+  const html = buildJyotishaPdfHtml({ featureData: { d1Chart: completeD1Chart(), currentTransits: validTransit }, pdfContent: { currentTransits: true, chartD1: false } });
   assert.match(html, /Current transit snapshot/);
   assert.match(html, /2026-12-08T00:00:00\.000Z/);
+  assert.match(html, /Whole-sign house from Lagna/);
+  assert.match(html, /Whole-sign house from Moon/);
+  assert.match(html, /<th>Sun<\/th><td>1\.25<\/td><td>Mesha<\/td><td>1\.25<\/td><td>direct<\/td><td>1<\/td><td>12<\/td>/);
   assert.match(html, /Sun/);
   assert.match(html, /Saturn/);
   assert.match(html, /direct/);
   assert.match(html, /retrograde/);
   assert.doesNotMatch(html, /UNTRUSTED_TRANSIT_NOTE|UNTRUSTED_TRANSIT_INTERPRETATION|stationary/);
   assert.equal((html.match(/<tr>/g) || []).length, 10, 'the table contains a header and all nine canonical planets');
+
+  const noD1 = buildJyotishaPdfHtml({ featureData: { currentTransits: validTransit }, pdfContent: { currentTransits: true, chartD1: false } });
+  assert.match(noD1, /Whole-sign houses are unavailable because a validated D1 chart with Lagna and Moon references is not available/);
+  assert.match(noD1, /<td>—<\/td><td>—<\/td>/, 'missing D1 references produce no numeric house claims');
 });

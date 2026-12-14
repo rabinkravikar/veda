@@ -175,10 +175,47 @@ test('Section 7 shows only the validated server-returned current sidereal snapsh
   assert.deepEqual(report.currentTransitSnapshot.positions[0], {
     name: 'Sun', longitude: 1.25, sign: 'Mesha', degreeInSign: 1.25,
   });
+  assert.deepEqual(report.currentTransitSnapshot.wholeSignReferenceSigns, { lagna: 'Mesha', moon: 'Vrishabha' });
+  assert.deepEqual(report.currentTransitSnapshot.wholeSignHousePlacements, [
+    { name: 'Sun', fromLagna: 1, fromMoon: 12 },
+    { name: 'Moon', fromLagna: 2, fromMoon: 1 },
+    { name: 'Mars', fromLagna: 3, fromMoon: 2 },
+    { name: 'Mercury', fromLagna: 5, fromMoon: 4 },
+    { name: 'Jupiter', fromLagna: 6, fromMoon: 5 },
+    { name: 'Venus', fromLagna: 7, fromMoon: 6 },
+    { name: 'Saturn', fromLagna: 9, fromMoon: 8 },
+    { name: 'Rahu', fromLagna: 10, fromMoon: 9 },
+    { name: 'Ketu', fromLagna: 12, fromMoon: 11 },
+  ]);
   assert.equal('note' in report.currentTransitSnapshot, false);
   assert.equal('nakshatra' in report.currentTransitSnapshot.positions[0], false);
   assert.equal(report.unavailableSections.some((section) => section.number === 7), false);
   assert.equal(report.predictions, undefined);
+});
+
+test('Section 7 withholds house numbers unless both validated D1 references and a validated transit snapshot exist', () => {
+  const transits = validCurrentTransits();
+  const withoutD1 = buildJyotishaReportPreview({ currentTransits: transits }, {});
+  assert.equal(withoutD1.currentTransitSnapshot.positions.length, 9, 'validated transit signs remain visible without a D1 chart');
+  assert.equal(withoutD1.currentTransitSnapshot.wholeSignHousePlacements, null);
+  assert.equal(withoutD1.currentTransitSnapshot.wholeSignReferenceSigns, null);
+
+  const invalidD1 = chartFor('D1');
+  invalidD1.houses[0].signIndex = 3;
+  const withInvalidD1 = buildJyotishaReportPreview({ d1Chart: invalidD1, currentTransits: transits }, {});
+  assert.equal(withInvalidD1.hasD1Chart, false);
+  assert.equal(withInvalidD1.currentTransitSnapshot.wholeSignHousePlacements, null);
+
+  const missingMoon = chartFor('D1');
+  missingMoon.houses[1].planets = [];
+  const withoutMoonReference = buildJyotishaReportPreview({ d1Chart: missingMoon, currentTransits: transits }, {});
+  assert.equal(withoutMoonReference.hasD1Chart, false);
+  assert.equal(withoutMoonReference.currentTransitSnapshot.wholeSignHousePlacements, null);
+
+  transits.positions[0].sign = 'Kumbha';
+  const malformedTransit = buildJyotishaReportPreview({ d1Chart: chartFor('D1'), currentTransits: transits }, {});
+  assert.equal(malformedTransit.currentTransitSnapshot, null);
+  assert.equal(malformedTransit.unavailableSections.find((section) => section.number === 7).status, 'invalid_data');
 });
 
 test('Section 7 fails closed for absent, malformed, inconsistent, duplicate, or incomplete transit data', () => {
@@ -518,6 +555,9 @@ test('language choices and common labels are present for English, Nepali, and bi
     assert.ok(copy.section7);
     assert.ok(copy.transitAsOf);
     assert.ok(copy.transitDisclosure);
+    assert.ok(copy.transitHouseFromLagna);
+    assert.ok(copy.transitHouseFromMoon);
+    assert.ok(copy.transitHouseUnavailable);
     assert.ok(copy.section10);
     assert.ok(copy.charaKarakasTitle);
     assert.ok(copy.charaLimitation);

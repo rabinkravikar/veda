@@ -121,6 +121,7 @@ function JyotishaReportPreview({ report, language, languageOptions = JYOTISHA_RE
   const transitTimestamp = report.currentTransitSnapshot
     ? new Intl.DateTimeFormat(language === 'ne' ? 'ne-NP' : 'en-GB', { year: 'numeric', month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true, timeZoneName: 'short' }).format(new Date(report.currentTransitSnapshot.calculatedAt))
     : '';
+  const transitHouseByPlanet = new Map((report.currentTransitSnapshot?.wholeSignHousePlacements || []).map((placement) => [placement.name, placement]));
   const rows = [
     [copy.name, dateValue(birth.name)],
     [copy.selectedBirthDate, birth.originalDate ? `${birth.originalDate} (${birth.calendar?.toUpperCase() || 'AD'})` : copy.notProvided],
@@ -181,7 +182,16 @@ function JyotishaReportPreview({ report, language, languageOptions = JYOTISHA_RE
         <h3 className="font-semibold text-maroon-900">{copy.section7}</h3>
         <p className="mt-1 text-xs leading-relaxed text-earth-700">{copy.transitDisclosure}</p>
         <p className="mt-2 text-xs text-earth-700"><span className="font-semibold">{copy.transitAsOf}:</span> <time dateTime={report.currentTransitSnapshot.calculatedAt}>{transitTimestamp}</time></p>
-        <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[28rem] text-left text-xs"><thead><tr className="border-b border-gold-500/30 text-maroon-900"><th className="py-2">{copy.graha}</th><th>{copy.longitude}</th><th>{copy.rashi}</th><th>{copy.degree}</th></tr></thead><tbody className="divide-y divide-gold-500/15">{report.currentTransitSnapshot.positions.map((planet) => <tr key={planet.name}><td className="py-2 font-semibold">{planet.name}</td><td>{planet.longitude.toFixed(5)}°</td><td>{planet.sign}</td><td>{planet.degreeInSign.toFixed(3)}°</td></tr>)}</tbody></table></div>
+        <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[48rem] text-left text-xs"><thead><tr className="border-b border-gold-500/30 text-maroon-900"><th className="py-2">{copy.graha}</th><th>{copy.longitude}</th><th>{copy.rashi}</th><th>{copy.degree}</th><th>{copy.transitHouseFromLagna}</th><th>{copy.transitHouseFromMoon}</th></tr></thead><tbody className="divide-y divide-gold-500/15">{report.currentTransitSnapshot.positions.map((planet) => {
+          const house = transitHouseByPlanet.get(planet.name);
+          return (
+            <tr key={planet.name}>
+              <td className="py-2 font-semibold">{planet.name}</td><td>{planet.longitude.toFixed(5)}°</td><td>{planet.sign}</td><td>{planet.degreeInSign.toFixed(3)}°</td>
+              <td>{house?.fromLagna ?? copy.notReturned}</td><td>{house?.fromMoon ?? copy.notReturned}</td>
+            </tr>
+          );
+        })}</tbody></table></div>
+        {!report.currentTransitSnapshot.wholeSignHousePlacements && <p className="mt-2 rounded-lg bg-amber-50 p-3 text-xs text-amber-950">{copy.transitHouseUnavailable}</p>}
       </section>}
       {report.charaKarakas?.length === 7 && <section className="rounded-xl border border-gold-500/20 bg-white/70 p-4">
         <h3 className="font-semibold text-maroon-900">{copy.section10}</h3>
