@@ -9,6 +9,7 @@ import JyotishaTopicOutlooks from './JyotishaTopicOutlooks.jsx';
 import { buildJyotishaCareerEvidence } from '../../utils/jyotisha-career-evidence.js';
 import { buildJyotishaRelationshipEvidence } from '../../utils/jyotisha-relationship-evidence.js';
 import { buildJyotishaTopicOutlooks } from '../../utils/jyotisha-topic-evidence.js';
+import JyotishaClassicalQueryReference from './JyotishaClassicalQueryReference.jsx';
 import { buildValidatedCurrentTransitSnapshot } from '../../utils/jyotisha-transit-snapshot.js';
 import { validateParashariCharaDashaSignOrder } from '../../../../shared/jyotisha-chara-dasha.js';
 import {
@@ -437,6 +438,7 @@ export default function JyotishaInteractiveExplorer({ featureData, engine, calcu
         {selection?.type === 'house' && <div className="mt-3"><LinkedHouseDetails featureData={featureData} selection={selection} onSelect={setSelection} /></div>}
         {selection?.type === 'sign' && <div className="mt-3"><LinkedSignDetails featureData={featureData} selection={selection} onSelect={setSelection} /></div>}
         {selection?.type === 'nakshatra' && <div className="mt-3"><NakshatraDetails featureData={featureData} selection={selection} onSelect={setSelection} /></div>}
+        <JyotishaClassicalQueryReference featureData={featureData} selection={selection} language={language} premiumPredictionsAvailable={premiumPredictionsAvailable} />
         <JyotishaKnowledgeLinks selection={selection} featureData={featureData} currentChart={currentChart} division={division} language={language} />
       </div>
     </div>
