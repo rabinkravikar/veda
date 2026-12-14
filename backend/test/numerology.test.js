@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
+import express from 'express';
 import app from '../src/app.js';
+import calendarRoutes from '../src/routes/calendar.routes.js';
+import { createActivityAuditMiddleware } from '../src/middleware/activity-audit.middleware.js';
+import { recordMongoMutationActivity } from '../src/services/activity-log.service.js';
 import {
   calculateVedicNumerology,
   createAdvancedNumerologyReport,
@@ -400,5 +404,59 @@ test('numerology API keeps basic calculations free and gates advanced reports by
     memoryStore.memberships = memoryStore.memberships.filter((item) => item !== validMembership && item !== expiredMembership);
     memoryStore.membershipPlans = memoryStore.membershipPlans.filter((item) => item !== plan);
     memoryStore.numerologyReports = previousReports;
+  }
+});
+
+test('real numerology routes audit authenticated calculations without birth data, bodies, or results', async () => {
+  const events = [];
+  const auditUser = { _id: 'numerology-audit-user', email: 'audit@example.test', role: 'user', fullName: 'Audit Numerology User', isActive: true };
+  memoryStore.users.push(auditUser);
+  const auditApp = express();
+  auditApp.use(express.json());
+  auditApp.use(createActivityAuditMiddleware({
+    nodeEnv: 'production',
+    isMongoConnected: () => true,
+    isLocalStoreEnabled: () => false,
+    persistLocalStore: () => {},
+    recordMongoMutationActivity: (event) => recordMongoMutationActivity(event, { create: async (saved) => { events.push(saved); } }),
+    logger: { error: () => {} },
+  }));
+  auditApp.use('/api/v1/calendar', calendarRoutes);
+  const auditServer = await new Promise((resolve, reject) => {
+    const instance = auditApp.listen(0, '127.0.0.1', () => resolve(instance));
+    instance.once('error', reject);
+  });
+  const token = signAccessToken({ _id: 'numerology-audit-user', email: 'audit@example.test', role: 'user', fullName: 'Audit Numerology User' });
+  const input = { fullName: 'Rama', dateOfBirth: '1996-04-14', comparisonDateOfBirth: '1987-04-23' };
+  const request = (path, { authorization, body = input } = {}) => fetch(`http://127.0.0.1:${auditServer.address().port}/api/v1/calendar${path}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...(authorization ? { authorization } : {}) },
+    body: JSON.stringify(body),
+  });
+
+  try {
+    assert.equal((await request('/numerology/calculate', { authorization: `Bearer ${token}` })).status, 200);
+    assert.equal((await request('/numerology/advanced', { authorization: `Bearer ${token}` })).status, 403);
+    assert.equal((await request('/numerology/calculate')).status, 200, 'guest basic calculation remains available');
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  } finally {
+    await new Promise((resolve) => auditServer.close(resolve));
+    memoryStore.users = memoryStore.users.filter((user) => user !== auditUser);
+  }
+
+  assert.equal(events.length, 2, 'only authenticated basic and advanced requests are recorded');
+  assert.deepEqual(events.map(({ action, routeGroup, actorId, actorRole, actorName, method, outcome }) => ({ action, routeGroup, actorId, actorRole, actorName, method, outcome })), [
+    { action: 'numerology_basic_calculated', routeGroup: 'calendar', actorId: 'numerology-audit-user', actorRole: 'user', actorName: undefined, method: 'POST', outcome: 'success' },
+    { action: 'numerology_advanced_calculated', routeGroup: 'calendar', actorId: 'numerology-audit-user', actorRole: 'user', actorName: undefined, method: 'POST', outcome: 'denied_or_failed' },
+  ]);
+  for (const event of events) {
+    assert.ok(event.createdAt);
+    assert.equal(Object.hasOwn(event, 'actorName'), false);
+    assert.equal(Object.hasOwn(event, 'resourceType'), false);
+    assert.equal(Object.hasOwn(event, 'resourceId'), false);
+    assert.equal(Object.hasOwn(event, 'changedFields'), false);
+    assert.equal(JSON.stringify(event).includes('1996-04-14'), false);
+    assert.equal(JSON.stringify(event).includes('Rama'), false);
+    assert.equal(JSON.stringify(event).includes('mulank'), false);
   }
 });

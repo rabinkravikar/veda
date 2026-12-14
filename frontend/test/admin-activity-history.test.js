@@ -41,14 +41,15 @@ test('activity history labels its storage source and privacy coverage in English
   assert.match(en, /activitySourceMongo: 'MongoDB'/);
   assert.match(en, /activitySourceLocal: 'Local SQLite buffer'/);
   assert.match(en, /request bodies, query strings, IP addresses and credentials/i);
-  assert.match(en, /public contact submissions, non-persistent Jyotisha\/numerology calculations, AI-generation requests, other read-only routes\/downloads/);
+  assert.match(en, /Authenticated basic and advanced numerology calculations are also recorded with actor, route\/action, timestamp, and outcome only; birth data, request bodies, and calculation results are never stored/);
+  assert.match(en, /includes successful login\/logout and excludes other authentication endpoints, public contact submissions, non-persistent Jyotisha calculations, AI-generation requests, other read-only routes\/downloads/);
   assert.match(en, /Account Jyotisha saved-report list\/open and successful PDF-download events are also recorded/);
   assert.match(en, /Guest session creation, credential-verified Kundali save\/list\/open\/delete, successful guest PDF downloads, and guest account conversion are also recorded/);
   assert.match(en, /MongoDB writes retry three times; persistent failures are logged and may leave an event missing/);
   assert.match(en, /Review retained API activity events and supported changes/);
   assert.match(ne, /activitySourceLocal: 'स्थानीय SQLite सूची'/);
   assert.match(ne, /अनुरोध सामग्री, query string, IP ठेगाना र प्रमाण-पत्र सुरक्षित हुँदैनन्/);
-  assert.match(ne, /सुरक्षित नगरिने ज्योतिष\/अंकशास्त्र गणना, AI उत्पादन अनुरोध/);
+  assert.match(ne, /प्रमाणित आधारभूत र उन्नत अंकशास्त्र गणनामा कर्ता, मार्ग\/कार्य, समय र नतिजा मात्र अभिलेख हुन्छ/);
   assert.match(ne, /खाताका ज्योतिषीय सुरक्षित प्रतिवेदन सूची\/खोल्ने र सफल PDF डाउनलोड पनि अभिलेख हुन्छन्/);
   assert.match(ne, /अतिथि सत्र सिर्जना, प्रमाणित कुण्डली बचत\/सूची\/खोल्ने\/मेट्ने, सफल अतिथि PDF डाउनलोड र अतिथि खाता रूपान्तरणका घटना पनि अभिलेख हुन्छन्/);
   assert.match(ne, /सुरक्षित API गतिविधि र परिवर्तन घटना नयाँदेखि पुरानोसम्म/);

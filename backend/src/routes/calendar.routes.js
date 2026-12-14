@@ -26,6 +26,7 @@ router.get('/numerology/access', optionalAuthenticate, getNumerologyAccess);
 router.get('/numerology/settings', getNumerologySettings);
 router.post(
   '/numerology/calculate',
+  optionalAuthenticate,
   validateRequest(numerologyCalcSchema),
   postCalculateNumerology
 );

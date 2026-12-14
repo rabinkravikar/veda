@@ -81,7 +81,7 @@ test('application audit middleware records authenticated mutations but excludes 
     assert.equal((await post(`${base}/api/v1/auth/logout`, true)).status, 202);
     assert.equal((await patch(`${base}/api/v1/admin/articles/article-review-1/review`, { status: 'published' })).status, 409);
     assert.equal((await patch(`${base}/api/v1/admin/articles/article-approve-1/approve`, {})).status, 200);
-    assert.equal((await patch(`${base}/api/v1/admin/articles/article-publish-1/publish`, {})).status, 200);
+    assert.equal((await patch(`${base}/api/v1/admin/articles/article-publish-1/publish?source=review&token=private`, {})).status, 200);
     assert.equal((await patch(`${base}/api/v1/admin/articles/article-unpublish-1/unpublish`, {})).status, 200);
     assert.equal((await mutate('POST', `${base}/api/v1/admin/access-control/templates`, { name: 'News reviewer' })).status, 201);
     assert.equal((await mutate('PUT', `${base}/api/v1/admin/access-control/templates/role-template-updated`, { name: 'News publisher' })).status, 200);
@@ -98,12 +98,12 @@ test('application audit middleware records authenticated mutations but excludes 
     assert.equal((await mutate('DELETE', `${base}/api/v1/admin/sacred/bhajans/bhajan-delete-1`, {})).status, 200);
     assert.equal((await post(`${base}/api/v1/contact`, true)).status, 202, 'public contact submissions are excluded even with optional identity');
     assert.equal((await post(`${base}/api/v1/jyotisha/calculate`, true)).status, 202, 'Jyotisha calculation requests are excluded');
-    assert.equal((await post(`${base}/api/v1/calendar/numerology/calculate`, true)).status, 202, 'basic numerology calculation requests are excluded');
-    assert.equal((await post(`${base}/api/v1/calendar/numerology/advanced`, true)).status, 202, 'advanced numerology calculation requests are excluded');
+    assert.equal((await post(`${base}/api/v1/calendar/numerology/calculate?birthDate=1990-01-01&name=private`, true)).status, 202, 'authenticated basic numerology calculations are audited');
+    assert.equal((await post(`${base}/api/v1/calendar/numerology/advanced?birthDate=1990-01-01&name=private`, true)).status, 202, 'authenticated advanced numerology calculations are audited');
     assert.equal((await post(`${base}/api/v1/admin/ai-interpretation/generate`, true)).status, 202, 'AI generation requests are excluded');
   });
 
-  assert.equal(events.length, 20, 'authenticated mutations, including template versions and recipient assignments, are recorded');
+  assert.equal(events.length, 22, 'authenticated mutations, including numerology calculations, template versions and recipient assignments, are recorded');
   assert.deepEqual(events[0], {
     method: 'POST', routeGroup: 'admin', actorRole: 'super_admin', actorId: 'admin-audit-1', actorName: 'Audit Admin', action: 'created', resourceType: 'articles', resourceId: 'created-article-1', changedFields: [], statusCode: 201,
   });
@@ -154,6 +154,10 @@ test('application audit middleware records authenticated mutations but excludes 
   assert.equal(events[19].resourceType, 'bhajans');
   assert.equal(events[19].resourceId, 'bhajan-delete-1');
   assert.equal(events[19].statusCode, 200);
+  assert.deepEqual(events.slice(-2).map(({ action, routeGroup, resourceType, resourceId, changedFields }) => ({ action, routeGroup, resourceType, resourceId, changedFields })), [
+    { action: 'numerology_basic_calculated', routeGroup: 'calendar', resourceType: undefined, resourceId: undefined, changedFields: undefined },
+    { action: 'numerology_advanced_calculated', routeGroup: 'calendar', resourceType: undefined, resourceId: undefined, changedFields: undefined },
+  ]);
 });
 
 test('asset upload audit references the opaque asset and validated target without changing event semantics', async () => {

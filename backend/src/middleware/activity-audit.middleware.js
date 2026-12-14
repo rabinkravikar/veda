@@ -18,7 +18,6 @@ const isExcludedMutation = (segments) => {
   if (routeGroup === 'auth' && !['login', 'logout'].includes(resource)) return true;
   if (routeGroup === 'contact' && segments.length === 1) return true;
   if (routeGroup === 'jyotisha' && resource === 'calculate') return true;
-  if (routeGroup === 'calendar' && resource === 'numerology' && ['calculate', 'advanced'].includes(action)) return true;
   if (routeGroup === 'admin' && resource === 'ai-interpretation' && action === 'generate') return true;
   return false;
 };
@@ -115,7 +114,8 @@ const getTransitionChangedFields = (path) => {
 };
 
 const getAssetUploadAuditReference = (req, res) => {
-  if (req.method !== 'POST' || !/^\/api\/v1\/admin\/assets\/[^/]+\/[^/]+$/.test(String(req.path || ''))) return null;
+  const pathname = String(req.originalUrl || req.path || '').split('?')[0];
+  if (req.method !== 'POST' || !/^\/api\/v1\/admin\/assets\/[^/]+\/[^/]+$/.test(pathname)) return null;
   const reference = res.locals?.auditAsset;
   if (!reference || !SAFE_ASSET_ID.test(String(reference.assetId || ''))) return null;
   const recordType = String(reference.targetRecordType || '');
@@ -138,14 +138,15 @@ export const createActivityAuditMiddleware = ({
   res.json = function captureAuditResourceId(body) {
     const responseId = getResponseResourceId(body);
     if (responseId) res.locals.auditResourceId = responseId;
-    const jyotishaResourceId = getJyotishaMutationResourceId(req.path, body);
+    const jyotishaResourceId = getJyotishaMutationResourceId(String(req.originalUrl || req.path || '').split('?')[0], body);
     if (jyotishaResourceId) res.locals.auditJyotishaResourceId = jyotishaResourceId;
     return originalJson.call(this, body);
   };
   res.once('finish', () => {
     void (async () => {
       const method = String(req.method || '').toUpperCase();
-      const segments = getApiSegments(req.path);
+      const auditPath = String(req.originalUrl || req.path || '').split('?')[0];
+      const segments = getApiSegments(auditPath);
       const routeGroup = segments[0];
       const actor = req.auditActor || req.user || {};
       const actorRole = actor.role;
@@ -157,26 +158,37 @@ export const createActivityAuditMiddleware = ({
         && segments.length > 0
         && !isExcludedMutation(segments)
         && authenticatedActor) {
-        const action = getMutationAction({ routeGroup, segments, method, path: req.path, body: req.body, statusCode: res.statusCode });
-        const permissionMutation = String(req.path || '').includes('/access-control/accounts');
-        const roleTemplateMutation = String(req.path || '').includes('/access-control/templates');
-        const jyotishaTemplateMutation = String(req.path || '').includes('/jyotisha-templates');
-        const jyotishaAssignmentMutation = String(req.path || '').includes('/jyotisha-report-assignments');
+        const action = getMutationAction({ routeGroup, segments, method, path: auditPath, body: req.body, statusCode: res.statusCode });
+        const permissionMutation = String(auditPath || '').includes('/access-control/accounts');
+        const roleTemplateMutation = String(auditPath || '').includes('/access-control/templates');
+        const jyotishaTemplateMutation = String(auditPath || '').includes('/jyotisha-templates');
+        const jyotishaAssignmentMutation = String(auditPath || '').includes('/jyotisha-report-assignments');
         const resourceType = jyotishaTemplateMutation ? 'jyotisha_templates' : jyotishaAssignmentMutation ? 'jyotisha_report_assignments'
           : roleTemplateMutation ? 'role_templates' : permissionMutation ? 'permissions'
           : routeGroup === 'admin' && segments[1] === 'sacred' ? segments[2] : (segments[1] || routeGroup);
         const parameterId = typeof req.params?.id === 'string' && SAFE_RESOURCE_ID.test(req.params.id) ? req.params.id : '';
-        const taxonomyReorderIds = req.path.endsWith('/taxonomy/reorder')
+        const taxonomyReorderIds = auditPath.endsWith('/taxonomy/reorder')
           ? [req.body?.parentId, ...(Array.isArray(req.body?.orderedIds) ? req.body.orderedIds : [])]
           : [];
         const requestResourceId = taxonomyReorderIds.find((value) => typeof value === 'string' && SAFE_RESOURCE_ID.test(value)) || '';
         const jyotishaResourceId = (jyotishaTemplateMutation || jyotishaAssignmentMutation)
-          ? (res.locals?.auditJyotishaResourceId || getJyotishaMutationResourceId(req.path, req.body))
+          ? (res.locals?.auditJyotishaResourceId || getJyotishaMutationResourceId(auditPath, req.body))
           : '';
         const resourceId = jyotishaResourceId || parameterId || res.locals?.auditResourceId || requestResourceId;
-        const changedFields = res.statusCode >= 400 ? [] : [...new Set([...Object.keys(req.body || {}), ...getTransitionChangedFields(req.path), ...(res.locals?.auditChangedFields || [])])]
+        const changedFields = res.statusCode >= 400 ? [] : [...new Set([...Object.keys(req.body || {}), ...getTransitionChangedFields(auditPath), ...(res.locals?.auditChangedFields || [])])]
           .filter((key) => !/(password|secret|token|authorization|card|cvv|otp)/i.test(key));
-        const activity = { method, routeGroup, actorRole, actorId, actorName: actor.fullName || actor.name, action, resourceType, resourceId, changedFields, statusCode: res.statusCode };
+        const numerologyCalculation = routeGroup === 'calendar' && segments[1] === 'numerology'
+          && ['calculate', 'advanced'].includes(segments[2]);
+        const activity = numerologyCalculation
+          ? {
+            method,
+            routeGroup,
+            actorRole,
+            actorId,
+            action: segments[2] === 'advanced' ? 'numerology_advanced_calculated' : 'numerology_basic_calculated',
+            statusCode: res.statusCode,
+          }
+          : { method, routeGroup, actorRole, actorId, actorName: actor.fullName || actor.name, action, resourceType, resourceId, changedFields, statusCode: res.statusCode };
         const assetReference = res.statusCode >= 400 ? null : getAssetUploadAuditReference(req, res);
         if (assetReference) Object.assign(activity, assetReference);
         if (mongoConnected()) {
