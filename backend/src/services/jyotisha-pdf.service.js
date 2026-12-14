@@ -66,6 +66,10 @@ const SECTION_LABELS = Object.freeze({
   period: ['Period', 'अवधि'],
   ageRange: ['Age range', 'उमेरको अवधि'],
   localDates: ['Returned dates', 'प्राप्त मिति'],
+  dashaDatesUnverified: [
+    'Exact Dasha dates are omitted because this calculation is not marked as professional-ephemeris certified.',
+    'पेशेवर एफेमेरिसबाट प्रमाणित नभएकाले दशाका ठ्याक्कै मितिहरू देखाइएको छैन।',
+  ],
   value: ['Value', 'मान'],
 });
 
@@ -170,6 +174,10 @@ const formatDate = (value, timezone, language) => {
     }
   }
 };
+
+// A verified birth location or descriptive engine note does not certify astronomical precision.
+const hasCertifiedEphemeris = (calculationManifest) =>
+  calculationManifest?.validation?.professionalEphemerisCertified === true;
 
 const addBirthSection = (doc, { featureData, engine, pdfContent, generatedAt, reportId, language, includedFields }) => {
   const birth = featureData?.birthSummary || {};
@@ -379,11 +387,13 @@ const addPlanetSection = (doc, { featureData, pdfContent, language, includedFiel
   }
 };
 
-const addDashaSection = (doc, { featureData, pdfContent, language, includedFields }) => {
+const addDashaSection = (doc, { featureData, pdfContent, language, includedFields, calculationManifest }) => {
   const dasha = featureData?.vimshottariDasha;
   if (!isEnabled(pdfContent, 'vimshottariDasha') || !dasha || typeof dasha !== 'object') return;
   const birthSummary = featureData?.birthSummary || {};
   const timezone = scalar(birthSummary.timeZone, 100) || 'UTC';
+  const datesAreVerified = hasCertifiedEphemeris(calculationManifest);
+  let omittedUnverifiedDates = false;
   const rows = [];
   if (hasText(dasha.birthMahadashaLord)) rows.push(['Birth Mahadasha lord', scalar(dasha.birthMahadashaLord)]);
   if (hasText(dasha.birthMahadashaBalanceYears)) rows.push(['Birth balance (years)', scalar(dasha.birthMahadashaBalanceYears)]);
@@ -391,7 +401,9 @@ const addDashaSection = (doc, { featureData, pdfContent, language, includedField
     if (!stack || typeof stack !== 'object') continue;
     for (const [level, period] of Object.entries(stack)) {
       if (!period || typeof period !== 'object' || !hasText(period.lord)) continue;
-      rows.push([`${title} · ${level}`, `${scalar(period.lord)} · ${scalar(period.start)} – ${scalar(period.end)}`]);
+      const dates = datesAreVerified ? [scalar(period.start), scalar(period.end)].filter(Boolean).join(' – ') : '';
+      if (!datesAreVerified && (hasText(period.start) || hasText(period.end))) omittedUnverifiedDates = true;
+      rows.push([`${title} · ${level}`, [scalar(period.lord), dates].filter(Boolean).join(' · ')]);
     }
   }
   const timeline = dasha.ageIndexedTimeline;
@@ -399,28 +411,34 @@ const addDashaSection = (doc, { featureData, pdfContent, language, includedField
   includedFields.add('vimshottariDasha');
   addSection(doc, localized(SECTION_LABELS.dasha, language));
   for (const [label, value] of rows) addLine(doc, `${label}: ${value}`, { indent: 4 });
-  if (!Array.isArray(timeline?.periods)) return;
-  addSection(doc, localized(SECTION_LABELS.dashaTimeline, language));
-  if (hasText(dasha.calculationConvention)) addLine(doc, scalar(dasha.calculationConvention), { size: 8, color: '#62564e' });
-  const appendPeriod = (level, period, parents = '') => {
-    if (!period || typeof period !== 'object' || !hasText(period.lord)) return;
-    const startAge = Number(period.ageStartYears);
-    const endAge = Number(period.ageEndYears);
-    const age = Number.isFinite(startAge) && Number.isFinite(endAge)
-      ? `${startAge.toFixed(2)}–${endAge.toFixed(2)} years${period.startsBeforeBirth === true ? ' · running at birth' : ''}${period.endsAfterHorizon === true ? ' · continues beyond age 120' : ''}`
-      : '';
-    const dates = [formatDate(period.start, timezone, language), formatDate(period.end, timezone, language)].filter(Boolean).join(' – ');
-    const detail = [parents, age, dates].filter(Boolean).join(' · ');
-    addLine(doc, `${level}: ${scalar(period.lord)}${detail ? ` · ${detail}` : ''}`, { indent: 4, size: 8 });
-  };
-  for (const maha of timeline.periods.slice(0, 20)) {
-    appendPeriod('Mahadasha', maha);
-    for (const antar of (Array.isArray(maha?.antardashas) ? maha.antardashas : []).slice(0, 9)) {
-      appendPeriod('Antardasha', antar, scalar(maha?.lord));
-      for (const pratyantar of (Array.isArray(antar?.pratyantardashas) ? antar.pratyantardashas : []).slice(0, 9)) {
-        appendPeriod('Pratyantardasha', pratyantar, `${scalar(maha?.lord)} / ${scalar(antar?.lord)}`);
+  if (Array.isArray(timeline?.periods)) {
+    addSection(doc, localized(SECTION_LABELS.dashaTimeline, language));
+    if (hasText(dasha.calculationConvention)) addLine(doc, scalar(dasha.calculationConvention), { size: 8, color: '#62564e' });
+    const appendPeriod = (level, period, parents = '') => {
+      if (!period || typeof period !== 'object' || !hasText(period.lord)) return;
+      const startAge = Number(period.ageStartYears);
+      const endAge = Number(period.ageEndYears);
+      const age = Number.isFinite(startAge) && Number.isFinite(endAge)
+        ? `${startAge.toFixed(2)}–${endAge.toFixed(2)} years${period.startsBeforeBirth === true ? ' · running at birth' : ''}${period.endsAfterHorizon === true ? ' · continues beyond age 120' : ''}`
+        : '';
+      const hasDates = hasText(period.start) || hasText(period.end);
+      if (!datesAreVerified && hasDates) omittedUnverifiedDates = true;
+      const dates = datesAreVerified ? [formatDate(period.start, timezone, language), formatDate(period.end, timezone, language)].filter(Boolean).join(' – ') : '';
+      const detail = [parents, age, dates].filter(Boolean).join(' · ');
+      addLine(doc, `${level}: ${scalar(period.lord)}${detail ? ` · ${detail}` : ''}`, { indent: 4, size: 8 });
+    };
+    for (const maha of timeline.periods.slice(0, 20)) {
+      appendPeriod('Mahadasha', maha);
+      for (const antar of (Array.isArray(maha?.antardashas) ? maha.antardashas : []).slice(0, 9)) {
+        appendPeriod('Antardasha', antar, scalar(maha?.lord));
+        for (const pratyantar of (Array.isArray(antar?.pratyantardashas) ? antar.pratyantardashas : []).slice(0, 9)) {
+          appendPeriod('Pratyantardasha', pratyantar, `${scalar(maha?.lord)} / ${scalar(antar?.lord)}`);
+        }
       }
     }
+  }
+  if (!datesAreVerified && omittedUnverifiedDates) {
+    addLine(doc, localized(SECTION_LABELS.dashaDatesUnverified, language), { size: 8, color: '#62564e' });
   }
 };
 
@@ -508,7 +526,7 @@ export const renderJyotishaReportPdf = async ({ report, reportView, pdfContent, 
   });
   addChartSections(doc, { featureData, pdfContent: options, language, includedFields, chartLayout });
   addPlanetSection(doc, { featureData, pdfContent: options, language, includedFields });
-  addDashaSection(doc, { featureData, pdfContent: options, language, includedFields });
+  addDashaSection(doc, { featureData, pdfContent: options, language, includedFields, calculationManifest: visibleReport.calculationManifest });
   addAshtakavargaSection(doc, { featureData, pdfContent: options, language, includedFields });
   addTransitSection(doc, { featureData, pdfContent: options, language, includedFields });
   if (!strictFieldsOnly) addReportCapabilitySection(doc, visibleReport.reportCapabilitySnapshot, language);

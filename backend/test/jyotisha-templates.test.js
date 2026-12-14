@@ -51,7 +51,7 @@ const templateBody = {
   classification: 'paid',
   detailLevel: 'detailed',
   viewFields: ['birthName', 'birthDateAd', 'chartD1'],
-  pdfFields: ['birthName', 'birthDateAd', 'chartD1', 'planetarySign'],
+  pdfFields: ['birthName', 'birthDateAd', 'chartD1', 'planetarySign', 'vimshottariDasha'],
   languages: ['en', 'ne'],
   permissions: { canView: true, canDownload: true, canPrint: true },
 };
@@ -94,6 +94,10 @@ test('versioned templates enforce immutable publications and recipient-specific 
     publicVisibility: { pdfDownload: true },
   });
 
+  let pdfMutationTarget = null;
+  let originalPdfEngine;
+  let originalPdfDasha;
+  let originalPdfDashaPresent = false;
   try {
     assert.equal(JyotishaReportTemplate.schema.path('version').instance, 'Number');
     assert.ok(JyotishaReportTemplate.schema.indexes().some(([keys, options]) => keys.templateId === 1 && keys.version === 1 && options.unique));
@@ -230,7 +234,7 @@ test('versioned templates enforce immutable publications and recipient-specific 
 
     const astrologerGrantResponse = await send('/admin/jyotisha-report-assignments', {
       token: adminToken, method: 'POST',
-      body: assignmentBody({ reportId: report._id, recipientType: 'astrologer', recipientId: astrologer._id, templateId, templateVersion: 2, canView: false, canDownload: true, downloadFields: ['birthName', 'chartD1'], languages: ['ne'], downloadLimit: 1 }),
+      body: assignmentBody({ reportId: report._id, recipientType: 'astrologer', recipientId: astrologer._id, templateId, templateVersion: 2, canView: false, canDownload: true, downloadFields: ['birthName', 'chartD1', 'vimshottariDasha'], languages: ['ne'], downloadLimit: 1 }),
     });
     assert.equal(astrologerGrantResponse.status, 201);
     const astrologerList = (await (await send('/users/jyotisha-reports', { token: astrologerToken })).json()).data;
@@ -246,8 +250,19 @@ test('versioned templates enforce immutable publications and recipient-specific 
     const invalidLanguage = await send(`/users/jyotisha-reports/${report._id}/pdf?language=fr`, { token: astrologerToken });
     assert.equal(invalidLanguage.status, 400, 'unsupported languages are rejected as invalid input');
     const storedReport = memoryStore.jyotishaReports.find((item) => String(item._id) === String(report._id));
-    const originalEngine = storedReport.engine;
+    assert.equal(storedReport.calculationManifest.validation.professionalEphemerisCertified, false, 'the assigned PDF starts from the local uncertified calculation manifest');
+    pdfMutationTarget = storedReport;
+    originalPdfEngine = storedReport.engine;
+    originalPdfDashaPresent = Object.hasOwn(storedReport.featureData, 'vimshottariDasha');
+    originalPdfDasha = structuredClone(storedReport.featureData.vimshottariDasha);
     storedReport.engine = { ...(storedReport.engine || {}), validation: 'RESTRICTED_ENGINE_VALIDATION_SENTINEL' };
+    storedReport.featureData.vimshottariDasha = {
+      birthMahadashaLord: 'Saturn',
+      atBirth: { mahadasha: { lord: 'Saturn', start: '1996-04-14T01:45:00.000Z', end: '2012-04-14T01:45:00.000Z' } },
+      ageIndexedTimeline: {
+        periods: [{ lord: 'Saturn', start: '1996-04-14T01:45:00.000Z', end: '2012-04-14T01:45:00.000Z', ageStartYears: 0, ageEndYears: 16, antardashas: [] }],
+      },
+    };
     const assignedPdfResponse = await send(`/users/jyotisha-reports/${report._id}/pdf?language=ne`, { token: astrologerToken });
     assert.equal(assignedPdfResponse.status, 200);
     const assignedPdf = Buffer.from(await assignedPdfResponse.arrayBuffer());
@@ -258,13 +273,21 @@ test('versioned templates enforce immutable publications and recipient-specific 
       assert.match(extracted.stdout, /Scoped Kundali/);
       assert.doesNotMatch(extracted.stdout, /1996-04-14|birthDateAd|Saved report ID/, 'PDF output excludes fields outside the assignment');
       assert.doesNotMatch(extracted.stdout, /अनुरोधित प्रतिवेदन खण्डका क्षमताहरू|RESTRICTED_ENGINE_VALIDATION_SENTINEL/, 'assigned PDFs omit report capability inventories and engine-validation details');
+      assert.match(extracted.stdout, /Saturn/);
+      assert.match(extracted.stdout, /0\.00–16\.00 years/, 'assigned PDFs retain permitted age-indexed facts');
+      assert.match(extracted.stdout, /पेशेवर/);
+      assert.match(extracted.stdout, /दशाका ठ्याक्कै/, 'the localized date-omission explanation remains present');
+      assert.doesNotMatch(extracted.stdout, /14 Apr 1996|14 Apr 2012|2012-04-14|01:45/);
     }
-    storedReport.engine = originalEngine;
+    storedReport.engine = originalPdfEngine;
+    if (originalPdfDashaPresent) storedReport.featureData.vimshottariDasha = originalPdfDasha;
+    else delete storedReport.featureData.vimshottariDasha;
+    pdfMutationTarget = null;
     const downloadAudit = memoryStore.jyotishaReportDownloads.at(-1);
     assert.equal(downloadAudit.recipientCategory, 'astrologer');
     assert.equal(downloadAudit.assignedTemplateId, templateId);
     assert.equal(downloadAudit.assignedTemplateVersion, 2);
-    assert.deepEqual(downloadAudit.includedFields, ['birthName', 'chartD1']);
+    assert.deepEqual(downloadAudit.includedFields, ['birthName', 'chartD1', 'vimshottariDasha']);
     assert.equal((await send(`/users/jyotisha-reports/${report._id}/pdf?language=ne`, { token: astrologerToken })).status, 403, 'the assigned download quota is enforced after one successful PDF');
 
     const guestViewerIssued = (await (await send('/guest/sessions', { method: 'POST', body: {} })).json()).data;
@@ -336,6 +359,11 @@ test('versioned templates enforce immutable publications and recipient-specific 
     assert.ok(assignmentList.some((item) => item.status === 'revoked' && item.id === userGrant.id));
     assert.ok(assignmentList.some((item) => item.status === 'active' && item.recipientType === 'astrologer' && item.templateVersion === 2));
   } finally {
+    if (pdfMutationTarget) {
+      pdfMutationTarget.engine = originalPdfEngine;
+      if (originalPdfDashaPresent) pdfMutationTarget.featureData.vimshottariDasha = originalPdfDasha;
+      else delete pdfMutationTarget.featureData.vimshottariDasha;
+    }
     for (const key of collections) memoryStore[key].splice(0, memoryStore[key].length, ...saved[key]);
   }
 });

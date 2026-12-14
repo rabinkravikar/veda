@@ -162,6 +162,47 @@ test('server PDF enforces ownership and current access, honors selected fields, 
 });
 
 
+test('PDF shows exact Dasha dates only when the calculation manifest explicitly certifies the ephemeris', async () => {
+  const start = '1996-04-14T01:45:00.000Z';
+  const end = '2012-04-14T01:45:00.000Z';
+  const featureData = {
+    birthSummary: { timeZone: 'Asia/Kathmandu' },
+    vimshottariDasha: {
+      birthMahadashaLord: 'Saturn',
+      birthMahadashaBalanceYears: '13.25',
+      atBirth: { mahadasha: { lord: 'Saturn', start, end } },
+      ageIndexedTimeline: {
+        periods: [{ lord: 'Saturn', start, end, ageStartYears: 0, ageEndYears: 16, antardashas: [] }],
+      },
+    },
+  };
+  const render = (certified) => renderJyotishaReportPdf({
+    reportView: {
+      calculationManifest: { validation: { professionalEphemerisCertified: certified } },
+      featureData,
+    },
+    pdfContent: isolatedPdfContent(['vimshottariDasha']),
+    language: 'en',
+  });
+
+  const unverified = await render(false);
+  assert.deepEqual(unverified.includedFields, ['vimshottariDasha'], 'the allowed Dasha facts remain included in the field audit');
+  const unverifiedText = spawnSync('pdftotext', ['-', '-'], { input: unverified.buffer, encoding: 'utf8' });
+  assert.equal(unverifiedText.status, 0, unverifiedText.stderr || 'pdftotext could not read the generated PDF');
+  assert.match(unverifiedText.stdout, /Saturn/);
+  assert.match(unverifiedText.stdout, /0\.00–16\.00 years/, 'age-indexed facts remain available');
+  assert.match(unverifiedText.stdout, /Exact Dasha dates are omitted/);
+  assert.doesNotMatch(unverifiedText.stdout, /14 Apr 1996|14 Apr 2012|1996-04-14|2012-04-14/);
+
+  const verified = await render(true);
+  assert.deepEqual(verified.includedFields, ['vimshottariDasha']);
+  const verifiedText = spawnSync('pdftotext', ['-', '-'], { input: verified.buffer, encoding: 'utf8' });
+  assert.equal(verifiedText.status, 0, verifiedText.stderr || 'pdftotext could not read the generated PDF');
+  assert.match(verifiedText.stdout, /14 Apr 1996/);
+  assert.match(verifiedText.stdout, /14 Apr 2012/);
+  assert.doesNotMatch(verifiedText.stdout, /Exact Dasha dates are omitted/);
+});
+
 test('server PDF returns a conflict and writes no audit event when all configured fields are disabled', async () => {
   const previousUsers = [...memoryStore.users];
   const previousReports = [...memoryStore.jyotishaReports];
