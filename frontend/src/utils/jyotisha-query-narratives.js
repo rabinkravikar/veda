@@ -1,4 +1,5 @@
 import { YOGINI_NAKSHATRA_NAMES } from '../../../shared/yogini-dasha.js';
+import { projectReturnedDivisionalChart } from '../../../shared/jyotisha-transit-projection.js';
 import { buildValidatedCurrentTransitSnapshot, RASHI_NAMES } from './jyotisha-transit-snapshot.js';
 import { getExplorerSelectorData, getReturnedVargaCharts } from './jyotisha-explorer-data.js';
 
@@ -75,8 +76,9 @@ const buildPlanetReference = (featureData, planet) => {
 const buildSignReference = (featureData, selection) => {
   const signIndex = RASHI_NAMES.indexOf(selection.sign);
   if (signIndex < 0) return null;
-  const matches = getReturnedVargaCharts(featureData).flatMap((chart) => {
-    if (selection.division && chart.division !== selection.division) return [];
+  const matches = getReturnedVargaCharts(featureData).flatMap((candidate) => {
+    const chart = projectReturnedDivisionalChart(candidate, candidate.division);
+    if (!chart || (selection.division && chart.division !== selection.division)) return [];
     return (Array.isArray(chart.houses) ? chart.houses : [])
       .filter((house) => house?.sign === selection.sign)
       .map((house) => ({ chart, house }));

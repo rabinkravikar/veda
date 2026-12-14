@@ -7,10 +7,13 @@ import { RASHI_NAMES } from '../src/utils/jyotisha-transit-snapshot.js';
 
 const lords = ['Mars', 'Venus', 'Mercury', 'Moon', 'Sun', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Saturn', 'Jupiter'];
 const vimshottariOrder = ['Ketu', 'Venus', 'Sun', 'Moon', 'Mars', 'Rahu', 'Jupiter', 'Saturn', 'Mercury'];
+const planets = ['Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn', 'Rahu', 'Ketu'];
 const access = { premiumPredictionsAvailable: true };
-const returnedChart = () => ({
-  division: 'D1',
-  houses: RASHI_NAMES.map((sign, index) => ({ house: index + 1, sign, signIndex: index, planets: [] })),
+const returnedChart = (division = 'D1') => ({
+  division,
+  ascendantSignIndex: 0,
+  ascendantSign: RASHI_NAMES[0],
+  houses: RASHI_NAMES.map((sign, index) => ({ house: index + 1, sign, signIndex: index, isLagna: index === 0, planets: planets[index] ? [planets[index]] : [] })),
 });
 const fixture = () => ({
   d1Chart: returnedChart(),
@@ -40,7 +43,7 @@ test('planet references use only a returned graha and provide bilingual generic 
   assert.match(reference.summary.en, /not an individual trait or outcome/);
   assert.equal(reference.sources[0].url, 'https://vedicpupil.in/library/books/brihat-parashara-hora-shastra/chapter-3');
   assert.equal(buildJyotishaQueryReference(fixture(), { type: 'planet', planet: 'Pluto' }, access), null);
-  assert.equal(buildJyotishaQueryReference({ d1Chart: returnedChart() }, { type: 'planet', planet: 'Mars' }, access), null);
+  assert.equal(buildJyotishaQueryReference({ d1Chart: { division: 'D1', houses: [] } }, { type: 'planet', planet: 'Mars' }, access), null);
 });
 
 test('planet references also require a complete validated transit snapshot when no chart position is returned', () => {
@@ -78,6 +81,17 @@ test('Rashi reference fails closed on contradictory returned sign index or lord'
   const wrongLord = fixture();
   wrongLord.planetaryPositions[0].signLord = 'Saturn';
   assert.equal(buildJyotishaQueryReference(wrongLord, { type: 'sign', sign: 'Mesha', division: 'D1' }, access), null);
+});
+
+test('Rashi query references require a fully validated chart in the selected division', () => {
+  const data = fixture();
+  data.d1Chart = { division: 'D1', houses: [{ house: 1, sign: 'Mesha', signIndex: 0, planets: [] }] };
+  data.d9Chart = returnedChart('D9');
+
+  assert.equal(buildJyotishaQueryReference(data, { type: 'sign', sign: 'Mesha', division: 'D1' }, access), null,
+    'an incomplete D1 candidate cannot supply a premium sign reference');
+  assert.equal(buildJyotishaQueryReference(data, { type: 'sign', sign: 'Mesha', division: 'D9' }, access)?.subject, 'Mesha',
+    'the same sign may be referenced when the selected D9 is valid and returned');
 });
 
 test('Nakshatra references map all returned stars to the BPHS Vimshottari lord sequence', () => {
