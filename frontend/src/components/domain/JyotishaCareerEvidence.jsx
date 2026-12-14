@@ -75,7 +75,7 @@ export default function JyotishaCareerEvidence({ evidence, selection, onOpenHous
   const primaryCharts = ['D1', 'D9', 'D10'];
   const availableDivisions = new Set(evidence.charts.map((chart) => chart.division));
   const current = evidence.dasha?.current;
-  const canNavigate = evidence.charts.length > 0;
+  const canNavigate = availableDivisions.has('D1');
   const currentPeriods = current ? [
     ['Mahadasha', current.mahadasha],
     ['Antardasha', current.antardasha],

@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
 import { fileURLToPath } from 'node:url';
 import { buildJyotishaCareerEvidence, CAREER_EVIDENCE_HOUSES } from '../src/utils/jyotisha-career-evidence.js';
+import { buildJyotishaRelationshipEvidence } from '../src/utils/jyotisha-relationship-evidence.js';
 import { buildJyotishaTopicOutlooks } from '../src/utils/jyotisha-topic-evidence.js';
 import { canViewPremiumPredictionOutlooks, hasVerifiedPremiumPredictionAccess } from '../src/utils/jyotisha-report-access.js';
 import { projectAssignedJyotishaReportView } from '../../backend/src/services/jyotisha-report-projection.service.js';
@@ -790,6 +791,66 @@ test('rendered career and topic narratives require confirmed premium access whil
     assert.doesNotMatch(unverifiedTopics, /BPHS Graha Shanti text reference|ākṛṣṇena|7,000/);
     assert.match(deniedCareer, /Mahadasha/);
     assert.match(deniedCareer, /Jupiter/);
+  } finally {
+    await vite.close();
+  }
+});
+
+test('career and relationship evidence links target D1 only when a validated D1 was returned', async () => {
+  const vite = await createServer({
+    configFile: fileURLToPath(new URL('../vite.config.js', import.meta.url)),
+    root: fileURLToPath(new URL('..', import.meta.url)),
+    server: { middlewareMode: true },
+    appType: 'custom',
+    logLevel: 'silent',
+  });
+  try {
+    const [{ default: CareerPanel }, { default: RelationshipPanel }] = await Promise.all([
+      vite.ssrLoadModule('/src/components/domain/JyotishaCareerEvidence.jsx'),
+      vite.ssrLoadModule('/src/components/domain/JyotishaRelationshipEvidence.jsx'),
+    ]);
+    const render = (Component, evidence) => renderToStaticMarkup(React.createElement(Component, {
+      evidence,
+      onOpenHouse: () => {},
+      onOpenPlanet: () => {},
+      onOpenNakshatra: () => {},
+      onOpenDivision: () => {},
+      language: 'en',
+    }));
+
+    for (const [label, invalidateD1] of [
+      ['missing D1', (data) => { delete data.d1Chart; }],
+      ['invalid D1', (data) => { data.d1Chart.houses[0].signIndex = 4; }],
+    ]) {
+      const data = validData();
+      invalidateD1(data);
+      const careerEvidence = buildJyotishaCareerEvidence(data);
+      const relationshipEvidence = buildJyotishaRelationshipEvidence(data);
+      assert.equal(careerEvidence.d1Available, false, label);
+      assert.equal(relationshipEvidence.d1Available, false, label);
+      assert.equal(careerEvidence.d9Available, true, label);
+      assert.equal(relationshipEvidence.d9Available, true, label);
+
+      for (const [panel, html] of [
+        ['career', render(CareerPanel, careerEvidence)],
+        ['relationship', render(RelationshipPanel, relationshipEvidence)],
+      ]) {
+        assert.doesNotMatch(html, /aria-label="Open [^"]+ chart details"/, `${label}: ${panel} D1 planet-detail links are suppressed`);
+        assert.doesNotMatch(html, /aria-label="Open [^"]+ chart placements from /, `${label}: ${panel} Dasha-to-D1 links are suppressed`);
+        assert.doesNotMatch(html, /aria-label="Open D1 in interactive chart explorer"/, `${label}: ${panel} D1 chart link is suppressed`);
+        assert.match(html, /aria-label="Open D9 in interactive chart explorer"/, `${label}: ${panel} returned D9 chart link remains`);
+        assert.match(html, /aria-label="Open [^"]+ in D9, house \d+, [^"]+"/, `${label}: ${panel} returned D9 placement links remain`);
+      }
+    }
+
+    const validEvidence = validData();
+    const validCareer = render(CareerPanel, buildJyotishaCareerEvidence(validEvidence));
+    const validRelationship = render(RelationshipPanel, buildJyotishaRelationshipEvidence(validEvidence));
+    for (const [panel, html] of [['career', validCareer], ['relationship', validRelationship]]) {
+      assert.match(html, /aria-label="Open Sun chart details"/, `${panel}: valid D1 enables planet-detail links`);
+      assert.match(html, /aria-label="Open Jupiter chart placements from Mahadasha"/, `${panel}: valid D1 enables Dasha-to-chart links`);
+      assert.match(html, /aria-label="Open D1 in interactive chart explorer"/, `${panel}: valid D1 chart link remains available`);
+    }
   } finally {
     await vite.close();
   }

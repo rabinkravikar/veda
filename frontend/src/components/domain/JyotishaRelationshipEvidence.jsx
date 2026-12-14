@@ -69,7 +69,7 @@ function PeriodCard({ label, period, onOpenPlanet, canNavigate, exactDashaDatesA
 
 export default function JyotishaRelationshipEvidence({ evidence, selection, onOpenHouse, onOpenPlanet, onOpenDivision, savedSnapshot = false, exactDashaDatesAvailable = false, language = 'en_ne' }) {
   const availableDivisions = new Set(evidence.charts.map((chart) => chart.division));
-  const canNavigate = evidence.charts.length > 0;
+  const canNavigate = availableDivisions.has('D1');
   const current = evidence.dasha?.current;
   const currentPeriods = current ? [['Mahadasha', current.mahadasha], ['Antardasha', current.antardasha], ['Pratyantardasha', current.pratyantardasha]] : [];
   const karaka = evidence.darakaraka;
