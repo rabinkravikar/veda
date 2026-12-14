@@ -47,6 +47,7 @@ const copy = Object.freeze({
   status: { en: 'Exact label comparison', ne: 'लेबलको अक्षरशः तुलना' },
   same: { en: 'Same returned label', ne: 'प्राप्त लेबल उही' },
   different: { en: 'Different returned labels', ne: 'प्राप्त लेबल फरक' },
+  comparisonScope: { en: 'The D1 planet rows compare each planet’s returned Rashi and house only; they do not grade or interpret those placements.', ne: 'D1 ग्रह पङ्क्तिहरूले प्रत्येक ग्रहको प्राप्त राशि र भाव मात्र तुलना गर्छन्; तिनलाई अंक वा व्याख्या दिँदैनन्।' },
   unavailable: { en: 'Unavailable', ne: 'उपलब्ध छैन' },
   unsupported: { en: 'Not calculated in this build', ne: 'यस संस्करणमा गणना गरिएको छैन' },
   comparisonLimit: { en: 'Same/different indicates only exact equality of returned labels; it is not a compatibility assessment, relationship outcome, or guarantee.', ne: 'उही/फरकले प्राप्त लेबलको अक्षरशः समानता मात्र जनाउँछ; यो अनुकूलता मूल्याङ्कन, सम्बन्धको परिणाम वा ग्यारेन्टी होइन।' },
@@ -61,7 +62,22 @@ const rowLabels = Object.freeze({
   d1Lagna: { en: 'D1 Lagna sign', ne: 'D1 लग्न राशि' },
   d9Lagna: { en: 'D9 Lagna sign', ne: 'D9 लग्न राशि' },
 });
-const rowLabel = (row, language) => language === 'ne' ? rowLabels[row.key].ne : language === 'en' ? rowLabels[row.key].en : `${rowLabels[row.key].en} / ${rowLabels[row.key].ne}`;
+const planetLabels = Object.freeze({
+  Sun: { en: 'D1 Sun placement', ne: 'D1 सूर्य स्थिति' },
+  Moon: { en: 'D1 Moon placement', ne: 'D1 चन्द्र स्थिति' },
+  Mercury: { en: 'D1 Mercury placement', ne: 'D1 बुध स्थिति' },
+  Venus: { en: 'D1 Venus placement', ne: 'D1 शुक्र स्थिति' },
+  Mars: { en: 'D1 Mars placement', ne: 'D1 मंगल स्थिति' },
+  Jupiter: { en: 'D1 Jupiter placement', ne: 'D1 बृहस्पति स्थिति' },
+  Saturn: { en: 'D1 Saturn placement', ne: 'D1 शनि स्थिति' },
+  Rahu: { en: 'D1 Rahu placement', ne: 'D1 राहु स्थिति' },
+  Ketu: { en: 'D1 Ketu placement', ne: 'D1 केतु स्थिति' },
+});
+const rowLabel = (row, language) => {
+  const labels = row.planet ? planetLabels[row.planet] : rowLabels[row.key];
+  if (!labels) return row.label || row.key;
+  return language === 'ne' ? labels.ne : language === 'en' ? labels.en : `${labels.en} / ${labels.ne}`;
+};
 
 export default function JyotishaKundaliMatching({ primaryFeatureData, primaryGender = '', language = 'en_ne' }) {
   const [partnerBirth, setPartnerBirth] = useState({ ...EMPTY_PARTNER });
@@ -134,6 +150,7 @@ export default function JyotishaKundaliMatching({ primaryFeatureData, primaryGen
     {comparison && <section aria-labelledby="kundali-matching-results" className="border-t border-gold-500/20 pt-4">
       <h3 id="kundali-matching-results" className="font-semibold text-maroon-900">{t('results', language)}</h3>
       <div className="mt-2 grid gap-2 sm:grid-cols-2"><article className="rounded-lg bg-ivory-100 p-3 text-xs"><h4 className="font-bold text-maroon-900">{t('primary', language)}</h4><p className="mt-1 text-earth-700">D1: {comparison.primary.d1Available ? t('returned', language) : t('unavailable', language)} · D9: {comparison.primary.d9Available ? t('returned', language) : t('unavailable', language)}</p><p className="mt-1 text-earth-700">{t('genderUsed', language)}: {genderLabel(primaryGender)}</p></article><article className="rounded-lg bg-ivory-100 p-3 text-xs"><h4 className="font-bold text-maroon-900">{t('second', language)}</h4><p className="mt-1 text-earth-700">D1: {comparison.comparison.d1Available ? t('returned', language) : t('unavailable', language)} · D9: {comparison.comparison.d9Available ? t('returned', language) : t('unavailable', language)}</p><p className="mt-1 text-earth-700">{t('genderUsed', language)}: {genderLabel(comparisonGender)}</p></article></div>
+      <p className="mt-3 text-xs text-earth-700">{t('comparisonScope', language)}</p>
       <div className="mt-3 overflow-x-auto rounded-lg border border-gold-500/20"><table className="w-full min-w-[36rem] text-left text-xs"><thead className="bg-ivory-100"><tr><th className="p-2">{t('fact', language)}</th><th className="p-2">{t('primary', language)}</th><th className="p-2">{t('second', language)}</th><th className="p-2">{t('status', language)}</th></tr></thead><tbody className="divide-y divide-gold-500/15">{comparison.rows.map((row) => <tr key={row.key}><th className="p-2 font-semibold">{rowLabel(row, language)}</th><td className="p-2">{row.primary || t('unavailable', language)}</td><td className="p-2">{row.comparison || t('unavailable', language)}</td><td className="p-2">{statusLabel(row.status)}</td></tr>)}</tbody></table></div>
       <div className="mt-3 rounded-lg bg-amber-50 p-3 text-xs text-amber-950"><p>{t('comparisonLimit', language)}</p><p className="mt-2 font-semibold">{t('unsupported', language)}</p><ul className="mt-1 list-inside list-disc">{comparison.unavailableMethods.map((method) => <li key={method}>{method.startsWith('Ashtakoota') ? t('ashtakootaUnavailable', language) : t('otherMethodsUnavailable', language)}</li>)}</ul><p className="mt-2">{t('disclosure', language)}</p></div>
     </section>}
