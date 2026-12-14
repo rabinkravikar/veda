@@ -27,6 +27,10 @@ test('interactive explorer exposes touch-sized selectors and direct links to ret
 test('interactive explorer validates transit snapshots and displays house counts only from the validated projection', async () => {
   const source = await readFile(explorer, 'utf8');
   assert.match(source, /buildValidatedCurrentTransitSnapshot\(featureData\?\.currentTransits, \{ includeMotion: true \}\)/);
+  assert.match(source, /TRANSIT_MOTION_COPY\.disclosure/);
+  assert.match(source, /Motion · direction \+ 24-hour mean \(°\/day\)/);
+  assert.match(source, /formatTransitDailyMotion\(planet\.dailyMotionDegPerDay, language\)/);
+  assert.match(source, /centered 24-hour difference of locally calculated sidereal longitudes/);
   assert.match(source, /getTransitHouseProjection\(featureData\)/);
   assert.match(source, /getTransitNatalSameSignComparison\(featureData\)/);
   assert.match(source, /const transitTimestamp = details\.transit \?/);

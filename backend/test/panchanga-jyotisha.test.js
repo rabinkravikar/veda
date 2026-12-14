@@ -243,6 +243,9 @@ test('local Jyotisha calculation returns documented chart foundations and nested
   assert.equal(data.currentTransits.positions.length, 9);
   assert.equal(new Set(data.currentTransits.positions.map((planet) => planet.name)).size, 9);
   assert.ok(data.currentTransits.positions.every((planet) => Number.isFinite(planet.longitude) && planet.longitude >= 0 && planet.longitude < 360 && planet.signIndex === Math.floor(planet.longitude / 30) && planet.degreeInSign >= 0 && planet.degreeInSign < 30));
+  assert.ok(data.currentTransits.positions.every((planet) => Number.isFinite(planet.dailyMotionDegPerDay)
+    && planet.motionDirection === (planet.dailyMotionDegPerDay < 0 ? 'retrograde' : 'direct')));
+  assert.match(result.engine.motionConvention, /centered 24-hour difference.*not ephemeris-certified/);
   assert.match(data.currentTransits.note, /Current sidereal sky positions only/);
   assert.equal(data.birthSummary.birthDateCalendar, 'ad');
   assert.equal(data.birthSummary.birthDateGregorian, '1996-04-14');

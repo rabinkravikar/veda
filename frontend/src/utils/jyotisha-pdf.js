@@ -196,15 +196,18 @@ export const buildJyotishaPdfHtml = ({ featureData = {}, engine = {}, calculatio
   const sameSignComparison = enabled(pdfContent, 'currentTransits') && d1PdfEnabled && sameSignRequested
     ? getTransitNatalSameSignComparison(featureData)
     : null;
+  const dailyMotionEnabled = enabled(pdfContent, 'currentTransits') && enabled(pdfContent, 'planetaryDailyMotion');
+  const hasDailyMotion = dailyMotionEnabled && transit?.positions.some((planet) => Number.isFinite(planet.dailyMotionDegPerDay));
   const transitHouseByPlanet = new Map((transitHouseProjection?.positions || []).map((placement) => [placement.name, placement]));
   const sameSignByPlanet = new Map((sameSignComparison?.positions || []).map((placement) => [placement.name, placement]));
-  const transitHeaders = ['Graha', 'Longitude', 'Sign', 'Degree', 'Motion', 'Whole-sign house from Lagna', 'Whole-sign house from Moon', ...(sameSignComparison ? ['Natal planets in the same sign'] : [])];
+  const transitHeaders = ['Graha', 'Longitude', 'Sign', 'Degree', 'Motion', ...(hasDailyMotion ? [LABELS.planetaryDailyMotion] : []), 'Whole-sign house from Lagna', 'Whole-sign house from Moon', ...(sameSignComparison ? ['Natal planets in the same sign'] : [])];
   const transitTable = transit
     ? table(transitHeaders, transit.positions.map((planet) => {
       const house = transitHouseByPlanet.get(planet.name);
       const sameSign = sameSignByPlanet.get(planet.name);
       const sameSignCell = sameSignComparison ? `<td>${esc(sameSign?.natalPlanetsSameSign.join(', ') || 'None')}</td>` : '';
-      return `<tr><th>${esc(planet.name || '')}</th><td>${esc(fmt(planet.longitude))}</td><td>${esc(fmt(planet.sign))}</td><td>${esc(fmt(planet.degreeInSign))}</td><td>${esc(fmt(planet.motionDirection))}</td><td>${esc(fmt(house?.fromLagna ?? '—'))}</td><td>${esc(fmt(house?.fromMoon ?? '—'))}</td>${sameSignCell}</tr>`;
+      const motionSpeedCell = hasDailyMotion ? `<td>${esc(Number.isFinite(planet.dailyMotionDegPerDay) ? fmt(planet.dailyMotionDegPerDay) : '—')}</td>` : '';
+      return `<tr><th>${esc(planet.name || '')}</th><td>${esc(fmt(planet.longitude))}</td><td>${esc(fmt(planet.sign))}</td><td>${esc(fmt(planet.degreeInSign))}</td><td>${esc(fmt(planet.motionDirection))}</td>${motionSpeedCell}<td>${esc(fmt(house?.fromLagna ?? '—'))}</td><td>${esc(fmt(house?.fromMoon ?? '—'))}</td>${sameSignCell}</tr>`;
     }))
     : '';
   const transitUnavailable = featureData.currentTransits != null && !transit
@@ -220,11 +223,14 @@ export const buildJyotishaPdfHtml = ({ featureData = {}, engine = {}, calculatio
     : transit && sameSignRequested
       ? '<p class="empty">The natal same-sign comparison is unavailable because D1 is not enabled for this PDF or the validated D1 snapshot is unavailable.</p>'
       : '';
+  const transitMotionDisclosure = hasDailyMotion
+    ? '<p class="caption">Daily-motion values are centered 24-hour differences of locally calculated sidereal longitudes. Rahu/Ketu use mean-node motion; estimates can blur near stations and are not ephemeris-certified. No station or event dates are inferred.</p>'
+    : '';
   const transitSaturnMoonClassification = transit
     ? `<p class="caption"><strong>Saturn / natal Moon sign-count at this transit snapshot:</strong> ${saturnMoonLabel ? esc(saturnMoonLabel.en) : 'Unavailable because D1 is not enabled for this PDF or validated natal Moon and Saturn transit signs are unavailable.'}</p><p class="caption">Common sign-count convention only: Sade Sati uses Saturn in the 12th, 1st, or 2nd sign from natal Moon; Dhaiya uses the 4th or 8th. No dates, durations, or outcomes are inferred.</p>`
     : '';
   const transitSection = enabled(pdfContent, 'currentTransits')
-    ? section(savedSnapshot ? 'Saved transit snapshot' : 'Current transit snapshot', transit ? `<p class="caption">Server snapshot time: ${esc(fmt(transit.calculatedAt))}</p>${transitHouseDisclosure}${transitSaturnMoonClassification}${transitSameSignDisclosure}${transitTable}` : transitUnavailable)
+    ? section(savedSnapshot ? 'Saved transit snapshot' : 'Current transit snapshot', transit ? `<p class="caption">Server snapshot time: ${esc(fmt(transit.calculatedAt))}</p>${transitHouseDisclosure}${transitSaturnMoonClassification}${transitSameSignDisclosure}${transitMotionDisclosure}${transitTable}` : transitUnavailable)
     : '';
 
   const chartFacts = enabled(pdfContent, 'introductoryInterpretation') ? featureData.introductoryInterpretation?.text : '';

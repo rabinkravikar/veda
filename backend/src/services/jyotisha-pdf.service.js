@@ -18,7 +18,7 @@ import { validateParashariCharaDashaSignOrder } from '../../../shared/jyotisha-c
 
 const FONT_PATH = fileURLToPath(new URL('../../assets/fonts/NotoSansDevanagari-Regular.ttf', import.meta.url));
 const LATIN_FONT_PATH = fileURLToPath(new URL('../../assets/fonts/NotoSans-Regular.ttf', import.meta.url));
-export const JYOTISHA_PDF_TEMPLATE_VERSION = 'kundali-facts-v5';
+export const JYOTISHA_PDF_TEMPLATE_VERSION = 'kundali-facts-v6';
 
 const FIELD_LABELS = Object.freeze({
   birthName: ['Name', 'नाम'],
@@ -112,6 +112,10 @@ const SECTION_LABELS = Object.freeze({
   ashtakavarga: ['Numeric Ashtakavarga · no interpretation', 'अष्टकवर्गका संख्यात्मक मान · व्याख्या होइन'],
   transits: ['Returned transit snapshot', 'प्राप्त गोचर विवरण'],
   transitUnavailable: ['Returned transit data did not pass validation and was omitted.', 'प्राप्त गोचर विवरण प्रमाणीकरणमा सफल नभएकाले हटाइएको छ।'],
+  transitMotionDisclosure: [
+    'Daily-motion values are centered 24-hour differences of locally calculated sidereal longitudes. Rahu/Ketu use mean-node motion; estimates can blur near stations and are not ephemeris-certified. No station or event dates are inferred.',
+    'दैनिक गति मान स्थानीय रूपमा गणना गरिएका निरयन देशान्तरको केन्द्रित २४-घण्टे अन्तर हुन्। राहु/केतुमा औसत नोड गति प्रयोग हुन्छ; ग्रह स्थिर हुने समयनजिक अनुमान अस्पष्ट हुन सक्छन् र प्रमाणित इफेमेरिस होइनन्। स्थिर हुने वा घटनाका मिति निकालिँदैनन्।',
+  ],
   transitHouseDisclosure: ['Whole-sign houses are numeric sign counts from validated D1 Lagna/Moon signs to validated transit signs; no outcomes are inferred.', 'समराशि भाव मान्य D1 लग्न/चन्द्र राशि र मान्य गोचर राशिबीचको संख्यात्मक राशि गणना मात्र हुन्; कुनै परिणामको निष्कर्ष निकालिएको छैन।'],
   transitHouseUnavailable: ['D1-derived houses are unavailable because D1 is not enabled for this PDF or validated D1 references are unavailable.', 'यस PDF मा D1 सक्षम नभएकाले वा मान्य D1 सन्दर्भ उपलब्ध नभएकाले D1-आधारित भाव उपलब्ध छैनन्।'],
   transitSameSignUnavailable: ['The natal same-sign comparison is unavailable because D1 is not enabled for this PDF or the validated D1 snapshot is unavailable.', 'यस PDF मा D1 सक्षम नभएकाले वा मान्य D1 विवरण उपलब्ध नभएकाले जन्मकालीन समान-राशि तुलना उपलब्ध छैन।'],
@@ -679,6 +683,8 @@ const addTransitSection = (doc, { featureData, pdfContent, language, includedFie
     return;
   }
   const positions = transit.positions;
+  const dailyMotionEnabled = isEnabled(pdfContent, 'planetaryDailyMotion');
+  const hasDailyMotion = dailyMotionEnabled && positions.some((planet) => Number.isFinite(planet.dailyMotionDegPerDay));
   const d1PdfEnabled = isEnabled(pdfContent, 'chartD1');
   const houseProjection = d1PdfEnabled ? buildWholeSignTransitHouseProjection(featureData?.d1Chart, rawTransit) : null;
   const saturnMoonClassification = d1PdfEnabled ? buildCurrentSaturnMoonTransitClassification(featureData?.d1Chart, rawTransit) : null;
@@ -690,6 +696,7 @@ const addTransitSection = (doc, { featureData, pdfContent, language, includedFie
   const houseByPlanet = new Map((houseProjection?.positions || []).map((placement) => [placement.name, placement]));
   const sameSignByPlanet = new Map((sameSignComparison?.positions || []).map((placement) => [placement.name, placement]));
   includedFields.add('currentTransits');
+  if (hasDailyMotion) includedFields.add('planetaryDailyMotion');
   if (sameSignComparison) includedFields.add('transitNatalSameSign');
   addSection(doc, localized(SECTION_LABELS.transits, language));
   if (hasText(transit.calculatedAt)) addLine(doc, `${localized(FIELD_LABELS.reportDate, language)}: ${scalar(transit.calculatedAt)}`, { size: 8 });
@@ -705,6 +712,7 @@ const addTransitSection = (doc, { featureData, pdfContent, language, includedFie
   addLine(doc, localized(SECTION_LABELS.transitSaturnMoonDisclosure, language), { size: 8, color: '#62564e' });
   if (sameSignComparison) addLine(doc, localized(SECTION_LABELS.transitSameSignDisclosure, language), { size: 8, color: '#62564e' });
   else if (sameSignRequested) addLine(doc, localized(SECTION_LABELS.transitSameSignUnavailable, language), { size: 8, color: '#62564e' });
+  if (hasDailyMotion) addLine(doc, localized(SECTION_LABELS.transitMotionDisclosure, language), { size: 8, color: '#62564e' });
   for (const planet of positions) {
     const name = scalar(planet?.name, 80);
     if (!name) continue;
@@ -712,6 +720,9 @@ const addTransitSection = (doc, { featureData, pdfContent, language, includedFie
     const sameSign = sameSignByPlanet.get(name);
     const values = [
       ['longitude', planet.longitude], ['sign', planet.sign], ['degree', planet.degreeInSign], ['motion', planet.motionDirection],
+      ...(dailyMotionEnabled && Number.isFinite(planet.dailyMotionDegPerDay)
+        ? [[localized(FIELD_LABELS.planetaryDailyMotion, language), planet.dailyMotionDegPerDay]]
+        : []),
       ...(house ? [
         [localized(FIELD_LABELS.transitHouseFromLagna, language), house.fromLagna],
         [localized(FIELD_LABELS.transitHouseFromMoon, language), house.fromMoon],

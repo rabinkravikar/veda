@@ -122,7 +122,7 @@ function PlanetDetails({ featureData, selection, onSelect, savedSnapshot, exactD
 
     <div><h4 className="text-sm font-bold text-maroon-900">{savedSnapshot ? 'Saved transit snapshot' : 'Current transit'} · same planet</h4>
       {details.transit ? <div className="mt-2 rounded-lg bg-ivory-100 p-3 text-xs">
-        <p><strong>{details.planetName}:</strong> {degrees(details.transit.longitude)} · {displayValue(details.transit.sign)} · {degrees(details.transit.degreeInSign, 3)} · {displayValue(details.transit.motionDirection)}</p>
+        <p><strong>{details.planetName}:</strong> {degrees(details.transit.longitude)} · {displayValue(details.transit.sign)} · {degrees(details.transit.degreeInSign, 3)} · {displayValue(details.transit.motionDirection)} · {formatTransitDailyMotion(details.transit.dailyMotionDegPerDay, language)}</p>
         <p className="mt-1 text-[10px] text-earth-600">{savedSnapshot ? 'Saved calculation time' : 'Server snapshot time'}: {displayValue(transitTimestamp)}. {savedSnapshot ? 'This is the saved chart’s transit snapshot and may not reflect current positions.' : 'This is a current sky position only.'}</p>
         {details.transitHouse ? <div className="mt-2 rounded-md bg-white p-2">
           <p><strong>{localizedCopy(TRANSIT_HOUSE_COPY.fromLagna, language)}:</strong> {details.transitHouse.fromLagna} · <strong>{localizedCopy(TRANSIT_HOUSE_COPY.fromMoon, language)}:</strong> {details.transitHouse.fromMoon}</p>
@@ -196,6 +196,19 @@ const TRANSIT_NATAL_COPY = Object.freeze({
     ne: 'राशि-समानताको तुलना मात्र; यसले अंश-आधारित युति, दृष्टि, समय-अवधि वा परिणाम दाबी गर्दैन।',
   },
 });
+
+const TRANSIT_MOTION_COPY = Object.freeze({
+  heading: { en: 'Motion · direction + 24-hour mean (°/day)', ne: 'गति · दिशा र २४-घण्टे औसत (°/दिन)' },
+  unit: { en: '°/day', ne: '°/दिन' },
+  notReturned: { en: 'Not returned', ne: 'प्राप्त भएन' },
+  disclosure: {
+    en: 'Daily motion is a centered 24-hour difference of locally calculated sidereal longitudes. Rahu/Ketu use mean-node motion; estimates can blur near stations and are not ephemeris-certified. No station or event dates are inferred.',
+    ne: 'दैनिक गति स्थानीय निरयन देशान्तरको केन्द्रित २४-घण्टे अन्तर हो। राहु/केतुमा औसत नोड गति प्रयोग हुन्छ; ग्रह स्थिर हुने समयनजिक अनुमान अस्पष्ट हुन सक्छ र प्रमाणित इफेमेरिस होइन। स्थिर हुने वा घटनाका मिति निकालिँदैनन्।',
+  },
+});
+const formatTransitDailyMotion = (value, language) => Number.isFinite(value)
+  ? `${Number(value.toFixed(8))}${localizedCopy(TRANSIT_MOTION_COPY.unit, language)}`
+  : localizedCopy(TRANSIT_MOTION_COPY.notReturned, language);
 
 function JyotishaKnowledgeLinks({ selection, featureData, currentChart, division, language }) {
   const queries = useMemo(() => getJyotishaKnowledgeLinkQueries({ selection, featureData, currentChart, division }), [selection, featureData, currentChart, division]);
@@ -432,10 +445,11 @@ export default function JyotishaInteractiveExplorer({ featureData, engine, calcu
     {Array.isArray(transit?.positions) && transit.positions.length > 0 && <div>
       <h3 className="font-semibold text-maroon-900">{savedSnapshot ? 'Saved transit snapshot' : 'Current transit snapshot'} · select a planet</h3>
       <p className="mt-1 text-[10px] text-earth-600">{savedSnapshot ? 'Saved calculation snapshot from' : 'Server-calculated at'} {displayValue(transit.calculatedAt)}. Sidereal positions only. {localizedCopy(transitHouseProjection ? TRANSIT_HOUSE_COPY.disclosure : TRANSIT_HOUSE_COPY.unavailable, language)}</p>
+      <p className="mt-1 text-[10px] text-earth-600">{localizedCopy(TRANSIT_MOTION_COPY.disclosure, language)}</p>
       {transitHouseProjection && <p className="mt-1 text-[10px] text-earth-600">{localizedCopy(TRANSIT_HOUSE_COPY.references, language)}: Lagna {transitHouseProjection.referenceSigns.lagna} · Moon {transitHouseProjection.referenceSigns.moon}.</p>}
-      <div className="mt-2 overflow-x-auto rounded-lg border border-gold-500/20"><table className="w-full min-w-[54rem] text-left text-xs"><thead className="bg-ivory-100"><tr><th className="p-2">Graha</th><th className="p-2">Longitude</th><th className="p-2">Rashi</th><th className="p-2">Degree</th><th className="p-2">Motion</th><th className="p-2">{localizedCopy(TRANSIT_HOUSE_COPY.fromLagna, language)}</th><th className="p-2">{localizedCopy(TRANSIT_HOUSE_COPY.fromMoon, language)}</th></tr></thead><tbody className="divide-y divide-gold-500/15">{transit.positions.map((planet) => {
+      <div className="mt-2 overflow-x-auto rounded-lg border border-gold-500/20"><table className="w-full min-w-[54rem] text-left text-xs"><thead className="bg-ivory-100"><tr><th className="p-2">Graha</th><th className="p-2">Longitude</th><th className="p-2">Rashi</th><th className="p-2">Degree</th><th className="p-2">{localizedCopy(TRANSIT_MOTION_COPY.heading, language)}</th><th className="p-2">{localizedCopy(TRANSIT_HOUSE_COPY.fromLagna, language)}</th><th className="p-2">{localizedCopy(TRANSIT_HOUSE_COPY.fromMoon, language)}</th></tr></thead><tbody className="divide-y divide-gold-500/15">{transit.positions.map((planet) => {
         const house = transitHouseByPlanet.get(planet.name);
-        return <tr key={planet.name}><td className="p-2"><SelectableLabel label={`Explore transit and natal ${planet.name}`} selected={selection?.type === 'planet' && selection.planet === planet.name} onClick={() => selectPlanet(planet.name)}>{planet.name}</SelectableLabel></td><td className="p-2">{degrees(planet.longitude)}</td><td className="p-2">{displayValue(planet.sign)}</td><td className="p-2">{degrees(planet.degreeInSign, 3)}</td><td className="p-2">{displayValue(planet.motionDirection)}</td><td className="p-2">{house ? house.fromLagna : localizedCopy(TRANSIT_HOUSE_COPY.notReturned, language)}</td><td className="p-2">{house ? house.fromMoon : localizedCopy(TRANSIT_HOUSE_COPY.notReturned, language)}</td></tr>;
+        return <tr key={planet.name}><td className="p-2"><SelectableLabel label={`Explore transit and natal ${planet.name}`} selected={selection?.type === 'planet' && selection.planet === planet.name} onClick={() => selectPlanet(planet.name)}>{planet.name}</SelectableLabel></td><td className="p-2">{degrees(planet.longitude)}</td><td className="p-2">{displayValue(planet.sign)}</td><td className="p-2">{degrees(planet.degreeInSign, 3)}</td><td className="p-2">{displayValue(planet.motionDirection)} · {formatTransitDailyMotion(planet.dailyMotionDegPerDay, language)}</td><td className="p-2">{house ? house.fromLagna : localizedCopy(TRANSIT_HOUSE_COPY.notReturned, language)}</td><td className="p-2">{house ? house.fromMoon : localizedCopy(TRANSIT_HOUSE_COPY.notReturned, language)}</td></tr>;
       })}</tbody></table></div>
     </div>}
 

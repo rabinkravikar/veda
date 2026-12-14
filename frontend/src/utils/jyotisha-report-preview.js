@@ -156,7 +156,7 @@ const INDEX_ROUNDING_TOLERANCE = 0.000006;
 const POSITION_ROUNDING_TOLERANCE = 0.00051;
 const DASHA_LORDS = new Set(['Ketu', 'Venus', 'Sun', 'Moon', 'Mars', 'Rahu', 'Jupiter', 'Saturn', 'Mercury']);
 
-const buildCurrentTransitSnapshot = buildValidatedCurrentTransitSnapshot;
+const buildCurrentTransitSnapshot = (source) => buildValidatedCurrentTransitSnapshot(source, { includeMotion: true });
 
 const buildDivisionalChartPreviews = (featureData) => {
   const validByDivision = new Map();

@@ -183,7 +183,7 @@ test('server PDF renders only a Dasha-gated validated Chara sign order with no i
 
   const selected = await render();
   assert.deepEqual(selected.includedFields, ['charaDashaSequence']);
-  assert.equal(selected.templateVersion, 'kundali-facts-v5');
+  assert.equal(selected.templateVersion, 'kundali-facts-v6');
   const selectedText = textFrom(selected.buffer);
   if (selectedText !== null) {
     assert.match(selectedText, /BPHS Chara Dasha · sign order only/);
@@ -233,7 +233,7 @@ test('server PDF includes only selected, validated numeric Ashtottari facts and 
     birthMahadashaPratyantardashas: [{ antardashaLord: 'UNTRUSTED_PARENT', pratyantardashas: [{ lord: 'UNTRUSTED_LORD', durationYears: 999 }]}],
   });
   assert.deepEqual(selected.includedFields, ['ashtottariDasha']);
-  assert.equal(selected.templateVersion, 'kundali-facts-v5');
+  assert.equal(selected.templateVersion, 'kundali-facts-v6');
   const selectedText = textFrom(selected.buffer);
   if (selectedText !== null) {
     assert.match(selectedText, /Ashtottari Dasha · numeric facts only/);
@@ -703,12 +703,14 @@ test('server PDF gates D1-derived transit facts and independently audits a valid
     positions: names.map((name, index) => {
       const longitude = 1.25 + index * 41.25;
       const signIndex = Math.floor(longitude / 30);
+      const dailyMotionDegPerDay = name === 'Sun' ? 0.985647 : name === 'Saturn' ? -0.055555 : undefined;
       return {
         name,
         longitude,
         signIndex,
         sign: signs[signIndex],
         degreeInSign: Math.round((longitude - signIndex * 30) * 1000) / 1000,
+        dailyMotionDegPerDay,
         motionDirection: name === 'Sun' ? 'direct' : name === 'Moon' ? 'stationary' : name === 'Saturn' ? 'retrograde' : undefined,
         interpretation: 'UNTRUSTED_TRANSIT_INTERPRETATION',
       };
@@ -726,8 +728,8 @@ test('server PDF gates D1-derived transit facts and independently audits a valid
       planets: names[index] ? [names[index]] : [],
     })),
   };
-  const included = await render(validTransit, validD1, ['currentTransits', 'chartD1', 'transitNatalSameSign']);
-  assert.deepEqual(included.includedFields, ['chartD1', 'currentTransits', 'transitNatalSameSign']);
+  const included = await render(validTransit, validD1, ['currentTransits', 'chartD1', 'transitNatalSameSign', 'planetaryDailyMotion']);
+  assert.deepEqual(included.includedFields, ['chartD1', 'currentTransits', 'planetaryDailyMotion', 'transitNatalSameSign']);
   const includedText = textFrom(included.buffer);
   if (includedText !== null) {
     assert.match(includedText, /Returned transit snapshot/);
@@ -744,6 +746,8 @@ test('server PDF gates D1-derived transit facts and independently audits a valid
     assert.match(includedText, /Dhaiya sign-count:\s+Saturn in Dhanu is 8th from natal Moon Vrishabha\./);
     assert.match(includedText, /Common sign-count convention only/);
     assert.match(includedText, /No dates, durations, or outcomes are inferred/);
+    assert.match(includedText, /Daily motion estimate \(°\/day\): 0\.985647/);
+    assert.match(includedText, /centered 24-hour differences of locally calculated sidereal longitudes/);
     assert.doesNotMatch(includedText, /UNTRUSTED_TRANSIT_NOTE|UNTRUSTED_TRANSIT_INTERPRETATION|stationary/);
   } else {
     assert.ok(included.buffer.toString('latin1').includes('/FontFile2'), 'the PDF embeds the chart fonts');
@@ -756,6 +760,7 @@ test('server PDF gates D1-derived transit facts and independently audits a valid
     assert.match(withoutD1Text, /Unavailable because D1 is not enabled for this PDF or validated natal Moon and Saturn transit signs are unavailable/);
     assert.doesNotMatch(withoutD1Text, /Dhaiya sign-count:\s+Saturn in Dhanu/);
     assert.doesNotMatch(withoutD1Text, /Transit house\s+from Lagna:|Transit house\s+from Moon:|Natal planets in the same sign:/);
+    assert.doesNotMatch(withoutD1Text, /Daily motion estimate \(°\/day\):|0\.985647|-0\.055555/, 'transit motion speed is hidden when its independent PDF field is disabled');
   }
 
   const includedNepali = await render(validTransit, validD1, ['currentTransits', 'chartD1'], 'ne');
@@ -783,6 +788,14 @@ test('server PDF gates D1-derived transit facts and independently audits a valid
   assert.deepEqual(withoutTransitPermission.includedFields, ['chartD1']);
   const withoutTransitText = textFrom(withoutTransitPermission.buffer);
   if (withoutTransitText !== null) assert.doesNotMatch(withoutTransitText, /Returned transit snapshot|Natal planets in the same sign:/);
+
+  const invalidMotion = structuredClone(validTransit);
+  invalidMotion.positions.find(({ name }) => name === 'Sun').dailyMotionDegPerDay = Number.POSITIVE_INFINITY;
+  delete invalidMotion.positions.find(({ name }) => name === 'Saturn').dailyMotionDegPerDay;
+  const invalidMotionOutput = await render(invalidMotion, validD1, ['currentTransits', 'planetaryDailyMotion']);
+  assert.deepEqual(invalidMotionOutput.includedFields, ['currentTransits'], 'non-finite or missing speed is omitted from the audit field set');
+  const invalidMotionText = textFrom(invalidMotionOutput.buffer);
+  if (invalidMotionText !== null) assert.doesNotMatch(invalidMotionText, /Daily motion estimate \(°\/day\):|0\.985647|-0\.055555/);
 
   const invalidD1 = structuredClone(validD1);
   invalidD1.houses[0].sign = 'Invented';

@@ -22,6 +22,7 @@ export const buildValidatedCurrentTransitSnapshot = (source, { includeMotion = f
       degreeInSign: item.degreeInSign,
     };
     if (includeMotion && ['direct', 'retrograde'].includes(item.motionDirection)) projected.motionDirection = item.motionDirection;
+    if (includeMotion && Number.isFinite(item.dailyMotionDegPerDay)) projected.dailyMotionDegPerDay = item.dailyMotionDegPerDay;
     byPlanet.set(item.name, projected);
   }
   if (TRANSIT_PLANETS.some((name) => !byPlanet.has(name))) return null;

@@ -20,9 +20,11 @@ const validCurrentTransits = () => ({
   positions: transitPlanets.map((name, index) => {
     const longitude = name === 'Mars' ? 200 : 2.25 + index * 37.125;
     const signIndex = Math.floor(longitude / 30);
+    const dailyMotionDegPerDay = name === 'Mars' ? -0.524234 : 0.985647;
     return {
       name, longitude, signIndex, sign: RASHI_NAMES[signIndex],
-      degreeInSign: longitude - signIndex * 30, motionDirection: name === 'Mars' ? 'retrograde' : 'direct', interpretation: 'untrusted detail',
+      degreeInSign: longitude - signIndex * 30, motionDirection: dailyMotionDegPerDay < 0 ? 'retrograde' : 'direct',
+      dailyMotionDegPerDay, interpretation: 'untrusted detail',
     };
   }),
 });
@@ -166,6 +168,7 @@ test('planet lookups connect natal data, all returned vargas, current transit, c
   assert.equal(linked.transit.sign, 'Tula');
   assert.equal(linked.transit.longitude, 200);
   assert.equal(linked.transit.motionDirection, 'retrograde');
+  assert.equal(linked.transit.dailyMotionDegPerDay, -0.524234);
   assert.equal('interpretation' in linked.transit, false);
   assert.deepEqual(linked.currentDashaRoles.map(({ level }) => level), ['antardasha']);
   assert.deepEqual(linked.planetsInSameNakshatra.map((planet) => planet.name), ['Mars']);
@@ -243,6 +246,18 @@ test('linked planet transit details fail closed unless the full timestamped snap
     assert.equal(linked.transit, null, `${label}: no raw transit value is exposed`);
     assert.equal(linked.transitHouse, null, `${label}: no transit house is exposed`);
   }
+});
+
+test('linked transit details preserve finite speed only and omit missing or non-finite estimates', () => {
+  const currentTransits = structuredClone(fixture.currentTransits);
+  currentTransits.positions.find(({ name }) => name === 'Mars').dailyMotionDegPerDay = Number.POSITIVE_INFINITY;
+  delete currentTransits.positions.find(({ name }) => name === 'Sun').dailyMotionDegPerDay;
+  const mars = getLinkedPlanetData({ ...fixture, currentTransits }, 'Mars').transit;
+  const sun = getLinkedPlanetData({ ...fixture, currentTransits }, 'Sun').transit;
+  assert.equal(mars.motionDirection, 'retrograde');
+  assert.equal(Object.hasOwn(mars, 'dailyMotionDegPerDay'), false);
+  assert.equal(sun.motionDirection, 'direct');
+  assert.equal(Object.hasOwn(sun, 'dailyMotionDegPerDay'), false);
 });
 
 test('house and sign lookups connect matching returned cells across charts', () => {

@@ -59,9 +59,11 @@ const validCurrentTransits = () => ({
   positions: transitPlanets.map((name, index) => {
     const longitude = 1.25 + index * 41.25;
     const signIndex = Math.floor(longitude / 30);
+    const dailyMotionDegPerDay = index === 1 ? 0 : index === 6 ? -0.055555 : 0.123456;
     return {
       name, longitude, signIndex, sign: chartSignOrder[signIndex],
       degreeInSign: Math.round((longitude - signIndex * 30) * 1000) / 1000,
+      motionDirection: dailyMotionDegPerDay < 0 ? 'retrograde' : 'direct', dailyMotionDegPerDay,
       nakshatra: 'untrusted detail', interpretation: 'must not be shown',
     };
   }),
@@ -195,7 +197,9 @@ test('Section 7 shows only the validated server-returned current sidereal snapsh
   assert.deepEqual(report.currentTransitSnapshot.positions.map(({ name }) => name), transitPlanets);
   assert.deepEqual(report.currentTransitSnapshot.positions[0], {
     name: 'Sun', longitude: 1.25, sign: 'Mesha', degreeInSign: 1.25,
+    motionDirection: 'direct', dailyMotionDegPerDay: 0.123456,
   });
+  assert.equal(report.currentTransitSnapshot.positions[1].dailyMotionDegPerDay, 0, 'zero is a finite returned estimate');
   assert.deepEqual(report.currentTransitSnapshot.wholeSignReferenceSigns, { lagna: 'Mesha', moon: 'Vrishabha' });
   assert.deepEqual(report.currentTransitSnapshot.wholeSignHousePlacements, [
     { name: 'Sun', fromLagna: 1, fromMoon: 12 },
@@ -222,6 +226,20 @@ test('Section 7 shows only the validated server-returned current sidereal snapsh
   assert.equal('nakshatra' in report.currentTransitSnapshot.positions[0], false);
   assert.equal(report.unavailableSections.some((section) => section.number === 7), false);
   assert.equal(report.predictions, undefined);
+});
+
+test('Section 7 preserves only allowed finite motion values without invalidating the transit snapshot', () => {
+  const source = validCurrentTransits();
+  source.positions[0].dailyMotionDegPerDay = Number.NaN;
+  delete source.positions[1].dailyMotionDegPerDay;
+  source.positions[2].motionDirection = 'stationary';
+  const report = buildJyotishaReportPreview({ currentTransits: source }, {});
+  const positions = report.currentTransitSnapshot.positions;
+  assert.equal(positions.length, 9);
+  assert.equal(Object.hasOwn(positions[0], 'dailyMotionDegPerDay'), false, 'non-finite speed is omitted');
+  assert.equal(Object.hasOwn(positions[1], 'dailyMotionDegPerDay'), false, 'missing speed is omitted');
+  assert.equal(Object.hasOwn(positions[2], 'motionDirection'), false, 'unrecognized motion direction is stripped');
+  assert.equal(positions[2].dailyMotionDegPerDay, 0.123456, 'a finite speed remains available independently of an invalid direction label');
 });
 
 test('Section 7 withholds house numbers unless both validated D1 references and a validated transit snapshot exist', () => {

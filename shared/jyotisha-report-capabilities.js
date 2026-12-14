@@ -1,4 +1,4 @@
-export const JYOTISHA_REPORT_CAPABILITY_VERSION = 'jyotisha-report-capability-v4';
+export const JYOTISHA_REPORT_CAPABILITY_VERSION = 'jyotisha-report-capability-v5';
 
 const sectionDefinitions = [
   {
@@ -67,8 +67,8 @@ const sectionDefinitions = [
     capability: 'partial',
     title: { en: 'Planetary transits', ne: 'ग्रह गोचर' },
     reason: {
-      en: 'A current sidereal-position snapshot is shown only when the server returns a canonical timestamp and all nine validated planetary positions. With validated D1 Moon and snapshot Saturn signs, a common Sade Sati/Dhaiya sign-count label is shown as position-only context. The local approximation is not ephemeris-certified; transit windows and personal outcome predictions are unavailable.',
-      ne: 'सर्भरबाट प्रमाणित समयचिह्न र नौवटै मान्य ग्रहस्थिति प्राप्त हुँदा मात्र हालको सायन स्थिति स्न्यापसट देखाइन्छ। मान्य D1 चन्द्र र स्न्यापसट शनिको राशिबाट सामान्य साढेसाती/ढैय्या राशि-गणना स्थिति मात्र देखाइन्छ। स्थानीय अनुमान प्रमाणित इफेमेरिस होइन; गोचर अवधि र व्यक्तिगत परिणाम भविष्यवाणी उपलब्ध छैन।',
+      en: 'A current sidereal-position snapshot is shown only when the server returns a canonical timestamp and all nine validated planetary positions. Where both the transit and daily-motion PDF fields are enabled, finite direction/speed values are shown as centered 24-hour estimates; they are approximate and can blur near stations. With validated D1 Moon and snapshot Saturn signs, a common Sade Sati/Dhaiya sign-count label is shown as position-only context. The local approximation is not ephemeris-certified; transit windows and personal outcome predictions are unavailable.',
+      ne: 'सर्भरबाट प्रमाणित समयचिह्न र नौवटै मान्य ग्रहस्थिति प्राप्त हुँदा मात्र हालको सायन स्थिति स्न्यापसट देखाइन्छ। गोचर र दैनिक-गति PDF दुवै विकल्प सक्षम हुँदा मात्र प्राप्त भएका वैध दिशा/गति मान केन्द्रित २४-घण्टाका अनुमानका रूपमा देखाइन्छन्; ती अनुमानित हुन् र ग्रह स्थिर हुने समयनजिक अस्पष्ट हुन सक्छन्। मान्य D1 चन्द्र र स्न्यापसट शनिको राशिबाट सामान्य साढेसाती/ढैय्या राशि-गणना स्थिति मात्र देखाइन्छ। स्थानीय अनुमान प्रमाणित इफेमेरिस होइन; गोचर अवधि र व्यक्तिगत परिणाम भविष्यवाणी उपलब्ध छैन।',
     },
   },
   {

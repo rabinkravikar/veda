@@ -234,12 +234,14 @@ const completeTransitSnapshot = () => ({
   positions: transitPlanetNames.map((name, index) => {
     const longitude = 1.25 + index * 41.25;
     const signIndex = Math.floor(longitude / 30);
+    const dailyMotionDegPerDay = name === 'Sun' ? 0.985647 : name === 'Saturn' ? -0.055555 : undefined;
     return {
       name,
       longitude,
       signIndex,
       sign: transitRashiNames[signIndex],
       degreeInSign: Math.round((longitude - signIndex * 30) * 1000) / 1000,
+      dailyMotionDegPerDay,
       motionDirection: name === 'Sun' ? 'direct' : name === 'Moon' ? 'stationary' : name === 'Saturn' ? 'retrograde' : undefined,
       interpretation: 'UNTRUSTED_TRANSIT_INTERPRETATION',
     };
@@ -268,13 +270,15 @@ test('PDF transit output gates D1-derived facts and sanitizes complete validated
   assert.doesNotMatch(omitted, /MALFORMED_TRANSIT_SENTINEL|Invented|999|stationary/);
 
   const validTransit = completeTransitSnapshot();
-  const html = buildJyotishaPdfHtml({ featureData: { d1Chart: completeD1Chart(), currentTransits: validTransit }, pdfContent: { currentTransits: true, chartD1: true, transitNatalSameSign: true } });
+  const html = buildJyotishaPdfHtml({ featureData: { d1Chart: completeD1Chart(), currentTransits: validTransit }, pdfContent: { currentTransits: true, chartD1: true, transitNatalSameSign: true, planetaryDailyMotion: true } });
   assert.match(html, /Current transit snapshot/);
   assert.match(html, /2026-12-08T00:00:00\.000Z/);
   assert.match(html, /Whole-sign house from Lagna/);
   assert.match(html, /Whole-sign house from Moon/);
   assert.match(html, /Natal planets in the same sign/);
-  assert.match(html, /<th>Sun<\/th><td>1\.25<\/td><td>Mesha<\/td><td>1\.25<\/td><td>direct<\/td><td>1<\/td><td>12<\/td><td>Sun<\/td>/);
+  assert.match(html, /Daily motion estimate \(°\/day\)/);
+  assert.match(html, /<th>Sun<\/th><td>1\.25<\/td><td>Mesha<\/td><td>1\.25<\/td><td>direct<\/td><td>0\.985647<\/td><td>1<\/td><td>12<\/td><td>Sun<\/td>/);
+  assert.match(html, /centered 24-hour differences of locally calculated sidereal longitudes/);
   assert.match(html, /Same-sign matches compare validated signs only/);
   assert.match(html, /Saturn \/ natal Moon sign-count at this transit snapshot/);
   assert.match(html, /Dhaiya sign-count: Saturn in Dhanu is 8th from natal Moon Vrishabha\./);
@@ -286,6 +290,22 @@ test('PDF transit output gates D1-derived facts and sanitizes complete validated
   assert.doesNotMatch(html, /UNTRUSTED_TRANSIT_NOTE|UNTRUSTED_TRANSIT_INTERPRETATION|stationary/);
   const transitSection = html.match(/<section><h2>Current transit snapshot<\/h2>([\s\S]*?)<\/section>/)?.[1] || '';
   assert.equal((transitSection.match(/<tr>/g) || []).length, 10, 'the transit table contains a header and all nine canonical planets');
+
+  const motionDisabled = buildJyotishaPdfHtml({
+    featureData: { currentTransits: validTransit },
+    pdfContent: { currentTransits: true, planetaryDailyMotion: false },
+  });
+  assert.doesNotMatch(motionDisabled, /Daily motion estimate \(°\/day\)|0\.985647|-0\.055555|Daily-motion values are centered/);
+  assert.match(motionDisabled, /<td>direct<\/td>/, 'transit direction remains under the transit snapshot field');
+
+  const invalidMotion = structuredClone(validTransit);
+  invalidMotion.positions.find(({ name }) => name === 'Sun').dailyMotionDegPerDay = Number.POSITIVE_INFINITY;
+  delete invalidMotion.positions.find(({ name }) => name === 'Saturn').dailyMotionDegPerDay;
+  const noFiniteMotion = buildJyotishaPdfHtml({
+    featureData: { currentTransits: invalidMotion },
+    pdfContent: { currentTransits: true, planetaryDailyMotion: true },
+  });
+  assert.doesNotMatch(noFiniteMotion, /Daily motion estimate \(°\/day\)|Daily-motion values are centered/);
 
   const noD1 = buildJyotishaPdfHtml({ featureData: { d1Chart: completeD1Chart(), currentTransits: validTransit }, pdfContent: { currentTransits: true, chartD1: false, transitNatalSameSign: true } });
   assert.match(noD1, /D1 is not enabled for this PDF/);
