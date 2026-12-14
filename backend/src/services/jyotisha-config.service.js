@@ -27,7 +27,7 @@ export const JYOTISHA_FEATURE_LABELS = Object.freeze({
   d10Chart: 'D10 Dashamsha chart',
   extendedVargas: 'Additional local vargas (D2, D3, D4, D7, D12, D16, D20, D24, D27, D30, D40, D45, D60)',
   ashtakavarga: 'Ashtakavarga (numeric BAV/SAV only)',
-  vimshottariDasha: 'Vimshottari timing and Yogini/Ashtottari numeric Dasha, balance, and Antardasha lengths · local approximation',
+  vimshottariDasha: 'Vimshottari timing; Yogini/Ashtottari numeric facts and Antardasha lengths; BPHS Chara Dasha sign order only · local approximation',
   currentTransits: 'Current transit positions',
   bhavaAndGrahaDrishti: 'Whole-sign Bhava and Parashari Graha Drishti',
 });
@@ -42,7 +42,7 @@ export const JYOTISHA_PDF_CONTENT_DEFAULTS = Object.freeze({
   planetaryPada: true, planetaryMotionDirection: true, planetaryDailyMotion: true,
   planetaryDignity: false,
   charaKarakas: false,
-  vimshottariDasha: true, ashtottariDasha: false, ashtakavarga: true, currentTransits: true, transitNatalSameSign: true, introductoryInterpretation: true,
+  vimshottariDasha: true, charaDashaSequence: true, ashtottariDasha: false, ashtakavarga: true, currentTransits: true, transitNatalSameSign: true, introductoryInterpretation: true,
 });
 
 export const JYOTISHA_PDF_CONTENT_LABELS = Object.freeze({
@@ -59,6 +59,7 @@ export const JYOTISHA_PDF_CONTENT_LABELS = Object.freeze({
   planetaryMotionDirection: 'Motion direction estimate', planetaryDailyMotion: 'Daily motion estimate',
   planetaryDignity: 'Limited seven-graha sign / degree category · BPHS Chapter 3, verses 49–54',
   charaKarakas: 'Jaimini Chara Karakas · numeric role, sign, degree, and available house only',
+  charaDashaSequence: 'BPHS Chara Dasha · 12-sign order only; no period years, dates, or predictions',
   vimshottariDasha: 'Returned Vimshottari timeline and Yogini/Ashtottari numeric sequence, balance, and Antardasha lengths',
   ashtottariDasha: 'Ashtottari numeric birth balance and Antardasha lengths · optional field',
   ashtakavarga: 'Numeric Ashtakavarga (BAV / SAV)',

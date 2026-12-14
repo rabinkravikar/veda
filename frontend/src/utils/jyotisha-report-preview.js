@@ -13,6 +13,7 @@ import { validateAshtottariDashaFacts } from '../../../shared/ashtottari-dasha.j
 import { ASHTOTTARI_PRATYANTARDASHA_RULE_VERSION, buildAshtottariPratyantardashaBreakdown } from '../../../shared/ashtottari-pratyantardasha.js';
 import { buildCharaKarakas, validateCharaKarakas } from '../../../shared/jyotisha-chara-karaka.js';
 import { validateParashariDignityFacts } from '../../../shared/jyotisha-planetary-dignity.js';
+import { validateParashariCharaDashaSignOrder } from '../../../shared/jyotisha-chara-dasha.js';
 
 export const JYOTISHA_REPORT_LANGUAGES = Object.freeze([
   { value: 'en_ne', label: 'English + नेपाली' },
@@ -424,6 +425,12 @@ export const buildJyotishaReportPreview = (featureData, engine, generatedAt = ne
       birthMahadashaPratyantardashas: buildAshtottariPratyantardashaBreakdown(validatedAshtottariDasha.birthMahadashaLord),
     }
     : validatedAshtottariDasha;
+  const charaDashaSequence = featureData?.vimshottariDasha
+    ? validateParashariCharaDashaSignOrder(
+      featureData?.charaDashaSequence,
+      featureData?.birthSummary?.lagna?.signIndex ?? null,
+    )
+    : null;
   const dashaDatesAvailable = hasProfessionalEphemerisCertification(calculationManifest);
   const validatedTransitSnapshot = buildCurrentTransitSnapshot(featureData?.currentTransits);
   const transitHouseProjection = validatedTransitSnapshot
@@ -486,6 +493,7 @@ export const buildJyotishaReportPreview = (featureData, engine, generatedAt = ne
     vimshottariDasha,
     yoginiDasha,
     ashtottariDasha,
+    charaDashaSequence,
     dashaDatesAvailable,
     charaKarakas,
     currentTransitSnapshot,
@@ -497,7 +505,7 @@ export const buildJyotishaReportPreview = (featureData, engine, generatedAt = ne
       if (section.number === 1 && (summary.name || summary.birthDate || d1)) status = 'partial';
       if (section.number === 2 && divisionalCharts.length > 0) status = 'partial';
       if (section.number === 4 && (vimshottariDasha || yoginiDasha)) status = 'partial';
-      if (section.number === 8 && (yoginiDasha || ashtottariDasha)) status = 'partial';
+      if (section.number === 8 && (yoginiDasha || ashtottariDasha || charaDashaSequence)) status = 'partial';
       if (section.number === 7) status = currentTransitSnapshot ? 'partial' : (featureData?.currentTransits == null ? 'not_returned' : 'invalid_data');
       if (section.number === 10 && charaKarakas) status = 'partial';
       return { ...section, status };
@@ -508,7 +516,7 @@ export const buildJyotishaReportPreview = (featureData, engine, generatedAt = ne
         let status = section.capability === 'not_configured' ? 'not_configured' : 'not_returned';
         if (section.number === 2 && divisionalCharts.length > 0) status = 'partial';
         if (section.number === 4 && (vimshottariDasha || yoginiDasha)) status = 'partial';
-        if (section.number === 8 && (yoginiDasha || ashtottariDasha)) status = 'partial';
+        if (section.number === 8 && (yoginiDasha || ashtottariDasha || charaDashaSequence)) status = 'partial';
         if (section.number === 7) status = currentTransitSnapshot ? 'partial' : (featureData?.currentTransits == null ? 'not_returned' : 'invalid_data');
         if (section.number === 10 && charaKarakas) status = 'partial';
         return { number: section.number, title: section.title, reason: section.reason, status };

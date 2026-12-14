@@ -11,6 +11,7 @@ import { renderJyotishaReportPdf } from '../src/services/jyotisha-pdf.service.js
 import { calculateYoginiDashaFacts } from '../../shared/yogini-dasha.js';
 import { calculateAshtottariDashaFacts, LEGACY_ASHTOTTARI_DASHA_RULE_VERSION } from '../../shared/ashtottari-dasha.js';
 import { buildCharaKarakas } from '../../shared/jyotisha-chara-karaka.js';
+import { calculateParashariCharaDashaSignOrder } from '../../shared/jyotisha-chara-dasha.js';
 
 let server;
 let apiRoot;
@@ -53,8 +54,10 @@ const isolatedPdfContent = (enabledKeys = []) => Object.fromEntries(
 test('the limited dignity PDF field defaults off and accepts only an explicit boolean opt-in', () => {
   assert.equal(JYOTISHA_PDF_CONTENT_DEFAULTS.planetaryDignity, false);
   assert.equal(JYOTISHA_PDF_CONTENT_DEFAULTS.charaKarakas, false, 'the Chara PDF field is opt-in by default');
+  assert.equal(JYOTISHA_PDF_CONTENT_DEFAULTS.charaDashaSequence, true, 'the sign-order field follows the existing Dasha PDF setting');
   assert.equal(JYOTISHA_PDF_CONTENT_DEFAULTS.ashtottariDasha, false, 'Ashtottari PDF output is opt-in by default');
   assert.equal(normalizeJyotishaConfig({}).pdfContent.planetaryDignity, false, 'legacy and partial configuration falls back to off');
+  assert.equal(normalizeJyotishaConfig({}).pdfContent.charaDashaSequence, true, 'legacy Dasha PDF setting retains its existing default');
   assert.equal(normalizeJyotishaConfig({}).pdfContent.ashtottariDasha, false, 'legacy and partial settings cannot turn on Ashtottari');
   assert.equal(normalizeJyotishaConfig({ pdfContent: { planetaryDignity: true } }).pdfContent.planetaryDignity, true);
   assert.equal(normalizeJyotishaConfig({ pdfContent: { planetaryDignity: 'true' } }).pdfContent.planetaryDignity, false);
@@ -148,6 +151,58 @@ test('server PDF renders only a validated numeric Chara ranking when its field i
   assert.deepEqual(tiedResult.includedFields, [], 'tied within-sign degrees do not receive an invented role ranking');
 });
 
+test('server PDF renders only a Dasha-gated validated Chara sign order with no invented timing or outcomes', async () => {
+  const sequence = calculateParashariCharaDashaSignOrder(10);
+  const featureData = {
+    birthSummary: { lagna: { signIndex: 10 } },
+    vimshottariDasha: { status: 'available' },
+    charaDashaSequence: sequence,
+  };
+  const render = (data = featureData, enabledKeys = ['charaDashaSequence']) => renderJyotishaReportPdf({
+    reportView: { featureData: data },
+    pdfContent: isolatedPdfContent(enabledKeys), language: 'en', strictFieldsOnly: true,
+  });
+  const textFrom = (buffer) => {
+    const extracted = spawnSync('pdftotext', ['-', '-'], { input: buffer, encoding: 'utf8' });
+    if (extracted.error?.code === 'ENOENT') return null;
+    assert.equal(extracted.status, 0, extracted.stderr || 'pdftotext could not read the generated PDF');
+    return extracted.stdout;
+  };
+
+  const selected = await render();
+  assert.deepEqual(selected.includedFields, ['charaDashaSequence']);
+  assert.equal(selected.templateVersion, 'kundali-facts-v4');
+  const selectedText = textFrom(selected.buffer);
+  if (selectedText !== null) {
+    assert.match(selectedText, /BPHS Chara Dasha · sign order only/);
+    assert.match(selectedText, /1\. Aquarius/);
+    assert.match(selectedText, /12\. Capricorn/);
+    assert.match(selectedText, /direction follows the odd\/even three-sign[\s\S]*pada group of the 9th-house sign/i);
+    assert.doesNotMatch(selectedText, /\b(?:18|19|20)\d{2}-\d{2}-\d{2}\b|\bMahadasha\s+(?:at|starts|ends)\b|Prediction:/i);
+  }
+
+  const tampered = structuredClone(sequence);
+  tampered.periodYears = Array(12).fill(9);
+  const rejected = await render({ ...featureData, charaDashaSequence: tampered });
+  assert.deepEqual(rejected.includedFields, [], 'unrecognized timing fields make the assigned facts invalid');
+  const rejectedText = textFrom(rejected.buffer);
+  if (rejectedText !== null) {
+    assert.match(rejectedText, /could not be validated against the returned Lagna/);
+    assert.doesNotMatch(rejectedText, /1\. Aquarius/);
+  }
+
+  const mismatched = await render({ ...featureData, birthSummary: { lagna: { signIndex: 9 } } });
+  assert.deepEqual(mismatched.includedFields, [], 'the sign order must bind to the returned Lagna');
+
+  const withoutDashaAccess = await render({
+    birthSummary: featureData.birthSummary, charaDashaSequence: sequence,
+  });
+  assert.deepEqual(withoutDashaAccess.includedFields, [], 'the sign order is hidden without the existing Dasha access marker');
+
+  const unselected = await render(featureData, []);
+  assert.deepEqual(unselected.includedFields, [], 'the field remains controlled by the recipient PDF configuration');
+});
+
 test('server PDF includes only selected, validated numeric Ashtottari facts and never invents dates or forecasts', async () => {
   const facts = calculateAshtottariDashaFacts({ moonLongitude: 70.5, lagnaSignIndex: 0, lagnaLordSignIndex: 1, rahuSignIndex: 4 });
   const render = (ashtottariDasha, enabledKeys = ['ashtottariDasha']) => renderJyotishaReportPdf({
@@ -166,7 +221,7 @@ test('server PDF includes only selected, validated numeric Ashtottari facts and 
     birthMahadashaPratyantardashas: [{ antardashaLord: 'UNTRUSTED_PARENT', pratyantardashas: [{ lord: 'UNTRUSTED_LORD', durationYears: 999 }]}],
   });
   assert.deepEqual(selected.includedFields, ['ashtottariDasha']);
-  assert.equal(selected.templateVersion, 'kundali-facts-v3');
+  assert.equal(selected.templateVersion, 'kundali-facts-v4');
   const selectedText = textFrom(selected.buffer);
   if (selectedText !== null) {
     assert.match(selectedText, /Ashtottari Dasha · numeric facts only/);

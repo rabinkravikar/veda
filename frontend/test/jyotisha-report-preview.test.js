@@ -12,6 +12,7 @@ import { createJyotishaReportCapabilitySnapshot, JYOTISHA_REPORT_CAPABILITY_VERS
 import { calculateYoginiDashaFacts } from '../../shared/yogini-dasha.js';
 import { calculateAshtottariDashaFacts, LEGACY_ASHTOTTARI_DASHA_RULE_VERSION } from '../../shared/ashtottari-dasha.js';
 import { buildParashariDignityFacts } from '../../shared/jyotisha-planetary-dignity.js';
+import { calculateParashariCharaDashaSignOrder } from '../../shared/jyotisha-chara-dasha.js';
 
 const chartSignOrder = ['Mesha', 'Vrishabha', 'Mithuna', 'Karka', 'Simha', 'Kanya', 'Tula', 'Vrischika', 'Dhanu', 'Makara', 'Kumbha', 'Meena'];
 const chartPlanetOrder = ['Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn', 'Rahu', 'Ketu'];
@@ -402,6 +403,41 @@ test('Section 10 fails closed unless seven distinct, consistent graha longitudes
 
   const duplicate = [...seven, { ...seven[0] }];
   assert.equal(buildJyotishaReportPreview({ planetaryPositions: duplicate }, {}).charaKarakas, null);
+});
+
+test('Section 8 exposes only the validated Chara Dasha sign order and rejects tampered or mismatched input', () => {
+  const sequence = calculateParashariCharaDashaSignOrder(10);
+  const featureData = {
+    birthSummary: { lagna: { signIndex: 10 } },
+    vimshottariDasha: { status: 'available' },
+    charaDashaSequence: sequence,
+  };
+  const report = buildJyotishaReportPreview(featureData, {});
+  assert.deepEqual(report.charaDashaSequence, sequence);
+  assert.equal(report.charaDashaSequence.direction, 'forward');
+  assert.equal(report.charaDashaSequence.ninthHouseSignIndex, 6);
+  assert.deepEqual(report.charaDashaSequence.signIndexes, [10, 11, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  assert.equal(Object.hasOwn(report.charaDashaSequence, 'periodYears'), false);
+  assert.equal(Object.hasOwn(report.charaDashaSequence, 'startDate'), false);
+  assert.equal(Object.hasOwn(report.charaDashaSequence, 'results'), false);
+  assert.equal(Object.hasOwn(report.charaDashaSequence, 'predictions'), false);
+  assert.equal(report.unavailableSections.some((section) => section.number === 8), false);
+
+  const tampered = structuredClone(sequence);
+  tampered.signIndexes[0] = 0;
+  const rejected = buildJyotishaReportPreview({ ...featureData, charaDashaSequence: tampered }, {});
+  assert.equal(rejected.charaDashaSequence, null, 'a changed sign order fails closed');
+  assert.ok(rejected.unavailableSections.some((section) => section.number === 8));
+
+  const mismatchedLagna = buildJyotishaReportPreview({
+    ...featureData, birthSummary: { lagna: { signIndex: 9 } },
+  }, {});
+  assert.equal(mismatchedLagna.charaDashaSequence, null, 'the computed sequence must match the returned Lagna');
+
+  const noDashaAccess = buildJyotishaReportPreview({
+    birthSummary: featureData.birthSummary, charaDashaSequence: sequence,
+  }, {});
+  assert.equal(noDashaAccess.charaDashaSequence, null, 'Dasha-gated facts are not projected without the existing Dasha access marker');
 });
 
 test('Section 4 shows only canonical, nested server-returned Vimshottari periods', () => {

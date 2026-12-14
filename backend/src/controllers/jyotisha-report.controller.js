@@ -164,6 +164,7 @@ const reportView = (record, available) => {
     featureData.vimshottariDasha = plain.featureData.vimshottariDasha;
     if (plain.featureData.yoginiDasha) featureData.yoginiDasha = plain.featureData.yoginiDasha;
     if (plain.featureData.ashtottariDasha) featureData.ashtottariDasha = plain.featureData.ashtottariDasha;
+    if (plain.featureData.charaDashaSequence) featureData.charaDashaSequence = plain.featureData.charaDashaSequence;
   }
   return {
     _id: plain._id,
@@ -331,6 +332,7 @@ const buildSavedJyotishaReport = async (body, user) => {
     savedFeatureData.vimshottariDasha = calculated.featureData.vimshottariDasha;
     savedFeatureData.yoginiDasha = calculated.featureData.yoginiDasha;
     savedFeatureData.ashtottariDasha = calculated.featureData.ashtottariDasha;
+    savedFeatureData.charaDashaSequence = calculated.featureData.charaDashaSequence;
   }
 
   return {

@@ -3,7 +3,7 @@ export const PDF_FIELD_GROUPS = [
   { title: 'Lagna and Moon', keys: ['lagna', 'moonSign', 'moonNakshatra'] },
   { title: 'Divisional charts', keys: ['chartD1', 'chartD2', 'chartD3', 'chartD4', 'chartD7', 'chartD9', 'chartD10', 'chartD12', 'chartD16', 'chartD20', 'chartD24', 'chartD27', 'chartD30', 'chartD40', 'chartD45', 'chartD60'] },
   { title: 'Returned planetary fields', keys: ['planetaryLongitude', 'planetarySign', 'planetaryDegree', 'planetaryHouse', 'planetaryNakshatra', 'planetaryPada', 'planetaryMotionDirection', 'planetaryDailyMotion', 'planetaryDignity'] },
-  { title: 'Other implemented data', keys: ['charaKarakas', 'vimshottariDasha', 'ashtottariDasha', 'ashtakavarga', 'currentTransits', 'transitNatalSameSign', 'introductoryInterpretation'] },
+  { title: 'Other implemented data', keys: ['charaKarakas', 'vimshottariDasha', 'charaDashaSequence', 'ashtottariDasha', 'ashtakavarga', 'currentTransits', 'transitNatalSameSign', 'introductoryInterpretation'] },
 ];
 
 export const VIEW_FIELD_GROUPS = PDF_FIELD_GROUPS.map((group) => ({
@@ -21,6 +21,7 @@ export const FIELD_LABELS = {
   ...Object.fromEntries(PDF_FIELD_GROUPS.flatMap((group) => group.keys.map((key) => [key, key]))),
   planetaryDignity: 'Limited BPHS sign / degree category · numeric facts only',
   charaKarakas: 'Jaimini Chara Karakas · numeric roles, signs, degrees, and available houses only',
+  charaDashaSequence: 'BPHS Chara Dasha · 12-sign order only; no period years, dates, or predictions',
   ashtottariDasha: 'Ashtottari Dasha · numeric facts only; no dates or interpretations',
   transitNatalSameSign: 'Transit / natal same-sign facts (requires D1 and current-transit access)',
 };

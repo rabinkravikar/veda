@@ -76,6 +76,7 @@ const send = (path, { token, method = 'GET', body } = {}) => fetch(`${apiRoot}${
     assert.equal(created.featureData.planetaryPositions.length, 9);
     assert.equal(created.featureData.ashtakavarga, undefined, 'advanced BAV/SAV is not saved without current feature entitlement');
     assert.equal(created.featureData.currentTransits, undefined, 'current transits are not saved without current feature entitlement');
+    assert.equal(created.featureData.charaDashaSequence, undefined, 'BPHS Chara Dasha order is not saved without Dasha access');
     assert.ok(created.featureData.planetaryPositions.every((planet) => !Object.hasOwn(planet, 'house')));
     assert.equal(created.featureData.fakeChart, undefined);
 
@@ -124,6 +125,49 @@ const send = (path, { token, method = 'GET', body } = {}) => fetch(`${apiRoot}${
     assert.equal((await send(`/users/jyotisha-reports/${created._id}`, { token: tokenFor(owner), method: 'DELETE' })).status, 200);
     assert.equal((await send(`/users/jyotisha-reports/${bsCreated._id}`, { token: tokenFor(owner), method: 'DELETE' })).status, 200);
     assert.deepEqual((await (await send('/users/jyotisha-reports', { token: tokenFor(owner) })).json()).data, []);
+  } finally {
+    memoryStore.users.splice(0, memoryStore.users.length, ...previousUsers);
+    memoryStore.jyotishaReports.splice(0, memoryStore.jyotishaReports.length, ...previousReports);
+    memoryStore.jyotishaConfigs.splice(0, memoryStore.jyotishaConfigs.length, ...previousConfigs);
+    memoryStore.activityLogs = previousActivityLogs;
+  }
+});
+
+test('BPHS Chara Dasha sign order is persisted and re-filtered under existing Dasha access', async () => {
+  const previousUsers = [...memoryStore.users];
+  const previousReports = [...memoryStore.jyotishaReports];
+  const previousConfigs = [...memoryStore.jyotishaConfigs];
+  const previousActivityLogs = memoryStore.activityLogs;
+  const owner = { _id: 'chara-dasha-owner', email: 'chara-dasha@example.test', role: 'user', fullName: 'Chara Owner', isActive: true };
+  memoryStore.users.push(owner);
+  memoryStore.jyotishaReports.splice(0, memoryStore.jyotishaReports.length);
+  memoryStore.jyotishaConfigs.splice(0, memoryStore.jyotishaConfigs.length, {
+    configKey: 'default',
+    isVisible: true,
+    featureAccess: { basicKundali: 'free', d1Chart: 'free', vimshottariDasha: 'free' },
+  });
+  memoryStore.activityLogs = [];
+  try {
+    const token = tokenFor(owner);
+    const createdResponse = await send('/users/jyotisha-reports', { token, method: 'POST', body: input });
+    assert.equal(createdResponse.status, 201);
+    const created = (await createdResponse.json()).data;
+    const sequence = created.featureData.charaDashaSequence;
+    assert.equal(sequence.system, 'BPHS_CHARA_DASHA');
+    assert.equal(sequence.scope, 'sign_order_only');
+    assert.equal(sequence.lagnaSignIndex, created.featureData.birthSummary.lagna.signIndex);
+    assert.equal(sequence.signIndexes.length, 12);
+    assert.equal(sequence.signIndexes[0], sequence.lagnaSignIndex);
+    assert.equal(Object.hasOwn(sequence, 'years'), false);
+    assert.equal(Object.hasOwn(sequence, 'startDate'), false);
+
+    memoryStore.jyotishaConfigs[0].featureAccess.vimshottariDasha = 'disabled';
+    const reopenedResponse = await send(`/users/jyotisha-reports/${created._id}`, { token });
+    assert.equal(reopenedResponse.status, 200);
+    const reopened = (await reopenedResponse.json()).data;
+    assert.equal(reopened.featureData.vimshottariDasha, undefined);
+    assert.equal(reopened.featureData.charaDashaSequence, undefined, 'stored sign-order facts are hidden when Dasha access is removed');
+    assert.ok(memoryStore.jyotishaReports[0].featureData.charaDashaSequence, 'server storage remains unchanged and is only re-filtered on read');
   } finally {
     memoryStore.users.splice(0, memoryStore.users.length, ...previousUsers);
     memoryStore.jyotishaReports.splice(0, memoryStore.jyotishaReports.length, ...previousReports);

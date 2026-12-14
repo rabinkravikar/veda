@@ -8,6 +8,7 @@ import JyotishaRelationshipEvidence from './JyotishaRelationshipEvidence.jsx';
 import { buildJyotishaCareerEvidence } from '../../utils/jyotisha-career-evidence.js';
 import { buildJyotishaRelationshipEvidence } from '../../utils/jyotisha-relationship-evidence.js';
 import { buildValidatedCurrentTransitSnapshot } from '../../utils/jyotisha-transit-snapshot.js';
+import { validateParashariCharaDashaSignOrder } from '../../../../shared/jyotisha-chara-dasha.js';
 import {
   getLinkedHouseData,
   getLinkedPlanetData,
@@ -24,6 +25,21 @@ import { hasProfessionalEphemerisCertification } from '../../utils/jyotisha-cert
 const PLANET_ORDER = ['Sun', 'Moon', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Rahu', 'Ketu'];
 const displayValue = (value) => value === undefined || value === null || value === '' ? 'Not returned' : String(value);
 const degrees = (value, digits = 5) => Number.isFinite(value) ? `${Number(value.toFixed(digits))}°` : 'Not returned';
+const CHARA_DASHA_SIGNS = Object.freeze([
+  ['Aries', 'मेष'], ['Taurus', 'वृषभ'], ['Gemini', 'मिथुन'], ['Cancer', 'कर्कट'],
+  ['Leo', 'सिंह'], ['Virgo', 'कन्या'], ['Libra', 'तुला'], ['Scorpio', 'वृश्चिक'],
+  ['Sagittarius', 'धनु'], ['Capricorn', 'मकर'], ['Aquarius', 'कुम्भ'], ['Pisces', 'मीन'],
+]);
+const CHARA_DASHA_COPY = Object.freeze({
+  title: { en: 'BPHS Chara Dasha · 12-sign order only', ne: 'BPHS चर दशा · १२-राशि क्रम मात्र' },
+  direction: { en: '9th-house sign', ne: '९औँ भावको राशि' },
+  padaGroup: { en: 'pada group', ne: 'पाद समूह' },
+  odd: { en: 'odd', ne: 'बिजोड' },
+  even: { en: 'even', ne: 'जोड' },
+  forward: { en: 'forward', ne: 'अगाडि' },
+  reverse: { en: 'reverse', ne: 'उल्टो' },
+  disclosure: { en: 'BPHS Chapter 46 verses 155–156 and 167. Direction follows the odd/even three-sign pada group of the 9th-house sign. Period years, dates, period results, and predictions are not calculated.', ne: 'BPHS अध्याय ४६ श्लोक १५५–१५६ र १६७। दिशा ९औँ भावको राशिको बिजोड/जोड तीन-राशि पाद समूहअनुसार हुन्छ। अवधि-वर्ष, मिति, अवधिफल वा भविष्यवाणी गणना गरिँदैन।' },
+});
 
 function SelectableLabel({ children, label, onClick, selected = false }) {
   return <button type="button" aria-label={label} aria-pressed={selected} onClick={onClick} className={`min-h-[44px] rounded-md px-2 py-2 text-left underline decoration-dotted underline-offset-2 hover:bg-gold-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-maroon-700 ${selected ? 'bg-gold-100 font-bold text-maroon-900' : 'text-earth-800'}`}>{children}</button>;
@@ -31,6 +47,24 @@ function SelectableLabel({ children, label, onClick, selected = false }) {
 
 function ExplorerSelectorButton({ children, label, selected = false, onClick }) {
   return <button type="button" aria-label={label} aria-pressed={selected} onClick={onClick} className={`flex min-h-[44px] items-center rounded-lg border px-3 py-2 text-left text-xs font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-maroon-700 ${selected ? 'border-maroon-800 bg-gold-100 text-maroon-900' : 'border-gold-500/35 bg-white text-earth-800 hover:bg-gold-100'}`}>{children}</button>;
+}
+
+function CharaDashaSignOrder({ featureData, language }) {
+  const facts = validateParashariCharaDashaSignOrder(
+    featureData?.charaDashaSequence,
+    featureData?.birthSummary?.lagna?.signIndex ?? null,
+  );
+  if (!featureData?.vimshottariDasha || !facts) return null;
+  const localize = ([en, ne]) => language === 'ne' ? ne : language === 'en' ? en : `${en} / ${ne}`;
+  const ninthHouseSign = localize(CHARA_DASHA_SIGNS[facts.ninthHouseSignIndex]);
+  const padaParity = localizedCopy(facts.ninthHousePadaNumber % 2 === 1 ? CHARA_DASHA_COPY.odd : CHARA_DASHA_COPY.even, language);
+  const direction = localizedCopy(facts.direction === 'forward' ? CHARA_DASHA_COPY.forward : CHARA_DASHA_COPY.reverse, language);
+  return <section className="rounded-xl border border-gold-500/25 bg-white/70 p-4" aria-label={localizedCopy(CHARA_DASHA_COPY.title, language)}>
+    <h3 className="font-semibold text-maroon-900">{localizedCopy(CHARA_DASHA_COPY.title, language)}</h3>
+    <p className="mt-1 text-xs text-earth-700">{localizedCopy(CHARA_DASHA_COPY.direction, language)}: {ninthHouseSign} · {localizedCopy(CHARA_DASHA_COPY.padaGroup, language)} {facts.ninthHousePadaNumber} ({padaParity}) · {direction}</p>
+    <ol className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">{facts.signIndexes.map((signIndex, index) => <li key={`${index}-${signIndex}`} className="rounded-md bg-ivory-100 px-3 py-2 text-xs text-earth-800">{index + 1}. {localize(CHARA_DASHA_SIGNS[signIndex])}</li>)}</ol>
+    <p className="mt-3 border-t border-gold-500/20 pt-3 text-[10px] leading-relaxed text-earth-600">{localizedCopy(CHARA_DASHA_COPY.disclosure, language)}</p>
+  </section>;
 }
 
 function InteractiveChart({ chart, layout, selection, onSelect }) {
@@ -416,6 +450,7 @@ export default function JyotishaInteractiveExplorer({ featureData, engine, calcu
       </div> : <p role="status" className="mt-2 rounded-lg bg-amber-50 p-3 text-xs text-amber-950">{localizedCopy(TRANSIT_NATAL_COPY.unavailable, language)}</p>}
     </section>}
 
+    <CharaDashaSignOrder featureData={featureData} language={language} />
     <DashaTimeline featureData={featureData} timeline={dashaTimeline} language={language} selection={selection} onSelectLord={(lord) => selectPlanet(lord, { division: currentChart?.division || 'D1' })} exactDashaDatesAvailable={exactDashaDatesAvailable} />
 
     <p className="border-t border-gold-500/20 pt-3 text-[10px] leading-relaxed text-earth-600">Only server-returned values are displayed. Current membership gates apply to each field; this view does not fetch other users' saved charts. The local Drik-style approximation is not ephemeris-certified. Whole-sign transit house numbers are counted only when D1 Lagna/Moon signs and the transit snapshot pass validation. Classical transit aspects, timing windows, predictions and remedies are not generated.</p>

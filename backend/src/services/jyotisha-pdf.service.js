@@ -13,10 +13,11 @@ import { validateYoginiDashaFacts } from '../../../shared/yogini-dasha.js';
 import { validateAshtottariDashaFacts } from '../../../shared/ashtottari-dasha.js';
 import { buildAshtottariPratyantardashaBreakdown } from '../../../shared/ashtottari-pratyantardasha.js';
 import { buildCharaKarakas, validateCharaKarakas } from '../../../shared/jyotisha-chara-karaka.js';
+import { validateParashariCharaDashaSignOrder } from '../../../shared/jyotisha-chara-dasha.js';
 
 const FONT_PATH = fileURLToPath(new URL('../../assets/fonts/NotoSansDevanagari-Regular.ttf', import.meta.url));
 const LATIN_FONT_PATH = fileURLToPath(new URL('../../assets/fonts/NotoSans-Regular.ttf', import.meta.url));
-export const JYOTISHA_PDF_TEMPLATE_VERSION = 'kundali-facts-v3';
+export const JYOTISHA_PDF_TEMPLATE_VERSION = 'kundali-facts-v4';
 
 const FIELD_LABELS = Object.freeze({
   birthName: ['Name', 'नाम'],
@@ -45,6 +46,7 @@ const FIELD_LABELS = Object.freeze({
   planetaryDailyMotion: ['Daily motion estimate (°/day)', 'दैनिक गति अनुमान (°/दिन)'],
   planetaryDignity: ['Limited BPHS sign / degree category', 'सीमित BPHS राशि / अंश वर्गीकरण'],
   charaKarakas: ['Jaimini Chara Karakas · numeric role ranking', 'जैमिनी चर कारक · संख्यात्मक भूमिका क्रम'],
+  charaDashaSequence: ['BPHS Chara Dasha · sign order only', 'BPHS चर दशा · राशि क्रम मात्र'],
   transitHouseFromLagna: ['Transit house from Lagna', 'लग्नबाट गोचर भाव'],
   transitHouseFromMoon: ['Transit house from Moon', 'चन्द्रबाट गोचर भाव'],
   transitReferenceLagna: ['D1 Lagna sign', 'D1 लग्न राशि'],
@@ -62,6 +64,15 @@ const SECTION_LABELS = Object.freeze({
   charaKarakas: ['Seven Chara Karakas · numeric ranking only', 'सात चर कारक · संख्यात्मक क्रम मात्र'],
   charaUnavailable: ['The selected Chara Karaka field could not be calculated because seven consistent returned classical-graha positions were unavailable.', 'सुसंगत सात शास्त्रीय ग्रह स्थिति प्राप्त नभएकाले चयन गरिएको चर कारक क्षेत्र गणना गर्न सकिएन।'],
   charaDisclosure: ['Roles rank Sun through Saturn by descending within-sign sidereal degree; Rahu and Ketu are excluded. Positions inherit the local astronomical approximation. This is numeric role assignment only, not dignity, strength, interpretation, or prediction.', 'राशिभित्रको घट्दो सायन अंशअनुसार सूर्यदेखि शनिसम्म क्रमबद्ध गरिन्छ; राहु र केतु समावेश छैनन्। स्थिति स्थानीय खगोलीय अनुमानमा आधारित छन्। यो संख्यात्मक भूमिका निर्धारण मात्र हो, गरिमा, बल, व्याख्या वा भविष्यवाणी होइन।'],
+  charaDashaSequence: ['BPHS Chara Dasha · sign order only', 'BPHS चर दशा · राशि क्रम मात्र'],
+  charaDashaUnavailable: ['The selected Chara Dasha sequence could not be validated against the returned Lagna.', 'चयन गरिएको चर दशा क्रम प्राप्त लग्नसँग प्रमाणीकरण गर्न सकिएन।'],
+  charaDashaDirection: ['9th-house sign', '९औँ भावको राशि'],
+  charaDashaPadaGroup: ['pada group', 'पाद समूह'],
+  charaDashaOdd: ['odd', 'बिजोड'],
+  charaDashaEven: ['even', 'जोड'],
+  charaDashaForward: ['forward', 'अगाडि'],
+  charaDashaReverse: ['reverse', 'उल्टो'],
+  charaDashaDisclosure: ['BPHS Chapter 46 verses 155–156 and 167: twelve-sign order only, starting at Lagna; direction follows the odd/even three-sign pada group of the 9th-house sign. No period years, dates, results, or predictions are included.', 'BPHS अध्याय ४६ श्लोक १५५–१५६ र १६७: लग्नबाट सुरु हुने १२-राशि क्रम मात्र; दिशा ९औँ भावको राशिको बिजोड/जोड तीन-राशि पाद समूहअनुसार हुन्छ। अवधि-वर्ष, मिति, फल वा भविष्यवाणी समावेश छैन।'],
   planetaryDignityDisclosure: [
     'Limited sign/degree classification of the seven classical grahas from BPHS Chapter 3, verses 49–54, applied to returned local positions. Positions are approximate; this is not an overall strength or affliction assessment. Rahu and Ketu are not classified by this table.',
     'BPHS अध्याय ३, श्लोक ४९–५४ को सात शास्त्रीय ग्रहको सीमित राशि/अंश वर्गीकरण प्राप्त स्थानीय ग्रहस्थितिमा लागू गरिएको हो। स्थिति अनुमानित छन्; यो समग्र ग्रहबल वा पीडा मूल्याङ्कन होइन। यस तालिकाले राहु र केतुलाई वर्गीकृत गर्दैन।',
@@ -498,6 +509,34 @@ const addCharaKarakasSection = (doc, { featureData, pdfContent, language, includ
   addLine(doc, localized(SECTION_LABELS.charaDisclosure, language), { size: 8, color: '#62564e' });
 };
 
+const CHARA_DASHA_SIGN_NAMES = Object.freeze([
+  ['Aries', 'मेष'], ['Taurus', 'वृषभ'], ['Gemini', 'मिथुन'], ['Cancer', 'कर्कट'],
+  ['Leo', 'सिंह'], ['Virgo', 'कन्या'], ['Libra', 'तुला'], ['Scorpio', 'वृश्चिक'],
+  ['Sagittarius', 'धनु'], ['Capricorn', 'मकर'], ['Aquarius', 'कुम्भ'], ['Pisces', 'मीन'],
+]);
+
+const addCharaDashaSequenceSection = (doc, { featureData, pdfContent, language, includedFields }) => {
+  if (pdfContent?.charaDashaSequence !== true || !featureData?.vimshottariDasha) return;
+  const facts = validateParashariCharaDashaSignOrder(
+    featureData?.charaDashaSequence,
+    featureData?.birthSummary?.lagna?.signIndex ?? null,
+  );
+  addSection(doc, localized(SECTION_LABELS.charaDashaSequence, language));
+  if (!facts) {
+    addLine(doc, localized(SECTION_LABELS.charaDashaUnavailable, language), { size: 8, color: '#62564e' });
+    return;
+  }
+  includedFields.add('charaDashaSequence');
+  const padaParity = localized(facts.ninthHousePadaNumber % 2 === 1 ? SECTION_LABELS.charaDashaOdd : SECTION_LABELS.charaDashaEven, language);
+  const direction = localized(facts.direction === 'forward' ? SECTION_LABELS.charaDashaForward : SECTION_LABELS.charaDashaReverse, language);
+  const padaGroup = localized(SECTION_LABELS.charaDashaPadaGroup, language);
+  const ninthHouseSign = localized(CHARA_DASHA_SIGN_NAMES[facts.ninthHouseSignIndex], language);
+  const order = facts.signIndexes.map((signIndex, index) => `${index + 1}. ${localized(CHARA_DASHA_SIGN_NAMES[signIndex], language)}`);
+  addLine(doc, `${localized(SECTION_LABELS.charaDashaDirection, language)}: ${ninthHouseSign} · ${padaGroup} ${facts.ninthHousePadaNumber} (${padaParity}) · ${direction}`, { indent: 4 });
+  addLine(doc, order.join(' → '), { indent: 4 });
+  addLine(doc, localized(SECTION_LABELS.charaDashaDisclosure, language), { indent: 4, size: 8, color: '#62564e' });
+};
+
 const addDashaSection = (doc, { featureData, pdfContent, language, includedFields, calculationManifest }) => {
   const dasha = featureData?.vimshottariDasha;
   const yogini = validateYoginiDashaFacts(featureData?.yoginiDasha);
@@ -720,6 +759,7 @@ export const renderJyotishaReportPdf = async ({ report, reportView, pdfContent, 
   addCharaKarakasSection(doc, { featureData, pdfContent: options, language, includedFields });
   addDashaSection(doc, { featureData, pdfContent: options, language, includedFields, calculationManifest: visibleReport.calculationManifest });
   addAshtottariSection(doc, { featureData, pdfContent: options, language, includedFields });
+  addCharaDashaSequenceSection(doc, { featureData, pdfContent: options, language, includedFields });
   addAshtakavargaSection(doc, { featureData, pdfContent: options, language, includedFields });
   addTransitSection(doc, { featureData, pdfContent: options, language, includedFields });
   if (!strictFieldsOnly) addReportCapabilitySection(doc, visibleReport.reportCapabilitySnapshot, language);

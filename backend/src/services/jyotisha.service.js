@@ -16,6 +16,7 @@ import { ASHTAKAVARGA_PLANETS, calculateAshtakavargaFromSignIndices } from './as
 import { classifyParashariSignDignity } from '../../../shared/jyotisha-planetary-dignity.js';
 import { calculateYoginiDashaFacts } from '../../../shared/yogini-dasha.js';
 import { calculateAshtottariDashaFacts } from '../../../shared/ashtottari-dasha.js';
+import { calculateParashariCharaDashaSignOrder } from '../../../shared/jyotisha-chara-dasha.js';
 
 export const RASHIS = ['Mesha', 'Vrishabha', 'Mithuna', 'Karka', 'Simha', 'Kanya', 'Tula', 'Vrischika', 'Dhanu', 'Makara', 'Kumbha', 'Meena'];
 export const RASHI_LORDS = ['Mars', 'Venus', 'Mercury', 'Moon', 'Sun', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Saturn', 'Jupiter'];
@@ -456,6 +457,7 @@ export const calculateVedicKundali = (input, now = new Date()) => {
     vimshottariDasha: findDashaAt(moon.longitude, birthInstant, now),
     yoginiDasha: calculateYoginiDashaFacts(moon.nakshatraIndex, moonNakshatraElapsedFraction),
     ashtottariDasha: calculateAshtottariDashaFacts({ moonLongitude: moon.longitude, lagnaSignIndex, lagnaLordSignIndex, rahuSignIndex }),
+    charaDashaSequence: calculateParashariCharaDashaSignOrder(lagnaSignIndex),
     currentTransits: {
       calculatedAt: now.toISOString(),
       positions: Object.entries(getSiderealLongitudes(now).positions).map(([name, longitude]) => {
