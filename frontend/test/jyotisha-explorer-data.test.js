@@ -8,6 +8,7 @@ import {
   getLinkedSignData,
   getNakshatraData,
   getReturnedChartSelection,
+  getReturnedSignSelection,
   getReturnedVargaCharts,
   getTransitHouseProjection,
   getTransitNatalSameSignComparison,
@@ -156,6 +157,14 @@ test('chart-switch selection resets to an item returned in that chart and clears
   assert.deepEqual(getReturnedChartSelection(fixture.d9Chart), { type: 'house', house: 7, division: 'D9' });
   assert.equal(getReturnedChartSelection({ division: 'D20', houses: [] }), null);
   assert.equal(getReturnedChartSelection(null), null);
+});
+
+test('sign selection opens only an exact sign returned in the target divisional chart', () => {
+  assert.deepEqual(getReturnedSignSelection(fixture.d9Chart, 'Tula'), { type: 'sign', sign: 'Tula', division: 'D9' });
+  assert.equal(getReturnedSignSelection(fixture.d9Chart, 'Mesha'), null);
+  assert.equal(getReturnedSignSelection({ division: 'D9', houses: [] }, 'Tula'), null);
+  assert.equal(getReturnedSignSelection(fixture.d9Chart, ''), null);
+  assert.equal(getReturnedSignSelection(null, 'Tula'), null);
 });
 
 test('planet lookups connect natal data, all returned vargas, current transit, current dasha, and same returned Nakshatra', () => {

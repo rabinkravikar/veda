@@ -124,6 +124,12 @@ export const getReturnedChartSelection = (chart) => {
   return firstReturnedHouse ? { type: 'house', house: firstReturnedHouse.house, division: chart.division } : null;
 };
 
+export const getReturnedSignSelection = (chart, sign) => {
+  if (!chart || !Array.isArray(chart.houses) || typeof sign !== 'string' || !sign.trim()) return null;
+  const hasReturnedSign = chart.houses.some((house) => house?.sign === sign);
+  return hasReturnedSign ? { type: 'sign', sign, division: chart.division } : null;
+};
+
 export const getTransitHouseProjection = (featureData) =>
   buildWholeSignTransitHouseProjection(featureData?.d1Chart, featureData?.currentTransits);
 

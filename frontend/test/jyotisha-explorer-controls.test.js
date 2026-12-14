@@ -35,12 +35,19 @@ test('planet detail Varga rows open the same planet in each returned divisional 
 
 test('linked house/sign planet selections open their returned division in the main chart', async () => {
   const source = await readFile(explorer, 'utf8');
-  assert.match(source, /function LinkedHouseDetails\(\{ featureData, selection, onSelect, onOpenPlanet \}\)/);
-  assert.match(source, /function LinkedSignDetails\(\{ featureData, selection, onOpenPlanet \}\)/);
+  assert.match(source, /function LinkedHouseDetails\(\{ featureData, selection, onOpenPlanet, onOpenSign \}\)/);
+  assert.match(source, /function LinkedSignDetails\(\{ featureData, selection, onOpenPlanet, onOpenHouse \}\)/);
   assert.equal((source.match(/onClick=\{\(\) => onOpenPlanet\(planet, division\)\}/g) || []).length, 2);
   assert.equal((source.match(/label=\{`Explore \$\{planet\} in \$\{division\}`\}/g) || []).length, 2);
-  assert.match(source, /LinkedHouseDetails featureData=\{featureData\} selection=\{selection\} onSelect=\{setSelection\} onOpenPlanet=\{openPlanetInExplorer\}/);
-  assert.match(source, /LinkedSignDetails featureData=\{featureData\} selection=\{selection\} onOpenPlanet=\{openPlanetInExplorer\}/);
+  assert.match(source, /LinkedHouseDetails featureData=\{featureData\} selection=\{selection\} onOpenPlanet=\{openPlanetInExplorer\} onOpenSign=\{openSignInExplorer\}/);
+  assert.match(source, /LinkedSignDetails featureData=\{featureData\} selection=\{selection\} onOpenPlanet=\{openPlanetInExplorer\} onOpenHouse=\{openHouseInExplorer\}/);
+});
+
+test('linked house/sign detail buttons open the exact returned chart cell', async () => {
+  const source = await readFile(explorer, 'utf8');
+  assert.match(source, /label=\{`Explore sign \$\{house\.sign\} in \$\{division\}`\} selected=\{selection\.type === 'sign' && selection\.sign === house\.sign && selection\.division === division\} onClick=\{\(\) => onOpenSign\(house\.sign, division\)\}/);
+  assert.match(source, /label=\{`Open House \$\{house\.house\} with sign \$\{selection\.sign\} in \$\{division\} chart`\} onClick=\{\(\) => onOpenHouse\(house\.house, division\)\}/);
+  assert.match(source, /const openSignInExplorer = \(sign, targetDivision = 'D1'\) => \{[\s\S]*?const targetSelection = getReturnedSignSelection\(chart, sign\);[\s\S]*?if \(!targetSelection\) return;[\s\S]*?setDivision\(targetDivision\);[\s\S]*?setSelection\(targetSelection\);/);
 });
 
 test('interactive explorer validates transit snapshots and displays house counts only from the validated projection', async () => {
