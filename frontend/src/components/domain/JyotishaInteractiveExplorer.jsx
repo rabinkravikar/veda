@@ -15,6 +15,7 @@ import {
   getAgeIndexedDashaTimeline,
   getExplorerSelectorData,
   getReturnedChartSelection,
+  getTransitHouseProjection,
   getNakshatraData,
 } from '../../utils/jyotisha-explorer-data.js';
 import { hasProfessionalEphemerisCertification } from '../../utils/jyotisha-certification.js';
@@ -85,7 +86,14 @@ function PlanetDetails({ featureData, selection, onSelect, savedSnapshot, exactD
     </div>
 
     <div><h4 className="text-sm font-bold text-maroon-900">{savedSnapshot ? 'Saved transit snapshot' : 'Current transit'} · same planet</h4>
-      {details.transit ? <div className="mt-2 rounded-lg bg-ivory-100 p-3 text-xs"><p><strong>{details.planetName}:</strong> {degrees(details.transit.longitude)} · {displayValue(details.transit.sign)} · {degrees(details.transit.degreeInSign, 3)} · {displayValue(details.transit.motionDirection)}</p><p className="mt-1 text-[10px] text-earth-600">{savedSnapshot ? 'Saved calculation time' : 'Server snapshot time'}: {displayValue(transitTimestamp)}. {savedSnapshot ? 'This is the saved chart’s transit snapshot and may not reflect current positions.' : 'This is a current sky position only.'} No transit house, timing window, or personal outcome is inferred.</p></div> : <p className="mt-2 rounded-lg bg-amber-50 p-3 text-xs text-amber-950">A validated current transit position for this planet is unavailable because the snapshot is missing or failed validation.</p>}
+      {details.transit ? <div className="mt-2 rounded-lg bg-ivory-100 p-3 text-xs">
+        <p><strong>{details.planetName}:</strong> {degrees(details.transit.longitude)} · {displayValue(details.transit.sign)} · {degrees(details.transit.degreeInSign, 3)} · {displayValue(details.transit.motionDirection)}</p>
+        <p className="mt-1 text-[10px] text-earth-600">{savedSnapshot ? 'Saved calculation time' : 'Server snapshot time'}: {displayValue(transitTimestamp)}. {savedSnapshot ? 'This is the saved chart’s transit snapshot and may not reflect current positions.' : 'This is a current sky position only.'}</p>
+        {details.transitHouse ? <div className="mt-2 rounded-md bg-white p-2">
+          <p><strong>{localizedCopy(TRANSIT_HOUSE_COPY.fromLagna, language)}:</strong> {details.transitHouse.fromLagna} · <strong>{localizedCopy(TRANSIT_HOUSE_COPY.fromMoon, language)}:</strong> {details.transitHouse.fromMoon}</p>
+          <p className="mt-1 text-[10px] text-earth-600">{localizedCopy(TRANSIT_HOUSE_COPY.disclosure, language)} {localizedCopy(TRANSIT_HOUSE_COPY.references, language)}: Lagna {details.transitHouseReferenceSigns.lagna} · Moon {details.transitHouseReferenceSigns.moon}.</p>
+        </div> : <p className="mt-2 rounded-lg bg-amber-50 p-2 text-[10px] text-amber-950">{localizedCopy(TRANSIT_HOUSE_COPY.unavailable, language)}</p>}
+      </div> : <p className="mt-2 rounded-lg bg-amber-50 p-3 text-xs text-amber-950">A validated current transit position for this planet is unavailable because the snapshot is missing or failed validation.</p>}
     </div>
 
     {details.currentDashaRoles.length > 0 && <div><h4 className="text-sm font-bold text-maroon-900">{savedSnapshot ? 'Vimshottari periods returned at calculation time' : 'Current returned Vimshottari periods'} featuring {details.planetName}</h4>{!exactDashaDatesAvailable && <p className="mt-1 text-[10px] leading-relaxed text-amber-900">{dashaText('datesWithheld', language)}</p>}<div className="mt-2 flex flex-wrap gap-2">{details.currentDashaRoles.map(({ level, period }) => <span key={level} className="rounded-lg bg-ivory-100 px-3 py-2 text-xs"><strong>{level}:</strong> {period.lord}{exactDashaDatesAvailable ? ` · ${displayValue(period.start)} – ${displayValue(period.end)}` : ''}</span>)}</div></div>}
@@ -98,7 +106,6 @@ function LinkedHouseDetails({ featureData, selection, onSelect }) {
   const rows = getLinkedHouseData(featureData, selection.house);
   return <div className="space-y-3"><p className="text-xs text-earth-700">House {selection.house} selected in {selection.division}. Matching house indices are looked up only in charts returned by the server.</p>
     {rows.length ? <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">{rows.map(({ division, house }) => <article key={division} className="rounded-lg bg-ivory-100 p-3"><h4 className="text-xs font-bold text-maroon-900">{division} · House {house.house}{house.isLagna ? ' · Lagna' : ''}</h4><p className="mt-1 text-xs text-earth-700">Sign: <SelectableLabel label={`Explore sign ${house.sign}`} selected={selection.type === 'sign' && selection.sign === house.sign} onClick={() => onSelect({ type: 'sign', sign: house.sign, division })}>{displayValue(house.sign)}</SelectableLabel></p><div className="mt-2 flex flex-wrap gap-1">{(house.planets || []).length ? house.planets.map((planet) => <SelectableLabel key={planet} label={`Explore ${planet}`} onClick={() => onSelect({ type: 'planet', planet, division, house: house.house })}>{planet}</SelectableLabel>) : <span className="text-[10px] text-earth-600">No planet names returned</span>}</div></article>)}</div> : <p className="text-xs text-earth-700">No matching house data was returned.</p>}
-    <p className="text-[10px] text-earth-600">Current transit house placements are not returned by the engine and are not calculated in this view.</p>
   </div>;
 }
 
@@ -128,6 +135,21 @@ const KNOWLEDGE_LINK_COPY = Object.freeze({
 
 const localizedCopy = (value, language) => language === 'ne' ? value.ne : language === 'en_ne' ? `${value.en} / ${value.ne}` : value.en;
 const localizedArticleText = (value, language) => typeof value === 'string' ? value : language === 'ne' ? value?.ne || value?.en || '' : value?.en || value?.ne || '';
+
+const TRANSIT_HOUSE_COPY = Object.freeze({
+  fromLagna: { en: 'Whole-sign house from Lagna', ne: 'लग्नबाट समराशि भाव' },
+  fromMoon: { en: 'Whole-sign house from Moon', ne: 'चन्द्रबाट समराशि भाव' },
+  disclosure: {
+    en: 'House numbers are sign counts from validated D1 Lagna/Moon signs to the validated transit sign. Numeric placements only; no aspects, timing windows, or outcomes are inferred.',
+    ne: 'भाव संख्या मान्य D1 लग्न/चन्द्र राशिदेखि मान्य गोचर राशिसम्मको राशि गणना मात्र हो। संख्यात्मक स्थिति मात्र; दृष्टि, समय-अवधि वा परिणाम अनुमान गरिएको छैन।',
+  },
+  references: { en: 'Validated D1 reference signs', ne: 'मान्य D1 सन्दर्भ राशि' },
+  unavailable: {
+    en: 'Whole-sign house numbers are unavailable because a validated D1 chart with Lagna and Moon and a complete validated transit snapshot are not both available.',
+    ne: 'लग्न र चन्द्र भएको मान्य D1 कुण्डली तथा पूर्ण मान्य गोचर स्न्यापसट दुवै उपलब्ध नभएकाले समराशि भाव संख्या उपलब्ध छैन।',
+  },
+  notReturned: { en: 'Not returned', ne: 'प्राप्त भएन' },
+});
 
 function JyotishaKnowledgeLinks({ selection, featureData, currentChart, division, language }) {
   const queries = useMemo(() => getJyotishaKnowledgeLinkQueries({ selection, featureData, currentChart, division }), [selection, featureData, currentChart, division]);
@@ -280,6 +302,8 @@ export default function JyotishaInteractiveExplorer({ featureData, engine, calcu
   const selectLayout = (value) => onChartLayoutChange ? onChartLayoutChange(value) : setInternalLayout(value);
   const currentNakshatra = featureData?.birthSummary?.moonNakshatra?.name;
   const transit = buildValidatedCurrentTransitSnapshot(featureData?.currentTransits, { includeMotion: true });
+  const transitHouseProjection = useMemo(() => getTransitHouseProjection(featureData), [featureData]);
+  const transitHouseByPlanet = new Map((transitHouseProjection?.positions || []).map((placement) => [placement.name, placement]));
   const exactDashaDatesAvailable = hasProfessionalEphemerisCertification(calculationManifest);
   const dashaTimeline = useMemo(() => getAgeIndexedDashaTimeline(featureData), [featureData]);
   const careerEvidence = useMemo(() => buildJyotishaCareerEvidence(featureData), [featureData]);
@@ -358,10 +382,18 @@ export default function JyotishaInteractiveExplorer({ featureData, engine, calcu
 
     {currentNakshatra && <div className="rounded-lg bg-ivory-100 p-3 text-xs"><span className="text-[10px] text-earth-600">Returned Moon Nakshatra</span><p className="mt-1"><SelectableLabel label={`Explore Moon Nakshatra ${currentNakshatra}`} onClick={() => setSelection({ type: 'nakshatra', nakshatra: currentNakshatra })}>{currentNakshatra} · Pada {displayValue(featureData?.birthSummary?.moonNakshatra?.pada)}</SelectableLabel></p></div>}
 
-    {Array.isArray(transit?.positions) && transit.positions.length > 0 && <div><h3 className="font-semibold text-maroon-900">{savedSnapshot ? 'Saved transit snapshot' : 'Current transit snapshot'} · select a planet</h3><p className="mt-1 text-[10px] text-earth-600">{savedSnapshot ? 'Saved calculation snapshot from' : 'Server-calculated at'} {displayValue(transit.calculatedAt)}. Sidereal positions only; no transit-house placements or event/personal predictions are inferred.</p><div className="mt-2 overflow-x-auto rounded-lg border border-gold-500/20"><table className="w-full min-w-[36rem] text-left text-xs"><thead className="bg-ivory-100"><tr><th className="p-2">Graha</th><th className="p-2">Longitude</th><th className="p-2">Rashi</th><th className="p-2">Degree</th><th className="p-2">Motion</th></tr></thead><tbody className="divide-y divide-gold-500/15">{transit.positions.map((planet) => <tr key={planet.name}><td className="p-2"><SelectableLabel label={`Explore transit and natal ${planet.name}`} selected={selection?.type === 'planet' && selection.planet === planet.name} onClick={() => selectPlanet(planet.name)}>{planet.name}</SelectableLabel></td><td className="p-2">{degrees(planet.longitude)}</td><td className="p-2">{displayValue(planet.sign)}</td><td className="p-2">{degrees(planet.degreeInSign, 3)}</td><td className="p-2">{displayValue(planet.motionDirection)}</td></tr>)}</tbody></table></div></div>}
+    {Array.isArray(transit?.positions) && transit.positions.length > 0 && <div>
+      <h3 className="font-semibold text-maroon-900">{savedSnapshot ? 'Saved transit snapshot' : 'Current transit snapshot'} · select a planet</h3>
+      <p className="mt-1 text-[10px] text-earth-600">{savedSnapshot ? 'Saved calculation snapshot from' : 'Server-calculated at'} {displayValue(transit.calculatedAt)}. Sidereal positions only. {localizedCopy(transitHouseProjection ? TRANSIT_HOUSE_COPY.disclosure : TRANSIT_HOUSE_COPY.unavailable, language)}</p>
+      {transitHouseProjection && <p className="mt-1 text-[10px] text-earth-600">{localizedCopy(TRANSIT_HOUSE_COPY.references, language)}: Lagna {transitHouseProjection.referenceSigns.lagna} · Moon {transitHouseProjection.referenceSigns.moon}.</p>}
+      <div className="mt-2 overflow-x-auto rounded-lg border border-gold-500/20"><table className="w-full min-w-[54rem] text-left text-xs"><thead className="bg-ivory-100"><tr><th className="p-2">Graha</th><th className="p-2">Longitude</th><th className="p-2">Rashi</th><th className="p-2">Degree</th><th className="p-2">Motion</th><th className="p-2">{localizedCopy(TRANSIT_HOUSE_COPY.fromLagna, language)}</th><th className="p-2">{localizedCopy(TRANSIT_HOUSE_COPY.fromMoon, language)}</th></tr></thead><tbody className="divide-y divide-gold-500/15">{transit.positions.map((planet) => {
+        const house = transitHouseByPlanet.get(planet.name);
+        return <tr key={planet.name}><td className="p-2"><SelectableLabel label={`Explore transit and natal ${planet.name}`} selected={selection?.type === 'planet' && selection.planet === planet.name} onClick={() => selectPlanet(planet.name)}>{planet.name}</SelectableLabel></td><td className="p-2">{degrees(planet.longitude)}</td><td className="p-2">{displayValue(planet.sign)}</td><td className="p-2">{degrees(planet.degreeInSign, 3)}</td><td className="p-2">{displayValue(planet.motionDirection)}</td><td className="p-2">{house ? house.fromLagna : localizedCopy(TRANSIT_HOUSE_COPY.notReturned, language)}</td><td className="p-2">{house ? house.fromMoon : localizedCopy(TRANSIT_HOUSE_COPY.notReturned, language)}</td></tr>;
+      })}</tbody></table></div>
+    </div>}
 
     <DashaTimeline featureData={featureData} timeline={dashaTimeline} language={language} selection={selection} onSelectLord={(lord) => selectPlanet(lord, { division: currentChart?.division || 'D1' })} exactDashaDatesAvailable={exactDashaDatesAvailable} />
 
-    <p className="border-t border-gold-500/20 pt-3 text-[10px] leading-relaxed text-earth-600">Only server-returned values are displayed. Current membership gates apply to each field; this view does not fetch other users' saved charts. The local Drik-style approximation is not ephemeris-certified. Detailed classical interpretations, validated strength analysis, transit-house relationships, predictions and remedies are not generated.</p>
+    <p className="border-t border-gold-500/20 pt-3 text-[10px] leading-relaxed text-earth-600">Only server-returned values are displayed. Current membership gates apply to each field; this view does not fetch other users' saved charts. The local Drik-style approximation is not ephemeris-certified. Whole-sign transit house numbers are counted only when D1 Lagna/Moon signs and the transit snapshot pass validation. Classical transit aspects, timing windows, predictions and remedies are not generated.</p>
   </section>;
 }

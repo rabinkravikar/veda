@@ -9,6 +9,7 @@ import {
   getNakshatraData,
   getReturnedChartSelection,
   getReturnedVargaCharts,
+  getTransitHouseProjection,
 } from '../src/utils/jyotisha-explorer-data.js';
 import { RASHI_NAMES } from '../src/utils/jyotisha-transit-snapshot.js';
 
@@ -23,6 +24,19 @@ const validCurrentTransits = () => ({
       degreeInSign: longitude - signIndex * 30, motionDirection: name === 'Mars' ? 'retrograde' : 'direct', interpretation: 'untrusted detail',
     };
   }),
+});
+
+const validD1Chart = () => ({
+  division: 'D1',
+  ascendantSignIndex: 0,
+  ascendantSign: RASHI_NAMES[0],
+  houses: RASHI_NAMES.map((sign, index) => ({
+    house: index + 1,
+    signIndex: index,
+    sign,
+    isLagna: index === 0,
+    planets: transitPlanets[index] ? [transitPlanets[index]] : [],
+  })),
 });
 
 const fixture = {
@@ -160,6 +174,35 @@ test('planet lookups connect natal data, all returned vargas, current transit, c
   assert.equal(getLinkedPlanetData(fixture, ''), null);
 });
 
+test('explorer exposes whole-sign transit houses only from validated D1 and transit snapshots', () => {
+  const featureData = { ...fixture, d1Chart: validD1Chart() };
+  const projection = getTransitHouseProjection(featureData);
+  assert.deepEqual(projection.referenceSigns, { lagna: 'Mesha', moon: 'Vrishabha' });
+  const marsPlacement = { name: 'Mars', fromLagna: 7, fromMoon: 6 };
+  assert.deepEqual(projection.positions.find(({ name }) => name === 'Mars'), marsPlacement);
+
+  const linked = getLinkedPlanetData(featureData, 'Mars');
+  assert.deepEqual(linked.transitHouse, marsPlacement);
+  assert.deepEqual(linked.transitHouseReferenceSigns, projection.referenceSigns);
+
+  const missingD1 = { ...featureData, d1Chart: null };
+  assert.equal(getTransitHouseProjection(missingD1), null);
+  assert.equal(getLinkedPlanetData(missingD1, 'Mars').transit.name, 'Mars', 'validated transit positions remain available without D1');
+  assert.equal(getLinkedPlanetData(missingD1, 'Mars').transitHouse, null);
+
+  const invalidD1 = validD1Chart();
+  invalidD1.houses[0].signIndex = 4;
+  assert.equal(getTransitHouseProjection({ ...featureData, d1Chart: invalidD1 }), null);
+
+  const d1WithoutMoon = validD1Chart();
+  d1WithoutMoon.houses.find((house) => house.planets.includes('Moon')).planets = [];
+  assert.equal(getTransitHouseProjection({ ...featureData, d1Chart: d1WithoutMoon }), null);
+
+  const malformedTransits = structuredClone(featureData.currentTransits);
+  malformedTransits.positions[0].sign = 'Kumbha';
+  assert.equal(getTransitHouseProjection({ ...featureData, currentTransits: malformedTransits }), null);
+});
+
 test('linked planet transit details fail closed unless the full timestamped snapshot is valid', () => {
   const cases = [
     ['partial planets', (snapshot) => snapshot.positions.pop()],
@@ -176,10 +219,11 @@ test('linked planet transit details fail closed unless the full timestamped snap
     const linked = getLinkedPlanetData({ ...fixture, currentTransits }, 'Mars');
     assert.ok(linked, `${label}: natal and chart details remain available`);
     assert.equal(linked.transit, null, `${label}: no raw transit value is exposed`);
+    assert.equal(linked.transitHouse, null, `${label}: no transit house is exposed`);
   }
 });
 
-test('house and sign lookups connect matching returned cells across charts without synthesizing transit houses', () => {
+test('house and sign lookups connect matching returned cells across charts', () => {
   assert.deepEqual(getLinkedHouseData(fixture, 1).map(({ division, house }) => [division, house.sign]), [
     ['D1', 'Mesha'],
     ['D2', 'Karka'],

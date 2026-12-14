@@ -1,4 +1,5 @@
 import { buildValidatedCurrentTransitSnapshot } from './jyotisha-transit-snapshot.js';
+import { buildWholeSignTransitHouseProjection } from '../../../shared/jyotisha-transit-projection.js';
 
 const DIVISION_ORDER = Object.freeze(['D1', 'D2', 'D3', 'D4', 'D7', 'D9', 'D10', 'D12', 'D16', 'D20', 'D24', 'D27', 'D30', 'D40', 'D45', 'D60']);
 const EXPLORER_PLANET_ORDER = Object.freeze(['Sun', 'Moon', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Rahu', 'Ketu']);
@@ -122,6 +123,9 @@ export const getReturnedChartSelection = (chart) => {
   return firstReturnedHouse ? { type: 'house', house: firstReturnedHouse.house, division: chart.division } : null;
 };
 
+export const getTransitHouseProjection = (featureData) =>
+  buildWholeSignTransitHouseProjection(featureData?.d1Chart, featureData?.currentTransits);
+
 export const getLinkedPlanetData = (featureData, planetName) => {
   if (!planetName) return null;
   const natal = Array.isArray(featureData?.planetaryPositions)
@@ -139,6 +143,8 @@ export const getLinkedPlanetData = (featureData, planetName) => {
   });
   const transitSnapshot = buildValidatedCurrentTransitSnapshot(featureData?.currentTransits, { includeMotion: true });
   const transit = transitSnapshot?.positions.find((position) => position.name === planetName) || null;
+  const transitHouseProjection = getTransitHouseProjection(featureData);
+  const transitHouse = transitHouseProjection?.positions.find((placement) => placement.name === planetName) || null;
   const currentDasha = featureData?.vimshottariDasha?.current || null;
   const currentDashaRoles = currentDasha
     ? Object.entries(currentDasha).flatMap(([level, period]) => period?.lord === planetName ? [{ level, period }] : [])
@@ -148,7 +154,16 @@ export const getLinkedPlanetData = (featureData, planetName) => {
     : [];
   if (!natal && !chartPlacements.length && !transit && !currentDashaRoles.length) return null;
 
-  return { planetName, natal, chartPlacements, transit, currentDashaRoles, planetsInSameNakshatra };
+  return {
+    planetName,
+    natal,
+    chartPlacements,
+    transit,
+    transitHouse,
+    transitHouseReferenceSigns: transitHouseProjection?.referenceSigns || null,
+    currentDashaRoles,
+    planetsInSameNakshatra,
+  };
 };
 
 export const getLinkedHouseData = (featureData, houseNumber) => getReturnedVargaCharts(featureData).flatMap((chart) => {

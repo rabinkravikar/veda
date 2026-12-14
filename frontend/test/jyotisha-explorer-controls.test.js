@@ -24,10 +24,17 @@ test('interactive explorer exposes touch-sized selectors and direct links to ret
   assert.match(source, /href="#jyotisha-relationship-evidence"/);
 });
 
-test('interactive explorer validates the complete transit snapshot before rendering or linking positions', async () => {
+test('interactive explorer validates transit snapshots and displays house counts only from the validated projection', async () => {
   const source = await readFile(explorer, 'utf8');
   assert.match(source, /buildValidatedCurrentTransitSnapshot\(featureData\?\.currentTransits, \{ includeMotion: true \}\)/);
+  assert.match(source, /getTransitHouseProjection\(featureData\)/);
   assert.match(source, /const transitTimestamp = details\.transit \?/);
+  assert.match(source, /Whole-sign house from Lagna/);
+  assert.match(source, /Whole-sign house from Moon/);
+  assert.match(source, /House numbers are sign counts from validated D1 Lagna\/Moon signs to the validated transit sign/);
+  assert.match(source, /Whole-sign house numbers are unavailable because a validated D1 chart with Lagna and Moon and a complete validated transit snapshot are not both available/);
+  assert.doesNotMatch(source, /Current transit house placements are not returned by the engine/);
+  assert.doesNotMatch(source, /no transit-house placements/);
   assert.match(source, /failed validation/);
   assert.doesNotMatch(source, /const transit = featureData\?\.currentTransits;/);
 });
