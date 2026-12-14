@@ -115,6 +115,18 @@ const validData = () => {
   };
 };
 
+const moveChartPlanetToHouse = (chart, planet, houseNumber) => {
+  const sourceHouse = chart.houses.find((house) => house.planets.includes(planet));
+  const targetHouse = chart.houses.find((house) => house.house === houseNumber);
+  sourceHouse.planets = sourceHouse.planets.filter((name) => name !== planet);
+  targetHouse.planets.push(planet);
+  const placement = chart.placements?.find((item) => item.planet === planet);
+  if (placement) {
+    placement.signIndex = targetHouse.signIndex;
+    placement.sign = targetHouse.sign;
+  }
+};
+
 test('career evidence maps the requested D1 houses to returned signs, house lords, and actual planets', () => {
   const evidence = buildJyotishaCareerEvidence(validData());
   assert.deepEqual(CAREER_EVIDENCE_HOUSES, [1, 2, 3, 6, 9, 10, 11]);
@@ -171,6 +183,26 @@ test('career Dasha outlook names returned lords, Rashi/Nakshatra, D1 links, and 
   assert.ok(outlook.sources.some(({ label }) => label.en.includes('Phaladeepika Chapter 21')));
   assert.ok(outlook.sources.some(({ label }) => label.en.includes('D10 power/position')));
   assert.doesNotMatch(outlook.summary.en, /will (?:get|be|receive)|guaranteed|on \d{4}-\d{2}-\d{2}/i);
+});
+
+test('career D10 context uses validated returned placements and cannot change the D1 career reading', () => {
+  const original = buildJyotishaCareerEvidence(validData()).dashaOutlook;
+  const changedData = validData();
+  moveChartPlanetToHouse(changedData.d10Chart, 'Jupiter', 3);
+  const changed = buildJyotishaCareerEvidence(changedData).dashaOutlook;
+  assert.equal(changed.status, 'available');
+  assert.equal(changed.summary.en, original.summary.en);
+  assert.notEqual(changed.d10Context.en, original.d10Context.en);
+  assert.match(changed.d10Context.en, /Returned D10 \(profession\/position context\): Jupiter · House 3 · Mithuna/);
+  assert.match(changed.d10Context.ne, /प्राप्त D10/);
+  assert.match(changed.d10Context.en, /chart context only/);
+
+  const malformedData = validData();
+  const jupiterHouse = malformedData.d10Chart.houses.find((house) => house.planets.includes('Jupiter'));
+  jupiterHouse.planets = jupiterHouse.planets.filter((planet) => planet !== 'Jupiter');
+  const malformed = buildJyotishaCareerEvidence(malformedData).dashaOutlook;
+  assert.equal(malformed.summary.en, original.summary.en);
+  assert.match(malformed.d10Context.en, /No validated D10 chart was returned/);
 });
 
 test('topic Pratyantardasha facts are displayed as context and never activate or change the D1 topic rule', () => {
@@ -633,6 +665,35 @@ test('D9 placements are contextual only and cannot activate a relationship theme
   assert.match(noD9Context.divisionalContext.en, /No validated D9 Navamsha chart was returned/);
 });
 
+test('relationship D9 context uses validated returned placements and cannot change D1 activation', () => {
+  const originalData = validData();
+  originalData.vimshottariDasha.current.mahadasha.lord = 'Ketu';
+  originalData.vimshottariDasha.current.antardasha.lord = 'Rahu';
+  const original = buildJyotishaTopicOutlooks(originalData).relationship;
+
+  const changedData = validData();
+  changedData.vimshottariDasha.current.mahadasha.lord = 'Ketu';
+  changedData.vimshottariDasha.current.antardasha.lord = 'Rahu';
+  moveChartPlanetToHouse(changedData.d9Chart, 'Ketu', 4);
+  const changed = buildJyotishaTopicOutlooks(changedData).relationship;
+  assert.equal(changed.status, 'available');
+  assert.equal(changed.summary.en, original.summary.en);
+  assert.equal(changed.d1Context.en, original.d1Context.en);
+  assert.notEqual(changed.divisionalContext.en, original.divisionalContext.en);
+  assert.match(changed.divisionalContext.en, /Ketu · House 4 · Karka/);
+  assert.match(changed.divisionalContext.en, /context only/);
+  assert.doesNotMatch(changed.summary.en, /conditional emphasis on relationships/);
+
+  const malformedData = validData();
+  malformedData.vimshottariDasha.current.mahadasha.lord = 'Ketu';
+  malformedData.vimshottariDasha.current.antardasha.lord = 'Rahu';
+  const ketuHouse = malformedData.d9Chart.houses.find((house) => house.planets.includes('Ketu'));
+  ketuHouse.planets = ketuHouse.planets.filter((planet) => planet !== 'Ketu');
+  const malformed = buildJyotishaTopicOutlooks(malformedData).relationship;
+  assert.equal(malformed.summary.en, original.summary.en);
+  assert.match(malformed.divisionalContext.en, /No validated D9 Navamsha chart was returned/);
+});
+
 test('topic outlooks fail closed for missing D1, current Dasha, period-lord facts, and contradictory D1 placement', () => {
   const noD1 = validData();
   delete noD1.d1Chart;
@@ -783,6 +844,7 @@ test('rendered career and topic narratives require confirmed premium access whil
     const render = (Component, props) => renderToStaticMarkup(React.createElement(Component, props));
     const common = { language: 'en', premiumPredictionAccessChecked: true };
     const authorizedCareer = render(CareerPanel, { evidence, ...common, premiumPredictionsAvailable: true });
+    const authorizedCareerNepali = render(CareerPanel, { evidence, ...common, language: 'ne', premiumPredictionsAvailable: true });
     const deniedCareer = render(CareerPanel, { evidence, ...common, premiumPredictionsAvailable: false });
     const unverifiedCareer = render(CareerPanel, { evidence, ...common, premiumPredictionAccessChecked: false, premiumPredictionsAvailable: false });
     const authorizedTopics = render(TopicPanel, { outlooks, ...common, premiumPredictionsAvailable: true });
@@ -791,10 +853,14 @@ test('rendered career and topic narratives require confirmed premium access whil
     const unverifiedTopics = render(TopicPanel, { outlooks, ...common, premiumPredictionAccessChecked: false, premiumPredictionsAvailable: false });
 
     assert.match(authorizedCareer, /Jupiter is in Simha/);
+    assert.match(authorizedCareer, /Returned D10 \(profession\/position context\): Jupiter · House 10 · Makara; Mars · House 8 · Vrischika/);
+    assert.match(authorizedCareerNepali, /प्राप्त D10 \(पेशा\/पदको सन्दर्भ\)/);
     assert.match(authorizedCareer, /Pratyantardasha context only: Venus is in Kanya \/ Hasta Pada 4, D1 House 6/);
     assert.match(authorizedTopics, /Jupiter occupies D1 House 5/);
     assert.match(authorizedTopics, /Pratyantardasha context only: Venus is in Kanya \/ Hasta Pada 4, D1 House 6/);
     assert.match(authorizedTopicsNepali, /प्रत्यन्तर्दशा सन्दर्भ मात्र/);
+    assert.match(authorizedTopics, /Returned D9 Navamsha spouse-chart placements are context only/);
+    assert.match(authorizedTopicsNepali, /प्राप्त D9 नवांश जीवनसाथी-कुण्डली स्थिति सन्दर्भ मात्र/);
     assert.match(authorizedTopics, /Travel and distant residence · D1 third\/seventh\/ninth\/tenth-house links/);
     assert.match(authorizedTopics, /conditional emphasis on journey, pilgrimage, and foreign-residence themes/);
     assert.match(authorizedTopics, /Dharma and spiritual practice · D1 fifth\/ninth-house links/);
@@ -813,6 +879,7 @@ test('rendered career and topic narratives require confirmed premium access whil
     assert.match(authorizedTopics, /Jupiter rules D1 House 12 \(seventh from Venus\)/);
     assert.match(authorizedTopics, /Family\/home uses current-lord D1 House 2\/4 links; travel uses House 3\/7\/9\/10 links, and both require returned Rashi, Nakshatra, and Pada/);
     assert.doesNotMatch(deniedCareer, /Jupiter is in Simha/);
+    assert.doesNotMatch(deniedCareer, /Returned D10 \(profession\/position context\)/);
     assert.doesNotMatch(deniedCareer, /Pratyantardasha context only/);
     assert.doesNotMatch(deniedTopics, /Jupiter occupies D1 House 5/);
     assert.doesNotMatch(deniedTopics, /Travel and distant residence|conditional emphasis on journey, pilgrimage, and foreign-residence themes/);
@@ -820,6 +887,7 @@ test('rendered career and topic narratives require confirmed premium access whil
     assert.doesNotMatch(deniedTopics, /BPHS Graha Shanti text reference|ākṛṣṇena|7,000/);
     assert.doesNotMatch(deniedTopics, /Venus rules D1 House 2/);
     assert.doesNotMatch(deniedTopics, /Pratyantardasha context only/);
+    assert.doesNotMatch(deniedTopics, /Returned D9 Navamsha spouse-chart placements/);
     assert.doesNotMatch(deniedTopics, /Jupiter rules D1 House 12 \(seventh from Venus\)/);
     assert.match(deniedCareer, /An active, payment-verified premium membership is required/);
     assert.match(deniedTopics, /An active, payment-verified premium membership is required/);
