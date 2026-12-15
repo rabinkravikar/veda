@@ -159,6 +159,11 @@ const CAREER_OUTCOME_REQUEST = new RegExp([
   String.raw`\bhow\s+(?:are|is)\s+(?:things|everything)\s+going\b.{0,24}\b(?:at|in|with)\s+(?:(?:my|our)\s+)?(?:career|job|profession|employment|work)\b`,
   String.raw`\bhow\s+(?:has|have)\s+(?:my|our)\s+(?:career|job|profession|employment|work)\b(?!\s+(?:theme|themes|outlook|topic|domain)\b)(?!.*\b(?:represented|shown|depicted|described|portrayed|illustrated)\b)`,
   String.raw`\b(?:is|are)\s+(?:anything|something)\s+going\s+(?:wrong|badly|poorly)\b.{0,24}\b(?:at|in|with)\s+(?:(?:my|our)\s+)?(?:career|job|profession|employment|work)\b`,
+  String.raw`\bwhat\s+(?:is|are|was|were|has\s+been|have\s+been)\s+(?:happening|going\s+on)\b.{0,32}\b(?:with|in|at)\s+(?:(?:my|our)\s+)?(?:career|job|profession|employment|work)\b(?!\s+(?:theme|themes|outlook|topic|domain)\b)`,
+  String.raw`\bhow\s+is\s+(?:(?:my|our)\s+)?(?:work|job)\s+going\b`,
+  String.raw`\bhow\s+(?:are|is)\s+(?:things|everything)\b.{0,20}\b(?:at|in|with)\s+(?:(?:my|our)\s+)?(?:work|job|employment)\b(?!\s+(?:theme|themes|outlook|topic|domain)\b)`,
+  String.raw`\b(?:am|was)\s+i\b.{0,20}\b(?:doing|faring)\b.{0,12}\b(?:okay|fine|well|badly|poorly|great|terribly)\b.{0,24}\b(?:at|in)\s+(?:my\s+)?(?:work|job|employment|career)\b`,
+  String.raw`(?:मेरो|हाम्रो)[^?]{0,24}(?:करियर|क्यारियर|पेशा|पेशागत(?:\s+जीवन)?|जागिर|रोजगारी|काम|रोजगार)(?:मा|को|का)?[^?]{0,28}(?:अहिले|हाल)[^?]{0,24}(?:के\s+)?(?:भइरहेको|चलिरहेको|चल्दैछ|हुँदैछ)|(?:मेरो|हाम्रो)[^?]{0,24}(?:करियर|क्यारियर|पेशा|पेशागत(?:\s+जीवन)?|जागिर|रोजगारी|काम|रोजगार)(?:मा|को|का)?[^?]{0,24}(?:कस्तो\s*(?:चलिरहेको|चल्दैछ|भइरहेको|हुँदैछ)|(?:अवस्था|स्थिति)\s*(?:के\s*)?(?:छ|हो|भइरहेको|रहेको))`,
 ].join('|'), 'iu');
 const EDUCATION_OUTCOME_REQUEST = new RegExp([
   String.raw`\b(?:my|our)\s+(?:study|studies|education|learning|exam(?:s)?|school|college|university)\b.{0,48}\b(?:will|could|might|would|can|may|going\s+to|be|is|are)\b.{0,32}\b(?:succeed\w*|pass\w*|fail\w*|graduate\w*|admit\w*|score\w*|perform\w*|achiev\w*|improve\w*|advance\w*|successful|doing\s+well|going\s+well)\b`,

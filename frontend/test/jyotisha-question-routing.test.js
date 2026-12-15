@@ -746,6 +746,16 @@ test('personal career success and status questions stay unavailable while broad 
     'What is going on with my work?',
     'How has my career been lately?',
     'Is anything going wrong at work?',
+    'Is something going wrong at work?',
+    'How is work going?',
+    'How are things at work?',
+    'Am I doing okay at work?',
+    'What is going on at work lately?',
+    'What has been happening with my job?',
+    'मेरो काम कस्तो चलिरहेको छ?',
+    'मेरो जागिरमा अहिले के भइरहेको छ?',
+    'मेरो काममा अहिले के भइरहेको छ?',
+    'मेरो जागिरको अवस्था के छ?',
   ];
   for (const question of blocked) {
     const result = routeJyotishaQuestion(question);
