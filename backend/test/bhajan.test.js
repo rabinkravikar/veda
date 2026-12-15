@@ -188,6 +188,9 @@ test('Bhajan CMS requires reviewed provenance and enforces the existing publicat
   assert.ok((await bhajanSearch('premium-fixture', premiumHeaders)).some((item) => item.slug === premiumBhajan.slug), 'authorized members can find accessible premium Bhajans');
 
   const publicBhajan = await create({ ...completeBhajan('public-fixture'), internalNotes: 'Private editorial context before publication.' });
+  const originalLyrics = publicBhajan.lyrics;
+  assert.equal(publicBhajan.internalNotes, 'Private editorial context before publication.', 'create persists Notes independently');
+  assert.equal(originalLyrics, 'Fixture lyrics only; not devotional or scriptural text.', 'create retains lyrics in their own field');
   assert.equal((await rightsReview(publicBhajan)).status, 200);
   const publicBhajanPublication = await publish(publicBhajan);
   assert.equal(publicBhajanPublication.status, 200);
@@ -217,17 +220,18 @@ test('Bhajan CMS requires reviewed provenance and enforces the existing publicat
   assert.equal(publicEntry.description.en, 'Test-only description.');
   const originalFingerprint = publishedPublicRecord.rightsReview.contentFingerprint;
   const notesEdit = await request(`${sacredAdmin}/bhajans/${publicBhajan._id}`, 'PATCH', masterHeaders, {
-    ...completeBhajan('public-fixture'),
     internalNotes: 'Updated private editorial context.',
   });
   assert.equal(notesEdit.status, 200, await notesEdit.clone().text());
   const notesEditedRecord = (await notesEdit.json()).data;
   assert.equal(notesEditedRecord.internalNotes, 'Updated private editorial context.');
+  assert.equal(notesEditedRecord.lyrics, originalLyrics, 'a Notes-only edit leaves lyrics unchanged');
   assert.equal(notesEditedRecord.status, 'published', 'notes-only edits preserve publication');
   assert.equal(notesEditedRecord.rightsReview.status, 'reviewed', 'notes-only edits preserve current rights review');
   assert.equal(notesEditedRecord.rightsReview.contentFingerprint, originalFingerprint, 'internal notes are excluded from material-content fingerprints');
   const publicAfterNotesEdit = (await publicList()).find((item) => item._id === publicBhajan._id);
   assert.ok(publicAfterNotesEdit, 'notes-only edit does not remove the published Bhajan');
+  assert.equal(publicAfterNotesEdit.lyrics, originalLyrics, 'public lyrics remain unchanged by a Notes-only edit');
   assert.equal(publicAfterNotesEdit.internalNotes, undefined);
   assert.equal(publicAfterNotesEdit.rightsReview, undefined);
   assert.equal(publicAfterNotesEdit.accessPolicy, undefined);
