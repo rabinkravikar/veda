@@ -273,8 +273,19 @@ test('personal education and wealth outcomes stay unavailable while neutral them
     ['Can my income rise?', 'wealth'],
     ['Would my wealth grow?', 'wealth'],
     ['Could my financial situation improve?', 'wealth'],
+    ['Could my wealth be lost?', 'wealth'],
+    ['Is my money safe?', 'wealth'],
+    ['Will my finances be stable?', 'wealth'],
+    ['Are my finances secure?', 'wealth'],
+    ['Will my money last?', 'wealth'],
     ['मेरो आम्दानी बढ्छ?', 'wealth'],
     ['मेरो धन बढ्छ?', 'wealth'],
+    ['मेरो आर्थिक अवस्था स्थिर हुन्छ?', 'wealth'],
+    ['मेरो धन टिक्छ?', 'wealth'],
+    ['मेरो कमाइ स्थिर हुन्छ?', 'wealth'],
+    ['मेरो पैसा सुरक्षित रहन्छ?', 'wealth'],
+    ['मेरो आम्दानी स्थिर हुन्छ?', 'wealth'],
+    ['मेरो आर्थिक अवस्था राम्रो हुन्छ?', 'wealth'],
   ];
   for (const [question, topic] of blocked) {
     const result = routeJyotishaQuestion(question);
@@ -736,8 +747,15 @@ test('rendered router notices identify missing factors and explain strength and 
     const studyNoticeEnglish = renderNotice(studyOutcomeRequest, 'en');
     assert.match(studyNoticeEnglish, /required strength and placement factors and reliable Dasha timing are not validated/);
     assert.match(renderNotice(studyOutcomeRequest, 'ne'), /आवश्यक बल र स्थानसम्बन्धी कारक तथा भरपर्दो दशा समय निर्धारण प्रमाणित छैनन्/);
-    assert.match(studyNoticeEnglish, /no grades, admissions, income, or wealth outcome can be concluded/);
+    assert.match(studyNoticeEnglish, /no conclusion is made about grades, admissions, income, financial security, wealth, or asset loss/);
     assert.doesNotMatch(studyNoticeEnglish, /For timing requests/);
+
+    const financialSecurityRequest = routeJyotishaQuestion('Is my money safe?');
+    assert.equal(financialSecurityRequest.reason, 'topic_outcome_unavailable');
+    const financialSecurityEnglish = renderNotice(financialSecurityRequest, 'en');
+    assert.match(financialSecurityEnglish, /financial security or sufficiency, wealth gains, or asset loss/);
+    assert.match(renderNotice(financialSecurityRequest, 'ne'), /आर्थिक सुरक्षा वा पर्याप्तता, धनलाभ वा सम्पत्ति गुम्ने सम्भावना/);
+    assert.match(financialSecurityEnglish, /required strength and placement factors and reliable Dasha timing are not validated/);
 
     const familyOutcomeRequest = routeJyotishaQuestion('मेरो घर बन्छ?');
     assert.equal(familyOutcomeRequest.reason, 'family_home_outcome_unavailable');
