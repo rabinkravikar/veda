@@ -580,12 +580,19 @@ test('specific relationship status and fidelity requests stay unavailable while 
     ['Does my husband love me?', 'relationship'],
     ['Is my marriage stable?', 'relationship'],
     ['Will my relationship last?', 'relationship'],
+    ['Could my spouse return to me?', 'relationship'],
+    ['Might my partner come back?', 'relationship'],
+    ['Could my partner reconcile with me?', 'relationship'],
+    ['Would my relationship be restored?', 'relationship'],
     ['Are we going to divorce?', null],
     ['मेरो श्रीमान् इमानदार हुनुहुन्छ?', null],
     ['मेरो श्रीमती वफादार छिन्?', null],
     ['मेरो वैवाहिक जीवन स्थिर हुन्छ?', 'relationship'],
     ['मेरो सम्बन्ध बलियो छ?', 'relationship'],
     ['के मेरो विवाह टिक्छ?', 'relationship'],
+    ['के मेरो जीवनसाथी फर्केर आउनुहुन्छ?', 'relationship'],
+    ['के मेरो सम्बन्ध फेरि मिल्छ?', 'relationship'],
+    ['मेरो जीवनसाथी मसँग फर्किन्छ?', 'relationship'],
     ['के मेरो श्रीमानले मलाई धोका दिनुहुन्छ?', null],
   ];
   for (const [question, expectedTopic] of examples) {
@@ -649,8 +656,11 @@ test('rendered router notices identify missing factors and explain strength and 
     assert.equal(relationshipStatusRequest.reason, 'relationship_status_unavailable');
     assert.match(renderNotice(relationshipStatusRequest, 'en'), /specific relationship status or outcome/);
     assert.match(renderNotice(relationshipStatusRequest, 'en'), /does not determine a partner’s feelings or fidelity/);
+    assert.match(renderNotice(relationshipStatusRequest, 'en'), /reconciliation\/reunion/);
+    assert.match(renderNotice(relationshipStatusRequest, 'en'), /relationship will last, end, or be restored/);
     assert.match(renderNotice(relationshipStatusRequest, 'ne'), /यो प्रश्न सम्बन्धको विशिष्ट अवस्था वा नतिजा/);
-    assert.match(renderNotice(relationshipStatusRequest, 'ne'), /सम्बन्ध टिक्ने\/टुट्ने भविष्यवाणी गर्दैन/);
+    assert.match(renderNotice(relationshipStatusRequest, 'ne'), /मेलमिलाप\/पुनर्मिलन/);
+    assert.match(renderNotice(relationshipStatusRequest, 'ne'), /सम्बन्ध टिक्ने, टुट्ने वा पुनःस्थापित हुने भविष्यवाणी गर्दैन/);
 
     const spiritualOutcomeRequest = routeJyotishaQuestion('Am I making spiritual progress?');
     assert.equal(spiritualOutcomeRequest.reason, 'spiritual_outcome_unavailable');

@@ -398,7 +398,9 @@ const KUNDALI_COMPATIBILITY_REQUEST = new RegExp([
 ].join('|'), 'iu');
 const RELATIONSHIP_STATUS_REQUEST = new RegExp([
   String.raw`\b(?:faithful(?:ness)?|loyal(?:ty)?|cheat(?:ing)?|infidelity|affair|trust(?:worthy)?|(?:love|loves)\s+me|(?:relationship|marriage|marital)\s+(?:status|stability|stable|strength|strong|last|lasting|surviv(?:e|es)|succeed|successful|happy|success)|(?:status|stability)\s+of\s+(?:my|our|the)\s+(?:relationship|marriage)|(?:spouse|husband|wife|partner)\s+(?:faithful|loyal|love|loves)|divorc(?:e|ed|ing|es)|separat(?:e|ion)|break(?:ing)?\s+up)\b`,
+  String.raw`\b(?:(?:will|would|could|might|can|may|should)\s+(?:my|our)\s+(?:relationship|marriage|partner|spouse|husband|wife)|(?:my|our)\s+(?:relationship|marriage|partner|spouse|husband|wife))\b.{0,48}\b(?:come\s+back|return\w*|reconcil\w*|reunit\w*|reconnect\w*|restor\w*|recover\w*|be\s+back)\b`,
   String.raw`(?:इमानदार|विश्वासयोग्य|वफादार|निष्ठावान|धोका|विश्वासघात|मलाई\s*(?:माया|प्रेम)|(?:माया|प्रेम)\s*(?:गर्छ|गर्नुहुन्छ|गर्दैन|हुन्छ)|वैवाहिक.{0,20}(?:स्थिति|अवस्था|स्थिर|टिक्छ|टिक्दैन|सफल)|विवाह.{0,20}(?:स्थिति|अवस्था|स्थिर|टिक्छ|टिक्दैन|सफल)|सम्बन्ध.{0,20}(?:स्थिति|अवस्था|बलियो|स्थिर|टिक्छ|टिक्दैन|सफल)|(?:सम्बन्ध|विवाह|वैवाहिक जीवन).{0,20}(?:छुट|विछोड|तलाक|डिभोर्स|टुट्छ|टुट्ने))`,
+  String.raw`(?:के\s*)?(?:मेरो|हाम्रो|मेरा|हाम्रा)?\s*(?:सम्बन्ध|विवाह|वैवाहिक\s+जीवन|जीवनसाथी|श्रीमान्?|श्रीमती|पति|पत्नी)(?:ले|मा|सँग|को)?[^?]{0,40}(?:फर्क|पुनर्मिलन|मेलमिलाप|फेरि\s*(?:मिल|जोड)|जोडिनु|जोडिने)`,
 ].join('|'), 'iu');
 const CHART_FACT_INTERPRETATION_REQUEST = /(?:\b(?:mean(?:ing)?|interpret(?:ation)?|indicat(?:e|es|ion|ions)|effect|impact|cause|causes|result|results|outcome|outcomes|trait|personality|benefic|malefic|auspicious|inauspicious|beneficial|harmful|strength|weakness|good|bad|yoga|dosha|forecast|predict(?:ion)?)\b|अर्थ|व्याख्या|संकेत|प्रभाव|परिणाम|फलादेश|गुण|शुभ|अशुभ|दोष|बल|कमजोर)/iu;
 
