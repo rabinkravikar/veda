@@ -153,7 +153,9 @@ const WEALTH_OUTCOME_REQUEST = new RegExp([
 const FAMILY_HOME_OUTCOME_REQUEST = new RegExp([
   String.raw`\b(?:my|our)\s+(?:family(?:\s+(?:life|situation))?|home|household|parents?)\b.{0,48}\b(?:will|could|might|would|can|may|going\s+to|be|is|are)\b.{0,32}\b(?:improve\w*|be\s+happy|happier|happy|peaceful|stable|succeed\w*|prosper\w*|grow|own\w*|buy|build\w*|purchase|acquire|safe|healthy|well)\b`,
   String.raw`\b(?:will|could|would|might|can|may|should)\s+(?:my|our)\s+(?:family(?:\s+(?:life|situation))?|home|household|parents?)\b.{0,48}\b(?:improve\w*|be\s+happy|happier|happy|peaceful|stable|succeed\w*|prosper\w*|grow|own\w*|buy|build\w*|purchase|acquire|safe|healthy|well)\b`,
+  String.raw`\b(?:(?:can|could|may|might|will|would|should)\s+(?:i|we)|am\s+i|are\s+we)\b.{0,32}\b(?:going\s+to\s+)?(?:have|start|form|build|raise|be|become)\b.{0,28}\b(?:a\s+)?(?:family|child(?:ren)?|kids?|parent(?:s|hood)?|mother|father)\b`,
   String.raw`(?:मेरो|हाम्रो)?\s*(?:परिवार|घर|गृहस्थी|अभिभावक)(?:को|मा|सँग)?[^?]{0,28}(?:सुखी|खुसी|शान्त|सुधार|सुध्रि|स्थिर|सफल|बन्छ|बनाउँछु|किन्छु|किन्नेछु|किन्ने|निर्माण|स्वामित्व|प्राप्त|मिल्छ|हुन्छ|होला|हुनेछ)`,
+  String.raw`(?:के\s*)?(?:मेरो|हाम्रो|म|हामी)(?:लाई|ले)?[^?]{0,20}(?:सन्तान|सन्तति|बच्चा(?:हरू)?|छोराछोरी|छोरा\s*छोरी|आमा|बुबा|बुवा|अभिभावक)[^?]{0,24}(?:हुन्छ|होला|हुनेछ|पाउँछु|पाउनेछु|बन्छु|बन्नेछु|सक्छु|सम्भव|योग|पाउँछ|पाउनेछ)`,
 ].join('|'), 'iu');
 const TRAVEL_OUTCOME_REQUEST = new RegExp([
   String.raw`\b(?:my|our)\s+(?:travel(?:\s+plans?)?|trip|journey|journeys|holiday|vacation|pilgrimage)\b.{0,48}\b(?:will|could|might|would|can|may|going\s+to|be|is|are)\b.{0,32}\b(?:work\s+out|go\s+well|succeed\w*|safe|safely|successful|successfully|smooth\w*|happen|secure|enjoyable|pleasant|comfortable|worthwhile)\b`,

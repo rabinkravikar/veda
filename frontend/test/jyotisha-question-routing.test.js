@@ -288,9 +288,14 @@ test('personal family and home outcomes stay unavailable while neutral family th
     'Would my family life improve?',
     'Will my family be happy?',
     'Could my home ownership improve?',
+    'Could I start a family?',
+    'Will we have children?',
+    'Could I become a parent?',
     'मेरो परिवार सुखी हुन्छ?',
     'मेरो घर बन्छ?',
     'मेरो घर किन्ने योग छ?',
+    'के मेरो सन्तान हुन्छ?',
+    'के म आमा बन्छु?',
   ];
   for (const question of blocked) {
     const result = routeJyotishaQuestion(question);
@@ -301,6 +306,7 @@ test('personal family and home outcomes stay unavailable while neutral family th
   }
 
   expectSupported('What family themes are shown?', 'family');
+  expectSupported('What family formation themes are shown?', 'family');
   expectSupported('What home themes are shown?', 'family');
   expectSupported('मेरो परिवार', 'family');
   expectSupported('मेरो घर', 'family');
@@ -651,8 +657,10 @@ test('rendered router notices identify missing factors and explain strength and 
     assert.equal(familyOutcomeRequest.reason, 'family_home_outcome_unavailable');
     const familyNoticeEnglish = renderNotice(familyOutcomeRequest, 'en');
     assert.match(familyNoticeEnglish, /limited conditional D1 second\/fourth-house links/);
+    assert.match(familyNoticeEnglish, /starting a family\/having children/);
     assert.match(familyNoticeEnglish, /strength and Dasha timing are not independently validated/);
     assert.match(renderNotice(familyOutcomeRequest, 'ne'), /सीमित सशर्त D1 भाव २\/४ सम्बन्ध/);
+    assert.match(renderNotice(familyOutcomeRequest, 'ne'), /परिवार सुरु गर्ने\/सन्तान हुने/);
     assert.doesNotMatch(familyNoticeEnglish, /For timing requests/);
 
     const travelOutcomeRequest = routeJyotishaQuestion('Could my travel plans work out?');
