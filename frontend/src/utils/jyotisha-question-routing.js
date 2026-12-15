@@ -1,7 +1,7 @@
 const TOPIC_RULES = Object.freeze([
   { key: 'career', terms: ['career', 'profession', 'professional future', 'professional prospect', 'professional prospects', 'job', 'employment', 'work', 'occupation', 'vocation', 'vocational', 'career prospect', 'career prospects', 'job prospects', 'work prospects', 'promotion', 'पेशा', 'जागिर', 'रोजगारी', 'काम', 'करियर', 'बढुवा', 'पेशागत', 'पेशागत भविष्य', 'पेशागत सम्भावना'] },
-  { key: 'education', terms: ['education', 'study', 'studies', 'studying', 'learning', 'school', 'college', 'exam', 'शिक्षा', 'अध्ययन', 'पढाइ', 'पढाई', 'परीक्षा'] },
-  { key: 'wealth', terms: ['wealth', 'money', 'income', 'finance', 'financial', 'financial stability', 'financial security', 'financial well-being', 'financial prospects', 'economic stability', 'economic security', 'resources', 'resource', 'gains', 'gain', 'earnings', 'earning', 'धन', 'पैसा', 'आय', 'कमाइ', 'कमाई', 'आर्थिक', 'वित्तीय', 'आर्थिक स्थिरता', 'आर्थिक सुरक्षा', 'वित्तीय स्थिरता', 'वित्तीय सुरक्षा', 'स्रोत', 'लाभ'] },
+  { key: 'education', terms: ['education', 'study', 'studies', 'studying', 'learning', 'school', 'college', 'exam', 'exams', 'शिक्षा', 'अध्ययन', 'पढाइ', 'पढाई', 'परीक्षा'] },
+  { key: 'wealth', terms: ['wealth', 'money', 'income', 'finance', 'financial', 'financial stability', 'financial security', 'financial well-being', 'financial prospects', 'economic stability', 'economic security', 'resources', 'resource', 'gains', 'gain', 'earnings', 'earning', 'धन', 'पैसा', 'आय', 'आम्दानी', 'कमाइ', 'कमाई', 'आर्थिक', 'वित्तीय', 'आर्थिक स्थिरता', 'आर्थिक सुरक्षा', 'वित्तीय स्थिरता', 'वित्तीय सुरक्षा', 'स्रोत', 'लाभ'] },
   { key: 'family', terms: ['family', 'home', 'relatives', 'relative', 'household', 'parents', 'परिवार', 'घर', 'आफन्त', 'अभिभावक'] },
   { key: 'travel', terms: ['travel', 'journey', 'pilgrimage', 'foreign residence', 'foreign residency', 'foreign settlement', 'settlement abroad', 'permanent residence', 'permanent residency', 'overseas', 'abroad', 'migration', 'relocation', 'यात्रा', 'तीर्थ', 'विदेश', 'परदेश', 'बसाइँसराइ', 'बसोबास'] },
   { key: 'spirituality', terms: ['spiritual', 'spirituality', 'spiritual path', 'spiritual direction', 'spiritual growth', 'spiritual practice', 'sadhana', 'sādhana', 'dharma', 'dharma path', 'religious path', 'mantra', 'meditation', 'religion', 'worship', 'pilgrimage', 'आध्यात्मिक', 'आध्यात्मिक मार्ग', 'आध्यात्मिक पथ', 'धर्म', 'धर्ममार्ग', 'धर्म मार्ग', 'साधना', 'मन्त्र', 'मंत्र', 'ध्यान', 'पूजा', 'तीर्थ'] },
@@ -136,6 +136,19 @@ const CAREER_OUTCOME_REQUEST = new RegExp([
   String.raw`\b(?:my|our)\s+(?:career|job|profession)\b.{0,48}\b(?:will|could|might|would|can|may|going\s+to)\b.{0,24}\b(?:improve\w*|advance\w*|succeed\w*|take\s+off|flourish\w*|prosper\w*|fail\w*|grow|become)\b`,
   String.raw`\b(?:could|might|would|can|may)\s+(?:my|our)\s+(?:career|job|profession)\b.{0,48}\b(?:improve\w*|advance\w*|succeed\w*|take\s+off|flourish\w*|prosper\w*|fail\w*|grow|become)\b`,
   String.raw`(?:मेरो|हाम्रो)?\s*(?:करियर|क्यारियर|पेशा|जागिर|व्यवसाय).{0,40}(?:बढ्छ|बढ्नेछ|बढ्ने|उन्नति|प्रगति|सफल|फस्टाउँ|अगाडि\s*बढ|विकास|हुन्छ|होला|हुनेछ)`,
+].join('|'), 'iu');
+const EDUCATION_OUTCOME_REQUEST = new RegExp([
+  String.raw`\b(?:my|our)\s+(?:study|studies|education|learning|exam(?:s)?|school|college|university)\b.{0,48}\b(?:will|could|might|would|can|may|going\s+to|be|is|are)\b.{0,32}\b(?:succeed\w*|pass\w*|fail\w*|graduate\w*|admit\w*|score\w*|perform\w*|achiev\w*|improve\w*|advance\w*|successful|doing\s+well|going\s+well)\b`,
+  String.raw`\b(?:could|would|might|may|can|should)\s+(?:my|our)\s+(?:study|studies|education|learning|exam(?:s)?|school|college|university)\b.{0,32}\b(?:succeed\w*|pass\w*|fail\w*|graduate\w*|admit\w*|score\w*|perform\w*|achiev\w*|improve\w*|advance\w*|successful|be\s+successful|doing\s+well|going\s+well)\b`,
+  String.raw`\b(?:could|would|might|may|can|should)\s+i\b.{0,48}\b(?:pass|fail|graduate|score|succeed\w*|get\s+admitted|get\s+into)\b.{0,32}\b(?:my\s+)?(?:exam(?:s)?|study|studies|school|college|university|course|program)\b`,
+  String.raw`(?:मेरो|हाम्रो)?\s*(?:शिक्षा|अध्ययन|पढाइ|पढाई|परीक्षा|कलेज|विद्यालय|विश्वविद्यालय)(?:मा|को|का)?[^?]{0,28}(?:सफल(?:ता)?|पास|उत्तीर्ण|असफल|नतिजा|प्रवेश|भर्ना|ग्रेड|अङ्क|अंक|उपलब्धि|प्रगति)`,
+  String.raw`(?:म|के\s+मैले)\s*(?:परीक्षामा|पढाइमा|अध्ययनमा|कलेजमा|विश्वविद्यालयमा)\s*(?:पास|उत्तीर्ण|भर्ना|प्रवेश|सफल)`,
+].join('|'), 'iu');
+const WEALTH_OUTCOME_REQUEST = new RegExp([
+  String.raw`\b(?:my|our)\s+(?:wealth|money|income|earnings?|finances?|financial(?:\s+(?:situation|condition|security|stability))?|resources|assets?)\b.{0,48}\b(?:will|could|might|would|can|may|going\s+to|be|is|are)\b.{0,32}\b(?:grow\w*|increase\w*|improve\w*|rise|rising|go\s+up|expand\w*|succeed\w*|prosper\w*|stabiliz\w*|secure|decline|fall|drop|decrease|lose|suffer|double)\b`,
+  String.raw`\b(?:could|would|might|may|can|should|does|is)\s+(?:my|our)\s+(?:wealth|money|income|earnings?|finances?|financial(?:\s+(?:situation|condition|security|stability))?|resources|assets?)\b.{0,48}\b(?:grow\w*|increase\w*|improve\w*|rise|rising|go\s+up|expand\w*|succeed\w*|prosper\w*|stabiliz\w*|secure|decline|fall|drop|decrease|lose|suffer|double)\b`,
+  String.raw`\b(?:could|might|would|can|may|should)\s+i\b.{0,48}\b(?:become|earn|gain|make|receive|build|grow)\b.{0,32}\b(?:wealthy|rich|financially\s+secure|a\s+high\s+income)\b`,
+  String.raw`(?:मेरो|हाम्रो)?\s*(?:धन|आम्दानी|आय|कमाइ|कमाई|आर्थिक(?:\s+(?:स्थिति|अवस्था|सुरक्षा|स्थिरता))?|वित्तीय(?:\s+(?:स्थिति|अवस्था|सुरक्षा|स्थिरता))?|पैसा)(?:मा|को|बाट)?[^?]{0,28}(?:बढ्छ|बढ्नेछ|बढ्ने|वृद्धि|बृद्धि|सुधार|समृद्धि|घट्छ|घट्नेछ|घट्ने|गुमाउँछु|पाउँछु|कमाउँछु|लाभ)`,
 ].join('|'), 'iu');
 const PERSONAL_SPIRITUAL_REQUEST = /(?:\b(?:am\s+i|have\s+i|did\s+i|will\s+i|can\s+i|is\s+my|has\s+my|does\s+my|are\s+we|will\s+my|can\s+my)\b|(?:^|[^\p{L}\p{M}\p{N}])(?:मेरो|हाम्रो|के\s+मैले|मैले|म)(?=$|[^\p{L}\p{M}\p{N}]))/iu;
 const SPIRITUAL_PRACTICE_TERM = /(?:\b(?:spiritual(?:ly)?|sadhana|sādhana|meditation(?:\s+practice)?|mantra|dharma|moksha|nirvana|enlighten\w*)\b|आध्यात्मिक|साधना|ध्यान|मन्त्र|मंत्र|धर्म|मोक्ष|निर्वाण)/iu;
@@ -515,6 +528,9 @@ export const routeJyotishaQuestion = (value, { availableChartFactors = [] } = {}
   }
   if (RELATIONSHIP_STATUS_REQUEST.test(question)) {
     return { status: 'unsupported', reason: 'relationship_status_unavailable', topicKeys };
+  }
+  if (EDUCATION_OUTCOME_REQUEST.test(question) || WEALTH_OUTCOME_REQUEST.test(question)) {
+    return { status: 'unsupported', reason: 'topic_outcome_unavailable', topicKeys };
   }
   if (isSpiritualOutcomeRequest(question)) {
     return { status: 'unsupported', reason: 'spiritual_outcome_unavailable', topicKeys };

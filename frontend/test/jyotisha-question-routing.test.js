@@ -256,6 +256,32 @@ test('personal spiritual progress and attainment questions are unavailable while
   expectSupported('मेरो साधना', 'spirituality');
 });
 
+test('personal education and wealth outcomes stay unavailable while neutral themes remain supported', () => {
+  const blocked = [
+    ['Could my studies succeed?', 'education'],
+    ['Would I pass my exams?', 'education'],
+    ['Can I get admitted to college?', 'education'],
+    ['मेरो पढाइ सफल हुन्छ?', 'education'],
+    ['मेरो अध्ययनमा सफलता हुन्छ?', 'education'],
+    ['Can my income rise?', 'wealth'],
+    ['Would my wealth grow?', 'wealth'],
+    ['Could my financial situation improve?', 'wealth'],
+    ['मेरो आम्दानी बढ्छ?', 'wealth'],
+    ['मेरो धन बढ्छ?', 'wealth'],
+  ];
+  for (const [question, topic] of blocked) {
+    const result = routeJyotishaQuestion(question);
+    assert.equal(result.status, 'unsupported', `${question}: ${JSON.stringify(result)}`);
+    assert.equal(result.reason, 'topic_outcome_unavailable', question);
+    assert.deepEqual(result.topicKeys, [topic], question);
+    assert.equal(result.chartFactorKeys, undefined, 'no academic or financial result is inferred');
+  }
+
+  expectSupported('What does my education theme cover?', 'education');
+  expectSupported('What does my wealth outlook cover?', 'wealth');
+  expectSupported('मेरो आर्थिक स्थिरता', 'wealth');
+});
+
 test('missing returned facts remain unavailable; current Yogini and future Dasha requests never route as current facts', () => {
   const noCurrentVimshottari = routeJyotishaQuestion('What is my current Mahadasha?', { availableChartFactors: ['yogini_birth_facts'] });
   assert.equal(noCurrentVimshottari.reason, 'chart_factor_unavailable');
@@ -567,6 +593,14 @@ test('rendered router notices identify missing factors and explain strength and 
     assert.equal(spiritualOutcomeRequest.reason, 'spiritual_outcome_unavailable');
     assert.match(renderNotice(spiritualOutcomeRequest, 'en'), /does not assess personal practice, spiritual progress, realization, or attainment/);
     assert.match(renderNotice(spiritualOutcomeRequest, 'ne'), /व्यक्तिगत अभ्यास, आध्यात्मिक प्रगति, अनुभूति वा उपलब्धिको मूल्याङ्कन गर्दैन/);
+
+    const studyOutcomeRequest = routeJyotishaQuestion('Could my studies succeed?');
+    assert.equal(studyOutcomeRequest.reason, 'topic_outcome_unavailable');
+    const studyNoticeEnglish = renderNotice(studyOutcomeRequest, 'en');
+    assert.match(studyNoticeEnglish, /required strength and placement factors and reliable Dasha timing are not validated/);
+    assert.match(renderNotice(studyOutcomeRequest, 'ne'), /आवश्यक बल र स्थानसम्बन्धी कारक तथा भरपर्दो दशा समय निर्धारण प्रमाणित छैनन्/);
+    assert.match(studyNoticeEnglish, /no grades, admissions, income, or wealth outcome can be concluded/);
+    assert.doesNotMatch(studyNoticeEnglish, /For timing requests/);
 
     const ambiguous = routeJyotishaQuestion('Compare education and career themes.');
     assert.equal(ambiguous.status, 'ambiguous');
