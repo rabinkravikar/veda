@@ -188,6 +188,9 @@ const EDUCATION_OUTCOME_REQUEST = new RegExp([
   String.raw`\bwhat\s+(?:is|are)\s+(?:happening|going\s+on)\b.{0,32}\b(?:with|in|at)\s+(?:my|our)\s+(?:study|studies|education|learning|school|college|university)\b`,
   String.raw`\bhow\s+(?:are|is)\s+(?:things|everything)\s+going\b.{0,24}\b(?:with|in|at)\s+(?:(?:my|our)\s+)?(?:study|studies|education|learning|school|college|university)\b`,
   String.raw`(?:मेरो|हाम्रो)\s*(?:शिक्षा|अध्ययन|पढाइ|पढाई|सिकाइ|परीक्षा|कलेज|विद्यालय|विश्वविद्यालय)(?:मा|को|का)?[^?]{0,32}(?:अहिले\s*)?(?:के\s+)?(?:भइरहेको|चलिरहेको|चल्दैछ|हुँदैछ)`,
+  String.raw`\bhow\s+(?:has|have)\s+(?:my|our)\s+(?:study|studies|education|learning|school|college|university)\b(?!\s+(?:theme|themes|outlook|topic|domain)\b)(?!.*\b(?:represented|shown|depicted|described|portrayed|illustrated)\b)`,
+  String.raw`\bwhat\s+(?:has|have)\s+been\s+(?:happening|going\s+on)\b.{0,32}\b(?:with|in|at)\s+(?:my|our)\s+(?:study|studies|education|learning|school|college|university)\b(?!\s+(?:theme|themes|outlook|topic|domain)\b)(?!.*\b(?:represented|shown|depicted|described|portrayed|illustrated)\b)`,
+  String.raw`(?:(?:पछिल्लो\s+समय|हालै|हाल|अहिले)\s*)?(?:मेरो|हाम्रो)[^?]{0,20}(?:शिक्षा|अध्ययन|पढाइ|पढाई|सिकाइ|परीक्षा|कलेज|विद्यालय|विश्वविद्यालय)(?:मा|को|का)?[^?]{0,28}(?:कस्तो\s*(?:चलिरहेको|चल्दैछ|भइरहेको|हुँदैछ)|(?:के\s*)?(?:भइरहेको|हुँदै(?:\s*आएको)?|आइरहेको|चलिरहेको|चल्दै(?:\s*आएको)?|रहेको)\s*(?:छ|छन्|छौँ|छौं)?)`,
 ].join('|'), 'iu');
 const WEALTH_OUTCOME_REQUEST = new RegExp([
   String.raw`\b(?:my|our)\s+(?:wealth|money|income|earnings?|finances?|financial(?:\s+(?:situation|condition|security|stability))?|resources|assets?)\b.{0,48}\b(?:will|could|might|would|can|may|going\s+to|be|is|are)\b.{0,32}\b(?:grow\w*|increase\w*|improve\w*|rise|rising|go\s+up|expand\w*|succeed\w*|prosper\w*|stabiliz\w*|secure|decline|fall|drop|decrease|lose|suffer|double)\b`,

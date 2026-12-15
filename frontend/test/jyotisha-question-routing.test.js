@@ -285,6 +285,11 @@ test('personal education and wealth outcomes stay unavailable while neutral them
     ['How are my studies?', 'education'],
     ['What is happening with my studies?', 'education'],
     ['How are things going with my learning?', 'education'],
+    ['What has been happening with my studies?', 'education'],
+    ['How have my studies been lately?', 'education'],
+    ['What has been going on with my education?', 'education'],
+    ['How has my learning been recently?', 'education'],
+    ['What has been happening with my learning?', 'education'],
     ['मेरो पढाइमा के भइरहेको छ?', 'education'],
     ['Is my education going okay?', 'education'],
     ['Am I doing okay in school?', 'education'],
@@ -307,6 +312,8 @@ test('personal education and wealth outcomes stay unavailable while neutral them
     ['मेरो अध्ययनमा सुधार भइरहेको छ?', 'education'],
     ['मेरो पढाइ अघि बढिरहेको छ?', 'education'],
     ['मेरो सिकाइमा सुधार हुँदैछ?', 'education'],
+    ['पछिल्लो समय मेरो पढाइमा के भइरहेको छ?', 'education'],
+    ['मेरो अध्ययनमा के हुँदै आएको छ?', 'education'],
     ['Can my income rise?', 'wealth'],
     ['Would my wealth grow?', 'wealth'],
     ['Could my financial situation improve?', 'wealth'],
@@ -353,6 +360,8 @@ test('personal education and wealth outcomes stay unavailable while neutral them
 
   expectSupported('What does my education theme cover?', 'education');
   expectSupported('How is my education theme represented?', 'education');
+  expectSupported('How has my education theme been represented?', 'education');
+  expectSupported('मेरो शिक्षा विषयलाई चार्टमा कसरी देखाइएको छ?', 'education');
   expectSupported('What does my wealth outlook cover?', 'wealth');
   expectSupported('How has my wealth theme been represented?', 'wealth');
   expectSupported('मेरो आर्थिक स्थिरता', 'wealth');
