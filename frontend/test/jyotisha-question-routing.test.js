@@ -319,6 +319,11 @@ test('personal education and wealth outcomes stay unavailable while neutral them
     ['Is my wealth growing?', 'wealth'],
     ['Is my financial situation getting better?', 'wealth'],
     ['Are my finances getting worse?', 'wealth'],
+    ['How has my financial situation been?', 'wealth'],
+    ['How have my finances been lately?', 'wealth'],
+    ['What has been happening with my money lately?', 'wealth'],
+    ['What has happened to my income recently?', 'wealth'],
+    ['What has been going on with my money?', 'wealth'],
     ['Is my income doing better?', 'wealth'],
     ['Is my wealth improving?', 'wealth'],
     ['My wealth is growing.', 'wealth'],
@@ -335,6 +340,7 @@ test('personal education and wealth outcomes stay unavailable while neutral them
     ['मेरो आर्थिक अवस्था राम्रो हुँदैछ?', 'wealth'],
     ['मेरो कमाइ घट्दैछ?', 'wealth'],
     ['मेरो आर्थिक अवस्था बिग्रँदैछ?', 'wealth'],
+    ['पछिल्लो समय मेरो आर्थिक स्थिति कस्तो चलिरहेको छ?', 'wealth'],
   ];
   for (const [question, topic] of blocked) {
     const result = routeJyotishaQuestion(question);
@@ -348,6 +354,7 @@ test('personal education and wealth outcomes stay unavailable while neutral them
   expectSupported('What does my education theme cover?', 'education');
   expectSupported('How is my education theme represented?', 'education');
   expectSupported('What does my wealth outlook cover?', 'wealth');
+  expectSupported('How has my wealth theme been represented?', 'wealth');
   expectSupported('मेरो आर्थिक स्थिरता', 'wealth');
 });
 
