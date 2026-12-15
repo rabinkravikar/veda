@@ -216,6 +216,8 @@ test('master-prompt English and Nepali examples route only to existing facts or 
     { reason: 'specific_outcome_or_timing', topic: 'travel', en: 'Am I going to settle abroad?', ne: 'के म परदेशमा बस्नेछु?' },
     { reason: 'specific_outcome_or_timing', topic: 'travel', en: 'Could I get permanent residency abroad?', ne: 'विदेशमा स्थायी बसोबासको सम्भावना कस्तो छ?' },
     { reason: 'specific_outcome_or_timing', topic: 'travel', en: 'What are my foreign settlement prospects?', ne: 'मेरो विदेश बसोबास स्थायी हुन्छ?' },
+    { reason: 'specific_outcome_or_timing', topic: 'career', en: 'Could I find a job?', ne: 'के मैले जागिर पाउन सक्छु?' },
+    { reason: 'specific_outcome_or_timing', topic: 'career', en: 'Could I find employment?', ne: 'मेरो रोजगारी हुन्छ?' },
     { reason: 'specific_outcome_or_timing', topic: 'career', en: 'Could my career take off?', ne: 'मेरो करियर बढ्छ?' },
     { reason: 'specific_outcome_or_timing', topic: 'career', en: 'Is my career going to improve?', ne: 'मेरो करियरमा उन्नति हुन्छ?' },
     { reason: 'specific_outcome_or_timing', en: 'What does my current Mahadasha bring?', ne: 'मेरो हालको महादशाले के दिन्छ?' },
