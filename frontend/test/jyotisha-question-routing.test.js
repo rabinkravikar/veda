@@ -187,6 +187,7 @@ test('master-prompt English and Nepali examples route only to existing facts or 
     { type: 'factor', key: 'planet_moon', en: 'What are my Moon Nakshatra and Pada?', ne: 'मेरो चन्द्रको नक्षत्र र पाद के हुन्?' },
     { type: 'topic', key: 'career', en: 'What are my career prospects?', ne: 'मेरो करियर सम्भावना' },
     { type: 'topic', key: 'career', en: 'What employment themes are shown?', ne: 'रोजगारीका विषय के छन्?' },
+    { type: 'topic', key: 'career', en: 'How has work been represented in my chart?', ne: 'कामको विषय चार्टमा कसरी देखाइएको छ?' },
     { type: 'topic', key: 'relationship', en: 'How are my marriage and relationships represented?', ne: 'मेरो विवाह र सम्बन्ध' },
     { type: 'topic', key: 'wealth', en: 'What about financial stability?', ne: 'मेरो आर्थिक स्थिरता' },
     { type: 'factor', key: 'vimshottari_current', en: 'What is my current Mahadasha?', ne: 'मेरो हालको महादशा कुन हो?' },
@@ -219,6 +220,7 @@ test('master-prompt English and Nepali examples route only to existing facts or 
     { reason: 'specific_outcome_or_timing', topic: 'travel', en: 'Could I get permanent residency abroad?', ne: 'विदेशमा स्थायी बसोबासको सम्भावना कस्तो छ?' },
     { reason: 'specific_outcome_or_timing', topic: 'travel', en: 'What are my foreign settlement prospects?', ne: 'मेरो विदेश बसोबास स्थायी हुन्छ?' },
     { reason: 'specific_outcome_or_timing', topic: 'career', en: 'Could I find a job?', ne: 'के मैले जागिर पाउन सक्छु?' },
+    { reason: 'specific_outcome_or_timing', topic: 'career', en: 'How has work been lately?', ne: 'काम कस्तो हुँदै आएको छ?' },
     { reason: 'specific_outcome_or_timing', topic: 'career', en: 'Could I find employment?', ne: 'मेरो रोजगारी हुन्छ?' },
     { reason: 'specific_outcome_or_timing', topic: 'career', en: 'Could I lose my job?', ne: 'के मैले जागिर गुमाउँछु?' },
     { reason: 'specific_outcome_or_timing', topic: 'career', en: 'Is my employment secure?', ne: 'मेरो रोजगारी सुरक्षित हुन्छ?' },
@@ -250,6 +252,12 @@ test('personal spiritual progress and attainment questions are unavailable while
     ['Will my meditation practice bear fruit?', ['spirituality']],
     ['How is my spiritual practice going?', ['spirituality']],
     ['How is my sadhana going?', ['spirituality']],
+    ['How has my sadhana been lately?', ['spirituality']],
+    ['How has my spiritual practice been lately?', ['spirituality']],
+    ['How have my meditation sessions been lately?', ['spirituality']],
+    ['What has been happening with my sadhana lately?', ['spirituality']],
+    ['What has been happening with my spiritual practice lately?', ['spirituality']],
+    ['How have things been with my spiritual practice lately?', ['spirituality']],
     ['Is my meditation going well?', ['spirituality']],
     ['मेरो साधना कस्तो चलिरहेको छ?', ['spirituality']],
     ['मेरो ध्यान कस्तो छ?', ['spirituality']],
@@ -268,6 +276,7 @@ test('personal spiritual progress and attainment questions are unavailable while
   expectSupported('Tell me about my spiritual path.', 'spirituality');
   expectSupported('मेरो साधना', 'spirituality');
   expectSupported('How is my spiritual practice theme represented?', 'spirituality');
+  expectSupported('How has my sadhana been represented in my chart?', 'spirituality');
 });
 
 test('personal education and wealth outcomes stay unavailable while neutral themes remain supported', () => {
@@ -290,6 +299,8 @@ test('personal education and wealth outcomes stay unavailable while neutral them
     ['What has been going on with my education?', 'education'],
     ['How has my learning been recently?', 'education'],
     ['What has been happening with my learning?', 'education'],
+    ['How has school been lately?', 'education'],
+    ['How has the school been lately?', 'education'],
     ['How have things been at school lately?', 'education'],
     ['What has been happening at school recently?', 'education'],
     ['How have things been with school lately?', 'education'],
@@ -334,6 +345,10 @@ test('personal education and wealth outcomes stay unavailable while neutral them
     ['How has my financial situation been?', 'wealth'],
     ['How have my finances been lately?', 'wealth'],
     ['What has been happening with my money lately?', 'wealth'],
+    ['How has income been lately?', 'wealth'],
+    ['How have finances been lately?', 'wealth'],
+    ['What has been happening with money lately?', 'wealth'],
+    ['What has happened to income recently?', 'wealth'],
     ['What has happened to my income recently?', 'wealth'],
     ['What has been going on with my money?', 'wealth'],
     ['Is my income doing better?', 'wealth'],
@@ -353,6 +368,9 @@ test('personal education and wealth outcomes stay unavailable while neutral them
     ['मेरो कमाइ घट्दैछ?', 'wealth'],
     ['मेरो आर्थिक अवस्था बिग्रँदैछ?', 'wealth'],
     ['पछिल्लो समय मेरो आर्थिक स्थिति कस्तो चलिरहेको छ?', 'wealth'],
+    ['आम्दानी कस्तो चलिरहेको छ?', 'wealth'],
+    ['आम्दानीको स्थिति कस्तो छ?', 'wealth'],
+    ['आर्थिक अवस्था कस्तो छ?', 'wealth'],
   ];
   for (const [question, topic] of blocked) {
     const result = routeJyotishaQuestion(question);
@@ -368,9 +386,12 @@ test('personal education and wealth outcomes stay unavailable while neutral them
   expectSupported('How has my education theme been represented?', 'education');
   expectSupported('How have my exam themes been represented?', 'education');
   expectSupported('How do school themes appear in my chart?', 'education');
+  expectSupported('How has school been represented in my chart?', 'education');
   expectSupported('मेरो शिक्षा विषयलाई चार्टमा कसरी देखाइएको छ?', 'education');
   expectSupported('What does my wealth outlook cover?', 'wealth');
   expectSupported('How has my wealth theme been represented?', 'wealth');
+  expectSupported('How has income been represented in my chart?', 'wealth');
+  expectSupported('आम्दानीको विषय चार्टमा कसरी देखाइएको छ?', 'wealth');
   expectSupported('मेरो आर्थिक स्थिरता', 'wealth');
 });
 
@@ -465,6 +486,9 @@ test('personal family and home outcomes stay unavailable while neutral family th
     'What has been going on at home recently?',
     'How have things been in the family recently?',
     'What has been happening in the family lately?',
+    'How has home been lately?',
+    'How has the home been lately?',
+    'How has family life been lately?',
     'घरमा के हुँदै आएको छ?',
     'परिवारमा के हुँदै आएको छ?',
     'मेरो परिवारमा अहिले के भइरहेको छ?',
@@ -519,6 +543,7 @@ test('personal family and home outcomes stay unavailable while neutral family th
   expectSupported('How is my family theme represented?', 'family');
   expectSupported('How has my family theme been represented?', 'family');
   expectSupported('How does my family theme appear in my chart?', 'family');
+  expectSupported('How has family life been represented in my chart?', 'family');
   expectSupported('मेरो परिवार', 'family');
   expectSupported('मेरो घर', 'family');
 });
