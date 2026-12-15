@@ -347,6 +347,10 @@ const KUNDALI_COMPATIBILITY_REQUEST = new RegExp([
   String.raw`\b(?:compatib(?:ility|le)|(?:kundali|kundli)\s+(?:match(?:ing)?|compatibility)|ashta\s*koota|ashtakoota|(?:36|thirty[-\s]+six)[-\s]+guna|guna\s+(?:milan|matching|match|score)|marriage\s+compatibility|matchmaking|do\s+(?:our|these)\s+(?:charts?|kundalis?)\s+match)\b`,
   String.raw`(?:कुण्डली|कुन्डली|जन्मकुण्डली|जन्मकुन्डली)\s*(?:मिलान|मिल्छ|मिल्दैन)|गुण\s*मिलान|विवाह\s*मिलान|जोडी\s*मिलान|(?:हाम्रो|हामी|दुवै|पार्टनर|जीवनसाथी).{0,32}(?:मिलान|मेल|मिल्छ|मिल्दैन)`,
 ].join('|'), 'iu');
+const RELATIONSHIP_STATUS_REQUEST = new RegExp([
+  String.raw`\b(?:faithful(?:ness)?|loyal(?:ty)?|cheat(?:ing)?|infidelity|affair|trust(?:worthy)?|(?:love|loves)\s+me|(?:relationship|marriage|marital)\s+(?:status|stability|stable|strength|strong|last|lasting|surviv(?:e|es)|succeed|successful|happy|success)|(?:status|stability)\s+of\s+(?:my|our|the)\s+(?:relationship|marriage)|(?:spouse|husband|wife|partner)\s+(?:faithful|loyal|love|loves)|divorc(?:e|ed|ing|es)|separat(?:e|ion)|break(?:ing)?\s+up)\b`,
+  String.raw`(?:इमानदार|विश्वासयोग्य|वफादार|निष्ठावान|धोका|विश्वासघात|मलाई\s*(?:माया|प्रेम)|(?:माया|प्रेम)\s*(?:गर्छ|गर्नुहुन्छ|गर्दैन|हुन्छ)|वैवाहिक.{0,20}(?:स्थिति|अवस्था|स्थिर|टिक्छ|टिक्दैन|सफल)|विवाह.{0,20}(?:स्थिति|अवस्था|स्थिर|टिक्छ|टिक्दैन|सफल)|सम्बन्ध.{0,20}(?:स्थिति|अवस्था|बलियो|स्थिर|टिक्छ|टिक्दैन|सफल)|(?:सम्बन्ध|विवाह|वैवाहिक जीवन).{0,20}(?:छुट|विछोड|तलाक|डिभोर्स|टुट्छ|टुट्ने))`,
+].join('|'), 'iu');
 const CHART_FACT_INTERPRETATION_REQUEST = /(?:\b(?:mean(?:ing)?|interpret(?:ation)?|indicat(?:e|es|ion|ions)|effect|impact|cause|causes|result|results|outcome|outcomes|trait|personality|benefic|malefic|auspicious|inauspicious|beneficial|harmful|strength|weakness|good|bad|yoga|dosha|forecast|predict(?:ion)?)\b|अर्थ|व्याख्या|संकेत|प्रभाव|परिणाम|फलादेश|गुण|शुभ|अशुभ|दोष|बल|कमजोर)/iu;
 
 const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -480,6 +484,9 @@ export const routeJyotishaQuestion = (value, { availableChartFactors = [] } = {}
 
   if (KUNDALI_COMPATIBILITY_REQUEST.test(question)) {
     return { status: 'unsupported', reason: 'compatibility_unavailable', topicKeys };
+  }
+  if (RELATIONSHIP_STATUS_REQUEST.test(question)) {
+    return { status: 'unsupported', reason: 'relationship_status_unavailable', topicKeys };
   }
   const unsupportedFutureDashaRequest = FUTURE_DASHA_PERIOD.test(question) && !NEXT_MAHADASHA_FACT_REQUEST.test(question);
   if (SPECIFIC_OUTCOME_OR_TIMING.test(question) || unsupportedFutureDashaRequest || DASHA_BOUNDARY_TIMING_REQUEST.test(question)

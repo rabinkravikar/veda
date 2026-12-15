@@ -457,6 +457,35 @@ test('Kundali compatibility and matching questions do not route to the broad rel
   }
 });
 
+test('specific relationship status and fidelity requests stay unavailable while broad themes remain supported', () => {
+  const examples = [
+    ['Is my spouse faithful?', 'relationship'],
+    ['Can I trust my partner?', 'relationship'],
+    ['Does my husband love me?', 'relationship'],
+    ['Is my marriage stable?', 'relationship'],
+    ['Will my relationship last?', 'relationship'],
+    ['Are we going to divorce?', null],
+    ['मेरो श्रीमान् इमानदार हुनुहुन्छ?', null],
+    ['मेरो श्रीमती वफादार छिन्?', null],
+    ['मेरो वैवाहिक जीवन स्थिर हुन्छ?', 'relationship'],
+    ['मेरो सम्बन्ध बलियो छ?', 'relationship'],
+    ['के मेरो विवाह टिक्छ?', 'relationship'],
+    ['के मेरो श्रीमानले मलाई धोका दिनुहुन्छ?', null],
+  ];
+  for (const [question, expectedTopic] of examples) {
+    const result = routeJyotishaQuestion(question, { availableChartFactors: ['varga_d1', 'varga_d9'] });
+    assert.equal(result.status, 'unsupported', `${question}: ${JSON.stringify(result)}`);
+    assert.equal(result.reason, 'relationship_status_unavailable', question);
+    if (expectedTopic) assert.deepEqual(result.topicKeys, [expectedTopic], question);
+    assert.deepEqual(getVisibleJyotishaTopicCardKeys(result), [], question);
+    assert.equal(result.chartFactorKeys, undefined, 'relationship status must not be inferred from chart facts');
+  }
+
+  for (const question of ['Tell me about relationship themes.', 'मेरो सम्बन्धको विषय बताउनुहोस्']) {
+    expectSupported(question, 'relationship');
+  }
+});
+
 test('rendered router notices identify missing factors and explain strength and timing limits bilingually', async () => {
   const vite = await createServer({
     configFile: fileURLToPath(new URL('../vite.config.js', import.meta.url)),
@@ -499,6 +528,13 @@ test('rendered router notices identify missing factors and explain strength and 
     assert.match(renderNotice(compatibilityRequest, 'en'), /no score or compatibility verdict is produced/);
     assert.match(renderNotice(compatibilityRequest, 'ne'), /पुनरुत्पादनयोग्य अष्टकूट\/३६-गुण स्कोरिङ विधिमा स्रोत-नियमका अस्पष्टता बाँकी छन्/);
     assert.match(renderNotice(compatibilityRequest, 'ne'), /स्कोर वा अनुकूलता निष्कर्ष दिइँदैन/);
+
+    const relationshipStatusRequest = routeJyotishaQuestion('Is my spouse faithful?');
+    assert.equal(relationshipStatusRequest.reason, 'relationship_status_unavailable');
+    assert.match(renderNotice(relationshipStatusRequest, 'en'), /specific relationship status or outcome/);
+    assert.match(renderNotice(relationshipStatusRequest, 'en'), /does not determine a partner’s feelings or fidelity/);
+    assert.match(renderNotice(relationshipStatusRequest, 'ne'), /यो प्रश्न सम्बन्धको विशिष्ट अवस्था वा नतिजा/);
+    assert.match(renderNotice(relationshipStatusRequest, 'ne'), /सम्बन्ध टिक्ने\/टुट्ने भविष्यवाणी गर्दैन/);
 
     const ambiguous = routeJyotishaQuestion('Compare education and career themes.');
     assert.equal(ambiguous.status, 'ambiguous');
