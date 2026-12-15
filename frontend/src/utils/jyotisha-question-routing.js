@@ -574,6 +574,8 @@ const matchesEntityTerm = (question, term) => matchesTerm(question, term) || NEP
 const matchesAny = (question, terms) => terms.some((term) => matchesEntityTerm(question, term));
 const normalizeQuestion = (value) => value.normalize('NFKC')
   .replace(/[०-९]/g, (digit) => String(digit.charCodeAt(0) - 0x0966))
+  .replace(/\b(what|how)['’]s(?=\s+[^?]{0,120}\bbeen\b)/giu, '$1 has')
+  .replace(/\b(what|how)['’]s\b/giu, '$1 is')
   .replace(/[’']/g, ' ')
   .replace(/\s+/gu, ' ')
   .trim()

@@ -789,6 +789,29 @@ test('specific outcome and timing questions are unsupported even when a broad to
   assert.equal(nepaliOutcome.reason, 'specific_outcome_or_timing');
 });
 
+test('common hows/whats contractions reach existing personal-status guards while theme representations stay supported', () => {
+  const blocked = [
+    ["How's my work been lately?", 'specific_outcome_or_timing', 'career'],
+    ["What's been happening with my work lately?", 'specific_outcome_or_timing', 'career'],
+    ["How's my income been lately?", 'topic_outcome_unavailable', 'wealth'],
+    ["What's happening at school lately?", 'topic_outcome_unavailable', 'education'],
+    ["How's home been lately?", 'family_home_outcome_unavailable', 'family'],
+    ["What's been going on with my relationship lately?", 'relationship_status_unavailable', 'relationship'],
+    ["How's my sadhana been lately?", 'spiritual_outcome_unavailable', 'spirituality'],
+    ["How's my trip been lately?", 'travel_outcome_unavailable', 'travel'],
+  ];
+  for (const [question, reason, topic] of blocked) {
+    const result = routeJyotishaQuestion(question);
+    assert.equal(result.status, 'unsupported', `${question}: ${JSON.stringify(result)}`);
+    assert.equal(result.reason, reason, question);
+    assert.deepEqual(result.topicKeys, [topic], question);
+  }
+
+  expectSupported("How's my career theme represented in my chart?", 'career');
+  expectSupported("What's my travel theme represented in my chart?", 'travel');
+  expectSupported("How's my education theme represented in my chart?", 'education');
+});
+
 test('personal career success and status questions stay unavailable while broad themes remain supported', () => {
   const blocked = [
     'Is my career successful?',
