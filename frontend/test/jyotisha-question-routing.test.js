@@ -464,6 +464,11 @@ test('personal family and home outcomes stay unavailable while neutral family th
     'Can we afford a home?',
     'Could my parents pay for a house?',
     'Can I buy a home?',
+    'म घर किन्न सक्छु?',
+    'के म घर किन्न सक्छु?',
+    'के मैले घर किन्न सक्छु?',
+    'के मैले घर खरिद गर्न सक्छु?',
+    'म आफ्नै घर किन्न सकूँला?',
     'Could my home ownership improve?',
     'Could I start a family?',
     'Will we have children?',
@@ -499,6 +504,7 @@ test('personal family and home outcomes stay unavailable while neutral family th
   expectSupported('What family support themes are shown?', 'family');
   expectSupported('What family formation themes are shown?', 'family');
   expectSupported('What home themes are shown?', 'family');
+  expectSupported('घरको विषय चार्टमा कसरी देखाइएको छ?', 'family');
   expectSupported('How is my family theme represented?', 'family');
   expectSupported('How has my family theme been represented?', 'family');
   expectSupported('How does my family theme appear in my chart?', 'family');
