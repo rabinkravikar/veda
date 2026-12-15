@@ -76,6 +76,22 @@ const jyotishaDetailsSchema = new mongoose.Schema({
   vargaNumber: { type: Number, min: 1, max: 60 },
 }, { _id: false, strict: true });
 
+const jivanLifeEventSchema = new mongoose.Schema({
+  date: { type: String, trim: true, maxlength: 120, default: '' },
+  place: { type: createLocalizedTextSchema({ requiredEn: false }), default: () => ({}) },
+  sourceReferences: [{ type: String, trim: true, maxlength: 2000 }],
+}, { _id: false, strict: true });
+
+const jivanDarshanProfileSchema = new mongoose.Schema({
+  displayName: { type: createLocalizedTextSchema({ requiredEn: false }), default: () => ({}) },
+  alternateNames: { type: createLocalizedTextSchema({ requiredEn: false }), default: () => ({}) },
+  biography: { type: createLocalizedTextSchema({ requiredEn: false }), default: () => ({}) },
+  tradition: { type: createLocalizedTextSchema({ requiredEn: false }), default: () => ({}) },
+  lineage: { type: createLocalizedTextSchema({ requiredEn: false }), default: () => ({}) },
+  birth: { type: jivanLifeEventSchema, default: () => ({}) },
+  death: { type: jivanLifeEventSchema, default: () => ({}) },
+}, { _id: false, strict: true });
+
 const articleSchema = new mongoose.Schema(
   {
     slug: { type: String, required: true, unique: true, lowercase: true, trim: true },
@@ -94,6 +110,7 @@ const articleSchema = new mongoose.Schema(
     },
     jyotishaType: { type: String, enum: ['', ...JYOTISHA_KNOWLEDGE_TYPES], default: '', index: true },
     jyotishaDetails: { type: jyotishaDetailsSchema, default: () => ({}) },
+    jivanDarshanProfile: { type: jivanDarshanProfileSchema, default: undefined },
     newsLane: { type: String, enum: ['religious_news', 'astrology_news'], default: null, index: true },
     category: { type: mongoose.Schema.Types.ObjectId, ref: 'Category' },
     categoryLabel: { type: String, default: 'Sanatana Dharma' },

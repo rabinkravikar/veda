@@ -109,6 +109,36 @@ const sanitizePublicKnowledgeDetails = (details = {}) => {
   return safeDetails;
 };
 
+const sanitizeJivanLifeEvent = (event = {}) => ({
+  date: typeof event.date === 'string' ? event.date.slice(0, 120) : '',
+  place: safeLocalizedText(event.place),
+  sourceReferences: safeStringList(event.sourceReferences),
+});
+
+const sanitizeJivanDarshanProfile = (profile = {}) => ({
+  displayName: safeLocalizedText(profile.displayName),
+  alternateNames: safeLocalizedText(profile.alternateNames),
+  biography: safeLocalizedText(profile.biography),
+  tradition: safeLocalizedText(profile.tradition),
+  lineage: safeLocalizedText(profile.lineage),
+  birth: sanitizeJivanLifeEvent(profile.birth),
+  death: sanitizeJivanLifeEvent(profile.death),
+});
+
+const jivanDarshanSearchValues = (profile = {}) => [
+  ...textValues(profile.displayName),
+  ...textValues(profile.alternateNames),
+  ...textValues(profile.biography),
+  ...textValues(profile.tradition),
+  ...textValues(profile.lineage),
+  profile.birth?.date,
+  ...textValues(profile.birth?.place),
+  ...(profile.birth?.sourceReferences || []),
+  profile.death?.date,
+  ...textValues(profile.death?.place),
+  ...(profile.death?.sourceReferences || []),
+];
+
 const safeTaxonomyPath = (path) => Array.isArray(path) ? path.map((node) => ({
   level: typeof node?.level === 'string' ? node.level : '',
   name: safeLocalizedText(node?.name),
@@ -169,6 +199,9 @@ const sanitizePublicArticle = (output) => {
     reviewedBy: Boolean(output.reviewedBy),
     accessPolicy: { anyOf: accessTags.length ? accessTags : ['public'] },
   };
+  if (output.moduleType === 'jivan_darshan' && output.jivanDarshanProfile && typeof output.jivanDarshanProfile === 'object') {
+    article.jivanDarshanProfile = sanitizeJivanDarshanProfile(output.jivanDarshanProfile);
+  }
   if (typeof output.author?.fullName === 'string') article.author = { fullName: output.author.fullName };
   return article;
 };
@@ -285,6 +318,7 @@ export const getArticles = asyncHandler(async (req, res) => {
         ...textValues(article.knowledgeDetails?.philosophicalFoundations),
         ...(article.knowledgeDetails?.scripturalSources || []),
         ...(article.knowledgeDetails?.references || []),
+        ...(!restricted && article.moduleType === 'jivan_darshan' ? jivanDarshanSearchValues(article.jivanDarshanProfile) : []),
         ...(restricted ? [] : [article.jyotishaType, article.jyotishaDetails?.systemName, article.jyotishaDetails?.methodologyName, article.jyotishaDetails?.subjectName]),
       ].some((value) => String(value || '').toLowerCase().includes(needle));
     });
@@ -376,7 +410,7 @@ export const getMyArticleDrafts = asyncHandler(async (req, res) => {
 });
 
 export const updateMyArticleDraft = asyncHandler(async (req, res) => {
-  const allowedFields = ['slug', 'title', 'subtitle', 'description', 'summary', 'body', 'bodyFormat', 'notes', 'moduleType', 'jyotishaType', 'jyotishaDetails', 'categoryLabel', 'taxonomyTopicId', 'contentPath', 'knowledgeDetails', 'sourceReferences', 'contentRights', 'tags', 'readingTimeMinutes', 'publicationDate', 'coverImage', 'coverImageRights', 'accessPolicy', 'seo'];
+  const allowedFields = ['slug', 'title', 'subtitle', 'description', 'summary', 'body', 'bodyFormat', 'notes', 'moduleType', 'jyotishaType', 'jyotishaDetails', 'jivanDarshanProfile', 'categoryLabel', 'taxonomyTopicId', 'contentPath', 'knowledgeDetails', 'sourceReferences', 'contentRights', 'tags', 'readingTimeMinutes', 'publicationDate', 'coverImage', 'coverImageRights', 'accessPolicy', 'seo'];
   const updates = Object.fromEntries(allowedFields.filter((key) => req.body[key] !== undefined).map((key) => [key, req.body[key]]));
   if (!Object.keys(updates).length) throw new ApiError(400, 'No editable article fields were supplied.');
   if (isMongoConnected()) assertValidMongoArticleDraftId(req.params.id);
@@ -386,6 +420,10 @@ export const updateMyArticleDraft = asyncHandler(async (req, res) => {
   if (!article) throw new ApiError(404, 'Your article draft was not found.');
   if (article.status !== 'draft') throw new ApiError(409, 'Only unpublished drafts can be edited by their author; ask an administrator to return this article to draft.');
   const nextModuleType = updates.moduleType || article.moduleType;
+  if (Object.hasOwn(updates, 'jivanDarshanProfile') && nextModuleType !== 'jivan_darshan') {
+    throw new ApiError(400, 'Saint profile fields are only supported in the Jivan Darshan module.');
+  }
+  if (Object.hasOwn(updates, 'moduleType') && nextModuleType !== 'jivan_darshan') updates.jivanDarshanProfile = undefined;
   if (nextModuleType !== 'astrology_knowledge' && (Object.hasOwn(updates, 'jyotishaType') || Object.hasOwn(updates, 'jyotishaDetails'))) {
     throw new ApiError(400, 'Jyotisha fields are only supported in the Astrology Knowledge module.');
   }

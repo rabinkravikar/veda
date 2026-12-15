@@ -110,6 +110,27 @@ const knowledgeDetailsSchema = z.object({
   }).strict().optional().default({}),
 }).strict();
 
+const jivanLifeEventSchema = z.object({
+  date: z.string().trim().max(120).optional().default(''),
+  place: knowledgeLocalizedSchema.optional().default({}),
+  sourceReferences: knowledgeListSchema,
+}).strict().superRefine((event, context) => {
+  const hasPlace = Object.values(event.place || {}).some((value) => value.trim());
+  if ((event.date || hasPlace) && event.sourceReferences.length === 0) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ['sourceReferences'], message: 'Cite each supplied birth or death date/place.' });
+  }
+});
+
+const jivanDarshanProfileSchema = z.object({
+  displayName: knowledgeLocalizedSchema.optional().default({}),
+  alternateNames: knowledgeLocalizedSchema.optional().default({}),
+  biography: knowledgeLocalizedSchema.optional().default({}),
+  tradition: knowledgeLocalizedSchema.optional().default({}),
+  lineage: knowledgeLocalizedSchema.optional().default({}),
+  birth: jivanLifeEventSchema.optional().default({}),
+  death: jivanLifeEventSchema.optional().default({}),
+}).strict();
+
 const jyotishaDetailsSchema = z.object({
   systemName: z.string().trim().max(120).optional().default(''),
   methodologyName: z.string().trim().max(120).optional().default(''),
@@ -161,6 +182,7 @@ export const createArticleSchema = z.object({
   taxonomyTopicId: z.string().trim().min(1).max(120).nullable().optional(),
   contentPath: contentPathSchema.optional().default({}),
   knowledgeDetails: knowledgeDetailsSchema.optional().default({}),
+  jivanDarshanProfile: jivanDarshanProfileSchema.optional(),
   sourceReferences: z.array(z.string().trim().min(1).max(2000)).max(200).optional().default([]),
   contentRights: rightsSchema.optional().default({}),
   tags: z.array(z.string().max(80)).max(50).optional().default([]),
@@ -177,6 +199,9 @@ export const createArticleSchema = z.object({
       path: ['moduleType'],
       message: 'News-lane articles must use the blog base module.',
     });
+  }
+  if (article.jivanDarshanProfile && article.moduleType !== 'jivan_darshan') {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ['jivanDarshanProfile'], message: 'Saint profile fields are only supported in the Jivan Darshan module.' });
   }
   if (article.moduleType === 'astrology_knowledge') {
     if (!article.jyotishaType) {
@@ -203,6 +228,7 @@ export const updateArticleSchema = z.object({
   taxonomyTopicId: z.string().trim().max(120).nullable().optional(),
   contentPath: contentPathSchema.optional(),
   knowledgeDetails: knowledgeDetailsSchema.optional(),
+  jivanDarshanProfile: jivanDarshanProfileSchema.optional(),
   sourceReferences: z.array(z.string().trim().min(1).max(2000)).max(200).optional(),
   contentRights: rightsSchema.optional(),
   tags: z.array(z.string().max(80)).max(50).optional(),
@@ -215,6 +241,9 @@ export const updateArticleSchema = z.object({
 }).strict().superRefine((article, context) => {
   if (article.moduleType && article.moduleType !== 'astrology_knowledge' && article.jyotishaType) {
     context.addIssue({ code: z.ZodIssueCode.custom, path: ['jyotishaType'], message: 'Jyotisha types are only supported in the Astrology Knowledge module.' });
+  }
+  if (article.jivanDarshanProfile && article.moduleType && article.moduleType !== 'jivan_darshan') {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ['jivanDarshanProfile'], message: 'Saint profile fields are only supported in the Jivan Darshan module.' });
   }
   if (article.jyotishaType) addJyotishaTypeIssues(article.jyotishaType, article.jyotishaDetails, context);
 });

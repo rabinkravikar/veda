@@ -540,7 +540,7 @@ export const reviewArticle = asyncHandler(async (req, res) => {
 });
 
 
-const adminArticleFields = ['slug', 'title', 'subtitle', 'description', 'summary', 'body', 'bodyFormat', 'notes', 'moduleType', 'jyotishaType', 'jyotishaDetails', 'categoryLabel', 'taxonomyTopicId', 'contentPath', 'knowledgeDetails', 'sourceReferences', 'contentRights', 'tags', 'readingTimeMinutes', 'publicationDate', 'coverImage', 'coverImageRights', 'accessPolicy', 'seo'];
+const adminArticleFields = ['slug', 'title', 'subtitle', 'description', 'summary', 'body', 'bodyFormat', 'notes', 'moduleType', 'jyotishaType', 'jyotishaDetails', 'jivanDarshanProfile', 'categoryLabel', 'taxonomyTopicId', 'contentPath', 'knowledgeDetails', 'sourceReferences', 'contentRights', 'tags', 'readingTimeMinutes', 'publicationDate', 'coverImage', 'coverImageRights', 'accessPolicy', 'seo'];
 
 const normalizeJyotishaArticleUpdate = (article, updates) => {
   const nextModuleType = updates.moduleType || article.moduleType;
@@ -551,6 +551,14 @@ const normalizeJyotishaArticleUpdate = (article, updates) => {
     updates.jyotishaType = '';
     updates.jyotishaDetails = {};
   }
+};
+
+const normalizeJivanDarshanArticleUpdate = (article, updates) => {
+  const nextModuleType = updates.moduleType || article.moduleType;
+  if (Object.hasOwn(updates, 'jivanDarshanProfile') && nextModuleType !== 'jivan_darshan') {
+    throw new ApiError(400, 'Saint profile fields are only supported in the Jivan Darshan module.');
+  }
+  if (Object.hasOwn(updates, 'moduleType') && nextModuleType !== 'jivan_darshan') updates.jivanDarshanProfile = undefined;
 };
 
 const validateNewsArticleModuleType = (article, updates) => {
@@ -591,6 +599,7 @@ export const updateAdminArticle = asyncHandler(async (req, res) => {
     const article = await Article.findById(req.params.id);
     if (!article) throw new ApiError(404, 'Article not found.');
     normalizeJyotishaArticleUpdate(article, updates);
+    normalizeJivanDarshanArticleUpdate(article, updates);
     assertAdminArticlePermission(req.user, article, 'edit');
     validateNewsArticleModuleType(article, updates);
     assertAdminArticlePermission(req.user, { ...(article.toObject?.() || article), ...updates }, 'edit');
@@ -618,6 +627,7 @@ export const updateAdminArticle = asyncHandler(async (req, res) => {
   const article = memoryStore.articles.find((item) => String(item._id) === String(req.params.id));
   if (!article) throw new ApiError(404, 'Article not found.');
   normalizeJyotishaArticleUpdate(article, updates);
+  normalizeJivanDarshanArticleUpdate(article, updates);
   assertAdminArticlePermission(req.user, article, 'edit');
   validateNewsArticleModuleType(article, updates);
   assertAdminArticlePermission(req.user, { ...article, ...updates }, 'edit');

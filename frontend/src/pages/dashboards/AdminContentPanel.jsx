@@ -22,6 +22,8 @@ const JYOTISHA_TYPE_OPTIONS = [
 const blankLocalized = () => Object.fromEntries(LANGUAGES.map(([code]) => [code, '']));
 const blankPath = () => Object.fromEntries(PATH_LEVELS.map(([key]) => [key, '']));
 const blankJyotishaDetails = () => ({ systemName: '', methodologyName: '', subjectName: '', houseNumber: '', padaNumber: '', vargaNumber: '' });
+const blankJivanLifeEvent = () => ({ date: '', place: blankLocalized(), sourceReferencesText: '' });
+const blankJivanDarshanProfile = () => ({ displayName: blankLocalized(), alternateNames: blankLocalized(), biography: blankLocalized(), tradition: blankLocalized(), lineage: blankLocalized(), birth: blankJivanLifeEvent(), death: blankJivanLifeEvent() });
 const blankRights = () => ({ basis: 'unknown', translator: '', rightsHolder: '', sourceReference: '', publicDomainBasis: '', licenseName: '', licenseUrl: '', permissionReference: '' });
 const localDateTimeInput = (date) => new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 const suggestedScheduleTime = () => localDateTimeInput(new Date(Date.now() + 5 * 60_000));
@@ -33,7 +35,7 @@ const slugify = (value) => value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-'
 const emptyDraft = () => ({
   title: blankLocalized(), subtitle: blankLocalized(), description: blankLocalized(), summary: blankLocalized(), body: blankLocalized(), notes: '',
   bodyFormat: 'markdown',
-  slug: '', moduleType: 'blog', jyotishaType: 'general', jyotishaDetails: blankJyotishaDetails(), newsLane: '', categoryLabel: '', taxonomyTopicId: '', contentPath: blankPath(), tags: '',
+  slug: '', moduleType: 'blog', jyotishaType: 'general', jyotishaDetails: blankJyotishaDetails(), jivanDarshanProfile: blankJivanDarshanProfile(), newsLane: '', categoryLabel: '', taxonomyTopicId: '', contentPath: blankPath(), tags: '',
   readingTimeMinutes: '6', publicationDate: '', coverImage: '', coverImageRights: blankRights(), knowledgeDetailsText: JSON.stringify(blankKnowledgeDetails(), null, 2), sourceReferencesText: '', contentRights: blankRights(), anyOf: ['public'], allowedUserIds: '', price: '', currency: 'USD',
   seoTitle: '', seoDescription: '', seoKeywords: '', seoCanonicalPath: '', seoIndexable: true,
 });
@@ -211,6 +213,9 @@ export default function AdminContentPanel({ adminAccess, isMasterAdmin = false }
     else if (canCreateAstrologyKnowledge && !creatableNewsLanes.length && draft.moduleType !== 'astrology_knowledge') setDraft((current) => ({ ...current, moduleType: 'astrology_knowledge' }));
   }, [effectiveAccess, editingId]);
   const setLocalizedField = (key, language, value) => setDraft((current) => ({ ...current, [key]: { ...current[key], [language]: value } }));
+  const setJivanLocalizedField = (key, language, value) => setDraft((current) => ({ ...current, jivanDarshanProfile: { ...current.jivanDarshanProfile, [key]: { ...current.jivanDarshanProfile[key], [language]: value } } }));
+  const setJivanEventField = (eventKey, key, value) => setDraft((current) => ({ ...current, jivanDarshanProfile: { ...current.jivanDarshanProfile, [eventKey]: { ...current.jivanDarshanProfile[eventKey], [key]: value } } }));
+  const setJivanEventPlace = (eventKey, language, value) => setDraft((current) => ({ ...current, jivanDarshanProfile: { ...current.jivanDarshanProfile, [eventKey]: { ...current.jivanDarshanProfile[eventKey], place: { ...current.jivanDarshanProfile[eventKey].place, [language]: value } } } }));
   const setPathField = (key, value) => setDraft((current) => ({ ...current, contentPath: { ...current.contentPath, [key]: value } }));
   const resetEditor = () => { setEditingId(''); setDraft(emptyDraft()); setError(''); };
   const toggleAccess = (value) => setDraft((current) => {
@@ -228,6 +233,19 @@ export default function AdminContentPanel({ adminAccess, isMasterAdmin = false }
       jyotishaDetails: { ...blankJyotishaDetails(), ...(article.jyotishaDetails || {}) }, newsLane: article.newsLane || '', categoryLabel: article.categoryLabel || '',
       taxonomyTopicId: article.taxonomyTopicId || '',
       contentPath: { ...blankPath(), ...(article.contentPath || {}) }, tags: (article.tags || []).join(', '),
+      jivanDarshanProfile: (() => {
+        const profile = article.jivanDarshanProfile || {};
+        const event = (key) => ({
+          ...blankJivanLifeEvent(), ...(profile[key] || {}), date: profile[key]?.date || '',
+          place: localized(profile[key]?.place), sourceReferencesText: (profile[key]?.sourceReferences || []).join('\n'),
+        });
+        return {
+          ...blankJivanDarshanProfile(), ...profile,
+          displayName: localized(profile.displayName), alternateNames: localized(profile.alternateNames),
+          biography: localized(profile.biography), tradition: localized(profile.tradition), lineage: localized(profile.lineage),
+          birth: event('birth'), death: event('death'),
+        };
+      })(),
       readingTimeMinutes: String(article.readingTimeMinutes || 6), coverImage: article.coverImage || '', coverImageRights: { ...blankRights(), ...(article.coverImageRights || {}) },
       publicationDate: article.publicationDate || '',
       sourceReferencesText: (article.sourceReferences || []).join('\n'), contentRights: { ...blankRights(), ...(article.contentRights || {}) },
@@ -243,6 +261,15 @@ export default function AdminContentPanel({ adminAccess, isMasterAdmin = false }
   const buildPayload = () => {
     const knowledgeDetails = JSON.parse(draft.knowledgeDetailsText || '{}');
     if (!knowledgeDetails || typeof knowledgeDetails !== 'object' || Array.isArray(knowledgeDetails)) throw new Error('Structured knowledge must be a JSON object.');
+    const profileEventPayload = (event) => ({
+      date: event.date.trim(), place: event.place,
+      sourceReferences: event.sourceReferencesText.split('\n').map((value) => value.trim()).filter(Boolean),
+    });
+    const jivanDarshanProfile = {
+      ...draft.jivanDarshanProfile,
+      birth: profileEventPayload(draft.jivanDarshanProfile.birth),
+      death: profileEventPayload(draft.jivanDarshanProfile.death),
+    };
     const contentPath = Object.fromEntries(Object.entries(draft.contentPath).map(([key, value]) => [key, value.trim()]).filter(([, value]) => value));
     const accessPolicy = {
       anyOf: draft.anyOf,
@@ -267,6 +294,7 @@ export default function AdminContentPanel({ adminAccess, isMasterAdmin = false }
       ...(draft.moduleType === 'astrology_knowledge' ? { jyotishaType: draft.jyotishaType, jyotishaDetails } : {}),
       taxonomyTopicId: draft.taxonomyTopicId || null, contentPath,
       knowledgeDetails,
+      ...(draft.moduleType === 'jivan_darshan' ? { jivanDarshanProfile } : {}),
       publicationDate: draft.publicationDate,
       sourceReferences: draft.sourceReferencesText.split('\n').map((value) => value.trim()).filter(Boolean),
       contentRights: draft.contentRights,
@@ -457,6 +485,13 @@ export default function AdminContentPanel({ adminAccess, isMasterAdmin = false }
         <div className="rounded-xl border border-gold-500/30 p-3 md:col-span-2"><h3 className="text-sm font-semibold text-maroon-900">Public description by language</h3><p className="mt-1 text-xs font-normal text-earth-600">Shown publicly; keep it distinct from the article summary.</p><div className="mt-3 grid gap-3 md:grid-cols-2">{LANGUAGES.map(([language, label]) => <label key={`description-${language}`} className="text-xs font-semibold text-earth-800">Description ({label})
           <textarea rows="2" value={draft.description[language]} onChange={(event) => setLocalizedField('description', language, event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm" />
         </label>)}</div></div>
+        {draft.moduleType === 'jivan_darshan' && <fieldset className="rounded-xl border border-saffron-500/40 bg-amber-50/40 p-4 md:col-span-2"><legend className="px-1 text-sm font-bold text-maroon-900">Structured saint profile</legend><p className="mb-3 text-xs leading-relaxed text-earth-700">Optional profile fields are published only after the existing article review, source, rights, author, and access checks pass. Enter only sourced claims. General name, biography, tradition, and lineage sources go in Publication sources below; any birth/death date or place entered here requires its own citation. Localized fields support English, Nepali, Hindi, and Sanskrit.</p>
+          {[
+            ['displayName', 'Saint name', false], ['alternateNames', 'Alternate names / titles', false],
+            ['biography', 'Profile biography / short account', true], ['tradition', 'Tradition / sampradaya', true], ['lineage', 'Lineage / guru–shishya context', true],
+          ].map(([key, label, multiline]) => <div key={key} className="mt-3 rounded-lg border border-gold-500/25 bg-white p-3"><h3 className="text-xs font-bold text-maroon-900">{label}</h3><div className="mt-2 grid gap-2 md:grid-cols-2">{LANGUAGES.map(([language, languageLabel]) => <label key={`${key}-${language}`} className="text-xs font-semibold text-earth-800">{languageLabel}{multiline ? <textarea rows={key === 'biography' ? 3 : 2} value={draft.jivanDarshanProfile[key][language]} onChange={(event) => setJivanLocalizedField(key, language, event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm" /> : <input value={draft.jivanDarshanProfile[key][language]} onChange={(event) => setJivanLocalizedField(key, language, event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm" />}</label>)}</div></div>)}
+          {['birth', 'death'].map((eventKey) => <div key={eventKey} className="mt-3 rounded-lg border border-gold-500/25 bg-white p-3"><h3 className="text-xs font-bold text-maroon-900">{eventKey === 'birth' ? 'Birth (optional)' : 'Death (optional)'}</h3><label className="mt-2 block text-xs font-semibold text-earth-800">Date or period as cited<input maxLength="120" value={draft.jivanDarshanProfile[eventKey].date} onChange={(event) => setJivanEventField(eventKey, 'date', event.target.value)} placeholder="Enter only the sourced wording, e.g. an approximate year or range" className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm" /></label><div className="mt-2 grid gap-2 md:grid-cols-2">{LANGUAGES.map(([language, languageLabel]) => <label key={`${eventKey}-place-${language}`} className="text-xs font-semibold text-earth-800">Place ({languageLabel})<input value={draft.jivanDarshanProfile[eventKey].place[language]} onChange={(event) => setJivanEventPlace(eventKey, language, event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm" /></label>)}</div><label className="mt-2 block text-xs font-semibold text-earth-800">Citation(s) for this date/place · one per line<textarea rows="2" value={draft.jivanDarshanProfile[eventKey].sourceReferencesText} onChange={(event) => setJivanEventField(eventKey, 'sourceReferencesText', event.target.value)} className="mt-1 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm" /></label></div>)}
+        </fieldset>}
         <label className="rounded-xl border border-amber-500/30 bg-amber-50/60 p-3 text-xs font-semibold text-earth-800 md:col-span-2">Private editorial notes
           <span className="mt-1 block font-normal text-earth-600">Private: visible to editors/admins only and never included in public article or search responses.</span>
           <textarea maxLength="4000" rows="3" value={draft.notes} onChange={(event) => setField('notes', event.target.value)} className="mt-2 w-full rounded-lg border border-gold-500/40 bg-white px-3 py-2 text-sm" />

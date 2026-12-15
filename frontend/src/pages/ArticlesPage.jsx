@@ -5,6 +5,8 @@ import { contentService } from '../services/contentService.js';
 import { Link } from 'react-router-dom';
 import { useTranslation } from '../i18n/index.js';
 import { formatPublicationDate } from '../utils/publicationDate.js';
+import ProtectedMedia from '../components/common/ProtectedMedia.jsx';
+import { safeMediaReference } from '../utils/safeMediaReference.js';
 
 const ARTICLE_FILTERS = [
   ['all', 'general.all'],
@@ -76,13 +78,17 @@ export default function ArticlesPage({ newsLane = null, moduleType = null }) {
 
       {!loading && !error && <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
         {articles.map((art) => {
+          const profile = art.moduleType === 'jivan_darshan' ? art.jivanDarshanProfile : null;
           const laneLabel = art.newsLane
             ? t(`search.${newsLabelKey(art.newsLane)}`)
             : art.moduleType === 'jivan_darshan' ? t('search.jivanDarshan') : art.categoryLabel;
+          const cardImage = profile ? safeMediaReference(art.coverImage || art.knowledgeDetails?.media?.imageUrl) : '';
+          const lifespan = [profile?.birth?.date, profile?.death?.date].filter((value) => typeof value === 'string' && value.trim()).join(' – ');
           return <article
             key={art._id || art.slug}
             className="sacred-manuscript-card flex flex-col justify-between rounded-2xl p-7"
           >
+            {cardImage && <ProtectedMedia as="img" src={cardImage} alt={l(profile?.displayName) || l(art.title)} loading="lazy" className="mb-4 max-h-64 w-full rounded-xl object-cover" />}
             <div>
               <div className="flex items-center justify-between gap-2 text-xs">
                 <span className="rounded-full bg-saffron-500/15 px-3 py-0.5 font-semibold text-saffron-600">
@@ -98,6 +104,7 @@ export default function ArticlesPage({ newsLane = null, moduleType = null }) {
               </h3>
               {art.description && <p className="mt-2 text-sm leading-relaxed text-earth-700">{l(art.description)}</p>}
               <p className="mt-2 text-sm font-medium text-earth-600">{l(art.summary)}</p>
+              {profile && <div className="mt-3 space-y-1 text-xs text-earth-700">{l(profile.displayName) && <p><strong>{t('articlesPage.detail.saintName')}:</strong> {l(profile.displayName)}</p>}{l(profile.tradition) && <p><strong>{t('articlesPage.detail.tradition')}:</strong> {l(profile.tradition)}</p>}{l(profile.lineage) && <p><strong>{t('articlesPage.detail.lineage')}:</strong> {l(profile.lineage)}</p>}{lifespan && <p><strong>{t('articlesPage.detail.lifespan')}:</strong> {lifespan}</p>}</div>}
               {art.publicationDate && <time dateTime={art.publicationDate} className="mt-3 block text-xs text-earth-600">{formatPublicationDate(art.publicationDate, language)}</time>}
             </div>
 

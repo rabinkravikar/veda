@@ -152,21 +152,23 @@ export const searchAllContent = asyncHandler(async (req, res) => {
           references: item.knowledgeDetails?.references,
         }
         : item;
+      const profileSearchFields = !initiationRestricted && item.moduleType === 'jivan_darshan' ? ['jivanDarshanProfile'] : [];
       if (!searchable(publicArticleSearchFields, initiationRestricted
         ? ['title', 'categoryLabel', 'contentPath', 'jyotishaType', 'historicalBackground', 'philosophicalFoundations', 'scripturalSources', 'references']
-        : ['title', 'subtitle', 'description', 'summary', 'body', 'moduleType', 'jyotishaType', 'jyotishaDetails', 'newsLane', 'categoryLabel', 'contentPath', 'knowledgeDetails', 'tags', 'authorName', 'seo'], terms)) continue;
+        : ['title', 'subtitle', 'description', 'summary', 'body', 'moduleType', 'jyotishaType', 'jyotishaDetails', 'newsLane', 'categoryLabel', 'contentPath', 'knowledgeDetails', 'tags', 'authorName', 'seo', ...profileSearchFields], terms)) continue;
       const articleExcerpt = initiationRestricted
         ? excerpt(item.knowledgeDetails?.historicalBackground || item.knowledgeDetails?.philosophicalFoundations || item.knowledgeDetails?.scripturalSources)
-        : excerpt(item.summary || item.body);
+        : excerpt(item.moduleType === 'jivan_darshan' ? (item.jivanDarshanProfile?.biography || item.summary || item.body) : (item.summary || item.body));
       const category = item.newsLane || item.moduleType;
       const categoryLabel = item.newsLane === 'religious_news' ? 'Dharmik News' : item.newsLane === 'astrology_news' ? 'Astrology News' : item.moduleType === 'jivan_darshan' ? 'Jivan Darshan' : item.moduleType;
+      const profileName = item.moduleType === 'jivan_darshan' ? item.jivanDarshanProfile?.displayName : null;
       results.push({
         id: String(item._id || item.slug),
         type: 'article',
         slug: item.slug,
         title: item.title,
         ...(initiationRestricted ? {} : { description: item.description }),
-        subtitle: item.newsLane || item.moduleType === 'jivan_darshan' ? categoryLabel : item.categoryLabel || category || '',
+        subtitle: profileName || (item.newsLane || item.moduleType === 'jivan_darshan' ? categoryLabel : item.categoryLabel || category || ''),
         excerpt: articleExcerpt,
         category,
       });

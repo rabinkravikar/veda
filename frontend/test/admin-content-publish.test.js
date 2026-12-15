@@ -50,3 +50,22 @@ test('the Console keeps private draft save and exposes publish-now only for Mast
   assert.match(panel, /Dharmik News management/);
   assert.match(panel, /Jivan Darshan management/);
 });
+
+test('Jivan Darshan CMS exposes localized profile fields and maps event citations into the Article payload', () => {
+  assert.match(panel, /const blankJivanDarshanProfile/);
+  assert.match(panel, /Structured saint profile/);
+  assert.match(panel, /Saint name/);
+  assert.match(panel, /Alternate names \/ titles/);
+  assert.match(panel, /Profile biography \/ short account/);
+  assert.match(panel, /Tradition \/ sampradaya/);
+  assert.match(panel, /Lineage \/ guru–shishya context/);
+  assert.match(panel, /Citation\(s\) for this date\/place · one per line/);
+  assert.match(panel, /const setJivanLocalizedField/);
+  assert.match(panel, /const setJivanEventPlace/);
+  assert.match(panel, /const profileEventPayload/);
+  assert.match(panel, /sourceReferences: event\.sourceReferencesText\.split\('\\n'\)/);
+  assert.match(panel, /draft\.moduleType === 'jivan_darshan' \? \{ jivanDarshanProfile \}/);
+  assert.match(panel, /General name, biography, tradition, and lineage sources go in Publication sources below/);
+  assert.match(panel, /any birth\/death date or place entered here requires its own citation/);
+  assert.match(panel, /coverImageRights/);
+});

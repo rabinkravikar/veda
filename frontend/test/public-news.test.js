@@ -34,8 +34,18 @@ test('Religion News and Astrology News have distinct public routes and lane-spec
   assert.match(articlesPage, /art\.publicationDate/);
   assert.match(articleDetail, /article\.publicationDate/);
   assert.match(articlesPage, /art\.description/);
+  assert.match(articlesPage, /ProtectedMedia as="img"/);
+  assert.match(articlesPage, /safeMediaReference/);
+  assert.match(articlesPage, /profile\.displayName/);
+  assert.match(articlesPage, /profile\.tradition/);
+  assert.match(articlesPage, /profile\.lineage/);
+  assert.match(articlesPage, /profile\?\.birth\?\.date/);
   assert.match(articleDetail, /article\.description/);
+  assert.match(articleDetail, /function JivanDarshanProfile/);
+  assert.match(articleDetail, /event\.sourceReferences\.map\(safeReferenceLink\)/);
+  assert.match(articleDetail, /!websitePage && !isInitiationRestricted && isJivanDarshan/);
   assert.doesNotMatch(articleDetail, /article\.notes/);
+  assert.match(globalSearch, /l\(result\.subtitle\)/);
   assert.match(articleDetail, /to=\{articleListPath\}/);
 });
 
@@ -72,6 +82,11 @@ test('News and Jivan Darshan page, navigation, and search copy are localized in 
     'articlesPage.loading', 'articlesPage.loadError', 'articlesPage.retry',
     'articlesPage.minutesRead', 'articlesPage.adminReviewed', 'articlesPage.readArticle',
     'articlesPage.backToArticles', 'articlesPage.backToReligionNews', 'articlesPage.backToAstrologyNews', 'articlesPage.backToJivanDarshan',
+    'articlesPage.detail.saintProfile', 'articlesPage.detail.saintName', 'articlesPage.detail.alternateNames',
+    'articlesPage.detail.biography', 'articlesPage.detail.tradition', 'articlesPage.detail.lineage',
+    'articlesPage.detail.lifespan', 'articlesPage.detail.birth', 'articlesPage.detail.death',
+    'articlesPage.detail.dateOrPeriod', 'articlesPage.detail.place', 'articlesPage.detail.claimSources',
+    'articlesPage.detail.profileSources',
   ];
   for (const [language, dictionary] of Object.entries(locales)) {
     for (const path of requiredPaths) {

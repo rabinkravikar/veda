@@ -5,7 +5,7 @@ import { persistLocalStore } from '../utils/localStore.js';
 
 const SNAPSHOT_FIELDS = [
   'slug', 'title', 'subtitle', 'description', 'summary', 'body', 'bodyFormat', 'notes', 'moduleType', 'newsLane', 'category', 'categoryLabel',
-  'jyotishaType', 'jyotishaDetails', 'taxonomyTopicId', 'contentPath', 'knowledgeDetails', 'author', 'authorName', 'createdBy', 'editedBy', 'sourceReferences',
+  'jyotishaType', 'jyotishaDetails', 'jivanDarshanProfile', 'taxonomyTopicId', 'contentPath', 'knowledgeDetails', 'author', 'authorName', 'createdBy', 'editedBy', 'sourceReferences',
   'contentRights', 'reviewedBy', 'approvedBy', 'approvedAt', 'publishedBy', 'publishedAt', 'scheduledPublishAt', 'scheduledBy', 'scheduleBlockedReason', 'publicationDate', 'verifiedBy', 'isScholarVerified', 'coverImage', 'coverImageRights',
   'tags', 'readingTimeMinutes', 'status', 'viewsCount', 'accessPolicy', 'seo', 'createdAt', 'updatedAt',
 ];

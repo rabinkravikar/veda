@@ -111,6 +111,27 @@ function KnowledgeDetails({ details, classification, l, t }) {
   </section>;
 }
 
+function JivanDarshanProfile({ profile, sourceReferences = [], l, t }) {
+  const fields = [
+    ['saintName', l(profile?.displayName)],
+    ['alternateNames', l(profile?.alternateNames)],
+    ['tradition', l(profile?.tradition)],
+    ['lineage', l(profile?.lineage)],
+  ].filter(([, value]) => value);
+  const biography = l(profile?.biography);
+  const lifeEvents = [['birth', profile?.birth], ['death', profile?.death]]
+    .filter(([, event]) => event?.date || l(event?.place) || event?.sourceReferences?.length);
+  const sources = [...new Set((sourceReferences || []).filter((value) => typeof value === 'string' && value.trim()))];
+  if (!fields.length && !biography && !lifeEvents.length && !sources.length) return null;
+  return <section className="mt-8 space-y-4 rounded-2xl border border-gold-500/35 bg-ivory-100 p-5" aria-label={t('articlesPage.detail.saintProfile')}>
+    <h2 className="font-sacred text-2xl font-bold text-maroon-900">{t('articlesPage.detail.saintProfile')}</h2>
+    {fields.length > 0 && <dl className="grid gap-3 sm:grid-cols-2">{fields.map(([key, value]) => <div key={key} className="rounded-xl bg-white p-3"><dt className="text-xs font-semibold text-earth-600">{t(`articlesPage.detail.${key}`)}</dt><dd className="mt-1 text-sm text-earth-900">{value}</dd></div>)}</dl>}
+    {biography && <div className="rounded-xl bg-white p-4"><h3 className="font-semibold text-maroon-900">{t('articlesPage.detail.biography')}</h3><p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-earth-800">{biography}</p></div>}
+    {lifeEvents.length > 0 && <div className="grid gap-3 sm:grid-cols-2">{lifeEvents.map(([key, event]) => <section key={key} className="rounded-xl bg-white p-4"><h3 className="font-semibold text-maroon-900">{t(`articlesPage.detail.${key}`)}</h3>{event.date && <p className="mt-2 text-sm text-earth-800"><strong>{t('articlesPage.detail.dateOrPeriod')}:</strong> {event.date}</p>}{l(event.place) && <p className="mt-1 text-sm text-earth-800"><strong>{t('articlesPage.detail.place')}:</strong> {l(event.place)}</p>}{event.sourceReferences?.length > 0 && <p className="mt-2 flex flex-wrap gap-x-2 text-xs text-earth-700"><strong>{t('articlesPage.detail.claimSources')}:</strong>{event.sourceReferences.map(safeReferenceLink)}</p>}</section>)}</div>}
+    {sources.length > 0 && <section className="rounded-xl bg-white p-4"><h3 className="font-semibold text-maroon-900">{t('articlesPage.detail.profileSources')}</h3><ul className="mt-2 list-inside list-disc space-y-1 text-sm text-earth-700">{sources.map((reference, index) => <li key={`${reference}-${index}`}>{safeReferenceLink(reference)}</li>)}</ul></section>}
+  </section>;
+}
+
 export default function ArticleDetailPage({ websitePage = false }) {
   const { slug } = useParams();
   const { l, t, language } = useTranslation();
@@ -186,6 +207,7 @@ export default function ArticleDetailPage({ websitePage = false }) {
           ? <SafeMarkdownBody value={l(article.body)} className="mt-8 space-y-4 text-base text-earth-900" />
           : <div className="mt-8 whitespace-pre-wrap text-base leading-8 text-earth-900">{l(article.body)}</div>)}
         {isInitiationRestricted && <p className="mt-6 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm leading-relaxed text-amber-950">{t('articlesPage.detail.restrictedBody')} {t('articlesPage.detail.qualifiedGuru')}</p>}
+        {!websitePage && !isInitiationRestricted && isJivanDarshan && <JivanDarshanProfile profile={article.jivanDarshanProfile} sourceReferences={article.sourceReferences} l={l} t={t} />}
         {websitePage && !isInitiationRestricted && <KnowledgeMedia media={details.media} t={t} />}
         {!websitePage && <KnowledgeDetails details={details} classification={classification} l={l} t={t} />}
         {!websitePage && hasCourse && <CourseProgress article={article} course={course} isAuthenticated={isAuthenticated} t={t} l={l} />}

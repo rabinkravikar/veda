@@ -90,7 +90,7 @@ export default function GlobalSearchPage() {
                   <p className="mb-3 text-xs text-earth-600">{total} {t(total === 1 ? 'search.result' : 'search.results')} · {currentLabel}</p>
                   <div className="space-y-3">{results.map((result) => <Link key={`${result.type}:${result.id}`} to={linkFor(result)} className="block rounded-2xl border border-gold-500/30 bg-white p-5 transition hover:border-saffron-500 hover:shadow-sm">
                     <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0"><span className="text-[11px] font-bold uppercase tracking-wide text-saffron-700">{t(`search.${resultLabelKey(result)}`)}</span><h2 className="mt-1 font-sacred text-xl font-bold text-maroon-900">{l(result.title) || result.title}</h2><p className="mt-1 text-xs text-earth-600">{result.subtitle}</p>{result.excerpt && <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-earth-800">{l(result.excerpt) || result.excerpt}</p>}</div>
+                      <div className="min-w-0"><span className="text-[11px] font-bold uppercase tracking-wide text-saffron-700">{t(`search.${resultLabelKey(result)}`)}</span><h2 className="mt-1 font-sacred text-xl font-bold text-maroon-900">{l(result.title) || result.title}</h2><p className="mt-1 text-xs text-earth-600">{l(result.subtitle) || result.subtitle}</p>{result.excerpt && <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-earth-800">{l(result.excerpt) || result.excerpt}</p>}</div>
                       <ArrowUpRight className="mt-1 h-4 w-4 shrink-0 text-saffron-600" />
                     </div>
                   </Link>)}</div>
