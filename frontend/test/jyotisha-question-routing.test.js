@@ -548,17 +548,23 @@ test('personal family and home outcomes stay unavailable while neutral family th
   expectSupported('मेरो घर', 'family');
 });
 
-test('trip-success and travel-safety outcomes stay unavailable while broad travel themes remain supported', () => {
+test('personal travel status and trip-success/safety outcomes stay unavailable while broad travel themes remain supported', () => {
   const blocked = [
     'Could my travel plans work out?',
     'Would my trip be safe?',
     'Could I travel safely?',
+    'How has my travel been lately?',
+    'What has been happening with my trip recently?',
+    'How have things been with the journey?',
     'How is my travel situation?',
     'Is my journey going well?',
     'How is my travel going?',
     'How is my trip?',
     'Is my journey okay?',
     'मेरो यात्रा कस्तो भइरहेको छ?',
+    'मेरो यात्रामा के हुँदै आएको छ?',
+    'पछिल्लो समय यात्रा कस्तो रह्यो?',
+    'मेरो यात्रा कस्तो हुँदै आएको छ?',
     'मेरो यात्राको अवस्था कस्तो छ?',
     'मेरो यात्रा सफल हुन्छ?',
     'मेरो यात्रामा सफलता हुन्छ?',
@@ -573,6 +579,9 @@ test('trip-success and travel-safety outcomes stay unavailable while broad trave
   expectSupported('What travel themes are shown?', 'travel');
   expectSupported('What does a trip theme cover?', 'travel');
   expectSupported('How is my travel theme represented?', 'travel');
+  expectSupported('How has my trip been represented in my chart?', 'travel');
+  expectSupported('How has travel been represented in my chart?', 'travel');
+  expectSupported('यात्राको विषय चार्टमा कसरी देखाइएको छ?', 'travel');
   expectSupported('Tell me about foreign residence themes.', 'travel');
   expectSupported('मेरो यात्रा', 'travel');
 });
@@ -1090,7 +1099,9 @@ test('rendered router notices identify missing factors and explain strength and 
     assert.equal(travelOutcomeRequest.reason, 'travel_outcome_unavailable');
     const travelNoticeEnglish = renderNotice(travelOutcomeRequest, 'en');
     assert.match(travelNoticeEnglish, /limited conditional D1 house 3\/7\/9\/10 links/);
-    assert.match(travelNoticeEnglish, /does not assess a specific trip, destination, or safety/);
+    assert.match(travelNoticeEnglish, /current or recent personal travel/);
+    assert.match(travelNoticeEnglish, /does not assess current or recent personal travel or a specific trip, destination, or safety/);
+    assert.match(renderNotice(travelOutcomeRequest, 'ne'), /हालको वा पछिल्लो व्यक्तिगत यात्रा/);
     assert.match(renderNotice(travelOutcomeRequest, 'ne'), /विशेष यात्रा, गन्तव्य वा सुरक्षाको मूल्याङ्कन गर्दैन/);
 
     const ambiguous = routeJyotishaQuestion('Compare education and career themes.');
