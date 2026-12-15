@@ -172,6 +172,10 @@ const EDUCATION_OUTCOME_REQUEST = new RegExp([
   String.raw`(?:म|के\s+मैले)\s*(?:परीक्षामा|पढाइमा|अध्ययनमा|कलेजमा|विश्वविद्यालयमा)\s*(?:पास|उत्तीर्ण|भर्ना|प्रवेश|सफल)`,
   String.raw`(?:मेरो|हाम्रो)\s*(?:शिक्षा|अध्ययन|पढाइ|पढाई|परीक्षा|कलेज|विद्यालय|विश्वविद्यालय)(?:मा|को|का)?[^?]{0,28}(?:राम्रो|खराब|कस्तो\s*(?:छ|भयो)|सफल\s*(?:छ|हुन्छ)|असफल\s*(?:छ|हुन्छ)|ठीक|सन्तोषजनक)`,
   String.raw`(?:म|के\s+म)\s*(?:परीक्षामा|पढाइमा|अध्ययनमा|कलेजमा|विश्वविद्यालयमा)\s*(?:राम्रो|खराब|ठीक|सफल|असफल|सन्तोषजनक)(?:\s*(?:छु|छ|भएँ|हुन्छ|होला|हुनेछ))?`,
+  String.raw`\bhow\s+(?:is|are)\s+(?:my|our)\s+(?:study|studies|education|learning|school|college|university)\b(?!\s+(?:theme|themes|outlook|topic|domain)\b)(?!.*\b(?:represented|shown|depicted|described|portrayed|illustrated)\b)`,
+  String.raw`\b(?:is|are)\s+(?:my|our)\s+(?:study|studies|education|learning|school|college|university)\b.{0,40}\b(?:okay|fine|alright|all\s+right|on\s+track|off\s+track|going\s+(?:okay|fine)|doing\s+(?:okay|fine))\b`,
+  String.raw`\b(?:am|was)\s+i\b.{0,20}\b(?:doing|performing|faring)\b.{0,12}\b(?:okay|fine|well|badly|poorly|great|terribly)\b.{0,24}\b(?:in|at|with)\s+(?:my\s+)?(?:study|studies|education|learning|exam(?:s)?|school|college|university)\b`,
+  String.raw`(?:मेरो|हाम्रो)[^?]{0,24}(?:शिक्षा|अध्ययन|पढाइ|पढाई|सिकाइ|परीक्षा|कलेज|विद्यालय|विश्वविद्यालय)(?:मा|को|का)?[^?]{0,24}कस्तो\s*(?:चलिरहेको|चल्दैछ|भइरहेको|हुँदैछ)`,
 ].join('|'), 'iu');
 const WEALTH_OUTCOME_REQUEST = new RegExp([
   String.raw`\b(?:my|our)\s+(?:wealth|money|income|earnings?|finances?|financial(?:\s+(?:situation|condition|security|stability))?|resources|assets?)\b.{0,48}\b(?:will|could|might|would|can|may|going\s+to|be|is|are)\b.{0,32}\b(?:grow\w*|increase\w*|improve\w*|rise|rising|go\s+up|expand\w*|succeed\w*|prosper\w*|stabiliz\w*|secure|decline|fall|drop|decrease|lose|suffer|double)\b`,
