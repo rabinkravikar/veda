@@ -287,6 +287,13 @@ test('personal education and wealth outcomes stay unavailable while neutral them
     ['Will my finances be stable?', 'wealth'],
     ['Are my finances secure?', 'wealth'],
     ['Will my money last?', 'wealth'],
+    ['Is my income increasing?', 'wealth'],
+    ['Is my wealth growing?', 'wealth'],
+    ['Is my financial situation getting better?', 'wealth'],
+    ['Are my finances getting worse?', 'wealth'],
+    ['Is my income doing better?', 'wealth'],
+    ['Is my wealth improving?', 'wealth'],
+    ['My wealth is growing.', 'wealth'],
     ['मेरो आम्दानी बढ्छ?', 'wealth'],
     ['मेरो धन बढ्छ?', 'wealth'],
     ['मेरो आर्थिक अवस्था स्थिर हुन्छ?', 'wealth'],
@@ -295,6 +302,11 @@ test('personal education and wealth outcomes stay unavailable while neutral them
     ['मेरो पैसा सुरक्षित रहन्छ?', 'wealth'],
     ['मेरो आम्दानी स्थिर हुन्छ?', 'wealth'],
     ['मेरो आर्थिक अवस्था राम्रो हुन्छ?', 'wealth'],
+    ['मेरो आम्दानी बढिरहेको छ?', 'wealth'],
+    ['मेरो धन बढिरहेको छ?', 'wealth'],
+    ['मेरो आर्थिक अवस्था राम्रो हुँदैछ?', 'wealth'],
+    ['मेरो कमाइ घट्दैछ?', 'wealth'],
+    ['मेरो आर्थिक अवस्था बिग्रँदैछ?', 'wealth'],
   ];
   for (const [question, topic] of blocked) {
     const result = routeJyotishaQuestion(question);
@@ -302,6 +314,7 @@ test('personal education and wealth outcomes stay unavailable while neutral them
     assert.equal(result.reason, 'topic_outcome_unavailable', question);
     assert.deepEqual(result.topicKeys, [topic], question);
     assert.equal(result.chartFactorKeys, undefined, 'no academic or financial result is inferred');
+    assert.deepEqual(getVisibleJyotishaTopicCardKeys(result), [], 'personal outcome questions do not display the broad topic card as an answer');
   }
 
   expectSupported('What does my education theme cover?', 'education');
