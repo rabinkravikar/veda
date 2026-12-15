@@ -152,8 +152,14 @@ const EDUCATION_OUTCOME_REQUEST = new RegExp([
   String.raw`\b(?:my|our)\s+(?:study|studies|education|learning|exam(?:s)?|school|college|university)\b.{0,48}\b(?:will|could|might|would|can|may|going\s+to|be|is|are)\b.{0,32}\b(?:succeed\w*|pass\w*|fail\w*|graduate\w*|admit\w*|score\w*|perform\w*|achiev\w*|improve\w*|advance\w*|successful|doing\s+well|going\s+well)\b`,
   String.raw`\b(?:could|would|might|may|can|should)\s+(?:my|our)\s+(?:study|studies|education|learning|exam(?:s)?|school|college|university)\b.{0,32}\b(?:succeed\w*|pass\w*|fail\w*|graduate\w*|admit\w*|score\w*|perform\w*|achiev\w*|improve\w*|advance\w*|successful|be\s+successful|doing\s+well|going\s+well)\b`,
   String.raw`\b(?:could|would|might|may|can|should)\s+i\b.{0,48}\b(?:pass|fail|graduate|score|succeed\w*|get\s+admitted|get\s+into)\b.{0,32}\b(?:my\s+)?(?:exam(?:s)?|study|studies|school|college|university|course|program)\b`,
+  String.raw`\b(?:is|are|was|were)\s+(?:my|our)\s+(?:study|studies|education|learning|exam(?:s)?|school|college|university)\b.{0,32}\b(?:good|bad|poor|excellent|successful|unsuccessful|promising|going\s+well|doing\s+well)\b`,
+  String.raw`\bhow\s+(?:is|are|was|were)\s+(?:my|our)\s+(?:study|studies|education|learning|exam(?:s)?|school|college|university)\b.{0,20}\b(?:going|doing|performing|progressing)\b`,
+  String.raw`\bhow\s+did\s+my\s+(?:exam(?:s)?|study|studies|education|course|program)\s+.{0,20}\b(?:go|turn\s+out)\b`,
+  String.raw`\bhow(?:\s+(?:well|badly|poorly))?\s+did\s+(?:i|we)\b.{0,24}\b(?:do|perform|score)\b.{0,24}\b(?:on|in)\s+(?:my|our|the)\s+(?:exam(?:s)?|test|course)\b`,
   String.raw`(?:मेरो|हाम्रो)?\s*(?:शिक्षा|अध्ययन|पढाइ|पढाई|परीक्षा|कलेज|विद्यालय|विश्वविद्यालय)(?:मा|को|का)?[^?]{0,28}(?:सफल(?:ता)?|पास|उत्तीर्ण|असफल|नतिजा|प्रवेश|भर्ना|ग्रेड|अङ्क|अंक|उपलब्धि|प्रगति)`,
   String.raw`(?:म|के\s+मैले)\s*(?:परीक्षामा|पढाइमा|अध्ययनमा|कलेजमा|विश्वविद्यालयमा)\s*(?:पास|उत्तीर्ण|भर्ना|प्रवेश|सफल)`,
+  String.raw`(?:मेरो|हाम्रो)\s*(?:शिक्षा|अध्ययन|पढाइ|पढाई|परीक्षा|कलेज|विद्यालय|विश्वविद्यालय)(?:मा|को|का)?[^?]{0,28}(?:राम्रो|खराब|कस्तो\s*(?:छ|भयो)|सफल\s*(?:छ|हुन्छ)|असफल\s*(?:छ|हुन्छ)|ठीक|सन्तोषजनक)`,
+  String.raw`(?:म|के\s+म)\s*(?:परीक्षामा|पढाइमा|अध्ययनमा|कलेजमा|विश्वविद्यालयमा)\s*(?:राम्रो|खराब|ठीक|सफल|असफल|सन्तोषजनक)(?:\s*(?:छु|छ|भएँ|हुन्छ|होला|हुनेछ))?`,
 ].join('|'), 'iu');
 const WEALTH_OUTCOME_REQUEST = new RegExp([
   String.raw`\b(?:my|our)\s+(?:wealth|money|income|earnings?|finances?|financial(?:\s+(?:situation|condition|security|stability))?|resources|assets?)\b.{0,48}\b(?:will|could|might|would|can|may|going\s+to|be|is|are)\b.{0,32}\b(?:grow\w*|increase\w*|improve\w*|rise|rising|go\s+up|expand\w*|succeed\w*|prosper\w*|stabiliz\w*|secure|decline|fall|drop|decrease|lose|suffer|double)\b`,
