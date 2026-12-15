@@ -560,6 +560,33 @@ test('specific outcome and timing questions are unsupported even when a broad to
   assert.equal(nepaliOutcome.reason, 'specific_outcome_or_timing');
 });
 
+test('personal career success and status questions stay unavailable while broad themes remain supported', () => {
+  const blocked = [
+    'Is my career successful?',
+    'Am I successful in my career?',
+    'Is my job going well?',
+    'Do I have good career prospects?',
+    'Am I doing well at work?',
+    'How is my career going?',
+    'How am I doing at work?',
+    'मेरो जागिर राम्रो छ?',
+    'मेरो पेशागत जीवन कस्तो छ?',
+    'म आफ्नो करियरमा सफल छु?',
+  ];
+  for (const question of blocked) {
+    const result = routeJyotishaQuestion(question);
+    assert.equal(result.status, 'unsupported', `${question}: ${JSON.stringify(result)}`);
+    assert.equal(result.reason, 'specific_outcome_or_timing', question);
+    assert.deepEqual(result.topicKeys, ['career'], question);
+    assert.equal(result.chartFactorKeys, undefined, 'career success or quality must not be inferred');
+    assert.deepEqual(getVisibleJyotishaTopicCardKeys(result), [], 'an unavailable outcome must not display the career card as its answer');
+  }
+
+  expectSupported('What are my career prospects?', 'career');
+  expectSupported('What does my career theme cover?', 'career');
+  expectSupported('Tell me about career themes.', 'career');
+});
+
 test('Kundali compatibility and matching questions do not route to the broad relationship outlook', () => {
   const examples = [
     ['Are my partner and I compatible according to Kundali?', 'relationship'],
