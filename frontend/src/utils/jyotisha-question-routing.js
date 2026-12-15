@@ -409,6 +409,11 @@ const RELATIONSHIP_STATUS_REQUEST = new RegExp([
   String.raw`(?:के\s*)?(?:म|मैले|हामी)(?:ले)?[^?]{0,28}(?:जीवनसाथी|साथी|जोडी|पति|पत्नी|विवाह)[^?]{0,24}(?:भेट्छु|भेट्नेछु|पाउँछु|पाउनेछु|हुन्छ|होला|हुनेछ|प्राप्त)`,
   String.raw`(?:मेरो|हाम्रो)\s*(?:विवाह|वैवाहिक\s+जीवन)[^?]{0,24}(?:हुन्छ|होला|हुनेछ|सम्भव|योग)`,
 ].join('|'), 'iu');
+const RELATIONSHIP_FUTURE_REQUEST = new RegExp([
+  String.raw`\b(?:my|our|this)\s+(?:relationship|marriage|marital\s+life|love\s+life)\b.{0,28}\b(?:future|prospects?)\b`,
+  String.raw`\b(?:future|prospects?)\s+of\s+(?:my|our|this)\s+(?:relationship|marriage|marital\s+life|love\s+life)\b`,
+  String.raw`(?:मेरो|हाम्रो|यो|यस)\s*(?:सम्बन्ध|विवाह|वैवाहिक\s+जीवन|दाम्पत्य\s+जीवन|प्रेम\s+जीवन)(?:को)?[^?]{0,24}(?:भविष्य|आगामी)`,
+].join('|'), 'iu');
 const CHART_FACT_INTERPRETATION_REQUEST = /(?:\b(?:mean(?:ing)?|interpret(?:ation)?|indicat(?:e|es|ion|ions)|effect|impact|cause|causes|result|results|outcome|outcomes|trait|personality|benefic|malefic|auspicious|inauspicious|beneficial|harmful|strength|weakness|good|bad|yoga|dosha|forecast|predict(?:ion)?)\b|अर्थ|व्याख्या|संकेत|प्रभाव|परिणाम|फलादेश|गुण|शुभ|अशुभ|दोष|बल|कमजोर)/iu;
 
 const WORD_CODE_POINT = /[\p{L}\p{M}\p{N}]/u;
@@ -556,7 +561,8 @@ export const routeJyotishaQuestion = (value, { availableChartFactors = [] } = {}
   if (KUNDALI_COMPATIBILITY_REQUEST.test(question)) {
     return { status: 'unsupported', reason: 'compatibility_unavailable', topicKeys };
   }
-  if (RELATIONSHIP_STATUS_REQUEST.test(question) && !EXPLICIT_RELATIONSHIP_TIMING_REQUEST.test(question)) {
+  if ((RELATIONSHIP_STATUS_REQUEST.test(question) || RELATIONSHIP_FUTURE_REQUEST.test(question))
+    && !EXPLICIT_RELATIONSHIP_TIMING_REQUEST.test(question)) {
     return { status: 'unsupported', reason: 'relationship_status_unavailable', topicKeys };
   }
   if (EDUCATION_OUTCOME_REQUEST.test(question) || WEALTH_OUTCOME_REQUEST.test(question)) {
