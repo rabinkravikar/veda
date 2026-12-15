@@ -495,6 +495,13 @@ export const getVisibleJyotishaTopicCardKeys = (route, focusedTopicKey = null) =
 };
 
 const SPECIFIC_OUTCOME_OR_TIMING = /(?:\b(?:when|date|timing|future\s+(?:events?|outcomes?|predictions?)|outcomes?|results?|what\s+lies\s+ahead|this\s+year|next\s+year|by\s+20\d{2}|in\s+20\d{2}|at\s+what\s+age|how\s+much|will\s+(?:i|my|we|our)|can\s+i|should\s+i|job\s+offer|promotion|salary|exam\s+result|visa|health|illness|diagnos(?:is|e)|property\s+(?:purchase|transaction)|relationship\s+status|marriage\s+(?:date|timing|status)|investment\s+advice|financial\s+advice)\b|\bwhat\s+(?:will|happens?\s+to)\b|कहिले|कति\s*बेला|कुन\s+मिति|कुन\s+वर्ष|यस\s+वर्ष|अर्को\s+वर्ष|कति\s+(?:रुपैयाँ|रुपियाँ|पैसा)|के\s+(?:हुन्छ|होला)|कस्तो\s+(?:हुन्छ|होला|हुनेछ)|भविष्यमा\s*(?:के|कस्तो)|भविष्यका?\s+घटना(?:हरू)?|भविष्यको\s+परिणाम|आगामी\s+घटना(?:हरू)?|परिणाम|नतिजा|हुनेछ|हुन्छ\s+कि|पाउनेछु|पाउँछु|विवाह(?:को)?\s+(?:समय|मिति)|सम्बन्धको\s+अवस्था|स्वास्थ्य|बिरामी|रोग|चिकित्सा|भिसा|लगानी\s+सल्लाह)/iu;
+const PERSONAL_TOPIC_HISTORY_REQUEST = new RegExp([
+  String.raw`\bwhat\s+(?:(?:has|have)\s+)?(?:happened|occurred)\b.{0,48}\b(?:to|with|in|at|for)\s+(?:my|our)\b`,
+  String.raw`\bhow\s+(?:did|was|were)\s+(?:my|our|i|we)\b[^?]{0,80}`,
+  String.raw`(?:मेरो|हाम्रो)[^?]{0,64}(?:के\s*(?:भयो|भएको|हुन\s+गयो)|कस्तो\s*(?:भयो|रह्यो|थियो))`,
+  String.raw`(?:के\s*(?:भयो|भएको|हुन\s+गयो)|कस्तो\s*(?:भयो|रह्यो|थियो))[^?]{0,64}(?:मेरो|हाम्रो)`,
+].join('|'), 'iu');
+const TOPIC_THEME_DESCRIPTION_REQUEST = /(?:\b(?:theme|themes|outlook|topic|domain|represented|shown|depicted|described|portrayed|illustrated|appear|appears|cover|covers|indicate|indicates|meaning)\b|विषय|थिम|पठन|देखाइएको|देखिएको|चित्रित|प्रतिनिधित्व|व्याख्या)/iu;
 const EXPLICIT_RELATIONSHIP_TIMING_REQUEST = /\b(?:when|date|timing|this\s+year|next\s+year|at\s+what\s+age|how\s+soon|by\s+20\d{2}|in\s+20\d{2})\b|कहिले|कति\s*बेला|कुन\s+मिति|कुन\s+वर्ष|यस\s+वर्ष|अर्को\s+वर्ष/iu;
 const FUTURE_DASHA_PERIOD = /(?:\b(?:next|upcoming|future|later)\s+(?:(?:vimshottari|yogini)\s+)?(?:mahadasha|antardasha|pratyantardasha|dasha)\b|\b(?:mahadasha|antardasha|pratyantardasha|dasha)\b.{0,36}\b(?:next|upcoming|future|later)\b|(?:अर्को|आगामी|भावी|भविष्यको)\s*(?:विम्शोत्तरी|योगिनी)?\s*(?:महादशा|अन्तर्दशा|प्रत्यन्तर्दशा|दशा))/iu;
 const DASHA_BOUNDARY_TIMING_REQUEST = /(?:\b(?:mahadasha|antardasha|pratyantardasha|dasha|period)\b.{0,40}\b(?:start|starts|starting|begin|begins|beginning|end|ends|ending|finish|finishes|expire|expires|expiry|soon|date|timing|duration|lasts?)\b|\b(?:when|what\s+date|how\s+long|how\s+soon|duration)\b.{0,40}\b(?:mahadasha|antardasha|pratyantardasha|dasha|period)\b|(?:महादशा|अन्तर्दशा|प्रत्यन्तर्दशा|दशा).{0,28}(?:सुरु|समाप्त|सकिन|कति\s*समय|मिति|अन्त्य|कहिले))/iu;
@@ -715,6 +722,10 @@ export const routeJyotishaQuestion = (value, { availableChartFactors = [] } = {}
   }
   if (isSpiritualOutcomeRequest(question)) {
     return { status: 'unsupported', reason: 'spiritual_outcome_unavailable', topicKeys };
+  }
+  if (topicKeys.length && PERSONAL_TOPIC_HISTORY_REQUEST.test(question)
+    && !TOPIC_THEME_DESCRIPTION_REQUEST.test(question)) {
+    return { status: 'unsupported', reason: 'personal_history_unavailable', topicKeys };
   }
   const unsupportedFutureDashaRequest = FUTURE_DASHA_PERIOD.test(question) && !NEXT_MAHADASHA_FACT_REQUEST.test(question);
   if (SPECIFIC_OUTCOME_OR_TIMING.test(question) || unsupportedFutureDashaRequest || DASHA_BOUNDARY_TIMING_REQUEST.test(question)

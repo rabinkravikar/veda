@@ -812,6 +812,43 @@ test('common hows/whats contractions reach existing personal-status guards while
   expectSupported("How's my education theme represented in my chart?", 'education');
 });
 
+test('personal past events do not fall through to broad topic outlooks while chart-theme queries stay supported', () => {
+  const blocked = [
+    ['What happened with my career recently?', 'career'],
+    ['How did my job go last week?', 'career'],
+    ['What happened to my income recently?', 'wealth'],
+    ['What happened with my education?', 'education'],
+    ['How did my school go this term?', 'education'],
+    ['What happened with my family recently?', 'family'],
+    ['What happened at my home last month?', 'family'],
+    ['What happened with my relationship?', 'relationship'],
+    ['How did my relationship go recently?', 'relationship'],
+    ['What happened to my trip?', 'travel'],
+    ['How did my trip go last week?', 'travel'],
+    ['What happened with my spiritual practice?', 'spirituality'],
+    ['How did my sadhana go recently?', 'spirituality'],
+    ['मेरो काममा के भयो?', 'career'],
+    ['मेरो आम्दानीमा के भयो?', 'wealth'],
+    ['मेरो पढाइमा के भयो?', 'education'],
+    ['मेरो परिवारमा के भयो?', 'family'],
+    ['मेरो सम्बन्धमा के भयो?', 'relationship'],
+    ['मेरो यात्रामा के भयो?', 'travel'],
+    ['मेरो साधनामा के भयो?', 'spirituality'],
+  ];
+  for (const [question, topic] of blocked) {
+    const result = routeJyotishaQuestion(question);
+    assert.equal(result.status, 'unsupported', `${question}: ${JSON.stringify(result)}`);
+    assert.equal(result.reason, 'personal_history_unavailable', question);
+    assert.deepEqual(result.topicKeys, [topic], question);
+    assert.equal(result.chartFactorKeys, undefined, 'no personal event is inferred from chart facts');
+    assert.deepEqual(getVisibleJyotishaTopicCardKeys(result), [], 'a personal history request must not show a broad outlook as its answer');
+  }
+
+  expectSupported('How was my career theme represented in my chart?', 'career');
+  expectSupported('What happened to my relationship theme in my chart?', 'relationship');
+  expectSupported('मेरो परिवारको विषय चार्टमा कसरी देखाइएको छ?', 'family');
+});
+
 test('personal career success and status questions stay unavailable while broad themes remain supported', () => {
   const blocked = [
     'Is my career successful?',
@@ -1126,6 +1163,11 @@ test('rendered router notices identify missing factors and explain strength and 
     assert.match(travelNoticeEnglish, /does not assess current or recent personal travel or a specific trip, destination, or safety/);
     assert.match(renderNotice(travelOutcomeRequest, 'ne'), /हालको वा पछिल्लो व्यक्तिगत यात्रा/);
     assert.match(renderNotice(travelOutcomeRequest, 'ne'), /विशेष यात्रा, गन्तव्य वा सुरक्षाको मूल्याङ्कन गर्दैन/);
+
+    const historyRequest = routeJyotishaQuestion('What happened with my relationship?');
+    assert.equal(historyRequest.reason, 'personal_history_unavailable');
+    assert.match(renderNotice(historyRequest, 'en'), /do not verify or reconstruct personal past events or lived history/);
+    assert.match(renderNotice(historyRequest, 'ne'), /व्यक्तिगत विगतका घटना वा जीवनअनुभवको पुष्टि वा पुनर्निर्माण गर्दैनन्/);
 
     const ambiguous = routeJyotishaQuestion('Compare education and career themes.');
     assert.equal(ambiguous.status, 'ambiguous');
