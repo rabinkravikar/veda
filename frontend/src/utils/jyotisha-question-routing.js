@@ -150,6 +150,11 @@ const WEALTH_OUTCOME_REQUEST = new RegExp([
   String.raw`\b(?:could|might|would|can|may|should)\s+i\b.{0,48}\b(?:become|earn|gain|make|receive|build|grow)\b.{0,32}\b(?:wealthy|rich|financially\s+secure|a\s+high\s+income)\b`,
   String.raw`(?:मेरो|हाम्रो)?\s*(?:धन|आम्दानी|आय|कमाइ|कमाई|आर्थिक(?:\s+(?:स्थिति|अवस्था|सुरक्षा|स्थिरता))?|वित्तीय(?:\s+(?:स्थिति|अवस्था|सुरक्षा|स्थिरता))?|पैसा)(?:मा|को|बाट)?[^?]{0,28}(?:बढ्छ|बढ्नेछ|बढ्ने|वृद्धि|बृद्धि|सुधार|समृद्धि|घट्छ|घट्नेछ|घट्ने|गुमाउँछु|पाउँछु|कमाउँछु|लाभ)`,
 ].join('|'), 'iu');
+const FAMILY_HOME_OUTCOME_REQUEST = new RegExp([
+  String.raw`\b(?:my|our)\s+(?:family(?:\s+(?:life|situation))?|home|household|parents?)\b.{0,48}\b(?:will|could|might|would|can|may|going\s+to|be|is|are)\b.{0,32}\b(?:improve\w*|be\s+happy|happier|happy|peaceful|stable|succeed\w*|prosper\w*|grow|own\w*|buy|build\w*|purchase|acquire|safe|healthy|well)\b`,
+  String.raw`\b(?:will|could|would|might|can|may|should)\s+(?:my|our)\s+(?:family(?:\s+(?:life|situation))?|home|household|parents?)\b.{0,48}\b(?:improve\w*|be\s+happy|happier|happy|peaceful|stable|succeed\w*|prosper\w*|grow|own\w*|buy|build\w*|purchase|acquire|safe|healthy|well)\b`,
+  String.raw`(?:मेरो|हाम्रो)?\s*(?:परिवार|घर|गृहस्थी|अभिभावक)(?:को|मा|सँग)?[^?]{0,28}(?:सुखी|खुसी|शान्त|सुधार|सुध्रि|स्थिर|सफल|बन्छ|बनाउँछु|किन्छु|किन्नेछु|किन्ने|निर्माण|स्वामित्व|प्राप्त|मिल्छ|हुन्छ|होला|हुनेछ)`,
+].join('|'), 'iu');
 const PERSONAL_SPIRITUAL_REQUEST = /(?:\b(?:am\s+i|have\s+i|did\s+i|will\s+i|can\s+i|is\s+my|has\s+my|does\s+my|are\s+we|will\s+my|can\s+my)\b|(?:^|[^\p{L}\p{M}\p{N}])(?:मेरो|हाम्रो|के\s+मैले|मैले|म)(?=$|[^\p{L}\p{M}\p{N}]))/iu;
 const SPIRITUAL_PRACTICE_TERM = /(?:\b(?:spiritual(?:ly)?|sadhana|sādhana|meditation(?:\s+practice)?|mantra|dharma|moksha|nirvana|enlighten\w*)\b|आध्यात्मिक|साधना|ध्यान|मन्त्र|मंत्र|धर्म|मोक्ष|निर्वाण)/iu;
 const SPIRITUAL_OUTCOME_TERM = /(?:\b(?:progress\w*|advance\w*|success\w*|succeed\w*|work(?:ing)?|effective|attain\w*|achiev\w*|realiz\w*|liberat\w*|bear\s+fruit|result\w*)\b|प्रगति|उन्नति|सफल|फल|परिणाम|सिद्धि|उपलब्धि|प्राप्ति|प्राप्त|पाउँछु|पाउनेछु|भइरहेको|काम\s*गर्छ)/iu;
@@ -531,6 +536,9 @@ export const routeJyotishaQuestion = (value, { availableChartFactors = [] } = {}
   }
   if (EDUCATION_OUTCOME_REQUEST.test(question) || WEALTH_OUTCOME_REQUEST.test(question)) {
     return { status: 'unsupported', reason: 'topic_outcome_unavailable', topicKeys };
+  }
+  if (FAMILY_HOME_OUTCOME_REQUEST.test(question)) {
+    return { status: 'unsupported', reason: 'family_home_outcome_unavailable', topicKeys };
   }
   if (isSpiritualOutcomeRequest(question)) {
     return { status: 'unsupported', reason: 'spiritual_outcome_unavailable', topicKeys };

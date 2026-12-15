@@ -282,6 +282,30 @@ test('personal education and wealth outcomes stay unavailable while neutral them
   expectSupported('मेरो आर्थिक स्थिरता', 'wealth');
 });
 
+test('personal family and home outcomes stay unavailable while neutral family themes remain supported', () => {
+  const blocked = [
+    'Could my family situation improve?',
+    'Would my family life improve?',
+    'Will my family be happy?',
+    'Could my home ownership improve?',
+    'मेरो परिवार सुखी हुन्छ?',
+    'मेरो घर बन्छ?',
+    'मेरो घर किन्ने योग छ?',
+  ];
+  for (const question of blocked) {
+    const result = routeJyotishaQuestion(question);
+    assert.equal(result.status, 'unsupported', `${question}: ${JSON.stringify(result)}`);
+    assert.equal(result.reason, 'family_home_outcome_unavailable', question);
+    assert.ok(result.topicKeys.length === 0 || result.topicKeys.every((key) => key === 'family'), question);
+    assert.equal(result.chartFactorKeys, undefined, 'no family or property result is inferred');
+  }
+
+  expectSupported('What family themes are shown?', 'family');
+  expectSupported('What home themes are shown?', 'family');
+  expectSupported('मेरो परिवार', 'family');
+  expectSupported('मेरो घर', 'family');
+});
+
 test('missing returned facts remain unavailable; current Yogini and future Dasha requests never route as current facts', () => {
   const noCurrentVimshottari = routeJyotishaQuestion('What is my current Mahadasha?', { availableChartFactors: ['yogini_birth_facts'] });
   assert.equal(noCurrentVimshottari.reason, 'chart_factor_unavailable');
@@ -601,6 +625,14 @@ test('rendered router notices identify missing factors and explain strength and 
     assert.match(renderNotice(studyOutcomeRequest, 'ne'), /आवश्यक बल र स्थानसम्बन्धी कारक तथा भरपर्दो दशा समय निर्धारण प्रमाणित छैनन्/);
     assert.match(studyNoticeEnglish, /no grades, admissions, income, or wealth outcome can be concluded/);
     assert.doesNotMatch(studyNoticeEnglish, /For timing requests/);
+
+    const familyOutcomeRequest = routeJyotishaQuestion('मेरो घर बन्छ?');
+    assert.equal(familyOutcomeRequest.reason, 'family_home_outcome_unavailable');
+    const familyNoticeEnglish = renderNotice(familyOutcomeRequest, 'en');
+    assert.match(familyNoticeEnglish, /limited conditional D1 second\/fourth-house links/);
+    assert.match(familyNoticeEnglish, /strength and Dasha timing are not independently validated/);
+    assert.match(renderNotice(familyOutcomeRequest, 'ne'), /सीमित सशर्त D1 भाव २\/४ सम्बन्ध/);
+    assert.doesNotMatch(familyNoticeEnglish, /For timing requests/);
 
     const ambiguous = routeJyotishaQuestion('Compare education and career themes.');
     assert.equal(ambiguous.status, 'ambiguous');
