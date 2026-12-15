@@ -3,7 +3,7 @@ const TOPIC_RULES = Object.freeze([
   { key: 'education', terms: ['education', 'study', 'studies', 'studying', 'learning', 'school', 'college', 'exam', 'शिक्षा', 'अध्ययन', 'पढाइ', 'पढाई', 'परीक्षा'] },
   { key: 'wealth', terms: ['wealth', 'money', 'income', 'finance', 'financial', 'financial stability', 'financial security', 'financial well-being', 'financial prospects', 'economic stability', 'economic security', 'resources', 'resource', 'gains', 'gain', 'earnings', 'earning', 'धन', 'पैसा', 'आय', 'कमाइ', 'कमाई', 'आर्थिक', 'वित्तीय', 'आर्थिक स्थिरता', 'आर्थिक सुरक्षा', 'वित्तीय स्थिरता', 'वित्तीय सुरक्षा', 'स्रोत', 'लाभ'] },
   { key: 'family', terms: ['family', 'home', 'relatives', 'relative', 'household', 'parents', 'परिवार', 'घर', 'आफन्त', 'अभिभावक'] },
-  { key: 'travel', terms: ['travel', 'journey', 'pilgrimage', 'foreign residence', 'foreign settlement', 'settlement abroad', 'permanent residence', 'permanent residency', 'abroad', 'migration', 'relocation', 'यात्रा', 'तीर्थ', 'विदेश', 'बसाइँसराइ', 'बसोबास'] },
+  { key: 'travel', terms: ['travel', 'journey', 'pilgrimage', 'foreign residence', 'foreign residency', 'foreign settlement', 'settlement abroad', 'permanent residence', 'permanent residency', 'overseas', 'abroad', 'migration', 'relocation', 'यात्रा', 'तीर्थ', 'विदेश', 'परदेश', 'बसाइँसराइ', 'बसोबास'] },
   { key: 'spirituality', terms: ['spiritual', 'spirituality', 'spiritual path', 'spiritual direction', 'spiritual growth', 'dharma', 'dharma path', 'religious path', 'mantra', 'meditation', 'religion', 'worship', 'pilgrimage', 'आध्यात्मिक', 'आध्यात्मिक मार्ग', 'आध्यात्मिक पथ', 'धर्म', 'धर्ममार्ग', 'धर्म मार्ग', 'साधना', 'मन्त्र', 'मंत्र', 'ध्यान', 'पूजा', 'तीर्थ'] },
   { key: 'relationship', terms: ['relationship', 'relationships', 'relationship prospect', 'relationship prospects', 'partner', 'partnership', 'marriage', 'married', 'marital', 'marital life', 'marital outlook', 'marital prospect', 'marital prospects', 'married life', 'spouse', 'life partner', 'love', 'love life', 'सम्बन्ध', 'विवाह', 'वैवाहिक', 'दाम्पत्य', 'जीवनसाथी', 'साझेदारी', 'प्रेम'] },
 ]);
@@ -124,7 +124,14 @@ const HOUSE_ORDINALS = Object.freeze([
 const NEPALI_SUFFIXES = Object.freeze(['को', 'का', 'की', 'लाई', 'ले', 'मा', 'बाट', 'सँग', 'हरू', 'हरूलाई']);
 const DASHA_LORDS = new Set(['Ketu', 'Venus', 'Sun', 'Moon', 'Mars', 'Rahu', 'Jupiter', 'Saturn', 'Mercury']);
 const NEXT_MAHADASHA_FACT_REQUEST = /(?:\b(?:next|upcoming)\s+(?:(?:vimshottari|vedic)\s+)?maha\s*dasha\b|\bmaha\s*dasha\b.{0,36}\b(?:next|upcoming)\b|(?:अर्को|आगामी)\s*(?:विम्शोत्तरी\s*)?महा\s*दशा)/iu;
-const FOREIGN_SETTLEMENT_OUTCOME_REQUEST = /(?:\b(?:can|could|will|would|should|might)\s+i\b.{0,96}\b(?:settle|live|reside|move|relocate|migrate|get|obtain|secure)\b.{0,96}\b(?:abroad|overseas|foreign|permanent\s+(?:residence|residency))\b|\b(?:foreign\s+settlement|settlement\s+abroad|permanent\s+(?:residence|residency))(?:\s+(?:prospects?|outlook|prediction|forecast|chance|likelihood))?\b|(?:के\s+म|मेरो|म)?[^?]{0,48}(?:विदेश|बसोबास|बसाइँसराइ|स्थानान्तरण)[^?]{0,48}(?:सक्छु|सक्छौँ|सक्छौं|सक्छ|सक्ला|मिल्छ|सम्भव|सम्भावना|हुन्छ|होला))/iu;
+const FOREIGN_SETTLEMENT_OUTCOME_REQUEST = new RegExp([
+  String.raw`\b(?:can|could|will|would|should|might)\s+i\b.{0,96}\b(?:settle|settling|live|living|reside|residing|move|moving|relocate|relocating|migrate|migrating|get|obtain|secure)\b.{0,96}\b(?:abroad|overseas|foreign|permanent\s+(?:residence|residency))\b`,
+  String.raw`\b(?:foreign\s+settlement|settlement\s+abroad|permanent\s+(?:residence|residency))(?:\s+(?:prospects?|outlook|prediction|forecast|chance|likelihood))?\b`,
+  String.raw`\b(?:prospects?|chances?|likelihood|likely|odds|probability|outlook|prediction|forecast)\b.{0,60}\b(?:foreign\s+(?:residence|residency|settlement)|permanent\s+(?:residence|residency)|settlement\s+abroad)\b`,
+  String.raw`\b(?:prospects?|chances?|likelihood|likely|odds|probability|outlook|prediction|forecast)\b.{0,60}\b(?:settle|settling|live|living|reside|residing|move|moving|relocate|relocating|migrate|migrating|settlement|residence|residency)\b.{0,60}\b(?:abroad|overseas|foreign)\b`,
+  String.raw`\b(?:abroad|overseas)\b.{0,48}\b(?:settle|settling|live|living|reside|residing|settlement|residence|residency)\b.{0,48}\b(?:prospects?|chances?|likelihood|odds|probability|outlook|prediction|forecast)\b`,
+  String.raw`(?:के\s+म|मेरो|म)?[^?]{0,48}(?:विदेश|परदेश|बसोबास|बसाइँसराइ|स्थानान्तरण)[^?]{0,48}(?:सक्छु|सक्छौँ|सक्छौं|सक्छ|सक्ला|मिल्छ|सम्भव|सम्भावना|हुन्छ|होला|योग|रहन्छु|रहन्छ|रहनेछु|रहनेछौँ|रहनेछौं|रहनेछ|रहला|जान्छु|जान्छ|जानेछु|जानेछौँ|जानेछौं|जानेछ|बस्छु|बस्छ|बस्नेछु|बस्नेछौँ|बस्नेछौं|बस्नेछ)`,
+].join('|'), 'iu');
 const STRONG_PLANET_RANKING_REQUEST = /(?:\b(?:strong(?:er|est)?|powerful|most\s+powerful)\b|सबैभन्दा\s+(?:बलियो|शक्तिशाली)|(?:बलियो|शक्तिशाली|प्रबल))/iu;
 
 const canonicalDashaTimestampMs = (value) => {
