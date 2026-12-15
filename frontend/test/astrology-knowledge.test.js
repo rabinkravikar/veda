@@ -69,7 +69,7 @@ test('Jyotisha Knowledge uses the editorial Article module and a direct public r
   assert.match(adminPanel, /jyotishaDetails/);
   assert.match(router, /path="\/jyotisha-knowledge"/);
   assert.match(navbar, /id: 'jyotisha-knowledge', to: '\/jyotisha-knowledge'/);
-  assert.ok(adminPanel.includes("const NEWS_LANES = [['religious_news', 'Religious News'], ['astrology_news', 'Astrology News']];"));
+  assert.ok(adminPanel.includes("const NEWS_LANES = [['religious_news', 'Dharmik News'], ['astrology_news', 'Astrology News']];"));
   assert.ok(adminPanel.includes("if (laneFilter === 'astrology') params.set('scope', 'astrology');"), 'the focused Astrology view uses an explicit combined server scope');
   assert.ok(adminPanel.includes("pageSize: String(articlePageSize)"), 'the list sends its current page size to the server');
   assert.ok(adminPanel.includes("const pagination = response.meta?.pagination"), 'the list consumes server pagination metadata');

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { ADMIN_DASHBOARD_NAVIGATION, canManageAstrologyTaxonomy, canReadAstrologyNewsWorkspace, canReadAstrologyWorkspace, getAdminDashboardNavigation, hasAdminArticleAction, hasAdminContentPermission, hasAdminPermission, hasAdminSacredContentAction } from '../src/pages/dashboards/adminDashboardNavigation.js';
 import { buildMobileNavigationLinks, DEFAULT_NAVIGATION_STRUCTURE, FOOTER_NAVIGATION_IDS, isWebsitePageNavigationId, NAVIGATION_ORDER_IDS, isValidFooterSections, isValidNavigationStructure, normalizeNavigationStructure, orderNavigationItems } from '../src/utils/navigationStructure.js';
 import { getAssignedAdminWorkspaceIds, getDashboardPathForRole, hasAssignedAdminWorkspace } from '../src/utils/dashboardAccess.js';
-import { isFooterNavigationId as isBackendFooterNavigationId, NAVIGATION_ORDER_IDS as BACKEND_NAVIGATION_ORDER_IDS } from '../../backend/src/config/navigation-structure.js';
+import { DEFAULT_FOOTER_SECTIONS as BACKEND_DEFAULT_FOOTER_SECTIONS, isFooterNavigationId as isBackendFooterNavigationId, NAVIGATION_ORDER_IDS as BACKEND_NAVIGATION_ORDER_IDS } from '../../backend/src/config/navigation-structure.js';
 
 const adminDashboardPath = new URL('../src/pages/dashboards/AdminDashboardPage.jsx', import.meta.url);
 const sacredContentPanelPath = new URL('../src/pages/dashboards/AdminMantraPujaPanel.jsx', import.meta.url);
@@ -232,6 +232,10 @@ test('scoped content Manage enables editor actions only within its assigned work
 test('footer sections use unique allowlisted pages and legacy navigation migration preserves order', () => {
   assert.ok(FOOTER_NAVIGATION_IDS.includes('religion-news'));
   assert.ok(FOOTER_NAVIGATION_IDS.includes('jivan-darshan'));
+  const shastraSection = DEFAULT_NAVIGATION_STRUCTURE.footerSections.find((section) => section.id === 'shastra-sadhana');
+  const backendShastraSection = BACKEND_DEFAULT_FOOTER_SECTIONS.find((section) => section.id === 'shastra-sadhana');
+  assert.ok(['religion-news', 'jivan-darshan'].every((id) => shastraSection.itemIds.includes(id)), 'Dharmik News and Jivan Darshan are linked under Shastra & Sadhana');
+  assert.deepEqual(shastraSection, backendShastraSection, 'frontend and backend defaults keep the same Shastra & Sadhana grouping');
   const pageId = 'website-page--about-the-founder';
   assert.equal(isWebsitePageNavigationId(pageId), true);
   assert.equal(isBackendFooterNavigationId(pageId), true, 'backend and frontend accept the same safe dynamic page ID');

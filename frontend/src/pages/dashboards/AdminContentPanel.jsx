@@ -4,6 +4,7 @@ import { showToast } from '../../features/ui/uiSlice.js';
 import { contentService } from '../../services/contentService.js';
 import { apiClient } from '../../services/api.js';
 import { formatPublicationDate } from '../../utils/publicationDate.js';
+import { createAndPublishArticle } from '../../utils/articlePublishing.js';
 import { canReadAstrologyNewsWorkspace, canReadAstrologyWorkspace, hasAdminArticleAction, hasAdminContentPermission } from './adminDashboardNavigation.js';
 import AdminContentListControls from '../../components/admin/AdminContentListControls.jsx';
 import LocalMediaUpload from '../../components/common/LocalMediaUpload.jsx';
@@ -11,7 +12,7 @@ import RichTextEditor from '../../components/common/RichTextEditor.jsx';
 
 const LANGUAGES = [['en', 'English'], ['ne', 'Nepali'], ['hi', 'Hindi'], ['sa', 'Sanskrit']];
 const PATH_LEVELS = [['section', 'Section'], ['subsection', 'Subsection'], ['category', 'Taxonomy category'], ['subcategory', 'Subcategory'], ['topic', 'Topic']];
-const NEWS_LANES = [['religious_news', 'Religious News'], ['astrology_news', 'Astrology News']];
+const NEWS_LANES = [['religious_news', 'Dharmik News'], ['astrology_news', 'Astrology News']];
 const NEWS_LANE_LABELS = Object.fromEntries(NEWS_LANES);
 const JYOTISHA_TYPE_OPTIONS = [
   ['general', 'General'], ['system', 'Astrology system'], ['methodology', 'Methodology'], ['planet', 'Planet'],
@@ -98,6 +99,8 @@ export default function AdminContentPanel({ adminAccess, isMasterAdmin = false }
   const [scheduleFor, setScheduleFor] = useState('');
   const [scheduleDateTime, setScheduleDateTime] = useState('');
   const canEditCurrentDraft = Boolean(editingId) && hasArticleAction('edit', { moduleType: draft.moduleType, newsLane: draft.newsLane });
+  const canPublishNewNow = !editingId && role === 'super_admin' && (draft.newsLane === 'religious_news' || draft.moduleType === 'jivan_darshan') &&
+    hasArticleAction('approve', { moduleType: draft.moduleType, newsLane: draft.newsLane }) && hasArticleAction('publish', { moduleType: draft.moduleType, newsLane: draft.newsLane });
   const showLaneFilter = (value) => {
     setLaneFilter(value);
     setModuleTypeFilter('all');
@@ -274,6 +277,11 @@ export default function AdminContentPanel({ adminAccess, isMasterAdmin = false }
   };
   const saveArticle = async (event) => {
     event.preventDefault();
+    const submitter = event.nativeEvent?.submitter;
+    const publishImmediately = submitter?.name === 'publishMode' && submitter.value === 'publish';
+    if (publishImmediately && !canPublishNewNow) { setError('Save & publish now is available only to a Master Admin creating new Dharmik News or Jivan Darshan content.'); return; }
+    const publicSectionLabel = draft.newsLane === 'religious_news' ? 'Dharmik News' : 'Jivan Darshan';
+    if (publishImmediately && !window.confirm(`Save and publish this ${publicSectionLabel} item now? Author, approval, source, and rights checks still apply.`)) return;
     if (!draft.anyOf.length) { setError('Select at least one access rule.'); return; }
     if (!draft.slug.trim() && !slugify(draft.title.en)) { setError('Provide a slug using English letters/numbers or enter an English title.'); return; }
     setSaving(true); setError('');
@@ -282,6 +290,15 @@ export default function AdminContentPanel({ adminAccess, isMasterAdmin = false }
       if (editingId) {
         await apiClient.patch(`/admin/articles/${editingId}`, payload);
         dispatch(showToast({ type: 'success', message: draft.moduleType === 'website_page' ? 'Website page saved. Changes remain private until reviewed and published.' : 'Article saved. Changes remain private until reviewed and published.' }));
+      } else if (publishImmediately) {
+        await createAndPublishArticle({
+          payload,
+          create: contentService.createArticle,
+          approve: (id) => apiClient.patch(`/admin/articles/${encodeURIComponent(id)}/approve`, {}),
+          publish: (id) => apiClient.patch(`/admin/articles/${encodeURIComponent(id)}/publish`, {}),
+        });
+        resetEditor();
+        dispatch(showToast({ type: 'success', message: `Published in ${publicSectionLabel}; it is now publicly available.` }));
       } else {
         const response = await contentService.createArticle(payload);
         const created = response?.data;
@@ -296,8 +313,16 @@ export default function AdminContentPanel({ adminAccess, isMasterAdmin = false }
       if (editingId) resetEditor();
       setArticlePageNumber(1); refreshArticles();
     } catch (requestError) {
-      setError(requestError.message || 'Check the structured knowledge JSON and try again.');
-      dispatch(showToast({ type: 'error', message: requestError.message || 'Article could not be saved.' }));
+      if (requestError.createdArticle?._id) {
+        setEditingId(String(requestError.createdArticle._id));
+        setArticlePageNumber(1);
+        refreshArticles();
+        setError(`Saved privately, but not published: ${requestError.message || 'a publication check was not met.'} Fix the required fields and use the review queue to continue.`);
+        dispatch(showToast({ type: 'error', message: 'The item was saved and remains private; publication was blocked by a review or publication check.' }));
+      } else {
+        setError(requestError.message || 'Check the structured knowledge JSON and try again.');
+        dispatch(showToast({ type: 'error', message: requestError.message || 'Article could not be saved.' }));
+      }
     } finally { setSaving(false); }
   };
   const review = async (article, status) => {
@@ -373,7 +398,7 @@ export default function AdminContentPanel({ adminAccess, isMasterAdmin = false }
     <section className="sacred-manuscript-card space-y-6 rounded-2xl p-6">
       <div>
         <h2 className="font-sacred text-2xl font-bold text-maroon-900">Administrator · Editorial CMS</h2>
-        <p className="mt-1 text-sm text-earth-700">Create and edit localized article records, organize the content hierarchy, configure backend access rules, and review publication. Editing a published item returns it to private draft status. Master Admin can inspect read-only revision snapshots; restoring a revision is not available. Paid checkout remains disabled.</p>
+        <p className="mt-1 text-sm text-earth-700">Create and edit localized article records, organize the content hierarchy, configure backend access rules, and review publication. Save private draft stays private; Master Admin can use Save &amp; publish now for new Dharmik News or Jivan Darshan items, with the same author, approval, source, and rights checks. Editing a published item returns it to private draft status. Master Admin can inspect read-only revision snapshots; restoring a revision is not available. Paid checkout remains disabled.</p>
       </div>
       {canReadAstrologyKnowledge && <section id="admin-astrology-management" className="scroll-mt-6 rounded-xl border border-saffron-500/35 bg-amber-50/60 p-4">
         <h2 className="font-sacred text-xl font-bold text-maroon-900">Astrology Knowledge management</h2>
@@ -393,11 +418,11 @@ export default function AdminContentPanel({ adminAccess, isMasterAdmin = false }
         </div>
       </section>}
       {visibleNewsLanes.some(([value]) => value === 'religious_news') && <section id="admin-religious-news" className="scroll-mt-6 rounded-xl border border-saffron-500/35 bg-amber-50/60 p-4">
-        <h2 className="font-sacred text-xl font-bold text-maroon-900">Religious News management</h2>
-        <p className="mt-1 text-xs leading-relaxed text-earth-700">Manage religious news, festival updates, temple news, events, announcements, and community updates in its own permission-scoped lane. Drafts remain private until separately approved and published.</p>
+        <h2 className="font-sacred text-xl font-bold text-maroon-900">Dharmik News management</h2>
+        <p className="mt-1 text-xs leading-relaxed text-earth-700">Manage Dharmik News, festival updates, temple news, events, announcements, and community updates in its own permission-scoped lane. Drafts remain private until approved and published.</p>
         <div className="mt-3 flex flex-wrap gap-2">
-          <button type="button" onClick={() => showLaneFilter('religious_news')} className="rounded-lg bg-maroon-800 px-3 py-2 text-xs font-semibold text-white">Show Religious News</button>
-          {canCreateReligiousNews && <button type="button" disabled={Boolean(editingId)} onClick={() => { showLaneFilter('religious_news'); setNewsLane('religious_news'); document.getElementById('admin-article-editor')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} className="rounded-lg border border-gold-500/50 bg-white px-3 py-2 text-xs font-semibold text-maroon-900 disabled:opacity-50">New Religious News draft</button>}
+          <button type="button" onClick={() => showLaneFilter('religious_news')} className="rounded-lg bg-maroon-800 px-3 py-2 text-xs font-semibold text-white">Show Dharmik News</button>
+          {canCreateReligiousNews && <button type="button" disabled={Boolean(editingId)} onClick={() => { showLaneFilter('religious_news'); setNewsLane('religious_news'); document.getElementById('admin-article-editor')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} className="rounded-lg border border-gold-500/50 bg-white px-3 py-2 text-xs font-semibold text-maroon-900 disabled:opacity-50">New Dharmik News draft</button>}
         </div>
       </section>}
       {hasGeneralArticleScope && <section id="admin-jivan-darshan" className="scroll-mt-6 rounded-xl border border-saffron-500/35 bg-amber-50/60 p-4">
@@ -503,7 +528,7 @@ export default function AdminContentPanel({ adminAccess, isMasterAdmin = false }
           <LocalMediaUpload recordType="article" recordId={editingId} field="knowledgeDetails.media.pdfUrl" label="Supporting PDF" accept="application/pdf" onUploaded={(url) => setKnowledgeMediaReference('pdfUrl', url)} />
         </div></details>}
         {error && <p role="alert" className="text-sm text-red-800 md:col-span-2">{error}</p>}
-        <div className="flex gap-2 md:col-span-2"><button type="submit" disabled={saving || (editingId ? !canEdit : !canCreate)} className="flex-1 rounded-xl bg-maroon-800 px-4 py-3 text-sm font-semibold text-white hover:bg-saffron-600 disabled:opacity-50">{saving ? 'Saving…' : editingId ? 'Save edit as private draft' : 'Save private draft'}</button>{editingId && <button type="button" onClick={resetEditor} className="rounded-xl border border-gold-500/40 px-4 py-3 text-sm">Cancel edit</button>}</div>
+        <div className="flex flex-wrap gap-2 md:col-span-2"><button type="submit" name="publishMode" value="draft" disabled={saving || (editingId ? !canEdit : !canCreate)} className="flex-1 rounded-xl bg-maroon-800 px-4 py-3 text-sm font-semibold text-white hover:bg-saffron-600 disabled:opacity-50">{saving ? 'Saving…' : editingId ? 'Save edit as private draft' : 'Save private draft'}</button>{canPublishNewNow && <button type="submit" name="publishMode" value="publish" disabled={saving || !canCreate} className="flex-1 rounded-xl bg-emerald-800 px-4 py-3 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50">{saving ? 'Publishing…' : 'Save & publish now'}</button>}{editingId && <button type="button" onClick={resetEditor} className="rounded-xl border border-gold-500/40 px-4 py-3 text-sm">Cancel edit</button>}</div>
       </form>}
       <div>
         <label className="mb-3 block max-w-sm text-xs font-semibold text-earth-800">Review queue

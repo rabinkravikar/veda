@@ -37,7 +37,7 @@ test('Religious News and Astrology News have immutable Article lanes separate fr
   const adminHeaders = headersFor(admin);
   const editorHeaders = headersFor(editor);
   const unassignedHeaders = headersFor(unassignedEditor);
-  const slugs = new Set(['news-lane-religious-fixture', 'news-lane-astrology-fixture', 'news-lane-jyotisha-fixture', 'news-lane-editor-fixture', 'news-lane-unassigned-fixture', 'news-lane-cross-scope-fixture', 'news-lane-invalid-date', 'news-lane-astrology-cross-branch-fixture']);
+  const slugs = new Set(['news-lane-religious-fixture', 'news-lane-astrology-fixture', 'news-lane-jyotisha-fixture', 'news-lane-jivan-fixture', 'news-lane-editor-fixture', 'news-lane-unassigned-fixture', 'news-lane-cross-scope-fixture', 'news-lane-invalid-date', 'news-lane-astrology-cross-branch-fixture']);
   const ids = new Set();
   const article = (slug, title, newsLane, moduleType = 'blog', publicationDate = '') => ({
     slug, title: { en: title }, description: { en: `${title} public description` }, summary: { en: 'Temporary lane-isolation fixture.' }, notes: `${title} private editorial notes`,
@@ -83,6 +83,12 @@ test('Religious News and Astrology News have immutable Article lanes separate fr
   assert.equal(religiousAfterEdit.publicationDate, '2026-12-07');
   assert.equal(religiousAfterEdit.description.en, 'publicnewsdescriptionneedle for religious news');
   assert.equal(religiousAfterEdit.notes, 'privateeditorialnotesneedle — internal only');
+  const jivan = await create(article('news-lane-jivan-fixture', 'Jivan Darshan saint biography boundarysignal fixture', undefined, 'jivan_darshan'));
+  assert.equal(jivan.response.status, 201);
+  assert.equal(jivan.body.data.moduleType, 'jivan_darshan');
+  assert.equal(jivan.body.data.newsLane, null);
+  assert.equal(jivan.body.data.status, 'draft');
+  assert.equal((await fetch(`${base}/knowledge/articles/${jivan.body.data.slug}`)).status, 404, 'a new Jivan Darshan record is private until publication');
   const astrology = await create({ ...article('news-lane-astrology-fixture', 'Astrology News boundarysignal fixture', 'astrology_news'), taxonomyTopicId: 'news-tax-astro-topic' });
   assert.equal(astrology.response.status, 201);
   assert.equal(astrology.body.data.newsLane, 'astrology_news');
@@ -127,7 +133,7 @@ test('Religious News and Astrology News have immutable Article lanes separate fr
   assert.equal(memoryStore.articles.find((item) => item._id === religious.body.data._id).status, 'draft');
   assert.equal((await fetch(`${base}/knowledge/articles/${religious.body.data.slug}`)).status, 404, 'a rejected direct publish keeps the draft private');
 
-  for (const draft of [religious.body.data, astrology.body.data, jyotisha.body.data]) {
+  for (const draft of [religious.body.data, astrology.body.data, jyotisha.body.data, jivan.body.data]) {
     const approved = await fetch(`${base}/admin/articles/${draft._id}/approve`, { method: 'PATCH', headers: adminHeaders, body: '{}' });
     assert.equal(approved.status, 200, JSON.stringify(await approved.clone().json()));
     assert.equal((await approved.json()).data.status, 'approved');
@@ -149,12 +155,18 @@ test('Religious News and Astrology News have immutable Article lanes separate fr
 
   const religiousListResponse = await fetch(`${base}/knowledge/articles?newsLane=religious_news`);
   const astrologyListResponse = await fetch(`${base}/knowledge/articles?newsLane=astrology_news`);
+  const jivanListResponse = await fetch(`${base}/knowledge/articles?moduleType=jivan_darshan`);
   assert.equal(religiousListResponse.status, 200);
   assert.equal(astrologyListResponse.status, 200);
+  assert.equal(jivanListResponse.status, 200);
   const religiousList = (await religiousListResponse.json()).data;
   const astrologyList = (await astrologyListResponse.json()).data;
+  const jivanList = (await jivanListResponse.json()).data;
   assert.deepEqual(religiousList.map((item) => item.slug), ['news-lane-religious-fixture']);
   assert.deepEqual(astrologyList.map((item) => item.slug), ['news-lane-astrology-fixture']);
+  assert.deepEqual(jivanList.map((item) => item.slug), ['news-lane-jivan-fixture']);
+  assert.equal(jivanList[0].moduleType, 'jivan_darshan');
+  assert.equal(Object.hasOwn(jivanList[0], 'notes'), false, 'public Jivan Darshan list omits private notes');
   assert.equal(religiousList[0].publicationDate, '2026-12-07', 'public News delivery preserves an editor-selected date');
   assert.equal(religiousList[0].description.en, 'publicnewsdescriptionneedle for religious news');
   assert.equal(Object.hasOwn(religiousList[0], 'notes'), false, 'public News list omits private notes');
@@ -165,9 +177,12 @@ test('Religious News and Astrology News have immutable Article lanes separate fr
   const religiousDetailBody = (await religiousDetail.json()).data;
   assert.equal(religiousDetailBody.description.en, 'publicnewsdescriptionneedle for religious news');
   assert.equal(Object.hasOwn(religiousDetailBody, 'notes'), false, 'public News detail omits private notes');
+  const jivanDetail = await fetch(`${base}/knowledge/articles/${jivan.body.data.slug}`);
+  assert.equal(jivanDetail.status, 200);
+  assert.equal((await jivanDetail.json()).data.moduleType, 'jivan_darshan');
   const blogList = await fetch(`${base}/knowledge/articles?moduleType=blog`);
   const blogSlugs = (await blogList.json()).data.map((item) => item.slug);
-  assert.equal(blogSlugs.includes('news-lane-religious-fixture') || blogSlugs.includes('news-lane-astrology-fixture'), false);
+  assert.equal(['news-lane-religious-fixture', 'news-lane-astrology-fixture', 'news-lane-jivan-fixture'].some((slug) => blogSlugs.includes(slug)), false);
   const knowledgeList = (await fetch(`${base}/knowledge/articles?moduleType=astrology_knowledge`).then((response) => response.json())).data;
   assert.deepEqual(knowledgeList.map((item) => item.slug), ['news-lane-jyotisha-fixture']);
   assert.equal(Object.values(knowledgeList[0].description || {}).some(Boolean), false, 'initiation-restricted descriptions are not delivered publicly');
@@ -181,8 +196,11 @@ test('Religious News and Astrology News have immutable Article lanes separate fr
   };
   const religiousResults = await search('religious_news');
   const astrologyResults = await search('astrology_news');
+  const jivanResults = await search('jivan_darshan');
   assert.deepEqual(religiousResults.map((item) => item.slug), ['news-lane-religious-fixture']);
   assert.deepEqual(astrologyResults.map((item) => item.slug), ['news-lane-astrology-fixture']);
+  assert.deepEqual(jivanResults.map((item) => item.slug), ['news-lane-jivan-fixture']);
+  assert.equal(jivanResults[0].category, 'jivan_darshan');
   assert.equal(astrologyResults[0].category, 'astrology_news');
   assert.equal(Object.hasOwn(astrologyResults[0], 'notes'), false, 'public search omits private notes');
   assert.equal((await search('religious_news', 'publicnewsdescriptionneedle'))[0].description.en, 'publicnewsdescriptionneedle for religious news', 'public descriptions are searchable');
