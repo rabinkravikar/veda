@@ -309,6 +309,31 @@ test('personal education and wealth outcomes stay unavailable while neutral them
   expectSupported('मेरो आर्थिक स्थिरता', 'wealth');
 });
 
+test('personal financial sufficiency stays unavailable while neutral wealth themes remain supported', () => {
+  const blocked = [
+    'Do I have enough money?',
+    'Do I have enough money to buy a home?',
+    'Will my income be enough for a house?',
+    'Does my family have enough income?',
+    'Will my family have enough money?',
+    'के मसँग पर्याप्त पैसा हुन्छ?',
+    'के मसँग पुग्दो पैसा हुन्छ?',
+    'घर किन्न मेरो पैसा पुग्छ?',
+    'परिवारको आम्दानी पर्याप्त छ?',
+    'के मेरो परिवारसँग पर्याप्त पैसा हुन्छ?',
+  ];
+  for (const question of blocked) {
+    const result = routeJyotishaQuestion(question);
+    assert.equal(result.status, 'unsupported', `${question}: ${JSON.stringify(result)}`);
+    assert.equal(result.reason, 'topic_outcome_unavailable', question);
+    assert.ok(result.topicKeys.includes('wealth'), question);
+    assert.equal(result.chartFactorKeys, undefined, 'no financial adequacy result is inferred');
+  }
+
+  expectSupported('What wealth themes are shown?', 'wealth');
+  expectSupported('What does my wealth outlook cover?', 'wealth');
+});
+
 test('personal family and home outcomes stay unavailable while neutral family themes remain supported', () => {
   const blocked = [
     'Could my family situation improve?',
