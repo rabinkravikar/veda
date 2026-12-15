@@ -27,8 +27,8 @@ const CAREER_HOUSE_TOPICS = Object.freeze({
   11: { en: 'networks and gains', ne: 'सम्पर्क र लाभ' },
 });
 const OUTLOOK_SOURCES = Object.freeze([
-  { label: { en: 'BPHS Chapter 47 · Mahadasha results', ne: 'BPHS अध्याय ४७ · महादशा फल' }, url: 'https://vedicpupil.in/library/books/brihat-parashara-hora-shastra/chapter-47/' },
-  { label: { en: 'BPHS Chapter 48 · Antardasha results', ne: 'BPHS अध्याय ४८ · अन्तर्दशा फल' }, url: 'https://vedicpupil.in/library/books/brihat-parashara-hora-shastra/chapter-48' },
+  { label: { en: 'BPHS Chapter 47, verses 2–3 · Dasha results depend on placement and strength', ne: 'BPHS अध्याय ४७, श्लोक २–३ · दशाफल स्थिति र बलमा निर्भर' }, url: 'https://enjoylearningsanskrit.com/scriptures/parashara/chapter-47/' },
+  { label: { en: 'BPHS Chapter 48, verses 1 and 8 · house-lord relations and placement conditions', ne: 'BPHS अध्याय ४८, श्लोक १ र ८ · भाव-स्वामी सम्बन्ध र स्थिति अवस्था' }, url: 'https://enjoylearningsanskrit.com/scriptures/parashara/chapter-48/' },
   { label: { en: 'Phaladeepika Chapter 15 · house indications', ne: 'फलदीपिका अध्याय १५ · भाव संकेत' }, url: 'https://www.wisdomlib.org/hinduism/book/phaladeepika-by-mantreswara-text-and-translation/d/doc1621587.html' },
   { label: { en: 'Phaladeepika Chapter 20 · Mahadasha indications', ne: 'फलदीपिका अध्याय २० · महादशा संकेत' }, url: 'https://www.wisdomlib.org/hinduism/book/phaladeepika-by-mantreswara-text-and-translation/d/doc1621592.html' },
   { label: { en: 'Phaladeepika Chapter 21 · Dasha/Bhukti results', ne: 'फलदीपिका अध्याय २१ · दशा/भुक्ति फल' }, url: 'https://www.wisdomlib.org/hinduism/book/phaladeepika-by-mantreswara-text-and-translation/d/doc1621593.html' },
@@ -95,6 +95,43 @@ const buildDashaOutlook = (report) => {
   const linkedCareerHouses = [...new Set(periodEvidence.flatMap(({ placement, ownedHouses }) => [placement.house, ...ownedHouses]))]
     .filter((house) => Object.hasOwn(CAREER_HOUSE_TOPICS, house))
     .sort((left, right) => left - right);
+  const periodCareerFactors = periodEvidence.map(({ period, placement, ownedHouses }, index) => {
+    const roleEn = index === 0 ? 'Mahadasha' : 'Antardasha';
+    const roleNe = index === 0 ? 'महादशा' : 'अन्तर्दशा';
+    const linkedHouses = [...new Set([placement.house, ...ownedHouses])]
+      .filter((house) => Object.hasOwn(CAREER_HOUSE_TOPICS, house))
+      .sort((left, right) => left - right);
+    const linksEn = linkedHouses.map((house) => `House ${house} (${CAREER_HOUSE_TOPICS[house].en})`);
+    const linksNe = linkedHouses.map((house) => `भाव ${house} (${CAREER_HOUSE_TOPICS[house].ne})`);
+    return {
+      hasLink: linkedHouses.length > 0,
+      en: linkedHouses.length
+        ? `${roleEn} lord ${period.lord}: direct D1 career-house link(s): ${linksEn.join('; ')}.`
+        : `${roleEn} lord ${period.lord}: no direct D1 link to the career houses used here.`,
+      ne: linkedHouses.length
+        ? `${roleNe} स्वामी ${period.lord}: प्रत्यक्ष D1 करियर-भाव सम्बन्ध: ${linksNe.join('; ')}।`
+        : `${roleNe} स्वामी ${period.lord}: यहाँ प्रयोग गरिएका करियर भावसँग प्रत्यक्ष D1 सम्बन्ध छैन।`,
+    };
+  });
+  const linkedPeriodCount = periodCareerFactors.filter((item) => item.hasLink).length;
+  const periodFactorQualification = linkedPeriodCount === 2
+    ? {
+      en: 'Both lords have links within this limited factor set; this supports only a conditional career-theme emphasis, not a favorable or adverse outcome.',
+      ne: 'यस सीमित कारक समूहमा दुवै स्वामीका सम्बन्ध छन्; यसले सशर्त करियर-विषयक जोड मात्र जनाउँछ, अनुकूल वा प्रतिकूल परिणाम होइन।',
+    }
+    : linkedPeriodCount === 1
+      ? {
+        en: 'Only one lord has a direct career-house link, so the career evidence is partial. The other lord’s missing link is not evidence of an opposite or adverse result.',
+        ne: 'एउटा स्वामीसँग मात्र प्रत्यक्ष करियर-भाव सम्बन्ध छ, त्यसैले करियरसम्बन्धी प्रमाण आंशिक छ। अर्को स्वामीको सम्बन्ध नदेखिनु विपरीत वा प्रतिकूल परिणामको प्रमाण होइन।',
+      }
+      : {
+        en: 'Neither lord has a direct career-house link in this factor set; no career-specific emphasis is stated. This is not an adverse or opposite-outcome finding.',
+        ne: 'यस कारक समूहमा कुनै पनि स्वामीको प्रत्यक्ष करियर-भाव सम्बन्ध छैन; करियर-विशेष जोड बताइएको छैन। यो प्रतिकूल वा विपरीत परिणामको निष्कर्ष होइन।',
+      };
+  const periodFactors = {
+    en: `${periodCareerFactors.map((item) => item.en).join(' ')} ${periodFactorQualification.en}`,
+    ne: `${periodCareerFactors.map((item) => item.ne).join(' ')} ${periodFactorQualification.ne}`,
+  };
   const topicsEn = linkedCareerHouses.map((house) => CAREER_HOUSE_TOPICS[house].en);
   const topicsNe = linkedCareerHouses.map((house) => CAREER_HOUSE_TOPICS[house].ne);
   const stack = [current.mahadasha.lord, current.antardasha.lord, current.pratyantardasha?.lord].filter(Boolean).join(' / ');
@@ -157,6 +194,7 @@ const buildDashaOutlook = (report) => {
     stack,
     returnedFacts,
     interpretation,
+    periodFactors,
     summary,
     pratyantardashaContext: buildCurrentPratyantardashaContext(report),
     d10Context,

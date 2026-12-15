@@ -37,6 +37,7 @@ const copy = Object.freeze({
   outlookTitle: { en: 'Written career outlook · Premium only · non-AI and conditional', ne: 'लिखित करियर पठन · प्रिमियम-मात्र · AI-विहीन र सशर्त' },
   returnedFacts: { en: 'Returned chart and Dasha facts', ne: 'प्राप्त कुण्डली तथा दशा तथ्य' },
   interpretation: { en: 'Conditional interpretation · D1 links only', ne: 'सशर्त व्याख्या · D1 सम्बन्ध मात्र' },
+  periodFactors: { en: 'Mahadasha/Antardasha D1 factor check', ne: 'महादशा/अन्तर्दशा D1 कारक जाँच' },
   contextOnly: { en: 'Context only · not an independent trigger', ne: 'सन्दर्भ मात्र · स्वतन्त्र सक्रियकर्ता होइन' },
   outlookSources: { en: 'Classical source references', ne: 'शास्त्रीय स्रोत सन्दर्भ' },
   chartLabelD1: { en: 'D1 Rashi', ne: 'D1 राशि' },
@@ -145,6 +146,7 @@ export default function JyotishaCareerEvidence({ evidence, selection, onOpenHous
         {evidence.dashaOutlook?.status === 'available' ? <>
           <p className="mt-2 text-xs leading-relaxed text-earth-800"><strong>{t('returnedFacts', language)}:</strong> {localizeReportText(evidence.dashaOutlook.returnedFacts, language)}</p>
           <p className="mt-2 text-xs leading-relaxed text-earth-800"><strong>{t('interpretation', language)}:</strong> {localizeReportText(evidence.dashaOutlook.interpretation, language)}</p>
+          <p className="mt-2 rounded-lg bg-ivory-100 p-2 text-[10px] leading-relaxed text-earth-700"><strong>{t('periodFactors', language)}:</strong> {localizeReportText(evidence.dashaOutlook.periodFactors, language)}</p>
           <div className="mt-2 border-l-2 border-gold-500/40 pl-3 text-[10px] leading-relaxed text-earth-700">
             <p className="font-semibold">{t('contextOnly', language)}</p>
             <p className="mt-1">{localizeReportText(evidence.dashaOutlook.pratyantardashaContext, language)}</p>

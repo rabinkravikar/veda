@@ -7,8 +7,8 @@ const DASHA_LORDS = new Set(PLANETS);
 const RASHI_LORDS = Object.freeze(['Mars', 'Venus', 'Mercury', 'Moon', 'Sun', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Saturn', 'Jupiter']);
 
 const SHARED_SOURCES = Object.freeze([
-  { label: { en: 'BPHS Chapter 47 · Dasha results and chart conditions', ne: 'BPHS अध्याय ४७ · दशाफल र कुण्डलीका अवस्था' }, url: 'https://vedicpupil.in/library/books/brihat-parashara-hora-shastra/chapter-47/' },
-  { label: { en: 'BPHS Chapter 48 · house-lord and period relationships', ne: 'BPHS अध्याय ४८ · भाव स्वामी र अवधि सम्बन्ध' }, url: 'https://vedicpupil.in/library/books/brihat-parashara-hora-shastra/chapter-48' },
+  { label: { en: 'BPHS Chapter 47, verses 2–3 · Dasha results depend on placement and strength', ne: 'BPHS अध्याय ४७, श्लोक २–३ · दशाफल स्थिति र बलमा निर्भर' }, url: 'https://enjoylearningsanskrit.com/scriptures/parashara/chapter-47/' },
+  { label: { en: 'BPHS Chapter 48, verses 1 and 8 · house-lord relations and placement conditions', ne: 'BPHS अध्याय ४८, श्लोक १ र ८ · भाव-स्वामी सम्बन्ध र स्थिति अवस्था' }, url: 'https://enjoylearningsanskrit.com/scriptures/parashara/chapter-48/' },
   { label: { en: 'BPHS Chapter 51 · Antardasha framework', ne: 'BPHS अध्याय ५१ · अन्तर्दशा ढाँचा' }, url: 'https://vedicpupil.in/library/books/brihat-parashara-hora-shastra/chapter-51' },
 ]);
 
@@ -196,6 +196,42 @@ const periodLordFact = ({ period, position, placement, ownedHouses }) => {
   };
 };
 
+const buildPeriodFactorCheck = (periodEvidence, linksForPeriod, subjectEn, subjectNe) => {
+  const rows = periodEvidence.map((item, index) => {
+    const roleEn = index === 0 ? 'Mahadasha' : 'Antardasha';
+    const roleNe = index === 0 ? 'महादशा' : 'अन्तर्दशा';
+    const links = linksForPeriod(item);
+    return {
+      hasLink: links.length > 0,
+      en: links.length
+        ? `${roleEn} lord ${item.period.lord}: direct D1 topic link(s): ${links.join('; ')}.`
+        : `${roleEn} lord ${item.period.lord}: no direct D1 link to the ${subjectEn} factors used here.`,
+      ne: links.length
+        ? `${roleNe} स्वामी ${item.period.lord}: प्रत्यक्ष D1 विषयगत सम्बन्ध: ${links.join('; ')}।`
+        : `${roleNe} स्वामी ${item.period.lord}: यहाँ प्रयोग गरिएका ${subjectNe} कारकसँग प्रत्यक्ष D1 सम्बन्ध छैन।`,
+    };
+  });
+  const linkedCount = rows.filter((row) => row.hasLink).length;
+  const qualification = linkedCount === 2
+    ? {
+      en: 'Both lords have links within this limited factor set; this supports only a conditional topic emphasis, not a favorable or adverse outcome.',
+      ne: 'यस सीमित कारक समूहमा दुवै स्वामीका सम्बन्ध छन्; यसले सशर्त विषयगत जोड मात्र जनाउँछ, अनुकूल वा प्रतिकूल परिणाम होइन।',
+    }
+    : linkedCount === 1
+      ? {
+        en: 'Only one lord has a direct topic link, so the topic evidence is partial. The other lord’s missing link is not evidence of an opposite or adverse result.',
+        ne: 'एउटा स्वामीसँग मात्र प्रत्यक्ष विषयगत सम्बन्ध छ, त्यसैले विषयगत प्रमाण आंशिक छ। अर्को स्वामीको सम्बन्ध नदेखिनु विपरीत वा प्रतिकूल परिणामको प्रमाण होइन।',
+      }
+      : {
+        en: 'Neither lord has a direct topic link in this factor set; no topic-specific emphasis is stated. This is not an adverse or opposite-outcome finding.',
+        ne: 'यस कारक समूहमा कुनै पनि स्वामीको प्रत्यक्ष विषयगत सम्बन्ध छैन; विषय-विशेष जोड बताइएको छैन। यो प्रतिकूल वा विपरीत परिणामको निष्कर्ष होइन।',
+      };
+  return {
+    en: `${rows.map((row) => row.en).join(' ')} ${qualification.en}`,
+    ne: `${rows.map((row) => row.ne).join(' ')} ${qualification.ne}`,
+  };
+};
+
 const buildVargaContext = (report, division, periodEvidence) => {
   const chart = report.divisionalCharts.find((item) => item.division === division);
   if (!chart) return division === 'D24' ? {
@@ -250,10 +286,12 @@ const buildTopicOutlook = (report, topic, evidence) => {
   if (evidence.error) return { ...evidence.error, sources: topic.links };
   const { current, periodEvidence } = evidence;
   const linkedHouses = topic.d1Houses;
-  const d1Links = [...new Set(periodEvidence.flatMap(({ period, placement, ownedHouses }) => [
+  const linksForPeriod = ({ period, placement, ownedHouses }) => [
     ...(linkedHouses.includes(placement.house) ? [`${period.lord} occupies D1 House ${placement.house}`] : []),
     ...ownedHouses.filter((house) => linkedHouses.includes(house)).map((house) => `${period.lord} rules D1 House ${house}`),
-  ]))];
+  ];
+  const d1Links = [...new Set(periodEvidence.flatMap(linksForPeriod))];
+  const periodFactors = buildPeriodFactorCheck(periodEvidence, linksForPeriod, topic.subjectEn, topic.subjectNe);
   const factsEn = periodEvidence.map(periodLordFact).map((item) => item.en);
   const factsNe = periodEvidence.map(periodLordFact).map((item) => item.ne);
   const stack = `${current.mahadasha.lord} / ${current.antardasha.lord}`;
@@ -280,6 +318,7 @@ const buildTopicOutlook = (report, topic, evidence) => {
     d1Context: { en: topic.dashaContextEn, ne: topic.dashaContextNe },
     returnedFacts,
     interpretation,
+    periodFactors,
     divisionalContext: topic.divisions?.length ? buildVargaContext(report, topic.divisions[0], periodEvidence) : null,
     disclosure: {
       en: `Deterministic, source-linked, non-AI conditional ${topic.title.en.toLowerCase()} theme; not an event, date, academic-result, money-amount, or financial-advice forecast. The classical framework considers additional chart factors, including strength and aspects/associations, which this view does not assess. ${topic.limitationEn} Local positions and Dasha timing are approximate and not ephemeris-certified.`,
@@ -332,10 +371,12 @@ const buildRelationshipOutlook = (report, topic, evidence) => {
     { house: seventhHouse, labelEn: 'seventh house' },
     { house: seventhFromVenus, labelEn: 'seventh from Venus' },
   ];
-  const d1Links = [...new Set(periodEvidence.flatMap(({ period, placement }) => factors.flatMap(({ house, labelEn }) => [
+  const linksForPeriod = ({ period, placement }) => factors.flatMap(({ house, labelEn }) => [
     ...(placement.house === house.house ? [`${period.lord} occupies D1 House ${house.house} (${labelEn})`] : []),
     ...(RASHI_LORDS[house.signIndex] === period.lord ? [`${period.lord} rules D1 House ${house.house} (${labelEn})`] : []),
-  ])))];
+  ]);
+  const d1Links = [...new Set(periodEvidence.flatMap(linksForPeriod))];
+  const periodFactors = buildPeriodFactorCheck(periodEvidence, linksForPeriod, 'seventh-house or seventh-from-Venus relationship', 'सातौँ भाव वा शुक्रबाट सातौँ भावसँग सम्बन्धित');
   const factsEn = periodEvidence.map(periodLordFact).map((item) => item.en);
   const factsNe = periodEvidence.map(periodLordFact).map((item) => item.ne);
   const stack = `${current.mahadasha.lord} / ${current.antardasha.lord}`;
@@ -364,6 +405,7 @@ const buildRelationshipOutlook = (report, topic, evidence) => {
     d1Context: { en: houseContextEn, ne: houseContextNe },
     returnedFacts,
     interpretation,
+    periodFactors,
     divisionalContext: buildD9RelationshipContext(report, periodEvidence),
     disclosure: {
       en: `Deterministic, source-linked, non-AI conditional relationship theme; not a relationship-status, marriage-timing, event, or outcome forecast. Classical judgment considers additional factors, including strength, aspects, and associations, which this view does not assess. ${topic.limitationEn} Local positions and Dasha timing are approximate and not ephemeris-certified.`,

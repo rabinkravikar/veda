@@ -276,6 +276,10 @@ test('career Dasha outlook names returned lords, Rashi/Nakshatra, D1 links, and 
   assert.doesNotMatch(outlook.returnedFacts.en, /conditional emphasis/);
   assert.match(outlook.interpretation.en, /conditional emphasis on those career themes/);
   assert.doesNotMatch(outlook.interpretation.en, /returned Vimshottari stack|Jupiter is in Simha/);
+  assert.match(outlook.periodFactors.en, /Mahadasha lord Jupiter: direct D1 career-house link\(s\): House 9 \(learning and guidance\)/);
+  assert.match(outlook.periodFactors.en, /Antardasha lord Mars: direct D1 career-house link\(s\): House 1 \(initiative and direction\); House 3 \(skills and sustained effort\)/);
+  assert.match(outlook.periodFactors.ne, /महादशा स्वामी Jupiter/);
+  assert.doesNotMatch(outlook.periodFactors.en, /auspicious|inauspicious|will|guaranteed/i);
   assert.match(outlook.summary.en, /Jupiter is in Simha \/ Magha, D1 House 5/);
   assert.match(outlook.summary.en, /rules D1 Houses 9, 12/);
   assert.match(outlook.summary.en, /Mars is in Mithuna \/ Ardra, D1 House 3/);
@@ -313,6 +317,21 @@ test('career D10 context uses validated returned placements and cannot change th
   const malformed = buildJyotishaCareerEvidence(malformedData).dashaOutlook;
   assert.equal(malformed.summary.en, original.summary.en);
   assert.match(malformed.d10Context.en, /No validated D10 chart was returned/);
+});
+
+test('career period-factor check separates one lord’s D1 link from the other lord’s missing link', () => {
+  const data = validData();
+  data.vimshottariDasha.current.mahadasha.lord = 'Rahu';
+  data.vimshottariDasha.current.antardasha.lord = 'Jupiter';
+  const outlook = buildJyotishaCareerEvidence(data).dashaOutlook;
+
+  assert.equal(outlook.status, 'available');
+  assert.match(outlook.periodFactors.en, /Mahadasha lord Rahu: no direct D1 link to the career houses used here/);
+  assert.match(outlook.periodFactors.en, /Antardasha lord Jupiter: direct D1 career-house link\(s\): House 9/);
+  assert.match(outlook.periodFactors.en, /evidence is partial/);
+  assert.match(outlook.periodFactors.en, /not evidence of an opposite or adverse result/);
+  assert.match(outlook.periodFactors.ne, /करियर भावसँग प्रत्यक्ष D1 सम्बन्ध छैन/);
+  assert.doesNotMatch(outlook.periodFactors.en, /Rahu causes|Jupiter guarantees|unfavorable result/i);
 });
 
 test('topic Pratyantardasha facts are displayed as context and never activate or change the D1 topic rule', () => {
@@ -457,6 +476,11 @@ test('education and wealth outlooks use current Vimshottari lords with relevant 
   assert.equal(outlooks.education.status, 'available');
   assert.equal(outlooks.education.stack, 'Jupiter / Venus');
   assert.match(outlooks.education.summary.en, /Jupiter occupies D1 House 5/);
+  assert.match(outlooks.education.periodFactors.en, /Mahadasha lord Jupiter: direct D1 topic link\(s\): Jupiter occupies D1 House 5/);
+  assert.match(outlooks.education.periodFactors.en, /Antardasha lord Venus: no direct D1 link/);
+  assert.match(outlooks.education.periodFactors.en, /topic evidence is partial/);
+  assert.match(outlooks.education.periodFactors.en, /not evidence of an opposite or adverse result/);
+  assert.match(outlooks.education.periodFactors.ne, /एउटा स्वामीसँग मात्र प्रत्यक्ष विषयगत सम्बन्ध छ/);
   assert.match(outlooks.education.summary.en, /conditional emphasis on learning or study/);
   assert.match(outlooks.education.divisionalContext.en, /D24 learning context only/);
   assert.match(outlooks.education.divisionalContext.en, /not an independent Dasha trigger/);
@@ -692,6 +716,9 @@ test('relationship outlook uses returned D1 seventh-house and seventh-from-Venus
   assert.doesNotMatch(outlook.returnedFacts.en, /conditional emphasis/);
   assert.match(outlook.interpretation.en, /conditional emphasis on relationships and partnership/);
   assert.doesNotMatch(outlook.interpretation.en, /current Vimshottari|Jupiter is in Simha/);
+  assert.match(outlook.periodFactors.en, /Mahadasha lord Jupiter: direct D1 topic link\(s\): Jupiter rules D1 House 12 \(seventh from Venus\)/);
+  assert.match(outlook.periodFactors.en, /Antardasha lord Mars: no direct D1 link/);
+  assert.match(outlook.periodFactors.en, /topic evidence is partial/);
   assert.match(outlook.d1Context.en, /D1 House 7 \(Tula; lord Venus\)/);
   assert.match(outlook.d1Context.en, /D1 House 12 \(Meena; lord Jupiter\).*whole-sign seventh from returned Venus in House 6/);
   assert.match(outlook.divisionalContext.en, /D9 Navamsha spouse-chart placements are context only/);
@@ -976,9 +1003,12 @@ test('rendered career and topic narratives require confirmed premium access whil
     assert.match(unavailableKarakaFacts, /Unavailable/);
     assert.match(authorizedCareer, /Returned chart and Dasha facts/);
     assert.match(authorizedCareer, /Conditional interpretation · D1 links only/);
+    assert.match(authorizedCareer, /Mahadasha\/Antardasha D1 factor check/);
+    assert.match(authorizedCareer, /Antardasha lord Mars: direct D1 career-house link/);
     assert.match(authorizedCareer, /Context only · not an independent trigger/);
     assert.match(authorizedCareerNepali, /प्राप्त कुण्डली तथा दशा तथ्य/);
     assert.match(authorizedCareerNepali, /सशर्त व्याख्या · D1 सम्बन्ध मात्र/);
+    assert.match(authorizedCareerNepali, /महादशा\/अन्तर्दशा D1 कारक जाँच/);
     const careerFactsBlock = authorizedCareer.match(/<p[^>]*><strong>Returned chart and Dasha facts:\s*<\/strong>\s*([\s\S]*?)<\/p>/)?.[1] || '';
     const careerInterpretationBlock = authorizedCareer.match(/<p[^>]*><strong>Conditional interpretation · D1 links only:\s*<\/strong>\s*([\s\S]*?)<\/p>/)?.[1] || '';
     assert.ok(careerFactsBlock && careerInterpretationBlock, 'career facts and interpretation each render in their own labeled paragraph');
@@ -992,12 +1022,15 @@ test('rendered career and topic narratives require confirmed premium access whil
     assert.match(authorizedTopicsNepali, /प्रत्यन्तर्दशा सन्दर्भ मात्र/);
     assert.match(authorizedTopics, /Returned chart and Dasha facts/);
     assert.match(authorizedTopics, /Conditional interpretation · D1 links only/);
+    assert.match(authorizedTopics, /Mahadasha\/Antardasha D1 factor check/);
+    assert.match(authorizedTopics, /Antardasha lord Venus: direct D1 topic link/);
     assert.match(authorizedTopics, /D1 activation rule/);
     assert.match(authorizedTopics, /Context only · divisional-chart evidence/);
     assert.match(authorizedTopics, /id="jyotisha-topic-question"/);
     assert.match(authorizedTopics, /fixed keyword list routes text locally/);
     assert.match(authorizedTopicsNepali, /प्राप्त कुण्डली तथा दशा तथ्य/);
     assert.match(authorizedTopicsNepali, /सशर्त व्याख्या · D1 सम्बन्ध मात्र/);
+    assert.match(authorizedTopicsNepali, /महादशा\/अन्तर्दशा D1 कारक जाँच/);
     assert.match(authorizedTopicsNepali, /D1 सक्रियता नियम/);
     assert.match(authorizedTopicsNepali, /निश्चित शब्दसूचीले यही ब्राउजरमा प्रश्नको विषय मिलाउँछ/);
     const topicFactsBlock = authorizedTopics.match(/<p[^>]*><strong>Returned chart and Dasha facts:\s*<\/strong>\s*([\s\S]*?)<\/p>/)?.[1] || '';
@@ -1026,10 +1059,12 @@ test('rendered career and topic narratives require confirmed premium access whil
     assert.match(authorizedTopics, /Family\/home uses current-lord D1 House 2\/4 links; travel uses House 3\/7\/9\/10 links, and both require returned Rashi, Nakshatra, and Pada/);
     assert.doesNotMatch(deniedCareer, /Jupiter is in Simha/);
     assert.doesNotMatch(deniedCareer, /Returned chart and Dasha facts|Conditional interpretation · D1 links only/);
+    assert.doesNotMatch(deniedCareer, /Mahadasha\/Antardasha D1 factor check/);
     assert.doesNotMatch(deniedCareer, /Returned D10 \(profession\/position context\)/);
     assert.doesNotMatch(deniedCareer, /Pratyantardasha context only/);
     assert.doesNotMatch(deniedTopics, /Jupiter occupies D1 House 5/);
     assert.doesNotMatch(deniedTopics, /Returned chart and Dasha facts|Conditional interpretation · D1 links only/);
+    assert.doesNotMatch(deniedTopics, /Mahadasha\/Antardasha D1 factor check/);
     assert.doesNotMatch(deniedTopics, /jyotisha-topic-question|fixed keyword list routes text locally/);
     assert.doesNotMatch(deniedTopics, /Travel and distant residence|conditional emphasis on journey, pilgrimage, and foreign-residence themes/);
     assert.doesNotMatch(deniedTopics, /Dharma and spiritual practice · D1 fifth\/ninth-house links|conditional emphasis on mantra, dharma, and pilgrimage themes/);

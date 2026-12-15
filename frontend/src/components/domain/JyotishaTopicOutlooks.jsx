@@ -22,6 +22,7 @@ const COPY = Object.freeze({
   unavailable: { en: 'Unavailable for this report view', ne: 'यस प्रतिवेदन दृश्यमा उपलब्ध छैन' },
   returnedFacts: { en: 'Returned chart and Dasha facts', ne: 'प्राप्त कुण्डली तथा दशा तथ्य' },
   interpretation: { en: 'Conditional interpretation · D1 links only', ne: 'सशर्त व्याख्या · D1 सम्बन्ध मात्र' },
+  periodFactors: { en: 'Mahadasha/Antardasha D1 factor check', ne: 'महादशा/अन्तर्दशा D1 कारक जाँच' },
   contextOnly: { en: 'Context only · not an independent trigger', ne: 'सन्दर्भ मात्र · स्वतन्त्र सक्रियकर्ता होइन' },
   context: { en: 'D1 activation rule', ne: 'D1 सक्रियता नियम' },
   varga: { en: 'Context only · divisional-chart evidence', ne: 'सन्दर्भ मात्र · वर्ग कुण्डली तथ्य' },
@@ -179,6 +180,7 @@ function TopicCard({ outlook, title, language }) {
     {outlook?.status === 'available' ? <>
       <p className="mt-2 text-xs leading-relaxed text-earth-800"><strong>{text(COPY.returnedFacts, language)}:</strong> {text(outlook.returnedFacts, language)}</p>
       <p className="mt-2 text-xs leading-relaxed text-earth-800"><strong>{text(COPY.interpretation, language)}:</strong> {text(outlook.interpretation, language)}</p>
+      {outlook.periodFactors && <p className="mt-2 rounded-lg bg-ivory-100 p-2 text-[10px] leading-relaxed text-earth-700"><strong>{text(COPY.periodFactors, language)}:</strong> {text(outlook.periodFactors, language)}</p>}
       <p className="mt-2 text-[10px] leading-relaxed text-earth-700"><strong>{text(COPY.context, language)}:</strong> {text(outlook.d1Context, language)}</p>
       {outlook.divisionalContext && <p className="mt-2 text-[10px] leading-relaxed text-earth-700"><strong>{text(COPY.varga, language)}:</strong> {text(outlook.divisionalContext, language)}</p>}
       <p className="mt-2 border-t border-gold-500/20 pt-2 text-[10px] leading-relaxed text-earth-600">{text(outlook.disclosure, language)}</p>
