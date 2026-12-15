@@ -432,6 +432,31 @@ test('specific outcome and timing questions are unsupported even when a broad to
   assert.equal(nepaliOutcome.reason, 'specific_outcome_or_timing');
 });
 
+test('Kundali compatibility and matching questions do not route to the broad relationship outlook', () => {
+  const examples = [
+    ['Are my partner and I compatible according to Kundali?', 'relationship'],
+    ['Can you check compatibility with my partner?', 'relationship'],
+    ['What is our Kundali match?', null],
+    ['What is our Ashtakoota score?', null],
+    ['मेरो पार्टनरसँग कुण्डली मिलान कस्तो छ?', null],
+    ['हाम्रो गुण मिलान कति भयो?', null],
+    ['के हाम्रो विवाह मिल्छ?', 'relationship'],
+    ['हामी दुवैको सम्बन्धको मिलान कस्तो छ?', 'relationship'],
+  ];
+  for (const [question, expectedTopic] of examples) {
+    const result = routeJyotishaQuestion(question, { availableChartFactors: ['varga_d1', 'varga_d9'] });
+    assert.equal(result.status, 'unsupported', `${question}: ${JSON.stringify(result)}`);
+    assert.equal(result.reason, 'compatibility_unavailable', question);
+    if (expectedTopic) assert.deepEqual(result.topicKeys, [expectedTopic], question);
+    assert.deepEqual(getVisibleJyotishaTopicCardKeys(result), [], question);
+    assert.equal(result.chartFactorKeys, undefined, 'matching must not be presented as a returned chart fact');
+  }
+
+  for (const question of ['Tell me about relationships.', 'मेरो सम्बन्ध']) {
+    expectSupported(question, 'relationship');
+  }
+});
+
 test('rendered router notices identify missing factors and explain strength and timing limits bilingually', async () => {
   const vite = await createServer({
     configFile: fileURLToPath(new URL('../vite.config.js', import.meta.url)),
@@ -467,6 +492,13 @@ test('rendered router notices identify missing factors and explain strength and 
     assert.match(renderNotice(timingRequest, 'en'), /No event, outcome, or date is provided/);
     assert.match(renderNotice(timingRequest, 'ne'), /समयसम्बन्धी अनुरोधमा स्थानीय चन्द्र इनपुट.*व्यावसायिक इफेमेरिससँग स्वतन्त्र रूपमा प्रमाणित नभएकाले/);
     assert.match(renderNotice(timingRequest, 'ne'), /कुनै घटना, परिणाम वा मिति दिइँदैन/);
+
+    const compatibilityRequest = routeJyotishaQuestion('Are my partner and I compatible according to Kundali?');
+    assert.equal(compatibilityRequest.reason, 'compatibility_unavailable');
+    assert.match(renderNotice(compatibilityRequest, 'en'), /complete, reproducible Ashtakoota\/36-guna scoring convention has unresolved source-rule gaps/);
+    assert.match(renderNotice(compatibilityRequest, 'en'), /no score or compatibility verdict is produced/);
+    assert.match(renderNotice(compatibilityRequest, 'ne'), /पुनरुत्पादनयोग्य अष्टकूट\/३६-गुण स्कोरिङ विधिमा स्रोत-नियमका अस्पष्टता बाँकी छन्/);
+    assert.match(renderNotice(compatibilityRequest, 'ne'), /स्कोर वा अनुकूलता निष्कर्ष दिइँदैन/);
 
     const ambiguous = routeJyotishaQuestion('Compare education and career themes.');
     assert.equal(ambiguous.status, 'ambiguous');

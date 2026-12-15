@@ -90,6 +90,7 @@ const COPY = Object.freeze({
   nakshatraDivisionFacts: { en: 'Nakshatra in a returned divisional chart', ne: 'प्राप्त वर्ग कुण्डलीमा नक्षत्र' },
   padaDivisionFacts: { en: 'Pada in a returned divisional chart', ne: 'प्राप्त वर्ग कुण्डलीमा पाद' },
   routeCurrentYoginiUnavailable: { en: 'A current Yogini period is not calculated or returned in this report. Only birth-anchored numeric Yogini facts may be available; they do not identify the current period.', ne: 'यस प्रतिवेदनमा हालको योगिनी अवधि गणना वा प्राप्त गरिएको छैन। जन्ममा आधारित संख्यात्मक योगिनी तथ्य मात्र उपलब्ध हुन सक्छन्; तिनले हालको अवधि पहिचान गर्दैनन्।' },
+  compatibilityUnavailable: { en: 'Kundali matching is factual only here. A complete, reproducible Ashtakoota/36-guna scoring convention has unresolved source-rule gaps, so no score or compatibility verdict is produced. Only returned chart facts can be compared; they do not establish compatibility.', ne: 'यहाँ कुण्डली मिलान तथ्यगत तुलना मात्र हो। पुनरुत्पादनयोग्य अष्टकूट/३६-गुण स्कोरिङ विधिमा स्रोत-नियमका अस्पष्टता बाँकी छन्, त्यसैले स्कोर वा अनुकूलता निष्कर्ष दिइँदैन। प्राप्त कुण्डली तथ्य मात्र तुलना गर्न सकिन्छ; तिनले अनुकूलता स्थापित गर्दैनन्।' },
   routeUnsupported: { en: 'No existing supported topic matched this question. No interpretation was routed; choose a supported topic or browse the available themes.', ne: 'यो प्रश्न कुनै विद्यमान समर्थित विषयसँग मिलेन। कुनै व्याख्या मार्गित गरिएको छैन; समर्थित विषय छान्नुहोस् वा उपलब्ध विषयहरू हेर्नुहोस्।' },
   routeTooLong: { en: 'Keep the question to 500 characters or fewer so it can be checked locally.', ne: 'स्थानीय रूपमा जाँच्न प्रश्न ५०० अक्षर वा कम राख्नुहोस्।' },
   chooseBroadTheme: { en: 'Choose a broad theme to view its existing conditional evidence only:', ne: 'विद्यमान सशर्त प्रमाण मात्र हेर्न व्यापक विषय छान्नुहोस्:' },
@@ -120,6 +121,7 @@ const routeMessageKey = (route) => {
   if (route.status === 'supported' && !route.topicKeys?.length) return 'routeSupportedFactor';
   if (route.status === 'supported') return 'routeSupported';
   if (route.status === 'ambiguous') return 'routeAmbiguous';
+  if (route.reason === 'compatibility_unavailable') return 'compatibilityUnavailable';
   if (route.reason === 'specific_outcome_or_timing') return 'routeUnsupportedScope';
   if (route.reason === 'chart_fact_interpretation_unsupported') return 'routeChartInterpretationUnsupported';
   if (route.reason === 'current_yogini_unavailable') return 'routeCurrentYoginiUnavailable';

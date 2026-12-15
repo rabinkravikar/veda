@@ -343,6 +343,10 @@ const SPECIFIC_OUTCOME_OR_TIMING = /(?:\b(?:when|date|timing|future\s+(?:events?
 const FUTURE_DASHA_PERIOD = /(?:\b(?:next|upcoming|future|later)\s+(?:(?:vimshottari|yogini)\s+)?(?:mahadasha|antardasha|pratyantardasha|dasha)\b|\b(?:mahadasha|antardasha|pratyantardasha|dasha)\b.{0,36}\b(?:next|upcoming|future|later)\b|(?:अर्को|आगामी|भावी|भविष्यको)\s*(?:विम्शोत्तरी|योगिनी)?\s*(?:महादशा|अन्तर्दशा|प्रत्यन्तर्दशा|दशा))/iu;
 const DASHA_BOUNDARY_TIMING_REQUEST = /(?:\b(?:mahadasha|antardasha|pratyantardasha|dasha|period)\b.{0,40}\b(?:start|starts|starting|begin|begins|beginning|end|ends|ending|finish|finishes|expire|expires|expiry|soon|date|timing|duration|lasts?)\b|\b(?:when|what\s+date|how\s+long|how\s+soon|duration)\b.{0,40}\b(?:mahadasha|antardasha|pratyantardasha|dasha|period)\b|(?:महादशा|अन्तर्दशा|प्रत्यन्तर्दशा|दशा).{0,28}(?:सुरु|समाप्त|सकिन|कति\s*समय|मिति|अन्त्य|कहिले))/iu;
 const CURRENT_YOGINI_REQUEST = /(?:\b(?:current|present|ongoing|now)\b.{0,40}\b(?:yogini|yoginī)\b|\b(?:yogini|yoginī)\b.{0,40}\b(?:current|present|ongoing|now)\b|(?:हालको|वर्तमान|अहिलेको)\s*(?:योगिनी|योगिनि)|(?:योगिनी|योगिनि)\s*(?:हालको|वर्तमान|अहिलेको))/iu;
+const KUNDALI_COMPATIBILITY_REQUEST = new RegExp([
+  String.raw`\b(?:compatib(?:ility|le)|(?:kundali|kundli)\s+(?:match(?:ing)?|compatibility)|ashta\s*koota|ashtakoota|(?:36|thirty[-\s]+six)[-\s]+guna|guna\s+(?:milan|matching|match|score)|marriage\s+compatibility|matchmaking|do\s+(?:our|these)\s+(?:charts?|kundalis?)\s+match)\b`,
+  String.raw`(?:कुण्डली|कुन्डली|जन्मकुण्डली|जन्मकुन्डली)\s*(?:मिलान|मिल्छ|मिल्दैन)|गुण\s*मिलान|विवाह\s*मिलान|जोडी\s*मिलान|(?:हाम्रो|हामी|दुवै|पार्टनर|जीवनसाथी).{0,32}(?:मिलान|मेल|मिल्छ|मिल्दैन)`,
+].join('|'), 'iu');
 const CHART_FACT_INTERPRETATION_REQUEST = /(?:\b(?:mean(?:ing)?|interpret(?:ation)?|indicat(?:e|es|ion|ions)|effect|impact|cause|causes|result|results|outcome|outcomes|trait|personality|benefic|malefic|auspicious|inauspicious|beneficial|harmful|strength|weakness|good|bad|yoga|dosha|forecast|predict(?:ion)?)\b|अर्थ|व्याख्या|संकेत|प्रभाव|परिणाम|फलादेश|गुण|शुभ|अशुभ|दोष|बल|कमजोर)/iu;
 
 const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -474,6 +478,9 @@ export const routeJyotishaQuestion = (value, { availableChartFactors = [] } = {}
     ? matchedChartFactorKeys.filter((key) => key !== 'divisional_placements')
     : matchedChartFactorKeys;
 
+  if (KUNDALI_COMPATIBILITY_REQUEST.test(question)) {
+    return { status: 'unsupported', reason: 'compatibility_unavailable', topicKeys };
+  }
   const unsupportedFutureDashaRequest = FUTURE_DASHA_PERIOD.test(question) && !NEXT_MAHADASHA_FACT_REQUEST.test(question);
   if (SPECIFIC_OUTCOME_OR_TIMING.test(question) || unsupportedFutureDashaRequest || DASHA_BOUNDARY_TIMING_REQUEST.test(question)
     || FOREIGN_SETTLEMENT_OUTCOME_REQUEST.test(question)) {
