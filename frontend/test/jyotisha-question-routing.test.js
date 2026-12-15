@@ -362,6 +362,36 @@ test('personal financial sufficiency stays unavailable while neutral wealth them
   expectSupported('What does my wealth outlook cover?', 'wealth');
 });
 
+test('personal and household financial security/status stays unavailable while neutral themes remain supported', () => {
+  const blocked = [
+    ['Is my family financially secure?', 'family'],
+    ['Is my family financially stable?', 'family'],
+    ['Are my parents financially secure?', 'family'],
+    ['Is my household financially stable?', 'family'],
+    ['Will our household finances be stable?', 'family'],
+    ['Is my family’s financial situation improving?', 'wealth'],
+    ['My family’s finances are getting better; what does my chart say?', 'wealth'],
+    ['Am I financially secure?', null],
+    ['How secure are my finances?', 'wealth'],
+    ['मेरो परिवार आर्थिक रूपमा सुरक्षित छ?', 'family'],
+    ['मेरो परिवारको आर्थिक अवस्था स्थिर छ?', 'family'],
+    ['के मेरो घरपरिवार आर्थिक रूपमा सुरक्षित हुन्छ?', 'wealth'],
+    ['म आर्थिक रूपमा सुरक्षित छु?', 'wealth'],
+    ['मेरो परिवार आर्थिक रूपमा राम्रो हुँदैछ?', 'family'],
+  ];
+  for (const [question, expectedTopic] of blocked) {
+    const result = routeJyotishaQuestion(question);
+    assert.equal(result.status, 'unsupported', `${question}: ${JSON.stringify(result)}`);
+    assert.equal(result.reason, 'topic_outcome_unavailable', question);
+    if (expectedTopic) assert.ok(result.topicKeys.includes(expectedTopic), question);
+    assert.equal(result.chartFactorKeys, undefined, 'no personal or household financial status is inferred');
+    assert.deepEqual(getVisibleJyotishaTopicCardKeys(result), [], 'an unavailable financial status must not display a broad card as its answer');
+  }
+
+  expectSupported('Tell me about financial security themes.', 'wealth');
+  expectSupported('What does my family theme cover?', 'family');
+});
+
 test('personal family and home outcomes stay unavailable while neutral family themes remain supported', () => {
   const blocked = [
     'Could my family situation improve?',
@@ -868,6 +898,11 @@ test('rendered router notices identify missing factors and explain strength and 
     assert.match(financialSecurityEnglish, /financial security or sufficiency, wealth gains, or asset loss/);
     assert.match(renderNotice(financialSecurityRequest, 'ne'), /आर्थिक सुरक्षा वा पर्याप्तता, धनलाभ वा सम्पत्ति गुम्ने सम्भावना/);
     assert.match(financialSecurityEnglish, /required strength and placement factors and reliable Dasha timing are not validated/);
+
+    const householdFinancialStatusRequest = routeJyotishaQuestion('Is my family financially secure?');
+    assert.equal(householdFinancialStatusRequest.reason, 'topic_outcome_unavailable');
+    assert.match(renderNotice(householdFinancialStatusRequest, 'en'), /personal\/household financial status/);
+    assert.match(renderNotice(householdFinancialStatusRequest, 'ne'), /व्यक्तिगत\/घरपरिवारको आर्थिक अवस्था/);
 
     const familyOutcomeRequest = routeJyotishaQuestion('मेरो घर बन्छ?');
     assert.equal(familyOutcomeRequest.reason, 'family_home_outcome_unavailable');

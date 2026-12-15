@@ -197,6 +197,12 @@ const FAMILY_HOME_OUTCOME_REQUEST = new RegExp([
   String.raw`(?:के\s*)?(?:मेरो|हाम्रो|म|हामी)(?:लाई|ले)?[^?]{0,20}(?:सन्तान|सन्तति|बच्चा(?:हरू)?|छोराछोरी|छोरा\s*छोरी|आमा|बुबा|बुवा|अभिभावक)[^?]{0,24}(?:हुन्छ|होला|हुनेछ|पाउँछु|पाउनेछु|बन्छु|बन्नेछु|सक्छु|सम्भव|योग|पाउँछ|पाउनेछ)`,
   String.raw`(?:के\s*)?(?:मेरो|हाम्रो|मेरा|हाम्रा)?\s*(?:परिवार|आफन्त|अभिभावक|बुबाआमा|आमाबुबा)(?:ले|बाट|को)?[^?]{0,32}(?:साथ\s*(?:दिन्छ|दिनुहुन्छ|दिनेछ)|सहयोग\s*(?:गर्छ|गर्नुहुन्छ|गर्नेछ)|समर्थन\s*(?:गर्छ|गर्नुहुन्छ|गर्नेछ)|स्वीकार\s*(?:गर्छ|गर्नुहुन्छ|गर्नेछ)|स्वीकृति\s*(?:दिन्छ|दिनुहुन्छ)|अस्वीकार\s*(?:गर्छ|गर्नुहुन्छ)|विरोध\s*(?:गर्छ|गर्नुहुन्छ)|मद्दत\s*(?:गर्छ|गर्नुहुन्छ)|सहयोगी\s*हुन्छ)`,
 ].join('|'), 'iu');
+const PERSONAL_FINANCIAL_STATUS_REQUEST = new RegExp([
+  String.raw`\b(?:am\s+i|is\s+(?:my|our)|are\s+(?:we|my|our)|(?:will|would|could|might|can|may|should)\s+(?:i|we|my|our))\b.{0,56}\b(?:financial(?:ly)?|economic(?:ally)?|money|income|earnings?|finances?|wealth|resources|assets?)\b.{0,48}\b(?:secure|stable|safe|sound|sufficient|adequate|enough|better|worse|improv\w*|deteriorat\w*|sustain\w*|stabiliz\w*|doing\s+well|struggling)\b`,
+  String.raw`\b(?:my|our)\s+(?:family\s+s?\s+|household\s+|parents?\s+s?\s+)?(?:financial(?:\s+(?:situation|condition|status|security|stability))?|finances?)\b.{0,40}\b(?:is|are|seems?|appears?|has\s+been|have\s+been)\b.{0,32}\b(?:secure|stable|safe|sound|sufficien\w*|adequate|better|worse|improv\w*|deteriorat\w*|declin\w*|increas\w*|get(?:ting)?\s+better|do(?:ing)?\s+well|get(?:ting)?\s+worse|struggling)\b`,
+  String.raw`\bhow\s+(?:(?:financially|economically)\s+)?(?:secure|stable|safe|sound|sufficient|adequate|well[- ]off)\s+(?:am\s+i|is\s+(?:my|our)|are\s+(?:we|my|our))\b`,
+  String.raw`(?:के\s*)?(?:म|हामी|मेरो|हाम्रो|मेरो\s+परिवार|हाम्रो\s+परिवार|मेरो\s+घरपरिवार|हाम्रो\s+घरपरिवार|मेरो\s+अभिभावक|हाम्रो\s+अभिभावक)[^?]{0,32}(?:आर्थिक|वित्तीय|पैसा|धन|आम्दानी|आय)[^?]{0,32}(?:सुरक्षित|स्थिर|सन्तुलित|पर्याप्त|यथेष्ट|पुग्दो|राम्रो|खराब|सुरक्षा|स्थिरता|कस्तो)\s*(?:छु|छ|छन्|छौँ|छौं|हो|हुन्छ|हुनेछ|होला|रहन्छ|रहनेछ|हुँदै(?:छ)?|भइरहेको(?:\s*छ)?|गरिरहेको(?:\s*छ)?)`,
+].join('|'), 'iu');
 const TRAVEL_OUTCOME_REQUEST = new RegExp([
   String.raw`\b(?:my|our)\s+(?:travel(?:\s+plans?)?|trip|journey|journeys|holiday|vacation|pilgrimage)\b.{0,48}\b(?:will|could|might|would|can|may|going\s+to|be|is|are)\b.{0,32}\b(?:work\s+out|go\s+well|succeed\w*|safe|safely|successful|successfully|smooth\w*|happen|secure|enjoyable|pleasant|comfortable|worthwhile)\b`,
   String.raw`\b(?:will|could|would|might|can|may|should)\s+(?:my|our)\s+(?:travel(?:\s+plans?)?|trip|journey|holiday|vacation|pilgrimage)\b.{0,48}\b(?:work\s+out|go\s+well|succeed\w*|safe|safely|successful|successfully|smooth\w*|happen|secure|enjoyable|pleasant|comfortable|worthwhile)\b`,
@@ -616,7 +622,7 @@ export const routeJyotishaQuestion = (value, { availableChartFactors = [] } = {}
     && !EXPLICIT_RELATIONSHIP_TIMING_REQUEST.test(question)) {
     return { status: 'unsupported', reason: 'relationship_status_unavailable', topicKeys };
   }
-  if (EDUCATION_OUTCOME_REQUEST.test(question) || WEALTH_OUTCOME_REQUEST.test(question)) {
+  if (EDUCATION_OUTCOME_REQUEST.test(question) || WEALTH_OUTCOME_REQUEST.test(question) || PERSONAL_FINANCIAL_STATUS_REQUEST.test(question)) {
     return { status: 'unsupported', reason: 'topic_outcome_unavailable', topicKeys };
   }
   if (FAMILY_HOME_OUTCOME_REQUEST.test(question)) {
