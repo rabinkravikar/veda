@@ -290,6 +290,8 @@ test('personal education and wealth outcomes stay unavailable while neutral them
     ['What has been going on with my education?', 'education'],
     ['How has my learning been recently?', 'education'],
     ['What has been happening with my learning?', 'education'],
+    ['How have my exams been lately?', 'education'],
+    ['पछिल्लो समय मेरो परीक्षा कस्तो चलिरहेको छ?', 'education'],
     ['मेरो पढाइमा के भइरहेको छ?', 'education'],
     ['Is my education going okay?', 'education'],
     ['Am I doing okay in school?', 'education'],
@@ -361,6 +363,7 @@ test('personal education and wealth outcomes stay unavailable while neutral them
   expectSupported('What does my education theme cover?', 'education');
   expectSupported('How is my education theme represented?', 'education');
   expectSupported('How has my education theme been represented?', 'education');
+  expectSupported('How have my exam themes been represented?', 'education');
   expectSupported('मेरो शिक्षा विषयलाई चार्टमा कसरी देखाइएको छ?', 'education');
   expectSupported('What does my wealth outlook cover?', 'wealth');
   expectSupported('How has my wealth theme been represented?', 'wealth');
@@ -772,6 +775,9 @@ test('personal career success and status questions stay unavailable while broad 
     'How are things at work?',
     'Am I doing okay at work?',
     'What is going on at work lately?',
+    'How have things been at work lately?',
+    'पछिल्लो समय मेरो काममा के भइरहेको छ?',
+    'मेरो काममा के हुँदै आएको छ?',
     'What has been happening with my job?',
     'मेरो काम कस्तो चलिरहेको छ?',
     'मेरो जागिरमा अहिले के भइरहेको छ?',
@@ -792,6 +798,8 @@ test('personal career success and status questions stay unavailable while broad 
   expectSupported('Tell me about career themes.', 'career');
   expectSupported('How is my career theme represented?', 'career');
   expectSupported('How do career themes appear in my chart?', 'career');
+  expectSupported('How have things been with my career themes lately?', 'career');
+  expectSupported('How have things been with my work theme lately?', 'career');
 });
 
 test('Kundali compatibility and matching questions do not route to the broad relationship outlook', () => {
