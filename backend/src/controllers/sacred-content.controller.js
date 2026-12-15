@@ -19,7 +19,7 @@ import {
   rightsReviewIsCurrent,
 } from '../services/rights-review.service.js';
 import { buildAdminSacredMongoFilter, parseAdminSacredListQuery, readLocalAdminSacredPage, readMongoAdminSacredPage } from '../services/admin-sacred-list.service.js';
-import { buildBhajanCategoryOptions, sacredCategoryChoices, buildTaxonomyPath, contentPathFromTaxonomy, getActiveSacredTaxonomyTopic, isAstrologyTaxonomyPath, listContentTaxonomyNodes, localizedTaxonomyPath, taxonomyId } from '../services/content-taxonomy.service.js';
+import { buildBhajanCategoryOptionList, sacredCategoryChoices, buildTaxonomyPath, contentPathFromTaxonomy, getActiveSacredTaxonomyTopic, isAstrologyTaxonomyPath, listContentTaxonomyNodes, localizedTaxonomyPath, taxonomyId } from '../services/content-taxonomy.service.js';
 
 const configs = {
   mantra: { Model: Mantra, collection: 'mantras', label: 'Mantra' },
@@ -95,16 +95,7 @@ export const getAdminSacredCategoryOptions = asyncHandler(async (req, res) => {
 });
 export const getAdminBhajanCategories = asyncHandler(async (_req, res) => {
   const nodes = await listContentTaxonomyNodes();
-  const defaults = ['Nepali Bhajan', 'Hindi Bhajan', 'Other Bhajan']
-    .map((value) => ({ value, label: value, source: 'standard' }));
-  const seen = new Set(defaults.map((option) => option.value.toLocaleLowerCase()));
-  const managed = buildBhajanCategoryOptions(nodes).filter((option) => {
-    const key = option.value.toLocaleLowerCase();
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-  return res.json(new ApiResponse(200, [...defaults, ...managed], 'Bhajan categories loaded.'));
+  return res.json(new ApiResponse(200, buildBhajanCategoryOptionList(nodes), 'Bhajan categories loaded.'));
 });
 
 const ensureScripture = async (slug, requirePublished = false) => {

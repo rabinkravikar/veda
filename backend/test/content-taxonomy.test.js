@@ -227,8 +227,13 @@ test('Master Admin manages the unlimited localized taxonomy and articles enforce
   const bhajanCategoriesResponse = await fetch(`${base}/admin/sacred/bhajan-categories`, { headers: superHeaders });
   assert.equal(bhajanCategoriesResponse.status, 200);
   const bhajanCategories = (await bhajanCategoriesResponse.json()).data;
+  assert.deepEqual(bhajanCategories.filter((item) => item.source === 'standard').map((item) => item.value), ['Nepali Bhajan', 'Hindi Bhajan', 'Other Bhajan']);
   assert.ok(bhajanCategories.some((item) => item.value === 'Maithili Bhajan' && item.source === 'taxonomy'));
-  assert.ok(bhajanCategories.some((item) => item.value === 'Nepali Bhajan' && item.source === 'standard'));
+  const publicBhajanCategoriesResponse = await fetch(`${base}/scriptures/bhajan-categories`);
+  assert.equal(publicBhajanCategoriesResponse.status, 200);
+  const publicBhajanCategories = (await publicBhajanCategoriesResponse.json()).data;
+  assert.deepEqual(publicBhajanCategories.map((item) => item.value), ['Nepali Bhajan', 'Hindi Bhajan', 'Other Bhajan', 'Maithili Bhajan'], 'public categories include a newly managed label before a Bhajan is published under it');
+  assert.deepEqual(publicBhajanCategories[3], { value: 'Maithili Bhajan', label: 'Maithili Bhajan' }, 'public options expose labels without taxonomy administration metadata');
   const deniedBhajanCategories = await fetch(`${base}/admin/sacred/bhajan-categories`, { headers: adminHeaders });
   assert.equal(deniedBhajanCategories.status, 403, 'category options require an existing Bhajan or sacred-content permission');
 

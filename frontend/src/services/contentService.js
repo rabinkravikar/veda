@@ -10,6 +10,7 @@ export const contentService = {
   getShlokas: (params) => apiClient.get('/scriptures/shlokas', { params }),
   getRelatedShlokas: (slug) => apiClient.get('/scriptures/related-verses', { params: { slug } }),
   getMantras: (params) => apiClient.get('/scriptures/mantras', { params }),
+  getBhajanCategories: () => apiClient.get('/scriptures/bhajan-categories'),
   getBhajans: (params) => apiClient.get('/scriptures/bhajans', { params }),
   getArticles: (params) => apiClient.get('/knowledge/articles', { params }),
   getArticleBySlug: (slug) => apiClient.get(`/knowledge/articles/${slug}`),

@@ -7,6 +7,7 @@ import { memoryStore } from '../utils/seedData.js';
 import { canAccessContent, filterAccessibleContent, filterAccessibleShlokas } from '../services/access.service.js';
 import { isReviewedAndPublished, isReviewedBhajan, isReviewedScripture, isReviewedShloka } from '../services/publication.service.js';
 import { projectPublicMantra, projectPublicScripture, projectPublicShloka } from '../services/public-sacred-content-projection.service.js';
+import { buildBhajanCategoryOptionList, listContentTaxonomyNodes } from '../services/content-taxonomy.service.js';
 
 export const getScriptures = asyncHandler(async (req, res) => {
   const { tradition, classification } = req.query;
@@ -134,6 +135,12 @@ const publicBhajanProjection = (item) => {
     tags: Array.isArray(source.tags) ? source.tags.filter((value) => typeof value === 'string') : [],
   };
 };
+
+export const getPublicBhajanCategories = asyncHandler(async (_req, res) => {
+  const categories = buildBhajanCategoryOptionList(await listContentTaxonomyNodes())
+    .map(({ value, label }) => ({ value, label }));
+  return res.json(new ApiResponse(200, categories, 'Bhajan categories loaded.'));
+});
 
 export const getMantras = asyncHandler(async (req, res) => {
   const { category, tradition, deity, q } = req.query;

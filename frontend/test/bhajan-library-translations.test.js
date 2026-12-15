@@ -39,8 +39,16 @@ test('Bhajan category choices include managed values and preserve legacy labels 
   ], 'Legacy festival song');
   assert.ok(choices.some((item) => item.value === 'Maithili Bhajan' && item.source === 'taxonomy'));
   assert.ok(choices.some((item) => item.value === 'Nepali Bhajan' && item.source === 'standard'));
+  assert.deepEqual(choices.filter((item) => item.source === 'standard').map((item) => item.value), ['Nepali Bhajan', 'Hindi Bhajan', 'Other Bhajan']);
   assert.ok(choices.some((item) => item.value === 'Legacy festival song' && item.legacy === true));
   assert.equal(choices.filter((item) => item.value.toLowerCase() === 'nepali bhajan').length, 1);
+});
+
+test('public Bhajan category filter loads managed labels independently of published records', () => {
+  const choices = buildBhajanCategoryChoices([{ value: 'Maithili Bhajan', label: 'Maithili Bhajan' }]);
+  assert.deepEqual(choices.map((item) => item.value), ['Nepali Bhajan', 'Hindi Bhajan', 'Other Bhajan', 'Maithili Bhajan']);
+  assert.ok(bhajanPage.includes('contentService.getBhajanCategories()'));
+  assert.ok(bhajanPage.includes('buildBhajanCategoryChoices([...categoryOptions, ...recordCategories])'));
 });
 
 test('Sacred category choices merge managed values and preserve an existing legacy value', () => {

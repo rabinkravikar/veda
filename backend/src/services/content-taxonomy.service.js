@@ -122,6 +122,24 @@ export const buildBhajanCategoryOptions = (nodes = []) => {
   }).map(({ order, ...option }) => option);
 };
 
+export const DEFAULT_BHAJAN_CATEGORIES = Object.freeze([
+  'Nepali Bhajan',
+  'Hindi Bhajan',
+  'Other Bhajan',
+]);
+
+export const buildBhajanCategoryOptionList = (nodes = []) => {
+  const options = DEFAULT_BHAJAN_CATEGORIES.map((value) => ({ value, label: value, source: 'standard' }));
+  const seen = new Set(options.map((option) => option.value.toLocaleLowerCase()));
+  for (const option of buildBhajanCategoryOptions(nodes)) {
+    const key = option.value.toLocaleLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    options.push(option);
+  }
+  return options;
+};
+
 const SACRED_CATEGORY_BRANCHES = Object.freeze({
   mantras: { sectionSlugs: ['mantras'], legacy: MANTRA_CATEGORIES },
   'puja-procedures': { sectionSlugs: ['puja-procedures', 'pujas', 'puja'], legacy: PUJA_CATEGORIES },

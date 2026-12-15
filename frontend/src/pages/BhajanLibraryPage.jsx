@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { BookOpen, Search } from 'lucide-react';
 import SectionHeader from '../components/common/SectionHeader.jsx';
 import { contentService } from '../services/contentService.js';
+import { buildBhajanCategoryChoices } from '../utils/bhajanCategories.js';
 import { useTranslation } from '../i18n/index.js';
 import ProtectedMedia from '../components/common/ProtectedMedia.jsx';
 
@@ -17,12 +18,21 @@ const listFromResponse = (response) => {
 export default function BhajanLibraryPage() {
   const { language, t } = useTranslation();
   const [bhajans, setBhajans] = useState([]);
+  const [categoryOptions, setCategoryOptions] = useState([]);
   const [query, setQuery] = useState('');
   const [deity, setDeity] = useState('');
   const [bhajanType, setBhajanType] = useState('All types');
   const [bhajanCategory, setBhajanCategory] = useState('All categories');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    contentService.getBhajanCategories()
+      .then((response) => { if (!cancelled) setCategoryOptions(listFromResponse(response)); })
+      .catch(() => { if (!cancelled) setCategoryOptions([]); });
+    return () => { cancelled = true; };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -40,7 +50,13 @@ export default function BhajanLibraryPage() {
   }, [bhajanCategory, deity, query]);
 
   const types = useMemo(() => [...new Set(bhajans.map((item) => String(item.bhajanType || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b)), [bhajans]);
-  const categories = useMemo(() => [...new Set(bhajans.map((item) => String(item.bhajanCategory || 'Other Bhajan').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b)), [bhajans]);
+  const categories = useMemo(() => {
+    const recordCategories = bhajans.map((item) => {
+      const value = String(item.bhajanCategory || 'Other Bhajan').trim();
+      return { value, label: value, source: 'legacy' };
+    }).filter((option) => option.value);
+    return buildBhajanCategoryChoices([...categoryOptions, ...recordCategories]).map((option) => option.value);
+  }, [bhajans, categoryOptions]);
   const entries = useMemo(() => bhajanType === 'All types' ? bhajans : bhajans.filter((item) => item.bhajanType === bhajanType), [bhajans, bhajanType]);
 
   return (
