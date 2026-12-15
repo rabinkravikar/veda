@@ -378,11 +378,19 @@ test('personal and household financial security/status stays unavailable while n
     ['How bad are my finances?', 'wealth'],
     ['Is my financial situation bad?', 'wealth'],
     ['My financial situation is poor.', 'wealth'],
+    ['How are my finances?', 'wealth'],
+    ['How is my financial situation?', 'wealth'],
+    ['What is my financial status?', 'wealth'],
+    ['How is my family doing financially?', 'family'],
+    ['What is my family’s financial status?', 'family'],
     ['मेरो परिवार आर्थिक रूपमा सुरक्षित छ?', 'family'],
     ['मेरो परिवारको आर्थिक अवस्था स्थिर छ?', 'family'],
     ['मेरो परिवार आर्थिक संकटमा छ?', 'family'],
     ['मेरो परिवार आर्थिक समस्यामा पर्छ?', 'family'],
     ['मेरो आर्थिक स्थिति खराब छ?', 'wealth'],
+    ['मेरो आर्थिक स्थिति ठीक छ?', 'wealth'],
+    ['मेरो आर्थिक स्थिति के छ?', 'wealth'],
+    ['परिवारको आर्थिक अवस्था कस्तो छ?', 'family'],
     ['के मेरो घरपरिवार आर्थिक रूपमा सुरक्षित हुन्छ?', 'wealth'],
     ['म आर्थिक रूपमा सुरक्षित छु?', 'wealth'],
     ['मेरो परिवार आर्थिक रूपमा राम्रो हुँदैछ?', 'family'],
@@ -398,6 +406,7 @@ test('personal and household financial security/status stays unavailable while n
 
   expectSupported('Tell me about financial security themes.', 'wealth');
   expectSupported('What does my family theme cover?', 'family');
+  expectSupported('What financial themes are present in my chart?', 'wealth');
 });
 
 test('personal family and home outcomes stay unavailable while neutral family themes remain supported', () => {
