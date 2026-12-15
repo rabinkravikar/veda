@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { buildJyotishaKundaliComparison } from '../src/utils/jyotisha-kundali-matching.js';
 
 const RASHIS = ['Mesha', 'Vrishabha', 'Mithuna', 'Karka', 'Simha', 'Kanya', 'Tula', 'Vrischika', 'Dhanu', 'Makara', 'Kumbha', 'Meena'];
-const PLANETS = ['Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn', 'Rahu', 'Ketu'];
+const PLANETS = ['Sun', 'Moon', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Rahu', 'Ketu'];
 const chartFor = (division, ascendantSignIndex = 0) => ({
   division,
   ascendantSignIndex,
@@ -33,9 +33,10 @@ test('comparison reports exact returned Moon, D1/D9, and all D1 planet sign/hous
     ['d1Lagna', 'different'],
     ['d9Lagna', 'unavailable'],
     ...['Sun', 'Moon', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Rahu', 'Ketu'].map((planet) => [`d1Planet-${planet}`, 'different']),
+    ...['Sun', 'Moon', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Rahu', 'Ketu'].map((planet) => [`d9Planet-${planet}`, 'unavailable']),
   ]);
   assert.deepEqual(comparison.rows.find(({ key }) => key === 'd1Planet-Sun'), {
-    key: 'd1Planet-Sun', planet: 'Sun', label: 'D1 Sun placement', primary: 'Mesha · House 1', comparison: 'Mithuna · House 1', status: 'different',
+    key: 'd1Planet-Sun', planet: 'Sun', division: 'D1', label: 'D1 Sun placement', primary: 'Mesha · House 1', comparison: 'Mithuna · House 1', status: 'different',
   });
   assert.equal(comparison.primary.d1Available, true);
   assert.equal(comparison.primary.d9Available, true);
@@ -87,4 +88,38 @@ test('D1 planet placement comparison uses only chart cells returned for both peo
   assert.equal(invalidSecondChart.rows.find(({ key }) => key === 'd1Planet-Moon').status, 'unavailable');
   assert.equal(invalidSecondChart.compatibilityScore, null);
   assert.equal(invalidSecondChart.compatibilityConclusion, null);
+});
+
+test('returned D9 planetary signs and houses compare exactly for all nine planets', () => {
+  const first = person({ d9: 3 });
+  const second = person({ d9: 1 });
+  const comparison = buildJyotishaKundaliComparison(first, second);
+  const d9Rows = comparison.rows.filter(({ key }) => key.startsWith('d9Planet-'));
+
+  assert.deepEqual(d9Rows.map(({ planet, status }) => [planet, status]), PLANETS.map((planet) => [planet, 'different']));
+  assert.deepEqual(d9Rows.find(({ planet }) => planet === 'Sun'), {
+    key: 'd9Planet-Sun', planet: 'Sun', division: 'D9', label: 'D9 Sun placement',
+    primary: 'Karka · House 1', comparison: 'Vrishabha · House 1', status: 'different',
+  });
+  const identical = buildJyotishaKundaliComparison(first, person({ d9: 3 }));
+  assert.ok(identical.rows.filter(({ key }) => key.startsWith('d9Planet-')).every(({ status }) => status === 'same'));
+});
+
+test('absent or conflicting D9 placements remain unavailable', () => {
+  const missing = buildJyotishaKundaliComparison(person({ d9: 3 }), person({ d9: null }));
+  assert.ok(missing.rows.filter(({ key }) => key.startsWith('d9Planet-')).every(({ status, comparison }) => status === 'unavailable' && comparison === null));
+
+  const conflictingMetadata = person({ d9: 3 });
+  conflictingMetadata.d9Chart.placements = [{ planet: 'Sun', sign: 'Mesha', house: 1 }];
+  const corroborated = buildJyotishaKundaliComparison(conflictingMetadata, person({ d9: 3 }));
+  assert.equal(corroborated.primary.d9Available, true, 'the validated house chart remains returned');
+  assert.equal(corroborated.rows.find(({ key }) => key === 'd9Planet-Sun').status, 'unavailable');
+  assert.equal(corroborated.rows.find(({ key }) => key === 'd9Planet-Sun').primary, null);
+  assert.equal(corroborated.rows.find(({ key }) => key === 'd9Planet-Moon').status, 'same');
+
+  const duplicatePlanet = person({ d9: 3 });
+  duplicatePlanet.d9Chart.houses[1].planets.push('Sun');
+  const invalidChart = buildJyotishaKundaliComparison(duplicatePlanet, person({ d9: 3 }));
+  assert.equal(invalidChart.primary.d9Available, false);
+  assert.ok(invalidChart.rows.filter(({ key }) => key.startsWith('d9Planet-')).every(({ status, primary }) => status === 'unavailable' && primary === null));
 });

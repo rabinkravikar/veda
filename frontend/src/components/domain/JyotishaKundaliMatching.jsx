@@ -47,7 +47,7 @@ const copy = Object.freeze({
   status: { en: 'Exact label comparison', ne: 'लेबलको अक्षरशः तुलना' },
   same: { en: 'Same returned label', ne: 'प्राप्त लेबल उही' },
   different: { en: 'Different returned labels', ne: 'प्राप्त लेबल फरक' },
-  comparisonScope: { en: 'Only returned facts are compared: Moon Rashi; Janma Nakshatra and Pada; D1/D9 Lagna signs; and each D1 planet’s returned Rashi and house. Missing facts stay unavailable; placements are not graded or interpreted.', ne: 'प्राप्त तथ्य मात्र तुलना गरिन्छ: चन्द्र राशि; जन्म नक्षत्र र पाद; D1/D9 लग्न राशि; र प्रत्येक D1 ग्रहको प्राप्त राशि र भाव। नआएका तथ्य उपलब्ध छैनन्; ग्रहस्थितिलाई अंक वा व्याख्या दिइँदैन।' },
+  comparisonScope: { en: 'Only returned facts are compared: Moon Rashi; Janma Nakshatra and Pada; D1/D9 Lagna signs; and each D1 and D9 planet’s returned Rashi and house. Missing or conflicting placements stay unavailable; none are graded or interpreted.', ne: 'प्राप्त तथ्य मात्र तुलना गरिन्छ: चन्द्र राशि; जन्म नक्षत्र र पाद; D1/D9 लग्न राशि; र D1 तथा D9 का प्रत्येक ग्रहको प्राप्त राशि र भाव। नआएका वा असंगत स्थिति उपलब्ध छैनन्; कुनैलाई अंक वा व्याख्या दिइँदैन।' },
   unavailable: { en: 'Unavailable', ne: 'उपलब्ध छैन' },
   unsupported: { en: 'Not calculated in this build', ne: 'यस संस्करणमा गणना गरिएको छैन' },
   comparisonLimit: { en: 'Same/different indicates only exact equality of returned labels; it is not a compatibility assessment, relationship outcome, or guarantee.', ne: 'उही/फरकले प्राप्त लेबलको अक्षरशः समानता मात्र जनाउँछ; यो अनुकूलता मूल्याङ्कन, सम्बन्धको परिणाम वा ग्यारेन्टी होइन।' },
@@ -76,6 +76,12 @@ const planetLabels = Object.freeze({
 const rowLabel = (row, language) => {
   const labels = row.planet ? planetLabels[row.planet] : rowLabels[row.key];
   if (!labels) return row.label || row.key;
+  if (row.planet) {
+    const division = row.division || 'D1';
+    const english = labels.en.replace(/^D1/, division);
+    const nepali = labels.ne.replace(/^D1/, division);
+    return language === 'ne' ? nepali : language === 'en' ? english : `${english} / ${nepali}`;
+  }
   return language === 'ne' ? labels.ne : language === 'en' ? labels.en : `${labels.en} / ${labels.ne}`;
 };
 

@@ -1,4 +1,5 @@
 import { buildJyotishaReportPreview } from './jyotisha-report-preview.js';
+import { getReturnedPlanetChartCell } from './jyotisha-explorer-data.js';
 
 const RASHIS = new Set(['Mesha', 'Vrishabha', 'Mithuna', 'Karka', 'Simha', 'Kanya', 'Tula', 'Vrischika', 'Dhanu', 'Makara', 'Kumbha', 'Meena']);
 const NAKSHATRAS = new Set(['Ashwini', 'Bharani', 'Krittika', 'Rohini', 'Mrigashira', 'Ardra', 'Punarvasu', 'Pushya', 'Ashlesha', 'Magha', 'Purva Phalguni', 'Uttara Phalguni', 'Hasta', 'Chitra', 'Swati', 'Vishakha', 'Anuradha', 'Jyeshtha', 'Mula', 'Purva Ashadha', 'Uttara Ashadha', 'Shravana', 'Dhanishtha', 'Shatabhisha', 'Purva Bhadrapada', 'Uttara Bhadrapada', 'Revati']);
@@ -15,6 +16,12 @@ const personFacts = (featureData) => {
   const d1PlanetPlacements = d1
     ? Object.fromEntries(d1.houses.flatMap((house) => house.planets.map((planet) => [planet, { sign: house.sign, house: house.house }])))
     : {};
+  const d9PlanetPlacements = d9
+    ? Object.fromEntries(PLANETS.flatMap((planet) => {
+      const placement = getReturnedPlanetChartCell(featureData, planet, 'D9');
+      return placement ? [[planet, placement]] : [];
+    }))
+    : {};
   return {
     moonRashi,
     moonNakshatra,
@@ -23,6 +30,7 @@ const personFacts = (featureData) => {
     d1Lagna: d1?.ascendantSign || null,
     d9Lagna: d9?.ascendantSign || null,
     d1PlanetPlacements,
+    d9PlanetPlacements,
   };
 };
 
@@ -43,26 +51,30 @@ export const buildJyotishaKundaliComparison = (primaryFeatureData, comparisonFea
     { key: 'd1Lagna', label: 'D1 Lagna sign', primary: primary.d1Lagna, comparison: comparison.d1Lagna, status: compareValue(primary.d1Lagna, comparison.d1Lagna) },
     { key: 'd9Lagna', label: 'D9 Lagna sign', primary: primary.d9Lagna, comparison: comparison.d9Lagna, status: compareValue(primary.d9Lagna, comparison.d9Lagna) },
   ];
-  const d1PlacementRows = PLANETS.map((planet) => {
-    const primaryPlacement = primary.d1PlanetPlacements[planet] || null;
-    const comparisonPlacement = comparison.d1PlanetPlacements[planet] || null;
+  const placementRows = (division) => PLANETS.map((planet) => {
+    const placementsKey = `${division.toLowerCase()}PlanetPlacements`;
+    const primaryPlacement = primary[placementsKey]?.[planet] || null;
+    const comparisonPlacement = comparison[placementsKey]?.[planet] || null;
     const primaryValue = primaryPlacement ? `${primaryPlacement.sign}|${primaryPlacement.house}` : null;
     const comparisonValue = comparisonPlacement ? `${comparisonPlacement.sign}|${comparisonPlacement.house}` : null;
     return {
-      key: `d1Planet-${planet}`,
+      key: `${division.toLowerCase()}Planet-${planet}`,
       planet,
-      label: `D1 ${planet} placement`,
+      division,
+      label: `${division} ${planet} placement`,
       primary: formatPlacement(primaryPlacement),
       comparison: formatPlacement(comparisonPlacement),
       status: compareValue(primaryValue, comparisonValue),
     };
   });
+  const d1PlacementRows = placementRows('D1');
+  const d9PlacementRows = placementRows('D9');
 
   return {
     type: 'returned_chart_fact_comparison',
     primary,
     comparison,
-    rows: [...rows, ...d1PlacementRows],
+    rows: [...rows, ...d1PlacementRows, ...d9PlacementRows],
     compatibilityScore: null,
     compatibilityConclusion: null,
     unavailableMethods: [

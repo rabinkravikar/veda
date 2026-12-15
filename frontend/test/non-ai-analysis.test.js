@@ -71,8 +71,9 @@ test('Kundali matching uses returned facts only, keeps partner charts ephemeral,
   assert.match(builder, /compatibilityScore: null/);
   assert.match(builder, /compatibilityConclusion: null/);
   assert.match(view, /Ashtakoota \/ 36-guna scoring is not implemented or independently validated/);
-  assert.match(view, /Only returned facts are compared: Moon Rashi; Janma Nakshatra and Pada; D1\/D9 Lagna signs; and each D1 planet’s returned Rashi and house/);
-  assert.match(view, /प्राप्त तथ्य मात्र तुलना गरिन्छ: चन्द्र राशि; जन्म नक्षत्र र पाद; D1\/D9 लग्न राशि; र प्रत्येक D1 ग्रहको प्राप्त राशि र भाव/);
+  assert.match(view, /Only returned facts are compared: Moon Rashi; Janma Nakshatra and Pada; D1\/D9 Lagna signs; and each D1 and D9 planet’s returned Rashi and house\. Missing or conflicting placements stay unavailable/);
+  assert.match(view, /प्राप्त तथ्य मात्र तुलना गरिन्छ: चन्द्र राशि; जन्म नक्षत्र र पाद; D1\/D9 लग्न राशि; र D1 तथा D9 का प्रत्येक ग्रहको प्राप्त राशि र भाव। नआएका वा असंगत स्थिति उपलब्ध छैनन्/);
+  assert.match(builder, /getReturnedPlanetChartCell\(featureData, planet, 'D9'\)/);
   assert.match(view, /No 36-guna score, Manglik dosha assessment, compatibility conclusion/);
   assert.match(view, /३६ गुण अंक, माङ्गलिक दोष मूल्याङ्कन, अनुकूलता निष्कर्ष/);
   assert.match(view, /Manglik dosha and other traditional koota, dosha, cancellation, and exception rules/);
