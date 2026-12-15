@@ -81,9 +81,14 @@ const COPY = Object.freeze({
   routeSupportedLimit: { en: 'Only that topic’s existing conditional outlook is shown if its validated evidence is available. No event or date prediction is added.', ne: 'मान्य प्रमाण उपलब्ध भएमा त्यसै विषयको विद्यमान सशर्त पठन मात्र देखाइन्छ। कुनै घटना वा मितिको भविष्यवाणी थपिँदैन।' },
   factorDisclosure: { en: 'This opens only facts or chart placements already returned and validated for this report. It does not establish ephemeris accuracy or support a prediction.', ne: 'यसले यस प्रतिवेदनका लागि पहिले नै प्राप्त र मान्य तथ्य वा कुण्डली स्थिति मात्र खोल्छ। यसले इफेमेरिसको शुद्धता स्थापित गर्दैन वा भविष्यवाणीलाई समर्थन गर्दैन।' },
   routeAmbiguous: { en: 'This question matches more than one supported topic or evidence target. Choose what to focus on; none is selected automatically.', ne: 'यो प्रश्न एकभन्दा बढी समर्थित विषय वा प्रमाण लक्ष्यसँग मिल्छ। कुनमा केन्द्रित हुने छान्नुहोस्; कुनै पनि आफैँ चयन हुँदैन।' },
-  routeUnsupportedScope: { en: 'This asks for a specific event, outcome, advice, or timing that these outlooks do not calculate. No such prediction is produced. If a broad topic also matched, it can be opened below, but it will not answer that specific request.', ne: 'यो पठनले गणना नगर्ने विशेष घटना, परिणाम, सल्लाह वा समय सोधिएको छ। यस्तो भविष्यवाणी बनाइँदैन। व्यापक विषय पनि मिलेमा तल खोल्न सकिन्छ, तर त्यसले सो विशेष प्रश्नको उत्तर दिँदैन।' },
-  routeFactorUnavailable: { en: 'The requested chart-factor reference is unavailable in this report view, so nothing was routed. No value was inferred.', ne: 'अनुरोधित कुण्डली-तत्त्व सन्दर्भ यस प्रतिवेदन दृश्यमा उपलब्ध छैन, त्यसैले कुनै मार्ग निर्धारण भएन। कुनै मान अनुमान गरिएको छैन।' },
-  routeChartInterpretationUnsupported: { en: 'This asks for a trait, meaning, cause, effect, or interpretation rather than a returned chart fact. The router can open placements only; no interpretation is generated.', ne: 'यो प्राप्त कुण्डली तथ्यभन्दा गुण, अर्थ, कारण, प्रभाव वा व्याख्या सोध्छ। राउटरले स्थिति मात्र खोल्न सक्छ; कुनै व्याख्या बनाइँदैन।' },
+  routeUnsupportedScope: { en: 'This asks for a specific event, outcome, advice, or timing that these outlooks do not calculate. No such prediction is produced. If a broad topic matched, it can be opened below as conditional context only; it will not answer that specific request.', ne: 'यो पठनले गणना नगर्ने विशेष घटना, परिणाम, सल्लाह वा समय सोधिएको छ। यस्तो भविष्यवाणी बनाइँदैन। व्यापक विषय मिलेमा तल सशर्त सन्दर्भका रूपमा मात्र खोल्न सकिन्छ; यसले सो विशेष अनुरोधको उत्तर दिँदैन।' },
+  routeFactorUnavailable: { en: 'The requested chart evidence cannot be opened from this report view.', ne: 'अनुरोधित कुण्डली प्रमाण यस प्रतिवेदन दृश्यबाट खोल्न सकिँदैन।' },
+  routeUnavailableFactors: { en: 'Unavailable requested factors', ne: 'उपलब्ध नभएका अनुरोधित तत्त्वहरू' },
+  routeNoValueInferred: { en: 'No value was inferred.', ne: 'कुनै मान अनुमान गरिएको छैन।' },
+  routeChartInterpretationUnsupported: { en: 'This asks for a trait, meaning, cause, effect, or interpretation rather than a returned chart fact. Planetary strength and personal traits are not calculated or independently validated here; only returned numeric placements can be opened, and no interpretation is generated.', ne: 'यो प्राप्त कुण्डली तथ्यभन्दा गुण, अर्थ, कारण, प्रभाव वा व्याख्या सोध्छ। यहाँ ग्रहबल वा व्यक्तिगत गुण गणना वा स्वतन्त्र रूपमा प्रमाणित गरिएको छैन; प्राप्त संख्यात्मक स्थिति मात्र खोल्न सकिन्छ र कुनै व्याख्या बनाइँदैन।' },
+  routeTimingReason: { en: 'For timing requests, exact Dasha dates and boundaries are withheld because the local Moon input and resulting Dasha timing have not been independently validated against a professional ephemeris. No event, outcome, or date is provided.', ne: 'समयसम्बन्धी अनुरोधमा स्थानीय चन्द्र इनपुट र त्यसबाट आएको दशा समय व्यावसायिक इफेमेरिससँग स्वतन्त्र रूपमा प्रमाणित नभएकाले दशाका ठ्याक्कै मिति र सीमा लुकाइएका छन्। कुनै घटना, परिणाम वा मिति दिइँदैन।' },
+  nakshatraDivisionFacts: { en: 'Nakshatra in a returned divisional chart', ne: 'प्राप्त वर्ग कुण्डलीमा नक्षत्र' },
+  padaDivisionFacts: { en: 'Pada in a returned divisional chart', ne: 'प्राप्त वर्ग कुण्डलीमा पाद' },
   routeCurrentYoginiUnavailable: { en: 'A current Yogini period is not calculated or returned in this report. Only birth-anchored numeric Yogini facts may be available; they do not identify the current period.', ne: 'यस प्रतिवेदनमा हालको योगिनी अवधि गणना वा प्राप्त गरिएको छैन। जन्ममा आधारित संख्यात्मक योगिनी तथ्य मात्र उपलब्ध हुन सक्छन्; तिनले हालको अवधि पहिचान गर्दैनन्।' },
   routeUnsupported: { en: 'No existing supported topic matched this question. No interpretation was routed; choose a supported topic or browse the available themes.', ne: 'यो प्रश्न कुनै विद्यमान समर्थित विषयसँग मिलेन। कुनै व्याख्या मार्गित गरिएको छैन; समर्थित विषय छान्नुहोस् वा उपलब्ध विषयहरू हेर्नुहोस्।' },
   routeTooLong: { en: 'Keep the question to 500 characters or fewer so it can be checked locally.', ne: 'स्थानीय रूपमा जाँच्न प्रश्न ५०० अक्षर वा कम राख्नुहोस्।' },
@@ -147,12 +152,33 @@ const factTargetLabel = (target, language) => {
   if (target.type === 'pada') return `${target.planet} · ${text(COPY.padaLabel, language)} ${target.value}`;
   return String(target.value || target.key || '');
 };
+const FACTOR_PLANET_NAMES = Object.freeze({ sun: 'Sun', moon: 'Moon', mars: 'Mars', mercury: 'Mercury', jupiter: 'Jupiter', venus: 'Venus', saturn: 'Saturn', rahu: 'Rahu', ketu: 'Ketu' });
+const readableFactorName = (value) => String(value || '').split('_').map((part) => part ? `${part[0].toUpperCase()}${part.slice(1)}` : '').join(' ');
+const unavailableChartFactorLabel = (key, language) => {
+  if (key === 'nakshatra_in_divisional_chart') return text(COPY.nakshatraDivisionFacts, language);
+  if (key === 'pada_in_divisional_chart') return text(COPY.padaDivisionFacts, language);
+  const planetMatch = /^planet_([a-z]+)(?:_([a-z0-9]+))?$/.exec(String(key || ''));
+  if (planetMatch && FACTOR_PLANET_NAMES[planetMatch[1]]) {
+    const [, planetKey, fieldOrDivision] = planetMatch;
+    const planet = FACTOR_PLANET_NAMES[planetKey];
+    if (!fieldOrDivision) return `${planet} · ${text(COPY.planetFacts, language)}`;
+    const fieldKey = { rashi: 'rashiLabel', house: 'houseLabel', nakshatra: 'nakshatraLabel', pada: 'padaLabel' }[fieldOrDivision];
+    if (fieldKey) return `${planet} · ${text(COPY[fieldKey], language)}`;
+    const division = fieldOrDivision.toUpperCase();
+    if (JYOTISHA_QUESTION_DIVISIONS.includes(division)) return `${planet} · ${division}`;
+  }
+  if (key?.startsWith('rashi_')) return `${readableFactorName(key.slice(6))} · ${text(COPY.rashiLabel, language)}`;
+  if (/^house_\d+$/.test(String(key || ''))) return `${text(COPY.houseLabel, language)} ${String(key).slice(6)}`;
+  if (key?.startsWith('nakshatra_')) return `${readableFactorName(key.slice(10))} · ${text(COPY.nakshatraLabel, language)}`;
+  if (/^pada_\d+$/.test(String(key || ''))) return `${text(COPY.padaLabel, language)} ${String(key).slice(5)}`;
+  return String(key || '');
+};
 const chartFactorLabel = (key, language, factTargets = []) => {
   if (CHART_FACTOR_LABEL_KEYS[key]) return text(COPY[CHART_FACTOR_LABEL_KEYS[key]], language);
   const target = factTargets.find((item) => item.key === key);
   if (target) return factTargetLabel(target, language);
   if (key?.startsWith('varga_')) return `${text(COPY.returnedVarga, language)} ${key.slice(6).toUpperCase()}`;
-  return String(key || '');
+  return unavailableChartFactorLabel(key, language);
 };
 const FACT_CATEGORY_TYPES = Object.freeze({
   planet_facts: 'planet', rashi_facts: 'sign', house_facts: 'house', nakshatra_facts: 'nakshatra', pada_facts: 'pada',
@@ -192,6 +218,17 @@ function TopicCard({ outlook, title, language }) {
       </div>
     </> : <p className="mt-2 rounded-lg bg-amber-50 p-3 text-xs leading-relaxed text-amber-950">{text(outlook?.reason || { en: 'Required validated chart, Dasha, or period-lord facts are unavailable.', ne: 'आवश्यक मान्य कुण्डली, दशा वा अवधि स्वामीका तथ्य उपलब्ध छैनन्।' }, language)} · {text(COPY.unavailable, language)}</p>}
   </article>;
+}
+
+export function JyotishaQuestionRouteNotice({ route, language, chartFactTargets = [] }) {
+  const unavailableFactorLabels = route?.reason === 'chart_factor_unavailable'
+    ? (Array.isArray(route.unavailableChartFactorKeys) ? route.unavailableChartFactorKeys : []).map((key) => chartFactorLabel(key, language, chartFactTargets))
+    : [];
+  return <>
+    <p>{text(COPY[routeMessageKey(route)], language)} {route.status === 'supported' && <strong>{route.topicKeys[0] ? text(COPY[route.topicKeys[0]], language) : chartFactorLabel(route.chartFactorKeys?.[0], language, chartFactTargets)}</strong>}</p>
+    {unavailableFactorLabels.length > 0 && <p className="mt-1"><strong>{text(COPY.routeUnavailableFactors, language)}:</strong> {unavailableFactorLabels.join(', ')}. {text(COPY.routeNoValueInferred, language)}</p>}
+    {route.reason === 'specific_outcome_or_timing' && <p className="mt-1">{text(COPY.routeTimingReason, language)}</p>}
+  </>;
 }
 
 export default function JyotishaTopicOutlooks({ outlooks, language = 'en_ne', premiumPredictionsAvailable = false, premiumPredictionAccessChecked = false, careerEvidence = null, currentMoonNakshatra = null, returnedDivisions = [], onOpenNakshatra = null, onOpenPlanet = null, onOpenSign = null, onOpenHouse = null, onOpenDivision = null }) {
@@ -261,7 +298,7 @@ export default function JyotishaTopicOutlooks({ outlooks, language = 'en_ne', pr
       </div>
       <p className="mt-2 text-[10px] leading-relaxed text-earth-600">{text(COPY.routingDisclosure, language)}</p>
       {questionRoute && <div role="status" aria-live="polite" className="mt-3 rounded-lg bg-ivory-100 p-3 text-xs leading-relaxed text-earth-800">
-        <p>{text(COPY[routeMessageKey(questionRoute)], language)} {questionRoute.status === 'supported' && <strong>{questionRoute.topicKeys[0] ? text(COPY[questionRoute.topicKeys[0]], language) : chartFactorLabel(questionRoute.chartFactorKeys?.[0], language, chartFactTargets)}</strong>}</p>
+        <JyotishaQuestionRouteNotice route={questionRoute} language={language} chartFactTargets={chartFactTargets} />
         {questionRoute.status === 'supported' && questionRoute.topicKeys.length > 0 && <p className="mt-1">{text(COPY.routeSupportedLimit, language)}</p>}
         {questionRoute.status === 'supported' && questionRoute.chartFactorKeys?.length > 0 && <p className="mt-1">{text(COPY.factorDisclosure, language)}</p>}
         {questionRoute.status === 'supported' && activeFactTargets.length > 0 && <p className="mt-1">{text(COPY.chartFactAccuracy, language)}</p>}

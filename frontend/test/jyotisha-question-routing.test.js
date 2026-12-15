@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { createServer } from 'vite';
+import { fileURLToPath } from 'node:url';
 import {
   JYOTISHA_QUESTION_CHART_FACTOR_KEYS,
   JYOTISHA_QUESTION_DIVISIONS,
@@ -422,6 +426,51 @@ test('specific outcome and timing questions are unsupported even when a broad to
   assert.equal(nepaliOutcome.reason, 'specific_outcome_or_timing');
 });
 
+test('rendered router notices identify missing factors and explain strength and timing limits bilingually', async () => {
+  const vite = await createServer({
+    configFile: fileURLToPath(new URL('../vite.config.js', import.meta.url)),
+    root: fileURLToPath(new URL('..', import.meta.url)),
+    server: { middlewareMode: true },
+    appType: 'custom',
+    logLevel: 'silent',
+  });
+  try {
+    const { JyotishaQuestionRouteNotice } = await vite.ssrLoadModule('/src/components/domain/JyotishaTopicOutlooks.jsx');
+    const renderNotice = (route, language) => renderToStaticMarkup(React.createElement(JyotishaQuestionRouteNotice, { route, language }));
+    const missingPada = routeJyotishaQuestion('What is Mars Pada?', { availableChartFactors: ['planet_mars'] });
+    const missingPadaEnglish = renderNotice(missingPada, 'en');
+    const missingPadaNepali = renderNotice(missingPada, 'ne');
+    assert.match(missingPadaEnglish, /Unavailable requested factors:<\/strong> Mars · Pada/);
+    assert.match(missingPadaEnglish, /No value was inferred/);
+    assert.doesNotMatch(missingPadaEnglish, /planet_mars_pada/);
+    assert.match(missingPadaNepali, /उपलब्ध नभएका अनुरोधित तत्त्वहरू:<\/strong> Mars · पाद/);
+    assert.match(missingPadaNepali, /कुनै मान अनुमान गरिएको छैन/);
+
+    const missingVargaNakshatra = routeJyotishaQuestion('What Nakshatra is Mars in D9?', { availableChartFactors: ['planet_mars_d9'] });
+    assert.match(renderNotice(missingVargaNakshatra, 'en'), /Nakshatra in a returned divisional chart/);
+    assert.match(renderNotice(missingVargaNakshatra, 'ne'), /प्राप्त वर्ग कुण्डलीमा नक्षत्र/);
+
+    const strengthRequest = routeJyotishaQuestion('Which planets are strongest?', { availableChartFactors: ['planet_facts'] });
+    assert.equal(strengthRequest.reason, 'chart_fact_interpretation_unsupported');
+    assert.match(renderNotice(strengthRequest, 'en'), /Planetary strength and personal traits are not calculated or independently validated/);
+    assert.match(renderNotice(strengthRequest, 'ne'), /ग्रहबल वा व्यक्तिगत गुण गणना वा स्वतन्त्र रूपमा प्रमाणित गरिएको छैन/);
+
+    const timingRequest = routeJyotishaQuestion('When does my next Mahadasha start?');
+    assert.equal(timingRequest.reason, 'specific_outcome_or_timing');
+    assert.match(renderNotice(timingRequest, 'en'), /For timing requests, exact Dasha dates and boundaries are withheld because the local Moon input and resulting Dasha timing have not been independently validated against a professional ephemeris/);
+    assert.match(renderNotice(timingRequest, 'en'), /No event, outcome, or date is provided/);
+    assert.match(renderNotice(timingRequest, 'ne'), /समयसम्बन्धी अनुरोधमा स्थानीय चन्द्र इनपुट.*व्यावसायिक इफेमेरिससँग स्वतन्त्र रूपमा प्रमाणित नभएकाले/);
+    assert.match(renderNotice(timingRequest, 'ne'), /कुनै घटना, परिणाम वा मिति दिइँदैन/);
+
+    const ambiguous = routeJyotishaQuestion('Compare education and career themes.');
+    assert.equal(ambiguous.status, 'ambiguous');
+    assert.match(renderNotice(ambiguous, 'en'), /none is selected automatically/);
+    assert.match(renderNotice(ambiguous, 'ne'), /कुनै पनि आफैँ चयन हुँदैन/);
+  } finally {
+    await vite.close();
+  }
+});
+
 test('unknown topics, empty input, and excessive length fail closed', () => {
   assert.deepEqual(routeJyotishaQuestion('What is my lucky color?'), {
     status: 'unsupported',
@@ -447,6 +496,7 @@ test('premium topic UI submits through local routing, filters existing cards, an
   assert.match(source, /<form onSubmit=\{handleRouteQuestion\}/);
   assert.match(source, /outlooks\?\.\[key\]/);
   assert.match(source, /role="status" aria-live="polite"/);
+  assert.match(source, /<JyotishaQuestionRouteNotice route=\{questionRoute\} language=\{language\} chartFactTargets=\{chartFactTargets\} \/>/);
   assert.match(source, /if \(!premiumPredictionsAvailable\)/);
   assert.match(source, /JYOTISHA_QUESTION_TOPIC_KEYS\.includes\(key\)/);
   assert.match(source, /routingDisclosure/);
