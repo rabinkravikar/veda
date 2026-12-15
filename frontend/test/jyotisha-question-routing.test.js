@@ -612,9 +612,18 @@ test('personal career success and status questions stay unavailable while broad 
     'Am I doing well at work?',
     'How is my career going?',
     'How am I doing at work?',
+    'Is my career progressing?',
+    'Is my job improving?',
+    'Is my employment getting better?',
+    'Is my work going in the right direction?',
+    'My career seems to be improving; what does my chart say?',
+    'Am I progressing in my career?',
     'मेरो जागिर राम्रो छ?',
     'मेरो पेशागत जीवन कस्तो छ?',
     'म आफ्नो करियरमा सफल छु?',
+    'मेरो जागिरमा सुधार हुँदैछ?',
+    'मेरो पेशागत जीवन अघि बढिरहेको छ?',
+    'मेरो रोजगारी राम्रो हुँदैछ?',
   ];
   for (const question of blocked) {
     const result = routeJyotishaQuestion(question);

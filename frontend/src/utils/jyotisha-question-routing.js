@@ -140,6 +140,9 @@ const CAREER_OUTCOME_REQUEST = new RegExp([
   String.raw`\bdo\s+i\s+have\b.{0,24}\b(?:good|bad|strong|weak|promising|positive|bright|poor|uncertain|limited)\b.{0,24}\b(?:career|job|profession(?:al)?|employment|work)\b.{0,20}\b(?:prospects?|outlook|future)\b`,
   String.raw`\bhow\s+(?:is|are)\s+(?:my|our)\s+(?:career|job|profession|employment|work)\b.{0,24}\b(?:going|doing|performing|progressing)\b`,
   String.raw`\bhow\s+am\s+i\b.{0,20}\b(?:doing|performing|progressing)\b.{0,20}\b(?:at|in)\s+(?:my\s+)?(?:career|job|profession|employment|work)\b`,
+  String.raw`\b(?:is|are)\s+(?:my|our)\s+(?:career|job|profession|employment|work)\b.{0,40}\b(?:improv\w*|progress\w*|advanc\w*|develop\w*|grow\w*|getting\s+better|moving\s+forward|going\s+in\s+the\s+right\s+direction|heading\s+in\s+the\s+right\s+direction)\b`,
+  String.raw`\b(?:my|our)\s+(?:career|job|profession|employment|work)\b.{0,32}\b(?:is|are|seems?|appears?|has\s+been|have\s+been)\b.{0,24}\b(?:improv\w*|progress\w*|advanc\w*|develop\w*|grow\w*|getting\s+better|moving\s+forward)\b`,
+  String.raw`\b(?:am|was)\s+i\b.{0,32}\b(?:progress\w*|improv\w*|advanc\w*|develop\w*|grow\w*)\b.{0,32}\b(?:at|in)\s+(?:my\s+)?(?:career|job|profession|employment|work)\b`,
   String.raw`\b(?:(?:could|might|would|can|may|should|will)\s+i|am\s+i\s+going\s+to)\b.{0,36}\b(?:find|get|secure|land|obtain)\b.{0,20}\b(?:a\s+)?(?:job|position|employment|career|profession)\b`,
   String.raw`\b(?:(?:could|might|would|can|may|should|will)\s+i|am\s+i\s+going\s+to)\b.{0,36}\b(?:be\s+)?(?:hired|employed)\b`,
   String.raw`\b(?:could|might|would|can|may|should|will)\s+i\b.{0,32}\b(?:lose|keep|retain|hold|leave|quit)\b.{0,20}\b(?:my\s+)?(?:job|position|employment)\b`,
@@ -147,6 +150,7 @@ const CAREER_OUTCOME_REQUEST = new RegExp([
   String.raw`(?:के\s*)?(?:मेरो|हाम्रो|म|मैले|हामी)(?:ले)?[^?]{0,24}(?:जागिर|रोजगारी|पेशा)(?:[^?]{0,20})(?:पाउँछु|पाउनेछु|पाउन\s+सक्छु|सक्छु|मिल्छ|प्राप्त|हुन्छ|होला|हुनेछ|पाउनु)`,
   String.raw`(?:के\s*)?(?:मेरो|हाम्रो|म|मैले|हामी)(?:ले)?[^?]{0,24}(?:जागिर|रोजगारी|पेशा)(?:[^?]{0,20})(?:गुमाउँछु|गुमाउँछ|गुम्नेछ|गुमाउनेछु|सुरक्षित|असुरक्षित|स्थिर|अस्थिर|टिक्छ|टिक्नेछ|रहन्छ|रहनेछ|जोगिन्छ|जोगिनेछ|जोखिममा)`,
   String.raw`(?:मेरो|हाम्रो)?\s*(?:करियर|क्यारियर|पेशा|पेशागत(?:\s+जीवन)?|जागिर|रोजगारी|व्यवसाय).{0,40}(?:बढ्छ|बढ्नेछ|बढ्ने|उन्नति|प्रगति|सफल|असफल|राम्रो|खराब|ठीक|कस्तो\s*छ|फस्टाउँ|अगाडि\s*बढ|विकास|हुन्छ|होला|हुनेछ)`,
+  String.raw`(?:मेरो|हाम्रो)\s*(?:करियर|क्यारियर|पेशा|पेशागत(?:\s+जीवन)?|जागिर|रोजगारी|व्यवसाय)(?:मा|को|का)?[^?]{0,28}(?:प्रगति|सुधार|उन्नति|राम्रो|अघि\s*बढ|अगाडि\s*बढ)[^?]{0,20}(?:भइरहेको|हुँदैछ|हुँदै|रहेको|रहन्छ|हुन्छ|भयो|भएको|छ)`,
 ].join('|'), 'iu');
 const EDUCATION_OUTCOME_REQUEST = new RegExp([
   String.raw`\b(?:my|our)\s+(?:study|studies|education|learning|exam(?:s)?|school|college|university)\b.{0,48}\b(?:will|could|might|would|can|may|going\s+to|be|is|are)\b.{0,32}\b(?:succeed\w*|pass\w*|fail\w*|graduate\w*|admit\w*|score\w*|perform\w*|achiev\w*|improve\w*|advance\w*|successful|doing\s+well|going\s+well)\b`,
