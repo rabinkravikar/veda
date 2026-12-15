@@ -248,6 +248,11 @@ test('personal spiritual progress and attainment questions are unavailable while
     ['Have I attained spiritual realization?', ['spirituality']],
     ['Is my sadhana succeeding?', ['spirituality']],
     ['Will my meditation practice bear fruit?', ['spirituality']],
+    ['How is my spiritual practice going?', ['spirituality']],
+    ['How is my sadhana going?', ['spirituality']],
+    ['Is my meditation going well?', ['spirituality']],
+    ['मेरो साधना कस्तो चलिरहेको छ?', ['spirituality']],
+    ['मेरो ध्यान कस्तो छ?', ['spirituality']],
     ['मेरो आध्यात्मिक उन्नति हुन्छ?', ['spirituality']],
     ['मेरो साधनामा प्रगति भइरहेको छ?', ['spirituality']],
     ['के मैले मोक्ष पाउँछु?', []],
@@ -262,6 +267,7 @@ test('personal spiritual progress and attainment questions are unavailable while
 
   expectSupported('Tell me about my spiritual path.', 'spirituality');
   expectSupported('मेरो साधना', 'spirituality');
+  expectSupported('How is my spiritual practice theme represented?', 'spirituality');
 });
 
 test('personal education and wealth outcomes stay unavailable while neutral themes remain supported', () => {
@@ -728,6 +734,11 @@ test('personal career success and status questions stay unavailable while broad 
     'मेरो पेशागत जीवन अघि बढिरहेको छ?',
     'मेरो रोजगारी राम्रो हुँदैछ?',
     'मेरो रोजगारीमा समस्या छ?',
+    'What is happening with my career right now?',
+    'How are things going at my job?',
+    'What is going on with my work?',
+    'How has my career been lately?',
+    'Is anything going wrong at work?',
   ];
   for (const question of blocked) {
     const result = routeJyotishaQuestion(question);

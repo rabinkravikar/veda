@@ -155,6 +155,10 @@ const CAREER_OUTCOME_REQUEST = new RegExp([
   String.raw`(?:के\s*)?(?:मेरो|हाम्रो|म|मैले|हामी)(?:ले)?[^?]{0,24}(?:जागिर|रोजगारी|पेशा)(?:[^?]{0,20})(?:गुमाउँछु|गुमाउँछ|गुम्नेछ|गुमाउनेछु|सुरक्षित|असुरक्षित|स्थिर|अस्थिर|टिक्छ|टिक्नेछ|रहन्छ|रहनेछ|जोगिन्छ|जोगिनेछ|जोखिममा)`,
   String.raw`(?:मेरो|हाम्रो)?\s*(?:करियर|क्यारियर|पेशा|पेशागत(?:\s+जीवन)?|जागिर|रोजगारी|व्यवसाय).{0,40}(?:बढ्छ|बढ्नेछ|बढ्ने|उन्नति|प्रगति|सफल|असफल|राम्रो|खराब|ठीक|कस्तो\s*छ|फस्टाउँ|अगाडि\s*बढ|विकास|हुन्छ|होला|हुनेछ)`,
   String.raw`(?:मेरो|हाम्रो)\s*(?:करियर|क्यारियर|पेशा|पेशागत(?:\s+जीवन)?|जागिर|रोजगारी|व्यवसाय)(?:मा|को|का)?[^?]{0,28}(?:प्रगति|सुधार|उन्नति|राम्रो|अघि\s*बढ|अगाडि\s*बढ)[^?]{0,20}(?:भइरहेको|हुँदैछ|हुँदै|रहेको|रहन्छ|हुन्छ|भयो|भएको|छ)`,
+  String.raw`\bwhat\s+(?:is|are|was|were)\s+(?:happening|going\s+on)\b.{0,32}\b(?:with|in|at)\s+(?:my|our)\s+(?:career|job|profession|employment|work)\b(?!\s+(?:theme|themes|outlook|topic|domain)\b)`,
+  String.raw`\bhow\s+(?:are|is)\s+(?:things|everything)\s+going\b.{0,24}\b(?:at|in|with)\s+(?:(?:my|our)\s+)?(?:career|job|profession|employment|work)\b`,
+  String.raw`\bhow\s+(?:has|have)\s+(?:my|our)\s+(?:career|job|profession|employment|work)\b(?!\s+(?:theme|themes|outlook|topic|domain)\b)(?!.*\b(?:represented|shown|depicted|described|portrayed|illustrated)\b)`,
+  String.raw`\b(?:is|are)\s+(?:anything|something)\s+going\s+(?:wrong|badly|poorly)\b.{0,24}\b(?:at|in|with)\s+(?:(?:my|our)\s+)?(?:career|job|profession|employment|work)\b`,
 ].join('|'), 'iu');
 const EDUCATION_OUTCOME_REQUEST = new RegExp([
   String.raw`\b(?:my|our)\s+(?:study|studies|education|learning|exam(?:s)?|school|college|university)\b.{0,48}\b(?:will|could|might|would|can|may|going\s+to|be|is|are)\b.{0,32}\b(?:succeed\w*|pass\w*|fail\w*|graduate\w*|admit\w*|score\w*|perform\w*|achiev\w*|improve\w*|advance\w*|successful|doing\s+well|going\s+well)\b`,
@@ -232,9 +236,14 @@ const TRAVEL_OUTCOME_REQUEST = new RegExp([
 const PERSONAL_SPIRITUAL_REQUEST = /(?:\b(?:am\s+i|have\s+i|did\s+i|will\s+i|can\s+i|is\s+my|has\s+my|does\s+my|are\s+we|will\s+my|can\s+my)\b|(?:^|[^\p{L}\p{M}\p{N}])(?:मेरो|हाम्रो|के\s+मैले|मैले|म)(?=$|[^\p{L}\p{M}\p{N}]))/iu;
 const SPIRITUAL_PRACTICE_TERM = /(?:\b(?:spiritual(?:ly)?|sadhana|sādhana|meditation(?:\s+practice)?|mantra|dharma|moksha|nirvana|enlighten\w*)\b|आध्यात्मिक|साधना|ध्यान|मन्त्र|मंत्र|धर्म|मोक्ष|निर्वाण)/iu;
 const SPIRITUAL_OUTCOME_TERM = /(?:\b(?:progress\w*|advance\w*|success\w*|succeed\w*|work(?:ing)?|effective|attain\w*|achiev\w*|realiz\w*|liberat\w*|bear\s+fruit|result\w*)\b|प्रगति|उन्नति|सफल|फल|परिणाम|सिद्धि|उपलब्धि|प्राप्ति|प्राप्त|पाउँछु|पाउनेछु|भइरहेको|काम\s*गर्छ)/iu;
+const SPIRITUAL_STATUS_REQUEST = new RegExp([
+  String.raw`\bhow\s+(?:is|are)\s+(?:my|our)\b.{0,28}\b(?:spiritual\s+practice|sadhana|sādhana|meditation(?:\s+practice)?|mantra)\b(?!\s+(?:theme|themes|path|outlook|topic|domain)\b)(?!.*\b(?:represented|shown|depicted|described|portrayed|illustrated)\b)`,
+  String.raw`\b(?:is|are)\s+(?:my|our)\b.{0,24}\b(?:spiritual\s+practice|sadhana|sādhana|meditation(?:\s+practice)?|mantra)\b.{0,24}\b(?:going|doing|okay|fine|well|badly|poorly|effective|working)\b`,
+  String.raw`(?:मेरो|हाम्रो)[^?]{0,24}(?:साधना|ध्यान|मन्त्र|मंत्र|आध्यात्मिक\s+(?:अभ्यास|साधना))[^?]{0,28}(?:कस्तो|चलिरहेको|चल्दै|भइरहेको|हुँदैछ|ठीक|ठिक|राम्रो|खराब)`,
+].join('|'), 'iu');
 const isSpiritualOutcomeRequest = (question) => PERSONAL_SPIRITUAL_REQUEST.test(question)
   && SPIRITUAL_PRACTICE_TERM.test(question)
-  && SPIRITUAL_OUTCOME_TERM.test(question);
+  && (SPIRITUAL_OUTCOME_TERM.test(question) || SPIRITUAL_STATUS_REQUEST.test(question));
 const DASHA_OUTCOME_REQUEST = new RegExp([
   String.raw`\b(?:vimshottari(?:\s+dasha)?|yogini(?:\s+dasha)?|maha\s*dasha|antar\s*dasha|pratyantar\s*dasha|dasha|dasa)\b.{0,48}\b(?:bring(?:s)?|brought|affect\w*|impact\w*|influenc\w*|yield\w*|produc\w*|promise\w*|deliver\w*|change\w*|cause\w*|reward\w*|grant\w*|expect\w*)\b`,
   String.raw`(?:महादशा|अन्तर्दशा|प्रत्यन्तर्दशा|दशा).{0,40}(?:के\s*(?:फल|परिणाम|दिन्छ|ल्याउँछ|गर्छ)|प्रभाव|असर|फलादेश)`,
