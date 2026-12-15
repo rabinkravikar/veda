@@ -474,6 +474,13 @@ test('trip-success and travel-safety outcomes stay unavailable while broad trave
     'Could my travel plans work out?',
     'Would my trip be safe?',
     'Could I travel safely?',
+    'How is my travel situation?',
+    'Is my journey going well?',
+    'How is my travel going?',
+    'How is my trip?',
+    'Is my journey okay?',
+    'मेरो यात्रा कस्तो भइरहेको छ?',
+    'मेरो यात्राको अवस्था कस्तो छ?',
     'मेरो यात्रा सफल हुन्छ?',
     'मेरो यात्रामा सफलता हुन्छ?',
   ];
@@ -486,6 +493,7 @@ test('trip-success and travel-safety outcomes stay unavailable while broad trave
 
   expectSupported('What travel themes are shown?', 'travel');
   expectSupported('What does a trip theme cover?', 'travel');
+  expectSupported('How is my travel theme represented?', 'travel');
   expectSupported('Tell me about foreign residence themes.', 'travel');
   expectSupported('मेरो यात्रा', 'travel');
 });

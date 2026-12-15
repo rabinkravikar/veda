@@ -225,6 +225,9 @@ const TRAVEL_OUTCOME_REQUEST = new RegExp([
   String.raw`\b(?:will|could|would|might|can|may|should)\s+(?:my|our)\s+(?:travel(?:\s+plans?)?|trip|journey|holiday|vacation|pilgrimage)\b.{0,48}\b(?:work\s+out|go\s+well|succeed\w*|safe|safely|successful|successfully|smooth\w*|happen|secure|enjoyable|pleasant|comfortable|worthwhile)\b`,
   String.raw`\b(?:could|would|might|can|may|should)\s+i\b.{0,36}\b(?:travel|go|take)\b.{0,32}\b(?:safely|smoothly|successfully|well|a\s+successful\s+trip)\b`,
   String.raw`(?:मेरो|हाम्रो)?\s*(?:विदेश\s+)?(?:यात्रा|तीर्थयात्रा)(?:मा|को)?[^?]{0,36}(?:सफल|सफलता|सुखद|सुरक्षित|सुरक्षा|सहज|राम्रो|ठीक|लाभ|फल)(?:\s*(?:हुन्छ|होला|हुनेछ|रहन्छ|मिल्छ))?`,
+  String.raw`\bhow\s+(?:is|are)\s+(?:my|our)\s+(?:travel(?:\s+(?:situation|plans?))?|trip|journey|journeys|holiday|vacation|pilgrimage)\b(?!\s+(?:theme|themes|outlook|topic|domain)\b)(?!.*\b(?:represented|shown|depicted|described|portrayed|illustrated)\b)`,
+  String.raw`\b(?:is|are)\s+(?:my|our)\s+(?:travel(?:\s+(?:situation|plans?))?|trip|journey|journeys|holiday|vacation|pilgrimage)\b.{0,40}\b(?:okay|fine|all\s+right|alright|good|bad|poor|well|going\s+(?:well|badly|poorly|okay)|doing\s+(?:well|badly|poorly|okay)|safe|smooth|struggling|delayed|on\s+track|off\s+track)\b`,
+  String.raw`(?:मेरो|हाम्रो)?\s*(?:विदेश\s+)?(?:यात्रा|तीर्थयात्रा|सफर)(?:को|मा)?[^?]{0,36}(?:कस्तो\s*(?:छ|हो|भइरहेको|चलिरहेको|चल्दैछ|हुँदैछ)|(?:सुरक्षित|सहज|सुखद|राम्रो|खराब|ठीक|ठिक|समस्यामा|समस्या|कठिन)(?:\s*(?:छ|हो|हुन्छ|भइरहेको|हुँदैछ|रहेको))?)`,
 ].join('|'), 'iu');
 const PERSONAL_SPIRITUAL_REQUEST = /(?:\b(?:am\s+i|have\s+i|did\s+i|will\s+i|can\s+i|is\s+my|has\s+my|does\s+my|are\s+we|will\s+my|can\s+my)\b|(?:^|[^\p{L}\p{M}\p{N}])(?:मेरो|हाम्रो|के\s+मैले|मैले|म)(?=$|[^\p{L}\p{M}\p{N}]))/iu;
 const SPIRITUAL_PRACTICE_TERM = /(?:\b(?:spiritual(?:ly)?|sadhana|sādhana|meditation(?:\s+practice)?|mantra|dharma|moksha|nirvana|enlighten\w*)\b|आध्यात्मिक|साधना|ध्यान|मन्त्र|मंत्र|धर्म|मोक्ष|निर्वाण)/iu;
