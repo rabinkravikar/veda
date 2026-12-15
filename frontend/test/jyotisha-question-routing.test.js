@@ -209,6 +209,8 @@ test('master-prompt English and Nepali examples route only to existing facts or 
     { reason: 'chart_fact_interpretation_unsupported', en: 'Which planets are strongest?', ne: 'कुन ग्रह सबैभन्दा बलियो छ?' },
     { reason: 'no_supported_topic', en: 'What yogas are in my chart?', ne: 'मेरो कुण्डलीमा योगहरू के छन्?' },
     { reason: 'specific_outcome_or_timing', topic: 'travel', en: 'Can I settle abroad?', ne: 'के म विदेशमा बसोबास गर्न सक्छु?' },
+    { reason: 'specific_outcome_or_timing', topic: 'travel', en: 'Could I get permanent residency abroad?', ne: 'विदेशमा स्थायी बसोबासको सम्भावना कस्तो छ?' },
+    { reason: 'specific_outcome_or_timing', topic: 'travel', en: 'What are my foreign settlement prospects?', ne: 'मेरो विदेश बसोबास स्थायी हुन्छ?' },
     { reason: 'specific_outcome_or_timing', topic: 'relationship', en: 'When will I get married?', ne: 'मेरो विवाह कहिले हुन्छ?' },
     { reason: 'specific_outcome_or_timing', en: 'When does my next Mahadasha start?', ne: 'मेरो अर्को महादशा कहिले सुरु हुन्छ?' },
     { reason: 'specific_outcome_or_timing', en: 'What will my next Mahadasha bring?', ne: 'अर्को महादशाले के परिणाम दिन्छ?' },
