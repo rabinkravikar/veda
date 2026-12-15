@@ -389,6 +389,7 @@ export const getVisibleJyotishaTopicCardKeys = (route, focusedTopicKey = null) =
 };
 
 const SPECIFIC_OUTCOME_OR_TIMING = /(?:\b(?:when|date|timing|future\s+(?:events?|outcomes?|predictions?)|outcomes?|results?|what\s+lies\s+ahead|this\s+year|next\s+year|by\s+20\d{2}|in\s+20\d{2}|at\s+what\s+age|how\s+much|will\s+(?:i|my|we|our)|can\s+i|should\s+i|job\s+offer|promotion|salary|exam\s+result|visa|health|illness|diagnos(?:is|e)|property\s+(?:purchase|transaction)|relationship\s+status|marriage\s+(?:date|timing|status)|investment\s+advice|financial\s+advice)\b|\bwhat\s+(?:will|happens?\s+to)\b|कहिले|कति\s*बेला|कुन\s+मिति|कुन\s+वर्ष|यस\s+वर्ष|अर्को\s+वर्ष|कति\s+(?:रुपैयाँ|रुपियाँ|पैसा)|के\s+(?:हुन्छ|होला)|कस्तो\s+(?:हुन्छ|होला|हुनेछ)|भविष्यमा\s*(?:के|कस्तो)|भविष्यका?\s+घटना(?:हरू)?|भविष्यको\s+परिणाम|आगामी\s+घटना(?:हरू)?|परिणाम|नतिजा|हुनेछ|हुन्छ\s+कि|पाउनेछु|पाउँछु|विवाह(?:को)?\s+(?:समय|मिति)|सम्बन्धको\s+अवस्था|स्वास्थ्य|बिरामी|रोग|चिकित्सा|भिसा|लगानी\s+सल्लाह)/iu;
+const EXPLICIT_RELATIONSHIP_TIMING_REQUEST = /\b(?:when|date|timing|this\s+year|next\s+year|at\s+what\s+age|how\s+soon|by\s+20\d{2}|in\s+20\d{2})\b|कहिले|कति\s*बेला|कुन\s+मिति|कुन\s+वर्ष|यस\s+वर्ष|अर्को\s+वर्ष/iu;
 const FUTURE_DASHA_PERIOD = /(?:\b(?:next|upcoming|future|later)\s+(?:(?:vimshottari|yogini)\s+)?(?:mahadasha|antardasha|pratyantardasha|dasha)\b|\b(?:mahadasha|antardasha|pratyantardasha|dasha)\b.{0,36}\b(?:next|upcoming|future|later)\b|(?:अर्को|आगामी|भावी|भविष्यको)\s*(?:विम्शोत्तरी|योगिनी)?\s*(?:महादशा|अन्तर्दशा|प्रत्यन्तर्दशा|दशा))/iu;
 const DASHA_BOUNDARY_TIMING_REQUEST = /(?:\b(?:mahadasha|antardasha|pratyantardasha|dasha|period)\b.{0,40}\b(?:start|starts|starting|begin|begins|beginning|end|ends|ending|finish|finishes|expire|expires|expiry|soon|date|timing|duration|lasts?)\b|\b(?:when|what\s+date|how\s+long|how\s+soon|duration)\b.{0,40}\b(?:mahadasha|antardasha|pratyantardasha|dasha|period)\b|(?:महादशा|अन्तर्दशा|प्रत्यन्तर्दशा|दशा).{0,28}(?:सुरु|समाप्त|सकिन|कति\s*समय|मिति|अन्त्य|कहिले))/iu;
 const CURRENT_YOGINI_REQUEST = /(?:\b(?:current|present|ongoing|now)\b.{0,40}\b(?:yogini|yoginī)\b|\b(?:yogini|yoginī)\b.{0,40}\b(?:current|present|ongoing|now)\b|(?:हालको|वर्तमान|अहिलेको)\s*(?:योगिनी|योगिनि)|(?:योगिनी|योगिनि)\s*(?:हालको|वर्तमान|अहिलेको))/iu;
@@ -399,8 +400,14 @@ const KUNDALI_COMPATIBILITY_REQUEST = new RegExp([
 const RELATIONSHIP_STATUS_REQUEST = new RegExp([
   String.raw`\b(?:faithful(?:ness)?|loyal(?:ty)?|cheat(?:ing)?|infidelity|affair|trust(?:worthy)?|(?:love|loves)\s+me|(?:relationship|marriage|marital)\s+(?:status|stability|stable|strength|strong|last|lasting|surviv(?:e|es)|succeed|successful|happy|success)|(?:status|stability)\s+of\s+(?:my|our|the)\s+(?:relationship|marriage)|(?:spouse|husband|wife|partner)\s+(?:faithful|loyal|love|loves)|divorc(?:e|ed|ing|es)|separat(?:e|ion)|break(?:ing)?\s+up)\b`,
   String.raw`\b(?:(?:will|would|could|might|can|may|should)\s+(?:my|our)\s+(?:relationship|marriage|partner|spouse|husband|wife)|(?:my|our)\s+(?:relationship|marriage|partner|spouse|husband|wife))\b.{0,48}\b(?:come\s+back|return\w*|reconcil\w*|reunit\w*|reconnect\w*|restor\w*|recover\w*|be\s+back)\b`,
+  String.raw`\b(?:will|would|could|might|can|may|should)\s+i\b.{0,40}\b(?:find|meet|attract|have|get|start|begin|build|enter)\b.{0,32}\b(?:a\s+)?(?:partner|spouse|husband|wife|relationship|marriage|love|life\s+partner|married)\b`,
+  String.raw`\b(?:will|would|could|might|can|may|should)\s+(?:my|our)\s+(?:relationship|marriage|marital\s+life|love\s+life)\b.{0,40}\b(?:improve\w*|become\s+(?:better|happier|stronger|healthier|happy|successful)|get\s+(?:better|happier|stronger)|be\s+(?:better|happier|stronger|happy|successful)|succeed\w*|work\s+out|go\s+well|grow\w*|flourish\w*)\b`,
+  String.raw`\b(?:my|our)\s+(?:relationship|marriage|marital\s+life|love\s+life)\b.{0,48}\b(?:will|would|could|might|can|may|should)\b.{0,24}\b(?:improve\w*|become\s+(?:better|happier|stronger|healthier|happy|successful)|get\s+(?:better|happier|stronger)|be\s+(?:better|happier|stronger|happy|successful)|succeed\w*|work\s+out|go\s+well|grow\w*|flourish\w*)\b`,
   String.raw`(?:इमानदार|विश्वासयोग्य|वफादार|निष्ठावान|धोका|विश्वासघात|मलाई\s*(?:माया|प्रेम)|(?:माया|प्रेम)\s*(?:गर्छ|गर्नुहुन्छ|गर्दैन|हुन्छ)|वैवाहिक.{0,20}(?:स्थिति|अवस्था|स्थिर|टिक्छ|टिक्दैन|सफल)|विवाह.{0,20}(?:स्थिति|अवस्था|स्थिर|टिक्छ|टिक्दैन|सफल)|सम्बन्ध.{0,20}(?:स्थिति|अवस्था|बलियो|स्थिर|टिक्छ|टिक्दैन|सफल)|(?:सम्बन्ध|विवाह|वैवाहिक जीवन).{0,20}(?:छुट|विछोड|तलाक|डिभोर्स|टुट्छ|टुट्ने))`,
+  String.raw`(?:के\s*)?(?:मेरो|हाम्रो)?\s*(?:सम्बन्ध|विवाह|वैवाहिक\s+जीवन|दाम्पत्य\s+जीवन|प्रेम\s+जीवन)(?:मा|को|ले)?[^?]{0,36}(?:सुधार|सुध्रि|राम्रो|सुखी|खुसी|स्थिर|बलियो|सफल|उन्नति|प्रगति|ठीक)`,
   String.raw`(?:के\s*)?(?:मेरो|हाम्रो|मेरा|हाम्रा)?\s*(?:सम्बन्ध|विवाह|वैवाहिक\s+जीवन|जीवनसाथी|श्रीमान्?|श्रीमती|पति|पत्नी)(?:ले|मा|सँग|को)?[^?]{0,40}(?:फर्क|पुनर्मिलन|मेलमिलाप|फेरि\s*(?:मिल|जोड)|जोडिनु|जोडिने)`,
+  String.raw`(?:के\s*)?(?:म|मैले|हामी)(?:ले)?[^?]{0,28}(?:जीवनसाथी|साथी|जोडी|पति|पत्नी|विवाह)[^?]{0,24}(?:भेट्छु|भेट्नेछु|पाउँछु|पाउनेछु|हुन्छ|होला|हुनेछ|प्राप्त)`,
+  String.raw`(?:मेरो|हाम्रो)\s*(?:विवाह|वैवाहिक\s+जीवन)[^?]{0,24}(?:हुन्छ|होला|हुनेछ|सम्भव|योग)`,
 ].join('|'), 'iu');
 const CHART_FACT_INTERPRETATION_REQUEST = /(?:\b(?:mean(?:ing)?|interpret(?:ation)?|indicat(?:e|es|ion|ions)|effect|impact|cause|causes|result|results|outcome|outcomes|trait|personality|benefic|malefic|auspicious|inauspicious|beneficial|harmful|strength|weakness|good|bad|yoga|dosha|forecast|predict(?:ion)?)\b|अर्थ|व्याख्या|संकेत|प्रभाव|परिणाम|फलादेश|गुण|शुभ|अशुभ|दोष|बल|कमजोर)/iu;
 
@@ -549,7 +556,7 @@ export const routeJyotishaQuestion = (value, { availableChartFactors = [] } = {}
   if (KUNDALI_COMPATIBILITY_REQUEST.test(question)) {
     return { status: 'unsupported', reason: 'compatibility_unavailable', topicKeys };
   }
-  if (RELATIONSHIP_STATUS_REQUEST.test(question)) {
+  if (RELATIONSHIP_STATUS_REQUEST.test(question) && !EXPLICIT_RELATIONSHIP_TIMING_REQUEST.test(question)) {
     return { status: 'unsupported', reason: 'relationship_status_unavailable', topicKeys };
   }
   if (EDUCATION_OUTCOME_REQUEST.test(question) || WEALTH_OUTCOME_REQUEST.test(question)) {

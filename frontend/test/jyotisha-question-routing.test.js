@@ -227,6 +227,7 @@ test('master-prompt English and Nepali examples route only to existing facts or 
     { reason: 'specific_outcome_or_timing', en: 'What does my current Mahadasha bring?', ne: 'मेरो हालको महादशाले के दिन्छ?' },
     { reason: 'specific_outcome_or_timing', topic: 'career', en: 'How will this Mahadasha affect my career?', ne: 'महादशाले मेरो करियरमा के असर गर्छ?' },
     { reason: 'specific_outcome_or_timing', topic: 'relationship', en: 'When will I get married?', ne: 'मेरो विवाह कहिले हुन्छ?' },
+    { reason: 'specific_outcome_or_timing', topic: 'relationship', en: 'When will I find a partner?', ne: 'के मैले जीवनसाथी कहिले भेट्छु?' },
     { reason: 'specific_outcome_or_timing', en: 'When does my next Mahadasha start?', ne: 'मेरो अर्को महादशा कहिले सुरु हुन्छ?' },
     { reason: 'specific_outcome_or_timing', en: 'What will my next Mahadasha bring?', ne: 'अर्को महादशाले के परिणाम दिन्छ?' },
   ];
@@ -584,6 +585,10 @@ test('specific relationship status and fidelity requests stay unavailable while 
     ['Might my partner come back?', 'relationship'],
     ['Could my partner reconcile with me?', 'relationship'],
     ['Would my relationship be restored?', 'relationship'],
+    ['Could my relationship improve?', 'relationship'],
+    ['Would my marriage get better?', 'relationship'],
+    ['Might my love life become happier?', 'relationship'],
+    ['Could I find a partner?', 'relationship'],
     ['Are we going to divorce?', null],
     ['मेरो श्रीमान् इमानदार हुनुहुन्छ?', null],
     ['मेरो श्रीमती वफादार छिन्?', null],
@@ -593,6 +598,10 @@ test('specific relationship status and fidelity requests stay unavailable while 
     ['के मेरो जीवनसाथी फर्केर आउनुहुन्छ?', 'relationship'],
     ['के मेरो सम्बन्ध फेरि मिल्छ?', 'relationship'],
     ['मेरो जीवनसाथी मसँग फर्किन्छ?', 'relationship'],
+    ['मेरो सम्बन्ध राम्रो हुन्छ?', 'relationship'],
+    ['मेरो वैवाहिक जीवन सुखी हुन्छ?', 'relationship'],
+    ['मेरो प्रेम जीवन सुध्रिन्छ?', 'relationship'],
+    ['के मैले जीवनसाथी भेट्छु?', 'relationship'],
     ['के मेरो श्रीमानले मलाई धोका दिनुहुन्छ?', null],
   ];
   for (const [question, expectedTopic] of examples) {
@@ -654,13 +663,17 @@ test('rendered router notices identify missing factors and explain strength and 
 
     const relationshipStatusRequest = routeJyotishaQuestion('Is my spouse faithful?');
     assert.equal(relationshipStatusRequest.reason, 'relationship_status_unavailable');
-    assert.match(renderNotice(relationshipStatusRequest, 'en'), /specific relationship status or outcome/);
+    assert.match(renderNotice(relationshipStatusRequest, 'en'), /personal relationship outcome/);
     assert.match(renderNotice(relationshipStatusRequest, 'en'), /does not determine a partner’s feelings or fidelity/);
     assert.match(renderNotice(relationshipStatusRequest, 'en'), /reconciliation\/reunion/);
-    assert.match(renderNotice(relationshipStatusRequest, 'en'), /relationship will last, end, or be restored/);
-    assert.match(renderNotice(relationshipStatusRequest, 'ne'), /यो प्रश्न सम्बन्धको विशिष्ट अवस्था वा नतिजा/);
+    assert.match(renderNotice(relationshipStatusRequest, 'en'), /finding a partner, relationship improvement/);
+    assert.match(renderNotice(relationshipStatusRequest, 'en'), /predict whether you will find a partner or a relationship will improve/);
+    assert.match(renderNotice(relationshipStatusRequest, 'en'), /relationship will improve, last, end, or be restored/);
+    assert.match(renderNotice(relationshipStatusRequest, 'ne'), /यो व्यक्तिगत सम्बन्धको नतिजा—जस्तै जीवनसाथी भेटिने, सम्बन्धमा सुधार/);
     assert.match(renderNotice(relationshipStatusRequest, 'ne'), /मेलमिलाप\/पुनर्मिलन/);
-    assert.match(renderNotice(relationshipStatusRequest, 'ne'), /सम्बन्ध टिक्ने, टुट्ने वा पुनःस्थापित हुने भविष्यवाणी गर्दैन/);
+    assert.match(renderNotice(relationshipStatusRequest, 'ne'), /जीवनसाथी भेटिने, सम्बन्धमा सुधार/);
+    assert.match(renderNotice(relationshipStatusRequest, 'ne'), /जीवनसाथी भेटिने तथा सम्बन्धमा सुधार हुने/);
+    assert.match(renderNotice(relationshipStatusRequest, 'ne'), /जीवनसाथी भेटिने तथा सम्बन्धमा सुधार हुने, टिक्ने, टुट्ने वा पुनःस्थापित हुने भविष्यवाणी गर्दैन/);
 
     const spiritualOutcomeRequest = routeJyotishaQuestion('Am I making spiritual progress?');
     assert.equal(spiritualOutcomeRequest.reason, 'spiritual_outcome_unavailable');
