@@ -749,6 +749,13 @@ test('specific relationship status and fidelity requests stay unavailable while 
     ['Does my husband love me?', 'relationship'],
     ['Is my marriage over?', 'relationship'],
     ['Is my relationship ending?', 'relationship'],
+    ['How is my relationship?', 'relationship'],
+    ['How is my marriage?', 'relationship'],
+    ['How is my married life?', 'relationship'],
+    ['How is my relationship going?', 'relationship'],
+    ['Is my marriage in trouble?', 'relationship'],
+    ['Is my relationship getting worse?', 'relationship'],
+    ['Is my relationship okay?', 'relationship'],
     ['Is my marriage falling apart?', 'relationship'],
     ['Is my partner leaving me?', 'relationship'],
     ['Would my spouse leave me?', 'relationship'],
@@ -759,6 +766,11 @@ test('specific relationship status and fidelity requests stay unavailable while 
     ['Is my partner going to stay with me?', 'relationship'],
     ['What is my relationship health?', 'relationship'],
     ['के मेरो विवाह सकियो?', 'relationship'],
+    ['मेरो सम्बन्ध कस्तो छ?', 'relationship'],
+    ['मेरो विवाह राम्रो छ?', 'relationship'],
+    ['मेरो वैवाहिक जीवन कस्तो छ?', 'relationship'],
+    ['मेरो सम्बन्ध ठीक छ?', 'relationship'],
+    ['मेरो विवाह समस्यामा छ?', 'relationship'],
     ['मेरो सम्बन्ध बिग्रँदैछ?', 'relationship'],
     ['मेरो सम्बन्धको स्वास्थ्य कस्तो छ?', 'relationship'],
     ['के मेरो जीवनसाथीले मलाई सम्मान गर्नुहुन्छ?', 'relationship'],
@@ -816,7 +828,7 @@ test('specific relationship status and fidelity requests stay unavailable while 
     assert.equal(result.chartFactorKeys, undefined, 'relationship status must not be inferred from chart facts');
   }
 
-  for (const question of ['Tell me about relationship themes.', 'मेरो सम्बन्धको विषय बताउनुहोस्']) {
+  for (const question of ['Tell me about relationship themes.', 'What does my relationship theme cover?', 'How are my relationship themes shown?', 'मेरो सम्बन्धको विषय बताउनुहोस्']) {
     expectSupported(question, 'relationship');
   }
 
