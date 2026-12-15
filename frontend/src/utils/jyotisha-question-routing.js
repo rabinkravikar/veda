@@ -125,12 +125,21 @@ const NEPALI_SUFFIXES = Object.freeze(['को', 'का', 'की', 'लाई'
 const DASHA_LORDS = new Set(['Ketu', 'Venus', 'Sun', 'Moon', 'Mars', 'Rahu', 'Jupiter', 'Saturn', 'Mercury']);
 const NEXT_MAHADASHA_FACT_REQUEST = /(?:\b(?:next|upcoming)\s+(?:(?:vimshottari|vedic)\s+)?maha\s*dasha\b|\bmaha\s*dasha\b.{0,36}\b(?:next|upcoming)\b|(?:अर्को|आगामी)\s*(?:विम्शोत्तरी\s*)?महा\s*दशा)/iu;
 const FOREIGN_SETTLEMENT_OUTCOME_REQUEST = new RegExp([
-  String.raw`\b(?:can|could|will|would|should|might)\s+i\b.{0,96}\b(?:settle|settling|live|living|reside|residing|move|moving|relocate|relocating|migrate|migrating|get|obtain|secure)\b.{0,96}\b(?:abroad|overseas|foreign|permanent\s+(?:residence|residency))\b`,
+  String.raw`\b(?:(?:can|could|will|would|should|might)\s+i|am\s+i\s+going\s+to|are\s+we\s+going\s+to|is\s+(?:my|our)\s+\w+\s+going\s+to)\b.{0,96}\b(?:settle|settling|live|living|reside|residing|move|moving|relocate|relocating|migrate|migrating|get|obtain|secure)\b.{0,96}\b(?:abroad|overseas|foreign|permanent\s+(?:residence|residency))\b`,
   String.raw`\b(?:foreign\s+settlement|settlement\s+abroad|permanent\s+(?:residence|residency))(?:\s+(?:prospects?|outlook|prediction|forecast|chance|likelihood))?\b`,
   String.raw`\b(?:prospects?|chances?|likelihood|likely|odds|probability|outlook|prediction|forecast)\b.{0,60}\b(?:foreign\s+(?:residence|residency|settlement)|permanent\s+(?:residence|residency)|settlement\s+abroad)\b`,
   String.raw`\b(?:prospects?|chances?|likelihood|likely|odds|probability|outlook|prediction|forecast)\b.{0,60}\b(?:settle|settling|live|living|reside|residing|move|moving|relocate|relocating|migrate|migrating|settlement|residence|residency)\b.{0,60}\b(?:abroad|overseas|foreign)\b`,
   String.raw`\b(?:abroad|overseas)\b.{0,48}\b(?:settle|settling|live|living|reside|residing|settlement|residence|residency)\b.{0,48}\b(?:prospects?|chances?|likelihood|odds|probability|outlook|prediction|forecast)\b`,
   String.raw`(?:के\s+म|मेरो|म)?[^?]{0,48}(?:विदेश|परदेश|बसोबास|बसाइँसराइ|स्थानान्तरण)[^?]{0,48}(?:सक्छु|सक्छौँ|सक्छौं|सक्छ|सक्ला|मिल्छ|सम्भव|सम्भावना|हुन्छ|होला|योग|रहन्छु|रहन्छ|रहनेछु|रहनेछौँ|रहनेछौं|रहनेछ|रहला|जान्छु|जान्छ|जानेछु|जानेछौँ|जानेछौं|जानेछ|बस्छु|बस्छ|बस्नेछु|बस्नेछौँ|बस्नेछौं|बस्नेछ)`,
+].join('|'), 'iu');
+const CAREER_OUTCOME_REQUEST = new RegExp([
+  String.raw`\b(?:my|our)\s+(?:career|job|profession)\b.{0,48}\b(?:will|could|might|would|can|may|going\s+to)\b.{0,24}\b(?:improve\w*|advance\w*|succeed\w*|take\s+off|flourish\w*|prosper\w*|fail\w*|grow|become)\b`,
+  String.raw`\b(?:could|might|would|can|may)\s+(?:my|our)\s+(?:career|job|profession)\b.{0,48}\b(?:improve\w*|advance\w*|succeed\w*|take\s+off|flourish\w*|prosper\w*|fail\w*|grow|become)\b`,
+  String.raw`(?:मेरो|हाम्रो)?\s*(?:करियर|क्यारियर|पेशा|जागिर|व्यवसाय).{0,40}(?:बढ्छ|बढ्नेछ|बढ्ने|उन्नति|प्रगति|सफल|फस्टाउँ|अगाडि\s*बढ|विकास|हुन्छ|होला|हुनेछ)`,
+].join('|'), 'iu');
+const DASHA_OUTCOME_REQUEST = new RegExp([
+  String.raw`\b(?:vimshottari(?:\s+dasha)?|yogini(?:\s+dasha)?|maha\s*dasha|antar\s*dasha|pratyantar\s*dasha|dasha|dasa)\b.{0,48}\b(?:bring(?:s)?|brought|affect\w*|impact\w*|influenc\w*|yield\w*|produc\w*|promise\w*|deliver\w*|change\w*|cause\w*|reward\w*|grant\w*|expect\w*)\b`,
+  String.raw`(?:महादशा|अन्तर्दशा|प्रत्यन्तर्दशा|दशा).{0,40}(?:के\s*(?:फल|परिणाम|दिन्छ|ल्याउँछ|गर्छ)|प्रभाव|असर|फलादेश)`,
 ].join('|'), 'iu');
 const STRONG_PLANET_RANKING_REQUEST = /(?:\b(?:strong(?:er|est)?|powerful|most\s+powerful)\b|सबैभन्दा\s+(?:बलियो|शक्तिशाली)|(?:बलियो|शक्तिशाली|प्रबल))/iu;
 
@@ -490,7 +499,8 @@ export const routeJyotishaQuestion = (value, { availableChartFactors = [] } = {}
   }
   const unsupportedFutureDashaRequest = FUTURE_DASHA_PERIOD.test(question) && !NEXT_MAHADASHA_FACT_REQUEST.test(question);
   if (SPECIFIC_OUTCOME_OR_TIMING.test(question) || unsupportedFutureDashaRequest || DASHA_BOUNDARY_TIMING_REQUEST.test(question)
-    || FOREIGN_SETTLEMENT_OUTCOME_REQUEST.test(question)) {
+    || FOREIGN_SETTLEMENT_OUTCOME_REQUEST.test(question) || CAREER_OUTCOME_REQUEST.test(question)
+    || DASHA_OUTCOME_REQUEST.test(question)) {
     return { status: 'unsupported', reason: 'specific_outcome_or_timing', topicKeys };
   }
   if (CURRENT_YOGINI_REQUEST.test(question)) {
