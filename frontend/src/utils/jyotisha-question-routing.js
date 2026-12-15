@@ -180,6 +180,9 @@ const EDUCATION_OUTCOME_REQUEST = new RegExp([
   String.raw`\b(?:is|are)\s+(?:my|our)\s+(?:study|studies|education|learning|school|college|university)\b.{0,40}\b(?:okay|fine|alright|all\s+right|on\s+track|off\s+track|going\s+(?:okay|fine)|doing\s+(?:okay|fine))\b`,
   String.raw`\b(?:am|was)\s+i\b.{0,20}\b(?:doing|performing|faring)\b.{0,12}\b(?:okay|fine|well|badly|poorly|great|terribly)\b.{0,24}\b(?:in|at|with)\s+(?:my\s+)?(?:study|studies|education|learning|exam(?:s)?|school|college|university)\b`,
   String.raw`(?:मेरो|हाम्रो)[^?]{0,24}(?:शिक्षा|अध्ययन|पढाइ|पढाई|सिकाइ|परीक्षा|कलेज|विद्यालय|विश्वविद्यालय)(?:मा|को|का)?[^?]{0,24}कस्तो\s*(?:चलिरहेको|चल्दैछ|भइरहेको|हुँदैछ)`,
+  String.raw`\bwhat\s+(?:is|are)\s+(?:happening|going\s+on)\b.{0,32}\b(?:with|in|at)\s+(?:my|our)\s+(?:study|studies|education|learning|school|college|university)\b`,
+  String.raw`\bhow\s+(?:are|is)\s+(?:things|everything)\s+going\b.{0,24}\b(?:with|in|at)\s+(?:(?:my|our)\s+)?(?:study|studies|education|learning|school|college|university)\b`,
+  String.raw`(?:मेरो|हाम्रो)\s*(?:शिक्षा|अध्ययन|पढाइ|पढाई|सिकाइ|परीक्षा|कलेज|विद्यालय|विश्वविद्यालय)(?:मा|को|का)?[^?]{0,32}(?:अहिले\s*)?(?:के\s+)?(?:भइरहेको|चलिरहेको|चल्दैछ|हुँदैछ)`,
 ].join('|'), 'iu');
 const WEALTH_OUTCOME_REQUEST = new RegExp([
   String.raw`\b(?:my|our)\s+(?:wealth|money|income|earnings?|finances?|financial(?:\s+(?:situation|condition|security|stability))?|resources|assets?)\b.{0,48}\b(?:will|could|might|would|can|may|going\s+to|be|is|are)\b.{0,32}\b(?:grow\w*|increase\w*|improve\w*|rise|rising|go\s+up|expand\w*|succeed\w*|prosper\w*|stabiliz\w*|secure|decline|fall|drop|decrease|lose|suffer|double)\b`,
@@ -212,6 +215,10 @@ const FAMILY_HOME_OUTCOME_REQUEST = new RegExp([
   String.raw`\b(?:is|are)\s+(?:my|our)\s+(?:family(?:\s+(?:life|situation))?|home(?:\s+(?:situation|life))?|household|parents?)\b.{0,40}\b(?:okay|fine|all\s+right|alright|good|bad|poor|well|doing\s+(?:well|badly|poorly)|going\s+(?:well|badly|poorly)|struggling|in\s+(?:trouble|crisis)|under\s+pressure|not\s+(?:okay|well)|stable|peaceful|happy)\b`,
   String.raw`\b(?:are|is)\s+(?:things|everything|all\s+things)\b.{0,36}\b(?:okay|fine|alright|all\s+right|going\s+(?:well|badly|poorly|okay)|doing\s+(?:well|badly|poorly|okay)|in\s+(?:trouble|crisis)|not\s+(?:okay|well))\b.{0,24}\b(?:in|with|for)\s+(?:my|our)\s+(?:family|home|household|parents?)\b`,
   String.raw`(?:(?:मेरो|हाम्रो)[^?]{0,16})?(?:परिवार|घर|गृहस्थी)(?:को|मा|सँग)?[^?]{0,28}(?:कस्तो\s*(?:छ|हो|भइरहेको|चलिरहेको|चल्दैछ|हुँदैछ)|(?:ठीक|ठिक|राम्रो|खराब|सुखी|खुसी|शान्त|स्थिर|समस्यामा|समस्या|कठिनाइ)(?:\s*(?:छ|हो|हुन्छ|भइरहेको|हुँदैछ|रहेको))?)`,
+  String.raw`\bwhat\s+(?:is|are)\s+(?:happening|going\s+on)\b.{0,32}\b(?:with|in|at)\s+(?:my|our)\s+(?:family|home|household|parents?)\b`,
+  String.raw`\bhow\s+(?:are|is)\s+(?:things|everything)\s+(?:at|in|with)\s+(?:(?:my|our)\s+)?(?:home|family|household|parents?)\b`,
+  String.raw`\bwhat\s+(?:is|are)\s+(?:the\s+)?(?:current|present)\s+(?:situation|status|state)\s+(?:with|in|at)\s+(?:my|our)\s+(?:home|family|household)\b`,
+  String.raw`(?:मेरो|हाम्रो)\s*(?:परिवार|घर|गृहस्थी)(?:मा|को)?[^?]{0,24}(?:अहिले|हाल)[^?]{0,20}(?:के\s+)?(?:भइरहेको|चलिरहेको|चल्दैछ|हुँदैछ)`,
 ].join('|'), 'iu');
 const PERSONAL_FINANCIAL_STATUS_REQUEST = new RegExp([
   String.raw`\b(?:am\s+i|is\s+(?:my|our)|are\s+(?:we|my|our)|(?:will|would|could|might|can|may|should)\s+(?:i|we|my|our))\b.{0,56}\b(?:financial(?:ly)?|economic(?:ally)?|money|income|earnings?|finances?|wealth|resources|assets?)\b.{0,48}\b(?:secure|stable|safe|sound|sufficient|adequate|enough|better|worse|good|bad|poor|okay|improv\w*|deteriorat\w*|sustain\w*|stabiliz\w*|doing\s+well|struggling|hardship|trouble|difficulty|at\s+risk|under\s+pressure)\b`,
@@ -502,10 +509,14 @@ const PERSONAL_RELATIONSHIP_STATUS_REQUEST = new RegExp([
   String.raw`\b(?:my|our)\s+(?:relationship|marriage|marital\s+life|married\s+life|love\s+life|partnership)\b.{0,32}\b(?:is|are|seems?|appears?)\b.{0,24}\b(?:in\s+(?:trouble|crisis|difficulty)|get(?:ting)?\s+(?:worse|better)|struggl\w*|okay|fine|poor|bad|unhappy|unhealthy|not\s+going\s+well)\b`,
   String.raw`(?:के\s*)?(?:मेरो|हाम्रो)?\s*(?:सम्बन्ध|विवाह|वैवाहिक\s+जीवन|दाम्पत्य\s+जीवन|प्रेम\s+जीवन)(?:मा|को|ले)?[^?]{0,24}(?:कस्तो\s*(?:छ|हो)|(?:अवस्था|स्थिति)\s*(?:के\s*)?(?:छ|हो)|(?:राम्रो|खराब|ठीक|ठिक|गाह्रो|समस्यामा|स्वस्थ|अस्वस्थ|सन्तुष्ट|असन्तुष्ट|सुध्रि|बिग्र)[^?]{0,8}(?:छ|हो|छैन|हुँदैछ|रहेको|भइरहेको))`,
   String.raw`(?:के\s*)?(?:मेरो|हाम्रो)\s*(?:सम्बन्ध|विवाह|वैवाहिक\s+जीवन|दाम्पत्य\s+जीवन|प्रेम\s+जीवन)(?:मा|को|ले)?[^?]{0,36}(?:स्वास्थ्य|बिग्र|खस्क|अन्त्य|समाप्त|सकियो|टुट|छुट्ट|छोड)`,
+  String.raw`\bhow\s+(?:are|is)\s+(?:things|everything)\b.{0,20}\bbetween\s+(?:me|us)\s+and\s+(?:my|our)\s+(?:partner|spouse|husband|wife)\b`,
+  String.raw`\bwhat\s+(?:is|are)\s+(?:happening|going\s+on)\b.{0,32}\b(?:in|with)\s+(?:my|our)\s+(?:relationship|marriage|marital\s+life|married\s+life|love\s+life|partnership)\b`,
+  String.raw`(?:मेरो|हाम्रो)\s*(?:सम्बन्ध|विवाह|वैवाहिक\s+जीवन|दाम्पत्य\s+जीवन|प्रेम\s+जीवन)(?:मा|को)?[^?]{0,24}कस्तो\s*(?:चलिरहेको|चल्दैछ|भइरहेको|हुँदैछ)`,
 ].join('|'), 'iu');
 const CHART_FACT_INTERPRETATION_REQUEST = /(?:\b(?:mean(?:ing)?|interpret(?:ation)?|indicat(?:e|es|ion|ions)|effect|impact|cause|causes|result|results|outcome|outcomes|trait|personality|benefic|malefic|auspicious|inauspicious|beneficial|harmful|strength|weakness|good|bad|yoga|dosha|forecast|predict(?:ion)?)\b|अर्थ|व्याख्या|संकेत|प्रभाव|परिणाम|फलादेश|गुण|शुभ|अशुभ|दोष|बल|कमजोर)/iu;
 
 const WORD_CODE_POINT = /[\p{L}\p{M}\p{N}]/u;
+
 const previousCodePoint = (value, index) => {
   if (index <= 0) return '';
   const lastUnit = value.charCodeAt(index - 1);
