@@ -27,6 +27,7 @@ test('question routing supports only the existing topic categories in English an
     ['career', 'What does my career theme cover?', 'मेरो करियर'],
     ['career', 'What does my professional prospects theme cover?', 'मेरो पेशागत भविष्यको पठन'],
     ['education', 'What about my education?', 'मेरो पढाइ'],
+    ['education', 'What does my learning theme cover?', 'मेरो सिकाइ'],
     ['wealth', 'How does my wealth outlook read?', 'मेरो धन'],
     ['wealth', 'How does my financial stability theme read?', 'मेरो आर्थिक स्थिरताको विषय'],
     ['family', 'Tell me about family and home.', 'मेरो परिवार'],
@@ -275,10 +276,24 @@ test('personal education and wealth outcomes stay unavailable while neutral them
     ['How did my exams go?', 'education'],
     ['How well did I do on my exam?', 'education'],
     ['How is my education going?', 'education'],
+    ['Is my education improving?', 'education'],
+    ['Are my studies progressing?', 'education'],
+    ['Are my studies getting better?', 'education'],
+    ['Is my exam performance getting better?', 'education'],
+    ['Is my learning improving?', 'education'],
+    ['Is my education getting worse?', 'education'],
+    ['My education is progressing.', 'education'],
+    ['Am I progressing in my studies?', 'education'],
     ['मेरो पढाइ राम्रो छ?', 'education'],
     ['मेरो पढाइ कस्तो छ?', 'education'],
     ['म पढाइमा राम्रो छु?', 'education'],
     ['मेरो परीक्षामा कस्तो भयो?', 'education'],
+    ['मेरो शिक्षा सुधार हुँदैछ?', 'education'],
+    ['मेरो पढाइ सुधार हुँदैछ?', 'education'],
+    ['मेरो अध्ययन प्रगति भइरहेको छ?', 'education'],
+    ['मेरो अध्ययनमा सुधार भइरहेको छ?', 'education'],
+    ['मेरो पढाइ अघि बढिरहेको छ?', 'education'],
+    ['मेरो सिकाइमा सुधार हुँदैछ?', 'education'],
     ['Can my income rise?', 'wealth'],
     ['Would my wealth grow?', 'wealth'],
     ['Could my financial situation improve?', 'wealth'],
@@ -839,8 +854,13 @@ test('rendered router notices identify missing factors and explain strength and 
     const studyNoticeEnglish = renderNotice(studyOutcomeRequest, 'en');
     assert.match(studyNoticeEnglish, /required strength and placement factors and reliable Dasha timing are not validated/);
     assert.match(renderNotice(studyOutcomeRequest, 'ne'), /आवश्यक बल र स्थानसम्बन्धी कारक तथा भरपर्दो दशा समय निर्धारण प्रमाणित छैनन्/);
-    assert.match(studyNoticeEnglish, /no conclusion is made about grades, admissions, income, financial security, wealth, or asset loss/);
+    assert.match(studyNoticeEnglish, /no conclusion is made about learning progress, academic performance, grades, admissions, income, financial security, wealth, or asset loss/);
     assert.doesNotMatch(studyNoticeEnglish, /For timing requests/);
+
+    const studyProgressRequest = routeJyotishaQuestion('Is my education improving?');
+    assert.equal(studyProgressRequest.reason, 'topic_outcome_unavailable');
+    assert.match(renderNotice(studyProgressRequest, 'en'), /study progress or academic performance/);
+    assert.match(renderNotice(studyProgressRequest, 'ne'), /पढाइको प्रगति वा शैक्षिक प्रदर्शन/);
 
     const financialSecurityRequest = routeJyotishaQuestion('Is my money safe?');
     assert.equal(financialSecurityRequest.reason, 'topic_outcome_unavailable');
