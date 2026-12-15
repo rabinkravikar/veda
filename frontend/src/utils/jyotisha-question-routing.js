@@ -5,7 +5,7 @@ const TOPIC_RULES = Object.freeze([
   { key: 'family', terms: ['family', 'home', 'relatives', 'relative', 'household', 'parents', 'परिवार', 'घर', 'आफन्त', 'अभिभावक'] },
   { key: 'travel', terms: ['travel', 'trip', 'trips', 'journey', 'journeys', 'holiday', 'holidays', 'vacation', 'vacations', 'pilgrimage', 'foreign residence', 'foreign residency', 'foreign settlement', 'settlement abroad', 'permanent residence', 'permanent residency', 'overseas', 'abroad', 'migration', 'relocation', 'यात्रा', 'तीर्थ', 'विदेश', 'परदेश', 'बसाइँसराइ', 'बसोबास'] },
   { key: 'spirituality', terms: ['spiritual', 'spirituality', 'spiritual path', 'spiritual direction', 'spiritual growth', 'spiritual practice', 'sadhana', 'sādhana', 'dharma', 'dharma path', 'religious path', 'mantra', 'meditation', 'religion', 'worship', 'pilgrimage', 'आध्यात्मिक', 'आध्यात्मिक मार्ग', 'आध्यात्मिक पथ', 'धर्म', 'धर्ममार्ग', 'धर्म मार्ग', 'साधना', 'मन्त्र', 'मंत्र', 'ध्यान', 'पूजा', 'तीर्थ'] },
-  { key: 'relationship', terms: ['relationship', 'relationships', 'relationship prospect', 'relationship prospects', 'partner', 'partnership', 'marriage', 'married', 'marital', 'marital life', 'marital outlook', 'marital prospect', 'marital prospects', 'married life', 'spouse', 'life partner', 'love', 'love life', 'सम्बन्ध', 'विवाह', 'वैवाहिक', 'दाम्पत्य', 'जीवनसाथी', 'साझेदारी', 'प्रेम'] },
+  { key: 'relationship', terms: ['relationship', 'relationships', 'relationship prospect', 'relationship prospects', 'partner', 'partnership', 'marriage', 'married', 'marital', 'marital life', 'marital outlook', 'marital prospect', 'marital prospects', 'married life', 'spouse', 'life partner', 'love', 'love life', 'सम्बन्ध', 'विवाह', 'वैवाहिक', 'दाम्पत्य', 'जीवनसाथी', 'श्रीमान्', 'श्रीमान', 'श्रीमती', 'पति', 'पत्नी', 'साझेदारी', 'प्रेम'] },
 ]);
 
 export const JYOTISHA_QUESTION_DIVISIONS = Object.freeze([
@@ -426,6 +426,12 @@ const PERSONAL_RELATIONSHIP_QUALITY_REQUEST = new RegExp([
   String.raw`(?:मेरो|हाम्रो)\s*(?:सम्बन्ध|विवाह|वैवाहिक\s+जीवन|दाम्पत्य\s+जीवन|प्रेम\s+जीवन)(?:मा|को|ले)?[^?]{0,28}(?:स्वस्थ|सद्भाव|शान्तिपूर्ण|शान्त|सुखी|खुसी|सन्तुष्ट|सन्तुष्टि|सन्तोष|सुखमय|सुमधुर|मेलमिलाप|सहयोगी|समर्थन)`,
   String.raw`(?:मेरो|हाम्रो)\s*(?:जीवनसाथी|साथी|जोडी|श्रीमान्?|श्रीमती|पति|पत्नी)(?:ले|मा|सँग|को)?[^?]{0,28}(?:सहयोग|सहयोगी|सम्मान|माया|प्रेम|खुसी|सुखी|समर्थन|साथ\s*(?:दिन्छ|दिनुहुन्छ))`,
 ].join('|'), 'iu');
+const PERSONAL_RELATIONSHIP_STATUS_REQUEST = new RegExp([
+  String.raw`\b(?:is|are|will|would|could|might|can|may|should)\s+(?:my|our)\s+(?:relationship|marriage|marital\s+life|love\s+life|partnership)\b.{0,40}\b(?:health\w*|improv\w*|worsen\w*|deteriorat\w*|end\w*|over|fall(?:ing)?\s+apart|break(?:ing)?\s+apart)\b`,
+  String.raw`\b(?:my|our)\s+(?:relationship|marriage|marital\s+life|love\s+life|partnership)\b.{0,40}\b(?:health\w*|improv\w*|worsen\w*|deteriorat\w*|end\w*|over|fall(?:ing)?\s+apart|break(?:ing)?\s+apart)\b`,
+  String.raw`\b(?:(?:is|are|will|would|could|might|can|may|should|does|do)\s+)?(?:my|our)\s+(?:partner|spouse|husband|wife)\b.{0,40}\b(?:leav\w*|stay\w*|respect\w*|care\w*(?:\s+about)?|support\w*|stand\s+by|be\s+there\s+for)\b`,
+  String.raw`(?:के\s*)?(?:मेरो|हाम्रो)\s*(?:सम्बन्ध|विवाह|वैवाहिक\s+जीवन|दाम्पत्य\s+जीवन|प्रेम\s+जीवन)(?:मा|को|ले)?[^?]{0,36}(?:स्वास्थ्य|बिग्र|खस्क|अन्त्य|समाप्त|सकियो|टुट|छुट्ट|छोड)`,
+].join('|'), 'iu');
 const CHART_FACT_INTERPRETATION_REQUEST = /(?:\b(?:mean(?:ing)?|interpret(?:ation)?|indicat(?:e|es|ion|ions)|effect|impact|cause|causes|result|results|outcome|outcomes|trait|personality|benefic|malefic|auspicious|inauspicious|beneficial|harmful|strength|weakness|good|bad|yoga|dosha|forecast|predict(?:ion)?)\b|अर्थ|व्याख्या|संकेत|प्रभाव|परिणाम|फलादेश|गुण|शुभ|अशुभ|दोष|बल|कमजोर)/iu;
 
 const WORD_CODE_POINT = /[\p{L}\p{M}\p{N}]/u;
@@ -574,7 +580,7 @@ export const routeJyotishaQuestion = (value, { availableChartFactors = [] } = {}
     return { status: 'unsupported', reason: 'compatibility_unavailable', topicKeys };
   }
   if ((RELATIONSHIP_STATUS_REQUEST.test(question) || RELATIONSHIP_FUTURE_REQUEST.test(question)
-    || PERSONAL_RELATIONSHIP_QUALITY_REQUEST.test(question))
+    || PERSONAL_RELATIONSHIP_QUALITY_REQUEST.test(question) || PERSONAL_RELATIONSHIP_STATUS_REQUEST.test(question))
     && !EXPLICIT_RELATIONSHIP_TIMING_REQUEST.test(question)) {
     return { status: 'unsupported', reason: 'relationship_status_unavailable', topicKeys };
   }
