@@ -4,7 +4,7 @@ const TOPIC_RULES = Object.freeze([
   { key: 'wealth', terms: ['wealth', 'money', 'income', 'finance', 'financial', 'financial stability', 'financial security', 'financial well-being', 'financial prospects', 'economic stability', 'economic security', 'resources', 'resource', 'gains', 'gain', 'earnings', 'earning', 'धन', 'पैसा', 'आय', 'कमाइ', 'कमाई', 'आर्थिक', 'वित्तीय', 'आर्थिक स्थिरता', 'आर्थिक सुरक्षा', 'वित्तीय स्थिरता', 'वित्तीय सुरक्षा', 'स्रोत', 'लाभ'] },
   { key: 'family', terms: ['family', 'home', 'relatives', 'relative', 'household', 'parents', 'परिवार', 'घर', 'आफन्त', 'अभिभावक'] },
   { key: 'travel', terms: ['travel', 'journey', 'pilgrimage', 'foreign residence', 'foreign residency', 'foreign settlement', 'settlement abroad', 'permanent residence', 'permanent residency', 'overseas', 'abroad', 'migration', 'relocation', 'यात्रा', 'तीर्थ', 'विदेश', 'परदेश', 'बसाइँसराइ', 'बसोबास'] },
-  { key: 'spirituality', terms: ['spiritual', 'spirituality', 'spiritual path', 'spiritual direction', 'spiritual growth', 'dharma', 'dharma path', 'religious path', 'mantra', 'meditation', 'religion', 'worship', 'pilgrimage', 'आध्यात्मिक', 'आध्यात्मिक मार्ग', 'आध्यात्मिक पथ', 'धर्म', 'धर्ममार्ग', 'धर्म मार्ग', 'साधना', 'मन्त्र', 'मंत्र', 'ध्यान', 'पूजा', 'तीर्थ'] },
+  { key: 'spirituality', terms: ['spiritual', 'spirituality', 'spiritual path', 'spiritual direction', 'spiritual growth', 'spiritual practice', 'sadhana', 'sādhana', 'dharma', 'dharma path', 'religious path', 'mantra', 'meditation', 'religion', 'worship', 'pilgrimage', 'आध्यात्मिक', 'आध्यात्मिक मार्ग', 'आध्यात्मिक पथ', 'धर्म', 'धर्ममार्ग', 'धर्म मार्ग', 'साधना', 'मन्त्र', 'मंत्र', 'ध्यान', 'पूजा', 'तीर्थ'] },
   { key: 'relationship', terms: ['relationship', 'relationships', 'relationship prospect', 'relationship prospects', 'partner', 'partnership', 'marriage', 'married', 'marital', 'marital life', 'marital outlook', 'marital prospect', 'marital prospects', 'married life', 'spouse', 'life partner', 'love', 'love life', 'सम्बन्ध', 'विवाह', 'वैवाहिक', 'दाम्पत्य', 'जीवनसाथी', 'साझेदारी', 'प्रेम'] },
 ]);
 
@@ -137,6 +137,12 @@ const CAREER_OUTCOME_REQUEST = new RegExp([
   String.raw`\b(?:could|might|would|can|may)\s+(?:my|our)\s+(?:career|job|profession)\b.{0,48}\b(?:improve\w*|advance\w*|succeed\w*|take\s+off|flourish\w*|prosper\w*|fail\w*|grow|become)\b`,
   String.raw`(?:मेरो|हाम्रो)?\s*(?:करियर|क्यारियर|पेशा|जागिर|व्यवसाय).{0,40}(?:बढ्छ|बढ्नेछ|बढ्ने|उन्नति|प्रगति|सफल|फस्टाउँ|अगाडि\s*बढ|विकास|हुन्छ|होला|हुनेछ)`,
 ].join('|'), 'iu');
+const PERSONAL_SPIRITUAL_REQUEST = /(?:\b(?:am\s+i|have\s+i|did\s+i|will\s+i|can\s+i|is\s+my|has\s+my|does\s+my|are\s+we|will\s+my|can\s+my)\b|(?:^|[^\p{L}\p{M}\p{N}])(?:मेरो|हाम्रो|के\s+मैले|मैले|म)(?=$|[^\p{L}\p{M}\p{N}]))/iu;
+const SPIRITUAL_PRACTICE_TERM = /(?:\b(?:spiritual(?:ly)?|sadhana|sādhana|meditation(?:\s+practice)?|mantra|dharma|moksha|nirvana|enlighten\w*)\b|आध्यात्मिक|साधना|ध्यान|मन्त्र|मंत्र|धर्म|मोक्ष|निर्वाण)/iu;
+const SPIRITUAL_OUTCOME_TERM = /(?:\b(?:progress\w*|advance\w*|success\w*|succeed\w*|work(?:ing)?|effective|attain\w*|achiev\w*|realiz\w*|liberat\w*|bear\s+fruit|result\w*)\b|प्रगति|उन्नति|सफल|फल|परिणाम|सिद्धि|उपलब्धि|प्राप्ति|प्राप्त|पाउँछु|पाउनेछु|भइरहेको|काम\s*गर्छ)/iu;
+const isSpiritualOutcomeRequest = (question) => PERSONAL_SPIRITUAL_REQUEST.test(question)
+  && SPIRITUAL_PRACTICE_TERM.test(question)
+  && SPIRITUAL_OUTCOME_TERM.test(question);
 const DASHA_OUTCOME_REQUEST = new RegExp([
   String.raw`\b(?:vimshottari(?:\s+dasha)?|yogini(?:\s+dasha)?|maha\s*dasha|antar\s*dasha|pratyantar\s*dasha|dasha|dasa)\b.{0,48}\b(?:bring(?:s)?|brought|affect\w*|impact\w*|influenc\w*|yield\w*|produc\w*|promise\w*|deliver\w*|change\w*|cause\w*|reward\w*|grant\w*|expect\w*)\b`,
   String.raw`(?:महादशा|अन्तर्दशा|प्रत्यन्तर्दशा|दशा).{0,40}(?:के\s*(?:फल|परिणाम|दिन्छ|ल्याउँछ|गर्छ)|प्रभाव|असर|फलादेश)`,
@@ -362,17 +368,30 @@ const RELATIONSHIP_STATUS_REQUEST = new RegExp([
 ].join('|'), 'iu');
 const CHART_FACT_INTERPRETATION_REQUEST = /(?:\b(?:mean(?:ing)?|interpret(?:ation)?|indicat(?:e|es|ion|ions)|effect|impact|cause|causes|result|results|outcome|outcomes|trait|personality|benefic|malefic|auspicious|inauspicious|beneficial|harmful|strength|weakness|good|bad|yoga|dosha|forecast|predict(?:ion)?)\b|अर्थ|व्याख्या|संकेत|प्रभाव|परिणाम|फलादेश|गुण|शुभ|अशुभ|दोष|बल|कमजोर)/iu;
 
-const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
+const WORD_CODE_POINT = /[\p{L}\p{M}\p{N}]/u;
+const previousCodePoint = (value, index) => {
+  if (index <= 0) return '';
+  const lastUnit = value.charCodeAt(index - 1);
+  return lastUnit >= 0xdc00 && lastUnit <= 0xdfff && index > 1 ? value.slice(index - 2, index) : value.slice(index - 1, index);
+};
+const nextCodePoint = (value, index) => index >= value.length ? '' : String.fromCodePoint(value.codePointAt(index));
 const matchesTerm = (question, term) => {
-  const escaped = term.split(/\s+/).map(escapeRegExp).join('\\s+');
-  return new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}(?=$|[^\\p{L}\\p{N}])`, 'u').test(question);
+  const normalizedTerm = term.trim().replace(/\s+/gu, ' ').toLocaleLowerCase('en');
+  if (!normalizedTerm) return false;
+  let index = question.indexOf(normalizedTerm);
+  while (index >= 0) {
+    const end = index + normalizedTerm.length;
+    if (!WORD_CODE_POINT.test(previousCodePoint(question, index)) && !WORD_CODE_POINT.test(nextCodePoint(question, end))) return true;
+    index = question.indexOf(normalizedTerm, index + 1);
+  }
+  return false;
 };
 const matchesEntityTerm = (question, term) => matchesTerm(question, term) || NEPALI_SUFFIXES.some((suffix) => matchesTerm(question, `${term}${suffix}`));
 const matchesAny = (question, terms) => terms.some((term) => matchesEntityTerm(question, term));
 const normalizeQuestion = (value) => value.normalize('NFKC')
   .replace(/[०-९]/g, (digit) => String(digit.charCodeAt(0) - 0x0966))
   .replace(/[’']/g, ' ')
+  .replace(/\s+/gu, ' ')
   .trim()
   .toLocaleLowerCase('en');
 
@@ -496,6 +515,9 @@ export const routeJyotishaQuestion = (value, { availableChartFactors = [] } = {}
   }
   if (RELATIONSHIP_STATUS_REQUEST.test(question)) {
     return { status: 'unsupported', reason: 'relationship_status_unavailable', topicKeys };
+  }
+  if (isSpiritualOutcomeRequest(question)) {
+    return { status: 'unsupported', reason: 'spiritual_outcome_unavailable', topicKeys };
   }
   const unsupportedFutureDashaRequest = FUTURE_DASHA_PERIOD.test(question) && !NEXT_MAHADASHA_FACT_REQUEST.test(question);
   if (SPECIFIC_OUTCOME_OR_TIMING.test(question) || unsupportedFutureDashaRequest || DASHA_BOUNDARY_TIMING_REQUEST.test(question)

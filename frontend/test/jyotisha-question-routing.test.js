@@ -234,6 +234,28 @@ test('master-prompt English and Nepali examples route only to existing facts or 
   }
 });
 
+test('personal spiritual progress and attainment questions are unavailable while broad practice themes stay supported', () => {
+  const blocked = [
+    ['Am I making spiritual progress?', ['spirituality']],
+    ['Have I attained spiritual realization?', ['spirituality']],
+    ['Is my sadhana succeeding?', ['spirituality']],
+    ['Will my meditation practice bear fruit?', ['spirituality']],
+    ['मेरो आध्यात्मिक उन्नति हुन्छ?', ['spirituality']],
+    ['मेरो साधनामा प्रगति भइरहेको छ?', ['spirituality']],
+    ['के मैले मोक्ष पाउँछु?', []],
+  ];
+  for (const [question, expectedTopics] of blocked) {
+    const result = routeJyotishaQuestion(question);
+    assert.equal(result.status, 'unsupported', `${question}: ${JSON.stringify(result)}`);
+    assert.equal(result.reason, 'spiritual_outcome_unavailable', question);
+    assert.deepEqual(result.topicKeys, expectedTopics, question);
+    assert.equal(result.chartFactorKeys, undefined, 'no personal practice or attainment is inferred');
+  }
+
+  expectSupported('Tell me about my spiritual path.', 'spirituality');
+  expectSupported('मेरो साधना', 'spirituality');
+});
+
 test('missing returned facts remain unavailable; current Yogini and future Dasha requests never route as current facts', () => {
   const noCurrentVimshottari = routeJyotishaQuestion('What is my current Mahadasha?', { availableChartFactors: ['yogini_birth_facts'] });
   assert.equal(noCurrentVimshottari.reason, 'chart_factor_unavailable');
@@ -540,6 +562,11 @@ test('rendered router notices identify missing factors and explain strength and 
     assert.match(renderNotice(relationshipStatusRequest, 'en'), /does not determine a partner’s feelings or fidelity/);
     assert.match(renderNotice(relationshipStatusRequest, 'ne'), /यो प्रश्न सम्बन्धको विशिष्ट अवस्था वा नतिजा/);
     assert.match(renderNotice(relationshipStatusRequest, 'ne'), /सम्बन्ध टिक्ने\/टुट्ने भविष्यवाणी गर्दैन/);
+
+    const spiritualOutcomeRequest = routeJyotishaQuestion('Am I making spiritual progress?');
+    assert.equal(spiritualOutcomeRequest.reason, 'spiritual_outcome_unavailable');
+    assert.match(renderNotice(spiritualOutcomeRequest, 'en'), /does not assess personal practice, spiritual progress, realization, or attainment/);
+    assert.match(renderNotice(spiritualOutcomeRequest, 'ne'), /व्यक्तिगत अभ्यास, आध्यात्मिक प्रगति, अनुभूति वा उपलब्धिको मूल्याङ्कन गर्दैन/);
 
     const ambiguous = routeJyotishaQuestion('Compare education and career themes.');
     assert.equal(ambiguous.status, 'ambiguous');
