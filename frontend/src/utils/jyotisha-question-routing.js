@@ -137,7 +137,10 @@ const CAREER_OUTCOME_REQUEST = new RegExp([
   String.raw`\b(?:could|might|would|can|may)\s+(?:my|our)\s+(?:career|job|profession)\b.{0,48}\b(?:improve\w*|advance\w*|succeed\w*|take\s+off|flourish\w*|prosper\w*|fail\w*|grow|become)\b`,
   String.raw`\b(?:(?:could|might|would|can|may|should|will)\s+i|am\s+i\s+going\s+to)\b.{0,36}\b(?:find|get|secure|land|obtain)\b.{0,20}\b(?:a\s+)?(?:job|position|employment|career|profession)\b`,
   String.raw`\b(?:(?:could|might|would|can|may|should|will)\s+i|am\s+i\s+going\s+to)\b.{0,36}\b(?:be\s+)?(?:hired|employed)\b`,
+  String.raw`\b(?:could|might|would|can|may|should|will)\s+i\b.{0,32}\b(?:lose|keep|retain|hold|leave|quit)\b.{0,20}\b(?:my\s+)?(?:job|position|employment)\b`,
+  String.raw`\b(?:(?:is|are|will|could|might|would|can|may|should)\s+(?:my|our))\s+(?:job|position|employment|career)\b.{0,32}\b(?:secure|stable|safe|permanent|at\s+risk|remain|continue|last)\b`,
   String.raw`(?:के\s*)?(?:मेरो|हाम्रो|म|मैले|हामी)(?:ले)?[^?]{0,24}(?:जागिर|रोजगारी|पेशा)(?:[^?]{0,20})(?:पाउँछु|पाउनेछु|पाउन\s+सक्छु|सक्छु|मिल्छ|प्राप्त|हुन्छ|होला|हुनेछ|पाउनु)`,
+  String.raw`(?:के\s*)?(?:मेरो|हाम्रो|म|मैले|हामी)(?:ले)?[^?]{0,24}(?:जागिर|रोजगारी|पेशा)(?:[^?]{0,20})(?:गुमाउँछु|गुमाउँछ|गुम्नेछ|गुमाउनेछु|सुरक्षित|असुरक्षित|स्थिर|अस्थिर|टिक्छ|टिक्नेछ|रहन्छ|रहनेछ|जोगिन्छ|जोगिनेछ|जोखिममा)`,
   String.raw`(?:मेरो|हाम्रो)?\s*(?:करियर|क्यारियर|पेशा|जागिर|व्यवसाय).{0,40}(?:बढ्छ|बढ्नेछ|बढ्ने|उन्नति|प्रगति|सफल|फस्टाउँ|अगाडि\s*बढ|विकास|हुन्छ|होला|हुनेछ)`,
 ].join('|'), 'iu');
 const EDUCATION_OUTCOME_REQUEST = new RegExp([
