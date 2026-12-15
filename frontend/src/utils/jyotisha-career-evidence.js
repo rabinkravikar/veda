@@ -29,6 +29,7 @@ const CAREER_HOUSE_TOPICS = Object.freeze({
 const OUTLOOK_SOURCES = Object.freeze([
   { label: { en: 'BPHS Chapter 47, verses 2–3 · Dasha results depend on placement and strength', ne: 'BPHS अध्याय ४७, श्लोक २–३ · दशाफल स्थिति र बलमा निर्भर' }, url: 'https://enjoylearningsanskrit.com/scriptures/parashara/chapter-47/' },
   { label: { en: 'BPHS Chapter 48, verses 1 and 8 · house-lord relations and placement conditions', ne: 'BPHS अध्याय ४८, श्लोक १ र ८ · भाव-स्वामी सम्बन्ध र स्थिति अवस्था' }, url: 'https://enjoylearningsanskrit.com/scriptures/parashara/chapter-48/' },
+  { label: { en: 'BPHS Chapter 48, verse 9 · tenth-lord Dasha with fifth/ninth-lord association', ne: 'BPHS अध्याय ४८, श्लोक ९ · पञ्चम/नवम भाव स्वामीसँग दशमेश दशा सम्बन्ध' }, url: 'https://enjoylearningsanskrit.com/scriptures/parashara/chapter-48/verse-9/' },
   { label: { en: 'Phaladeepika Chapter 15 · house indications', ne: 'फलदीपिका अध्याय १५ · भाव संकेत' }, url: 'https://www.wisdomlib.org/hinduism/book/phaladeepika-by-mantreswara-text-and-translation/d/doc1621587.html' },
   { label: { en: 'Phaladeepika Chapter 20 · Mahadasha indications', ne: 'फलदीपिका अध्याय २० · महादशा संकेत' }, url: 'https://www.wisdomlib.org/hinduism/book/phaladeepika-by-mantreswara-text-and-translation/d/doc1621592.html' },
   { label: { en: 'Phaladeepika Chapter 21 · Dasha/Bhukti results', ne: 'फलदीपिका अध्याय २१ · दशा/भुक्ति फल' }, url: 'https://www.wisdomlib.org/hinduism/book/phaladeepika-by-mantreswara-text-and-translation/d/doc1621593.html' },
@@ -42,6 +43,50 @@ const uniqueHouseForPlanet = (chart, planet) => {
 
 const joinEnglish = (values) => values.length < 2 ? (values[0] || '') : values.length === 2 ? `${values[0]} and ${values[1]}` : `${values.slice(0, -1).join(', ')}, and ${values.at(-1)}`;
 const joinNepali = (values) => values.length < 2 ? (values[0] || '') : `${values.slice(0, -1).join(', ')} र ${values.at(-1)}`;
+
+const d1HouseLord = (chart, houseNumber) => {
+  const house = chart?.houses?.find((item) => item.house === houseNumber);
+  if (!house || !Number.isInteger(house.signIndex) || house.signIndex < 0 || house.signIndex > 11) return null;
+  const lord = RASHI_LORDS[house.signIndex];
+  const placement = uniqueHouseForPlanet(chart, lord);
+  return placement ? { houseNumber, lord, placementHouse: placement.house } : null;
+};
+
+const buildSourceHouseLordCondition = (d1, mahadashaLord) => {
+  const tenth = d1HouseLord(d1, 10);
+  const fifth = d1HouseLord(d1, 5);
+  const ninth = d1HouseLord(d1, 9);
+  if (!tenth || !fifth || !ninth) return {
+    status: 'insufficient_data',
+    en: 'The returned D1 does not provide a unique house lord and placement for Houses 5, 9, and 10, so the BPHS Chapter 48, verse 9 condition cannot be checked. No outcome is inferred.',
+    ne: 'प्राप्त D1 मा भाव 5, 9 र 10 का अद्वितीय स्वामी तथा स्थिति उपलब्ध नभएकाले BPHS अध्याय 48, श्लोक 9 को अवस्था जाँच्न सकिँदैन। कुनै परिणाम अनुमान गरिँदैन।',
+  };
+  if (mahadashaLord !== tenth.lord) return {
+    status: 'not_present',
+    en: `The current Mahadasha lord ${mahadashaLord} is not the returned D1 tenth-house lord ${tenth.lord}; the BPHS Chapter 48, verse 9 condition is not present for this Mahadasha. Its absence is not adverse evidence, and no outcome is inferred.`,
+    ne: `हालका महादशा स्वामी ${mahadashaLord} प्राप्त D1 दशम भावका स्वामी ${tenth.lord} होइनन्; यस महादशामा BPHS अध्याय 48, श्लोक 9 को अवस्था देखिएको छैन। यसको अनुपस्थितिलाई प्रतिकूल प्रमाण मानिँदैन र कुनै परिणाम अनुमान गरिँदैन।`,
+  };
+  const associations = [fifth, ninth]
+    .filter((houseLord) => houseLord.lord !== tenth.lord && houseLord.placementHouse === tenth.placementHouse);
+  if (!associations.length) return {
+    status: 'unconfirmed',
+    en: `The current Mahadasha lord ${mahadashaLord} is the D1 tenth-house lord, but the returned D1 does not show same-house co-occupation with the fifth- or ninth-house lord. This narrow check cannot confirm the BPHS Chapter 48, verse 9 association condition; other forms of association are not assessed. No outcome is inferred.`,
+    ne: `हालका महादशा स्वामी ${mahadashaLord} D1 दशम भावका स्वामी हुन्, तर प्राप्त D1 मा पाँचौँ वा नवौँ भावका स्वामीसँग एउटै भावमा सहस्थिति देखिँदैन। यो सीमित जाँचले BPHS अध्याय 48, श्लोक 9 को सम्बन्ध अवस्था पुष्टि गर्न सक्दैन; अन्य प्रकारका सम्बन्ध मूल्याङ्कन गरिएका छैनन्। कुनै परिणाम अनुमान गरिँदैन।`,
+  };
+  const associationsEn = associations.map(({ houseNumber, lord }) => `${lord} (lord of D1 House ${houseNumber})`);
+  const associationsNe = associations.map(({ houseNumber, lord }) => `D1 भाव ${houseNumber} का स्वामी ${lord}`);
+  const sourceDescriptionsEn = associations.map(({ houseNumber }) => houseNumber === 5
+    ? 'the fifth-house-lord association as auspicious'
+    : 'the ninth-house-lord association as exceedingly auspicious');
+  const sourceDescriptionsNe = associations.map(({ houseNumber }) => houseNumber === 5
+    ? 'पञ्चम भावका स्वामीसँगको सम्बन्धलाई शुभ'
+    : 'नवम भावका स्वामीसँगको सम्बन्धलाई अत्यन्त शुभ');
+  return {
+    status: 'matched',
+    en: `The returned D1 shows current Mahadasha lord ${mahadashaLord} (lord of D1 House 10) co-occupying D1 House ${tenth.placementHouse} with ${joinEnglish(associationsEn)}. BPHS Chapter 48, verse 9 describes ${joinEnglish(sourceDescriptionsEn)}. This source-specific check recognizes same-house D1 co-occupation only; it does not assess planetary strength or Shadbala, aspects, other associations, or a specific career event or outcome.`,
+    ne: `प्राप्त D1 अनुसार हालका महादशा स्वामी ${mahadashaLord} (D1 भाव 10 का स्वामी) D1 भाव ${tenth.placementHouse} मा ${joinNepali(associationsNe)} सँग सहस्थित छन्। BPHS अध्याय 48, श्लोक 9 ले ${joinNepali(sourceDescriptionsNe)} भनी वर्णन गर्छ। यो स्रोत-विशिष्ट जाँचले D1 को एउटै भावमा सहस्थिति मात्र पहिचान गर्छ; यसले ग्रहबल वा षड्बल, दृष्टि, अन्य सम्बन्ध, वा विशेष करियर घटना/परिणामको मूल्याङ्कन गर्दैन।`,
+  };
+};
 
 const buildDashaOutlook = (report) => {
   const d1 = report.divisionalCharts.find((chart) => chart.division === 'D1');
@@ -92,6 +137,7 @@ const buildDashaOutlook = (report) => {
     periodEvidence.push({ period, position, placement, ownedHouses });
   }
 
+  const sourceHouseLordCondition = buildSourceHouseLordCondition(d1, current.mahadasha.lord);
   const linkedCareerHouses = [...new Set(periodEvidence.flatMap(({ placement, ownedHouses }) => [placement.house, ...ownedHouses]))]
     .filter((house) => Object.hasOwn(CAREER_HOUSE_TOPICS, house))
     .sort((left, right) => left - right);
@@ -195,13 +241,14 @@ const buildDashaOutlook = (report) => {
     returnedFacts,
     interpretation,
     periodFactors,
+    sourceHouseLordCondition,
     summary,
     pratyantardashaContext: buildCurrentPratyantardashaContext(report),
     d10Context,
     yoginiContext: yogini,
     disclosure: {
-      en: 'This is a deterministic, source-linked, non-AI conditional career reading—not a promised event or a date-based forecast. The classical framework also weighs planetary strength, aspects/associations, and other chart conditions; this slice does not fully assess them. Nakshatra is shown as returned chart context, not as a standalone event rule. Local positions and Dasha timing are approximate and not ephemeris-certified.',
-      ne: 'यो स्रोतसँग जोडिएको, नियममा आधारित, AI-विहीन सशर्त करियर पठन हो—निश्चित घटना वा मिति-आधारित भविष्यवाणी होइन। शास्त्रीय ढाँचाले ग्रहबल, दृष्टि/सम्बन्ध र अन्य कुण्डली अवस्था पनि विचार गर्छ; यस सीमित भागले तिनको पूर्ण मूल्याङ्कन गर्दैन। नक्षत्र प्राप्त कुण्डली सन्दर्भका रूपमा मात्र देखाइएको हो, छुट्टै घटना नियमका रूपमा होइन। स्थानीय ग्रहस्थिति र दशा समय अनुमानित हुन्, इफेमेरिसबाट प्रमाणित छैनन्।',
+      en: 'This is a deterministic, source-linked, non-AI conditional career reading—not a promised event or a date-based forecast. The source-specific condition below checks only the returned D1 same-house tenth-lord association with the fifth- or ninth-house lord; it does not assess planetary strength/Shadbala, aspects, other associations, or a complete classical judgment. Nakshatra is shown as returned chart context, not as a standalone event rule. Local positions and Dasha timing are approximate and not ephemeris-certified.',
+      ne: 'यो स्रोतसँग जोडिएको, नियममा आधारित, AI-विहीन सशर्त करियर पठन हो—निश्चित घटना वा मिति-आधारित भविष्यवाणी होइन। तलको स्रोत-विशिष्ट अवस्थाले D1 मा दशमेशको पञ्चम वा नवमेशसँग एउटै भावमा सहस्थिति मात्र जाँच्छ; यसले ग्रहबल/षड्बल, दृष्टि, अन्य सम्बन्ध वा पूर्ण शास्त्रीय मूल्याङ्कन गर्दैन। नक्षत्र प्राप्त कुण्डली सन्दर्भका रूपमा मात्र देखाइएको हो, छुट्टै घटना नियमका रूपमा होइन। स्थानीय ग्रहस्थिति र दशा समय अनुमानित हुन्, इफेमेरिसबाट प्रमाणित छैनन्।',
     },
     sources: OUTLOOK_SOURCES,
   };

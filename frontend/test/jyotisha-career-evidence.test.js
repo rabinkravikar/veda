@@ -128,6 +128,28 @@ const moveChartPlanetToHouse = (chart, planet, houseNumber) => {
   }
 };
 
+const moveD1PlanetToSign = (data, planet, signIndex) => {
+  const chart = data.d1Chart;
+  const position = data.planetaryPositions.find((item) => item.name === planet);
+  const sourceHouse = chart.houses.find((house) => house.planets.includes(planet));
+  const targetHouse = chart.houses.find((house) => house.signIndex === signIndex);
+  sourceHouse.planets = sourceHouse.planets.filter((name) => name !== planet);
+  targetHouse.planets.push(planet);
+  const chartPlacement = chart.placements.find((item) => item.planet === planet);
+  if (chartPlacement) chartPlacement.sign = targetHouse.sign;
+  const longitude = signIndex * 30 + position.degreeInSign;
+  const nakshatra = nakshatraFor(longitude);
+  Object.assign(position, {
+    longitude,
+    signIndex,
+    sign: targetHouse.sign,
+    signLord: RASHI_LORDS[signIndex],
+    house: targetHouse.house,
+    nakshatra: nakshatra.name,
+    pada: nakshatra.pada,
+  });
+};
+
 test('career evidence maps the requested D1 houses to returned signs, house lords, and actual planets', () => {
   const evidence = buildJyotishaCareerEvidence(validData());
   assert.deepEqual(CAREER_EVIDENCE_HOUSES, [1, 2, 3, 6, 9, 10, 11]);
@@ -332,6 +354,63 @@ test('career period-factor check separates one lord’s D1 link from the other l
   assert.match(outlook.periodFactors.en, /not evidence of an opposite or adverse result/);
   assert.match(outlook.periodFactors.ne, /करियर भावसँग प्रत्यक्ष D1 सम्बन्ध छैन/);
   assert.doesNotMatch(outlook.periodFactors.en, /Rahu causes|Jupiter guarantees|unfavorable result/i);
+});
+
+test('career BPHS Chapter 48 verse 9 condition uses only exact D1 same-house lords and stays strength-neutral', () => {
+  const matchedData = validData();
+  matchedData.vimshottariDasha.current.mahadasha.lord = 'Saturn';
+  moveD1PlanetToSign(matchedData, 'Saturn', 4);
+  moveD1PlanetToSign(matchedData, 'Sun', 4);
+  const matched = buildJyotishaCareerEvidence(matchedData).dashaOutlook;
+
+  assert.equal(matched.status, 'available');
+  assert.equal(matched.sourceHouseLordCondition.status, 'matched');
+  assert.match(matched.sourceHouseLordCondition.en, /current Mahadasha lord Saturn \(lord of D1 House 10\) co-occupying D1 House 5 with Sun \(lord of D1 House 5\) and Jupiter \(lord of D1 House 9\)/);
+  assert.match(matched.sourceHouseLordCondition.en, /BPHS Chapter 48, verse 9 describes the fifth-house-lord association as auspicious and the ninth-house-lord association as exceedingly auspicious/);
+  assert.match(matched.sourceHouseLordCondition.en, /does not assess planetary strength or Shadbala, aspects, other associations/);
+  assert.match(matched.sourceHouseLordCondition.ne, /महादशा स्वामी Saturn/);
+  assert.match(matched.sourceHouseLordCondition.ne, /पञ्चम भावका स्वामीसँगको सम्बन्धलाई शुभ/);
+  assert.match(matched.sourceHouseLordCondition.ne, /नवम भावका स्वामीसँगको सम्बन्धलाई अत्यन्त शुभ/);
+  assert.ok(matched.sources.some(({ label, url }) => label.en.includes('Chapter 48, verse 9') && url.endsWith('/chapter-48/verse-9/')));
+
+  const fifthOnlyData = validData();
+  fifthOnlyData.vimshottariDasha.current.mahadasha.lord = 'Saturn';
+  moveD1PlanetToSign(fifthOnlyData, 'Saturn', 4);
+  moveD1PlanetToSign(fifthOnlyData, 'Sun', 4);
+  moveD1PlanetToSign(fifthOnlyData, 'Jupiter', 8);
+  const fifthOnly = buildJyotishaCareerEvidence(fifthOnlyData).dashaOutlook.sourceHouseLordCondition;
+  assert.equal(fifthOnly.status, 'matched');
+  assert.match(fifthOnly.en, /fifth-house-lord association as auspicious/);
+  assert.doesNotMatch(fifthOnly.en, /ninth-house-lord association/);
+
+  const ninthOnlyData = validData();
+  ninthOnlyData.vimshottariDasha.current.mahadasha.lord = 'Saturn';
+  moveD1PlanetToSign(ninthOnlyData, 'Saturn', 4);
+  moveD1PlanetToSign(ninthOnlyData, 'Jupiter', 4);
+  moveD1PlanetToSign(ninthOnlyData, 'Sun', 6);
+  const ninthOnly = buildJyotishaCareerEvidence(ninthOnlyData).dashaOutlook.sourceHouseLordCondition;
+  assert.equal(ninthOnly.status, 'matched');
+  assert.match(ninthOnly.en, /ninth-house-lord association as exceedingly auspicious/);
+  assert.doesNotMatch(ninthOnly.en, /fifth-house-lord association/);
+
+  const metricData = structuredClone(matchedData);
+  metricData.planetaryDignity = PLANETS.slice(0, 7).map((name) => ({ name, category: 'exaltation_sign' }));
+  metricData.shadbala = [{ name: 'Saturn', value: 999 }];
+  const withUnvalidatedMetrics = buildJyotishaCareerEvidence(metricData).dashaOutlook;
+  assert.equal(withUnvalidatedMetrics.sourceHouseLordCondition.en, matched.sourceHouseLordCondition.en);
+});
+
+test('career BPHS house-lord condition treats a missing D1 link as unavailable evidence, not an adverse result', () => {
+  const data = validData();
+  data.vimshottariDasha.current.mahadasha.lord = 'Saturn';
+  const outlook = buildJyotishaCareerEvidence(data).dashaOutlook;
+
+  assert.equal(outlook.sourceHouseLordCondition.status, 'unconfirmed');
+  assert.match(outlook.sourceHouseLordCondition.en, /does not show same-house co-occupation with the fifth- or ninth-house lord/);
+  assert.match(outlook.sourceHouseLordCondition.en, /other forms of association are not assessed\. No outcome is inferred/);
+  assert.match(outlook.sourceHouseLordCondition.ne, /अन्य प्रकारका सम्बन्ध मूल्याङ्कन गरिएका छैनन्/);
+  assert.match(outlook.sourceHouseLordCondition.ne, /कुनै परिणाम अनुमान गरिँदैन/);
+  assert.doesNotMatch(outlook.sourceHouseLordCondition.en, /unfavorable|failure|will not succeed/i);
 });
 
 test('topic Pratyantardasha facts are displayed as context and never activate or change the D1 topic rule', () => {
@@ -1005,10 +1084,14 @@ test('rendered career and topic narratives require confirmed premium access whil
     assert.match(authorizedCareer, /Conditional interpretation · D1 links only/);
     assert.match(authorizedCareer, /Mahadasha\/Antardasha D1 factor check/);
     assert.match(authorizedCareer, /Antardasha lord Mars: direct D1 career-house link/);
+    assert.match(authorizedCareer, /Source-named D1 career-house condition/);
+    assert.match(authorizedCareer, /BPHS Chapter 48, verse 9/);
     assert.match(authorizedCareer, /Context only · not an independent trigger/);
     assert.match(authorizedCareerNepali, /प्राप्त कुण्डली तथा दशा तथ्य/);
     assert.match(authorizedCareerNepali, /सशर्त व्याख्या · D1 सम्बन्ध मात्र/);
     assert.match(authorizedCareerNepali, /महादशा\/अन्तर्दशा D1 कारक जाँच/);
+    assert.match(authorizedCareerNepali, /स्रोतमा उल्लेखित D1 करियर-भाव अवस्था/);
+    assert.match(authorizedCareerNepali, /BPHS अध्याय 48, श्लोक 9/);
     const careerFactsBlock = authorizedCareer.match(/<p[^>]*><strong>Returned chart and Dasha facts:\s*<\/strong>\s*([\s\S]*?)<\/p>/)?.[1] || '';
     const careerInterpretationBlock = authorizedCareer.match(/<p[^>]*><strong>Conditional interpretation · D1 links only:\s*<\/strong>\s*([\s\S]*?)<\/p>/)?.[1] || '';
     assert.ok(careerFactsBlock && careerInterpretationBlock, 'career facts and interpretation each render in their own labeled paragraph');
@@ -1060,6 +1143,7 @@ test('rendered career and topic narratives require confirmed premium access whil
     assert.doesNotMatch(deniedCareer, /Jupiter is in Simha/);
     assert.doesNotMatch(deniedCareer, /Returned chart and Dasha facts|Conditional interpretation · D1 links only/);
     assert.doesNotMatch(deniedCareer, /Mahadasha\/Antardasha D1 factor check/);
+    assert.doesNotMatch(deniedCareer, /Source-named D1 career-house condition|BPHS Chapter 48, verse 9/);
     assert.doesNotMatch(deniedCareer, /Returned D10 \(profession\/position context\)/);
     assert.doesNotMatch(deniedCareer, /Pratyantardasha context only/);
     assert.doesNotMatch(deniedTopics, /Jupiter occupies D1 House 5/);

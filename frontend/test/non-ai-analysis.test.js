@@ -29,7 +29,7 @@ test('public Jyotisha summary and PDF are deterministic chart facts, not AI inte
   assert.match(explorerSource, /limited, source-linked, non-AI Dasha theme/);
   assert.match(careerViewSource, /Written career outlook · Premium only · non-AI and conditional/);
   assert.match(careerBuilderSource, /source-linked, non-AI conditional career reading/);
-  assert.match(careerBuilderSource, /planetary strength, aspects\/associations/);
+  assert.match(careerBuilderSource, /planetary strength or Shadbala, aspects, other associations/);
   assert.doesNotMatch(`${careerViewSource}\n${careerBuilderSource}`, /openai|gemini/i);
   assert.match(explorerSource, /No life-event, subject-specific outcome, or advice is inferred/);
   assert.match(explorerSource, /Select its lord to inspect only the chart placements returned by the server/);
