@@ -306,6 +306,27 @@ test('personal family and home outcomes stay unavailable while neutral family th
   expectSupported('मेरो घर', 'family');
 });
 
+test('trip-success and travel-safety outcomes stay unavailable while broad travel themes remain supported', () => {
+  const blocked = [
+    'Could my travel plans work out?',
+    'Would my trip be safe?',
+    'Could I travel safely?',
+    'मेरो यात्रा सफल हुन्छ?',
+    'मेरो यात्रामा सफलता हुन्छ?',
+  ];
+  for (const question of blocked) {
+    const result = routeJyotishaQuestion(question);
+    assert.equal(result.status, 'unsupported', `${question}: ${JSON.stringify(result)}`);
+    assert.equal(result.reason, 'travel_outcome_unavailable', question);
+    assert.ok(result.topicKeys.includes('travel'), question);
+  }
+
+  expectSupported('What travel themes are shown?', 'travel');
+  expectSupported('What does a trip theme cover?', 'travel');
+  expectSupported('Tell me about foreign residence themes.', 'travel');
+  expectSupported('मेरो यात्रा', 'travel');
+});
+
 test('missing returned facts remain unavailable; current Yogini and future Dasha requests never route as current facts', () => {
   const noCurrentVimshottari = routeJyotishaQuestion('What is my current Mahadasha?', { availableChartFactors: ['yogini_birth_facts'] });
   assert.equal(noCurrentVimshottari.reason, 'chart_factor_unavailable');
@@ -633,6 +654,13 @@ test('rendered router notices identify missing factors and explain strength and 
     assert.match(familyNoticeEnglish, /strength and Dasha timing are not independently validated/);
     assert.match(renderNotice(familyOutcomeRequest, 'ne'), /सीमित सशर्त D1 भाव २\/४ सम्बन्ध/);
     assert.doesNotMatch(familyNoticeEnglish, /For timing requests/);
+
+    const travelOutcomeRequest = routeJyotishaQuestion('Could my travel plans work out?');
+    assert.equal(travelOutcomeRequest.reason, 'travel_outcome_unavailable');
+    const travelNoticeEnglish = renderNotice(travelOutcomeRequest, 'en');
+    assert.match(travelNoticeEnglish, /limited conditional D1 house 3\/7\/9\/10 links/);
+    assert.match(travelNoticeEnglish, /does not assess a specific trip, destination, or safety/);
+    assert.match(renderNotice(travelOutcomeRequest, 'ne'), /विशेष यात्रा, गन्तव्य वा सुरक्षाको मूल्याङ्कन गर्दैन/);
 
     const ambiguous = routeJyotishaQuestion('Compare education and career themes.');
     assert.equal(ambiguous.status, 'ambiguous');

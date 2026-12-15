@@ -3,7 +3,7 @@ const TOPIC_RULES = Object.freeze([
   { key: 'education', terms: ['education', 'study', 'studies', 'studying', 'learning', 'school', 'college', 'exam', 'exams', 'शिक्षा', 'अध्ययन', 'पढाइ', 'पढाई', 'परीक्षा'] },
   { key: 'wealth', terms: ['wealth', 'money', 'income', 'finance', 'financial', 'financial stability', 'financial security', 'financial well-being', 'financial prospects', 'economic stability', 'economic security', 'resources', 'resource', 'gains', 'gain', 'earnings', 'earning', 'धन', 'पैसा', 'आय', 'आम्दानी', 'कमाइ', 'कमाई', 'आर्थिक', 'वित्तीय', 'आर्थिक स्थिरता', 'आर्थिक सुरक्षा', 'वित्तीय स्थिरता', 'वित्तीय सुरक्षा', 'स्रोत', 'लाभ'] },
   { key: 'family', terms: ['family', 'home', 'relatives', 'relative', 'household', 'parents', 'परिवार', 'घर', 'आफन्त', 'अभिभावक'] },
-  { key: 'travel', terms: ['travel', 'journey', 'pilgrimage', 'foreign residence', 'foreign residency', 'foreign settlement', 'settlement abroad', 'permanent residence', 'permanent residency', 'overseas', 'abroad', 'migration', 'relocation', 'यात्रा', 'तीर्थ', 'विदेश', 'परदेश', 'बसाइँसराइ', 'बसोबास'] },
+  { key: 'travel', terms: ['travel', 'trip', 'trips', 'journey', 'journeys', 'holiday', 'holidays', 'vacation', 'vacations', 'pilgrimage', 'foreign residence', 'foreign residency', 'foreign settlement', 'settlement abroad', 'permanent residence', 'permanent residency', 'overseas', 'abroad', 'migration', 'relocation', 'यात्रा', 'तीर्थ', 'विदेश', 'परदेश', 'बसाइँसराइ', 'बसोबास'] },
   { key: 'spirituality', terms: ['spiritual', 'spirituality', 'spiritual path', 'spiritual direction', 'spiritual growth', 'spiritual practice', 'sadhana', 'sādhana', 'dharma', 'dharma path', 'religious path', 'mantra', 'meditation', 'religion', 'worship', 'pilgrimage', 'आध्यात्मिक', 'आध्यात्मिक मार्ग', 'आध्यात्मिक पथ', 'धर्म', 'धर्ममार्ग', 'धर्म मार्ग', 'साधना', 'मन्त्र', 'मंत्र', 'ध्यान', 'पूजा', 'तीर्थ'] },
   { key: 'relationship', terms: ['relationship', 'relationships', 'relationship prospect', 'relationship prospects', 'partner', 'partnership', 'marriage', 'married', 'marital', 'marital life', 'marital outlook', 'marital prospect', 'marital prospects', 'married life', 'spouse', 'life partner', 'love', 'love life', 'सम्बन्ध', 'विवाह', 'वैवाहिक', 'दाम्पत्य', 'जीवनसाथी', 'साझेदारी', 'प्रेम'] },
 ]);
@@ -154,6 +154,12 @@ const FAMILY_HOME_OUTCOME_REQUEST = new RegExp([
   String.raw`\b(?:my|our)\s+(?:family(?:\s+(?:life|situation))?|home|household|parents?)\b.{0,48}\b(?:will|could|might|would|can|may|going\s+to|be|is|are)\b.{0,32}\b(?:improve\w*|be\s+happy|happier|happy|peaceful|stable|succeed\w*|prosper\w*|grow|own\w*|buy|build\w*|purchase|acquire|safe|healthy|well)\b`,
   String.raw`\b(?:will|could|would|might|can|may|should)\s+(?:my|our)\s+(?:family(?:\s+(?:life|situation))?|home|household|parents?)\b.{0,48}\b(?:improve\w*|be\s+happy|happier|happy|peaceful|stable|succeed\w*|prosper\w*|grow|own\w*|buy|build\w*|purchase|acquire|safe|healthy|well)\b`,
   String.raw`(?:मेरो|हाम्रो)?\s*(?:परिवार|घर|गृहस्थी|अभिभावक)(?:को|मा|सँग)?[^?]{0,28}(?:सुखी|खुसी|शान्त|सुधार|सुध्रि|स्थिर|सफल|बन्छ|बनाउँछु|किन्छु|किन्नेछु|किन्ने|निर्माण|स्वामित्व|प्राप्त|मिल्छ|हुन्छ|होला|हुनेछ)`,
+].join('|'), 'iu');
+const TRAVEL_OUTCOME_REQUEST = new RegExp([
+  String.raw`\b(?:my|our)\s+(?:travel(?:\s+plans?)?|trip|journey|journeys|holiday|vacation|pilgrimage)\b.{0,48}\b(?:will|could|might|would|can|may|going\s+to|be|is|are)\b.{0,32}\b(?:work\s+out|go\s+well|succeed\w*|safe|safely|successful|successfully|smooth\w*|happen|secure|enjoyable|pleasant|comfortable|worthwhile)\b`,
+  String.raw`\b(?:will|could|would|might|can|may|should)\s+(?:my|our)\s+(?:travel(?:\s+plans?)?|trip|journey|holiday|vacation|pilgrimage)\b.{0,48}\b(?:work\s+out|go\s+well|succeed\w*|safe|safely|successful|successfully|smooth\w*|happen|secure|enjoyable|pleasant|comfortable|worthwhile)\b`,
+  String.raw`\b(?:could|would|might|can|may|should)\s+i\b.{0,36}\b(?:travel|go|take)\b.{0,32}\b(?:safely|smoothly|successfully|well|a\s+successful\s+trip)\b`,
+  String.raw`(?:मेरो|हाम्रो)?\s*(?:विदेश\s+)?(?:यात्रा|तीर्थयात्रा)(?:मा|को)?[^?]{0,36}(?:सफल|सफलता|सुखद|सुरक्षित|सुरक्षा|सहज|राम्रो|ठीक|लाभ|फल)(?:\s*(?:हुन्छ|होला|हुनेछ|रहन्छ|मिल्छ))?`,
 ].join('|'), 'iu');
 const PERSONAL_SPIRITUAL_REQUEST = /(?:\b(?:am\s+i|have\s+i|did\s+i|will\s+i|can\s+i|is\s+my|has\s+my|does\s+my|are\s+we|will\s+my|can\s+my)\b|(?:^|[^\p{L}\p{M}\p{N}])(?:मेरो|हाम्रो|के\s+मैले|मैले|म)(?=$|[^\p{L}\p{M}\p{N}]))/iu;
 const SPIRITUAL_PRACTICE_TERM = /(?:\b(?:spiritual(?:ly)?|sadhana|sādhana|meditation(?:\s+practice)?|mantra|dharma|moksha|nirvana|enlighten\w*)\b|आध्यात्मिक|साधना|ध्यान|मन्त्र|मंत्र|धर्म|मोक्ष|निर्वाण)/iu;
@@ -539,6 +545,9 @@ export const routeJyotishaQuestion = (value, { availableChartFactors = [] } = {}
   }
   if (FAMILY_HOME_OUTCOME_REQUEST.test(question)) {
     return { status: 'unsupported', reason: 'family_home_outcome_unavailable', topicKeys };
+  }
+  if (TRAVEL_OUTCOME_REQUEST.test(question)) {
+    return { status: 'unsupported', reason: 'travel_outcome_unavailable', topicKeys };
   }
   if (isSpiritualOutcomeRequest(question)) {
     return { status: 'unsupported', reason: 'spiritual_outcome_unavailable', topicKeys };
