@@ -685,8 +685,12 @@ test('personal career success and status questions stay unavailable while broad 
     'Is my job going well?',
     'Do I have good career prospects?',
     'Am I doing well at work?',
+    'How is my career?',
+    'How is my job?',
     'How is my career going?',
     'How am I doing at work?',
+    'Is my career in trouble?',
+    'Is my work going badly?',
     'Is my career progressing?',
     'Is my job improving?',
     'Is my employment getting better?',
@@ -694,11 +698,13 @@ test('personal career success and status questions stay unavailable while broad 
     'My career seems to be improving; what does my chart say?',
     'Am I progressing in my career?',
     'मेरो जागिर राम्रो छ?',
+    'मेरो काम कस्तो छ?',
     'मेरो पेशागत जीवन कस्तो छ?',
     'म आफ्नो करियरमा सफल छु?',
     'मेरो जागिरमा सुधार हुँदैछ?',
     'मेरो पेशागत जीवन अघि बढिरहेको छ?',
     'मेरो रोजगारी राम्रो हुँदैछ?',
+    'मेरो रोजगारीमा समस्या छ?',
   ];
   for (const question of blocked) {
     const result = routeJyotishaQuestion(question);
@@ -712,6 +718,8 @@ test('personal career success and status questions stay unavailable while broad 
   expectSupported('What are my career prospects?', 'career');
   expectSupported('What does my career theme cover?', 'career');
   expectSupported('Tell me about career themes.', 'career');
+  expectSupported('How is my career theme represented?', 'career');
+  expectSupported('How do career themes appear in my chart?', 'career');
 });
 
 test('Kundali compatibility and matching questions do not route to the broad relationship outlook', () => {
