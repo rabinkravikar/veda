@@ -290,6 +290,9 @@ test('personal education and wealth outcomes stay unavailable while neutral them
     ['What has been going on with my education?', 'education'],
     ['How has my learning been recently?', 'education'],
     ['What has been happening with my learning?', 'education'],
+    ['How have things been at school lately?', 'education'],
+    ['What has been happening at school recently?', 'education'],
+    ['How have things been with school lately?', 'education'],
     ['How have my exams been lately?', 'education'],
     ['पछिल्लो समय मेरो परीक्षा कस्तो चलिरहेको छ?', 'education'],
     ['मेरो पढाइमा के भइरहेको छ?', 'education'],
@@ -364,6 +367,7 @@ test('personal education and wealth outcomes stay unavailable while neutral them
   expectSupported('How is my education theme represented?', 'education');
   expectSupported('How has my education theme been represented?', 'education');
   expectSupported('How have my exam themes been represented?', 'education');
+  expectSupported('How do school themes appear in my chart?', 'education');
   expectSupported('मेरो शिक्षा विषयलाई चार्टमा कसरी देखाइएको छ?', 'education');
   expectSupported('What does my wealth outlook cover?', 'wealth');
   expectSupported('How has my wealth theme been represented?', 'wealth');
@@ -456,6 +460,13 @@ test('personal family and home outcomes stay unavailable while neutral family th
     'What is the current situation with my home?',
     'What has been happening with my family lately?',
     'How have things been with my family lately?',
+    'How have things been at home lately?',
+    'What has been happening at home lately?',
+    'What has been going on at home recently?',
+    'How have things been in the family recently?',
+    'What has been happening in the family lately?',
+    'घरमा के हुँदै आएको छ?',
+    'परिवारमा के हुँदै आएको छ?',
     'मेरो परिवारमा अहिले के भइरहेको छ?',
     'पछिल्लो समय मेरो परिवारमा के भइरहेको छ?',
     'मेरो परिवारमा के हुँदै आएको छ?',
