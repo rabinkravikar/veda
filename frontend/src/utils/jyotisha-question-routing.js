@@ -396,6 +396,9 @@ const CURRENT_YOGINI_REQUEST = /(?:\b(?:current|present|ongoing|now)\b.{0,40}\b(
 const KUNDALI_COMPATIBILITY_REQUEST = new RegExp([
   String.raw`\b(?:compatib(?:ility|le)|(?:kundali|kundli)\s+(?:match(?:ing)?|compatibility)|ashta\s*koota|ashtakoota|(?:36|thirty[-\s]+six)[-\s]+guna|guna\s+(?:milan|matching|match|score)|marriage\s+compatibility|matchmaking|do\s+(?:our|these)\s+(?:charts?|kundalis?)\s+match)\b`,
   String.raw`(?:कुण्डली|कुन्डली|जन्मकुण्डली|जन्मकुन्डली)\s*(?:मिलान|मिल्छ|मिल्दैन)|गुण\s*मिलान|विवाह\s*मिलान|जोडी\s*मिलान|(?:हाम्रो|हामी|दुवै|पार्टनर|जीवनसाथी).{0,32}(?:मिलान|मेल|मिल्छ|मिल्दैन)`,
+  String.raw`\b(?:is|are)\s+(?:my|our)\s+(?:partner|spouse|husband|wife)\b.{0,28}\b(?:the\s+)?(?:right|correct|best)\s+(?:person|partner|spouse|match)\b`,
+  String.raw`\b(?:is|are)\s+(?:my|our)\s+(?:partner|spouse|husband|wife)\b.{0,28}\b(?:right|correct|best)\s+for\s+(?:me|us)\b`,
+  String.raw`(?:के\s*)?(?:मेरो|हाम्रो)\s*(?:जीवनसाथी|साथी|जोडी|श्रीमान्?|श्रीमती|पति|पत्नी)[^?]{0,24}(?:मेरो\s+लागि\s*)?(?:सही|उपयुक्त|उत्तम)[^?]{0,12}(?:हुनुहुन्छ|हुन्छ|छ|होला)?`,
 ].join('|'), 'iu');
 const RELATIONSHIP_STATUS_REQUEST = new RegExp([
   String.raw`\b(?:faithful(?:ness)?|loyal(?:ty)?|cheat(?:ing)?|infidelity|affair|trust(?:worthy)?|(?:love|loves)\s+me|(?:relationship|marriage|marital)\s+(?:status|stability|stable|strength|strong|last|lasting|surviv(?:e|es)|succeed|successful|happy|success)|(?:status|stability)\s+of\s+(?:my|our|the)\s+(?:relationship|marriage)|(?:spouse|husband|wife|partner)\s+(?:faithful|loyal|love|loves)|divorc(?:e|ed|ing|es)|separat(?:e|ion)|break(?:ing)?\s+up)\b`,
@@ -413,6 +416,15 @@ const RELATIONSHIP_FUTURE_REQUEST = new RegExp([
   String.raw`\b(?:my|our|this)\s+(?:relationship|marriage|marital\s+life|love\s+life)\b.{0,28}\b(?:future|prospects?)\b`,
   String.raw`\b(?:future|prospects?)\s+of\s+(?:my|our|this)\s+(?:relationship|marriage|marital\s+life|love\s+life)\b`,
   String.raw`(?:मेरो|हाम्रो|यो|यस)\s*(?:सम्बन्ध|विवाह|वैवाहिक\s+जीवन|दाम्पत्य\s+जीवन|प्रेम\s+जीवन)(?:को)?[^?]{0,24}(?:भविष्य|आगामी)`,
+].join('|'), 'iu');
+const PERSONAL_RELATIONSHIP_QUALITY_REQUEST = new RegExp([
+  String.raw`\b(?:is|are|will|would|could|might|can|may|should|does|do)\s+(?:my|our)\s+(?:relationship|marriage|marital\s+life|love\s+life|partnership)\b.{0,40}\b(?:healthy|harmonious|peaceful|fulfilling|supportive|happy|loving|good|well|satisfied|satisfying|strong)\b`,
+  String.raw`\b(?:my|our)\s+(?:relationship|marriage|marital\s+life|love\s+life|partnership)\b.{0,40}\b(?:healthy|harmonious|peaceful|fulfilling|supportive|happy|loving|good|well|satisfied|satisfying|strong)\b`,
+  String.raw`\b(?:is|are|will|would|could|might|can|may|should|does|do)\s+(?:my|our)\s+(?:partner|spouse|husband|wife)\b.{0,36}\b(?:supportive|respectful|loving|happy|kind|caring|faithful|loyal)\b`,
+  String.raw`\bhow\s+(?:healthy|harmonious|peaceful|fulfilling|supportive|happy|loving|good|strong)\s+(?:is|are)\s+(?:my|our)\s+(?:relationship|marriage|partnership)\b`,
+  String.raw`\bhow\s+(?:supportive|respectful|loving|caring|happy|kind|faithful|loyal)\s+(?:is|are)\s+(?:my|our)\s+(?:partner|spouse|husband|wife)\b`,
+  String.raw`(?:मेरो|हाम्रो)\s*(?:सम्बन्ध|विवाह|वैवाहिक\s+जीवन|दाम्पत्य\s+जीवन|प्रेम\s+जीवन)(?:मा|को|ले)?[^?]{0,28}(?:स्वस्थ|सद्भाव|शान्तिपूर्ण|शान्त|सुखी|खुसी|सन्तुष्ट|सन्तुष्टि|सन्तोष|सुखमय|सुमधुर|मेलमिलाप|सहयोगी|समर्थन)`,
+  String.raw`(?:मेरो|हाम्रो)\s*(?:जीवनसाथी|साथी|जोडी|श्रीमान्?|श्रीमती|पति|पत्नी)(?:ले|मा|सँग|को)?[^?]{0,28}(?:सहयोग|सहयोगी|सम्मान|माया|प्रेम|खुसी|सुखी|समर्थन|साथ\s*(?:दिन्छ|दिनुहुन्छ))`,
 ].join('|'), 'iu');
 const CHART_FACT_INTERPRETATION_REQUEST = /(?:\b(?:mean(?:ing)?|interpret(?:ation)?|indicat(?:e|es|ion|ions)|effect|impact|cause|causes|result|results|outcome|outcomes|trait|personality|benefic|malefic|auspicious|inauspicious|beneficial|harmful|strength|weakness|good|bad|yoga|dosha|forecast|predict(?:ion)?)\b|अर्थ|व्याख्या|संकेत|प्रभाव|परिणाम|फलादेश|गुण|शुभ|अशुभ|दोष|बल|कमजोर)/iu;
 
@@ -561,7 +573,8 @@ export const routeJyotishaQuestion = (value, { availableChartFactors = [] } = {}
   if (KUNDALI_COMPATIBILITY_REQUEST.test(question)) {
     return { status: 'unsupported', reason: 'compatibility_unavailable', topicKeys };
   }
-  if ((RELATIONSHIP_STATUS_REQUEST.test(question) || RELATIONSHIP_FUTURE_REQUEST.test(question))
+  if ((RELATIONSHIP_STATUS_REQUEST.test(question) || RELATIONSHIP_FUTURE_REQUEST.test(question)
+    || PERSONAL_RELATIONSHIP_QUALITY_REQUEST.test(question))
     && !EXPLICIT_RELATIONSHIP_TIMING_REQUEST.test(question)) {
     return { status: 'unsupported', reason: 'relationship_status_unavailable', topicKeys };
   }

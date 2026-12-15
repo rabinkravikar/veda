@@ -553,12 +553,15 @@ test('Kundali compatibility and matching questions do not route to the broad rel
   const examples = [
     ['Are my partner and I compatible according to Kundali?', 'relationship'],
     ['Can you check compatibility with my partner?', 'relationship'],
+    ['Is my spouse the right person for me?', 'relationship'],
+    ['Is my partner right for me?', 'relationship'],
     ['What is our Kundali match?', null],
     ['What is our Ashtakoota score?', null],
     ['मेरो पार्टनरसँग कुण्डली मिलान कस्तो छ?', null],
     ['हाम्रो गुण मिलान कति भयो?', null],
     ['के हाम्रो विवाह मिल्छ?', 'relationship'],
     ['हामी दुवैको सम्बन्धको मिलान कस्तो छ?', 'relationship'],
+    ['के मेरो जीवनसाथी मेरो लागि सही हुनुहुन्छ?', 'relationship'],
   ];
   for (const [question, expectedTopic] of examples) {
     const result = routeJyotishaQuestion(question, { availableChartFactors: ['varga_d1', 'varga_d9'] });
@@ -592,6 +595,14 @@ test('specific relationship status and fidelity requests stay unavailable while 
     ['Does my relationship have a future?', 'relationship'],
     ['Does my marriage have a future?', 'relationship'],
     ['What is the future of my relationship?', 'relationship'],
+    ['Is my relationship healthy?', 'relationship'],
+    ['Would my relationship be healthy?', 'relationship'],
+    ['Can my marriage be peaceful?', 'relationship'],
+    ['Might our relationship stay strong?', 'relationship'],
+    ['Could my partnership be harmonious?', 'relationship'],
+    ['Would my partner be supportive?', 'relationship'],
+    ['How healthy is my relationship?', 'relationship'],
+    ['How supportive is my partner?', 'relationship'],
     ['Are we going to divorce?', null],
     ['मेरो श्रीमान् इमानदार हुनुहुन्छ?', null],
     ['मेरो श्रीमती वफादार छिन्?', null],
@@ -608,6 +619,11 @@ test('specific relationship status and fidelity requests stay unavailable while 
     ['मेरो सम्बन्धको भविष्य कस्तो छ?', 'relationship'],
     ['मेरो विवाहको भविष्य कस्तो छ?', 'relationship'],
     ['मेरो वैवाहिक जीवनको भविष्य के होला?', 'relationship'],
+    ['मेरो सम्बन्ध स्वस्थ छ?', 'relationship'],
+    ['मेरो सम्बन्धमा सद्भाव छ?', 'relationship'],
+    ['मेरो वैवाहिक जीवन शान्तिपूर्ण छ?', 'relationship'],
+    ['मेरो विवाह सुखमय हुन्छ?', 'relationship'],
+    ['के मेरो जीवनसाथी सहयोगी हुनुहुन्छ?', 'relationship'],
     ['के मेरो श्रीमानले मलाई धोका दिनुहुन्छ?', null],
   ];
   for (const [question, expectedTopic] of examples) {
@@ -677,15 +693,17 @@ test('rendered router notices identify missing factors and explain strength and 
 
     const relationshipStatusRequest = routeJyotishaQuestion('Is my spouse faithful?');
     assert.equal(relationshipStatusRequest.reason, 'relationship_status_unavailable');
-    assert.match(renderNotice(relationshipStatusRequest, 'en'), /personal relationship outcome/);
-    assert.match(renderNotice(relationshipStatusRequest, 'en'), /does not determine a partner’s feelings or fidelity/);
+    assert.match(renderNotice(relationshipStatusRequest, 'en'), /personal relationship status or outcome/);
+    assert.match(renderNotice(relationshipStatusRequest, 'en'), /whether a relationship is healthy, harmonious, peaceful, or supportive/);
+    assert.match(renderNotice(relationshipStatusRequest, 'en'), /does not determine a partner’s feelings, support, or fidelity, assess relationship quality/);
     assert.match(renderNotice(relationshipStatusRequest, 'en'), /reconciliation\/reunion/);
     assert.match(renderNotice(relationshipStatusRequest, 'en'), /finding a partner, relationship improvement/);
     assert.match(renderNotice(relationshipStatusRequest, 'en'), /whether an existing relationship has a future/);
     assert.match(renderNotice(relationshipStatusRequest, 'en'), /predict whether you will find a partner or a relationship will improve/);
     assert.match(renderNotice(relationshipStatusRequest, 'en'), /relationship will improve, last, end, be restored/);
     assert.match(renderNotice(relationshipStatusRequest, 'en'), /or have a future/);
-    assert.match(renderNotice(relationshipStatusRequest, 'ne'), /यो व्यक्तिगत सम्बन्धको नतिजा—जस्तै हालको सम्बन्धको भविष्य, जीवनसाथी भेटिने, सम्बन्धमा सुधार/);
+    assert.match(renderNotice(relationshipStatusRequest, 'ne'), /यो व्यक्तिगत सम्बन्धको अवस्था वा नतिजा—जस्तै सम्बन्ध स्वस्थ, सद्भावपूर्ण, शान्त वा सहयोगी छ कि छैन/);
+    assert.match(renderNotice(relationshipStatusRequest, 'ne'), /साथी सहयोगी छ कि छैन/);
     assert.match(renderNotice(relationshipStatusRequest, 'ne'), /मेलमिलाप\/पुनर्मिलन/);
     assert.match(renderNotice(relationshipStatusRequest, 'ne'), /जीवनसाथी भेटिने, सम्बन्धमा सुधार/);
     assert.match(renderNotice(relationshipStatusRequest, 'ne'), /जीवनसाथी भेटिने तथा सम्बन्धमा सुधार हुने/);
