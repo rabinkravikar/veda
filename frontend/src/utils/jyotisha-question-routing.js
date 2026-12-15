@@ -227,6 +227,10 @@ const FAMILY_HOME_OUTCOME_REQUEST = new RegExp([
   String.raw`\bhow\s+(?:are|is)\s+(?:things|everything)\s+(?:at|in|with)\s+(?:(?:my|our)\s+)?(?:home|family|household|parents?)\b`,
   String.raw`\bwhat\s+(?:is|are)\s+(?:the\s+)?(?:current|present)\s+(?:situation|status|state)\s+(?:with|in|at)\s+(?:my|our)\s+(?:home|family|household)\b`,
   String.raw`(?:मेरो|हाम्रो)\s*(?:परिवार|घर|गृहस्थी)(?:मा|को)?[^?]{0,24}(?:अहिले|हाल)[^?]{0,20}(?:के\s+)?(?:भइरहेको|चलिरहेको|चल्दैछ|हुँदैछ)`,
+  String.raw`\bhow\s+(?:has|have)\s+(?:my|our)\s+(?:family(?:\s+(?:life|situation))?|home(?:\s+situation)?|household|parents?)\b(?!\s+(?:theme|themes|outlook|topic|domain)\b)(?!.*\b(?:represented|shown|depicted|described|portrayed|illustrated)\b)`,
+  String.raw`\bhow\s+(?:has|have)\s+(?:things|everything)\s+been\b.{0,24}\b(?:with|in|at)\s+(?:my|our)\s+(?:family|home|household|parents?)\b(?!\s+(?:theme|themes|outlook|topic|domain)\b)(?!.*\b(?:represented|shown|depicted|described|portrayed|illustrated)\b)`,
+  String.raw`\bwhat\s+(?:has|have)\s+been\s+(?:happening|going\s+on)\b.{0,32}\b(?:with|in|at)\s+(?:my|our)\s+(?:family|home|household|parents?)\b(?!\s+(?:theme|themes|outlook|topic|domain)\b)(?!.*\b(?:represented|shown|depicted|described|portrayed|illustrated)\b)`,
+  String.raw`(?:(?:पछिल्लो\s+समय|हालै|हाल|अहिले)\s*)?(?:मेरो|हाम्रो)[^?]{0,20}(?:परिवार|घर|गृहस्थी|अभिभावक)(?:मा|को|सँग)?[^?]{0,28}(?:के\s*)?(?:भइरहेको|हुँदै(?:\s*आएको)?|आइरहेको|चलिरहेको|चल्दै(?:\s*आएको)?|रहेको)\s*(?:छ|छन्|छौँ|छौं)?`,
 ].join('|'), 'iu');
 const PERSONAL_FINANCIAL_STATUS_REQUEST = new RegExp([
   String.raw`\b(?:am\s+i|is\s+(?:my|our)|are\s+(?:we|my|our)|(?:will|would|could|might|can|may|should)\s+(?:i|we|my|our))\b.{0,56}\b(?:financial(?:ly)?|economic(?:ally)?|money|income|earnings?|finances?|wealth|resources|assets?)\b.{0,48}\b(?:secure|stable|safe|sound|sufficient|adequate|enough|better|worse|good|bad|poor|okay|improv\w*|deteriorat\w*|sustain\w*|stabiliz\w*|doing\s+well|struggling|hardship|trouble|difficulty|at\s+risk|under\s+pressure)\b`,
@@ -524,6 +528,10 @@ const PERSONAL_RELATIONSHIP_STATUS_REQUEST = new RegExp([
   String.raw`\bhow\s+(?:are|is)\s+(?:things|everything)\b.{0,20}\bbetween\s+(?:me|us)\s+and\s+(?:my|our)\s+(?:partner|spouse|husband|wife)\b`,
   String.raw`\bwhat\s+(?:is|are)\s+(?:happening|going\s+on)\b.{0,32}\b(?:in|with)\s+(?:my|our)\s+(?:relationship|marriage|marital\s+life|married\s+life|love\s+life|partnership)\b`,
   String.raw`(?:मेरो|हाम्रो)\s*(?:सम्बन्ध|विवाह|वैवाहिक\s+जीवन|दाम्पत्य\s+जीवन|प्रेम\s+जीवन)(?:मा|को)?[^?]{0,24}कस्तो\s*(?:चलिरहेको|चल्दैछ|भइरहेको|हुँदैछ)`,
+  String.raw`\bhow\s+(?:has|have)\s+(?:my|our)\s+(?:relationship|marriage|marital\s+life|married\s+life|love\s+life|partnership)\b(?!\s+(?:theme|themes|outlook|topic|domain)\b)(?!.*\b(?:represented|shown|depicted|described|portrayed|illustrated)\b)`,
+  String.raw`\bwhat\s+(?:has|have)\s+been\s+(?:happening|going\s+on)\b.{0,32}\b(?:in|with)\s+(?:my|our)\s+(?:relationship|marriage|marital\s+life|married\s+life|love\s+life|partnership)\b(?!\s+(?:theme|themes|outlook|topic|domain)\b)(?!.*\b(?:represented|shown|depicted|described|portrayed|illustrated)\b)`,
+  String.raw`\bhow\s+(?:has|have)\s+(?:things|everything)\s+been\b.{0,24}\bbetween\s+(?:me|us)\s+and\s+(?:my|our)\s+(?:partner|spouse|husband|wife)\b(?!\s+(?:theme|themes|outlook|topic|domain)\b)(?!.*\b(?:represented|shown|depicted|described|portrayed|illustrated)\b)`,
+  String.raw`(?:(?:पछिल्लो\s+समय|हालै|हाल|अहिले)\s*)?(?:मेरो|हाम्रो)\s*(?:सम्बन्ध|विवाह|वैवाहिक\s+जीवन|दाम्पत्य\s+जीवन|प्रेम\s+जीवन)(?:मा|को)?[^?]{0,28}(?:के\s*)?(?:भइरहेको|हुँदै(?:\s*आएको)?|आइरहेको|चलिरहेको|चल्दै(?:\s*आएको)?|रहेको)\s*(?:छ|छन्|छौँ|छौं)?`,
 ].join('|'), 'iu');
 const CHART_FACT_INTERPRETATION_REQUEST = /(?:\b(?:mean(?:ing)?|interpret(?:ation)?|indicat(?:e|es|ion|ions)|effect|impact|cause|causes|result|results|outcome|outcomes|trait|personality|benefic|malefic|auspicious|inauspicious|beneficial|harmful|strength|weakness|good|bad|yoga|dosha|forecast|predict(?:ion)?)\b|अर्थ|व्याख्या|संकेत|प्रभाव|परिणाम|फलादेश|गुण|शुभ|अशुभ|दोष|बल|कमजोर)/iu;
 

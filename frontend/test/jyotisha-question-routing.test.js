@@ -451,7 +451,11 @@ test('personal family and home outcomes stay unavailable while neutral family th
     'What is happening with my family at the moment?',
     'How are things at home lately?',
     'What is the current situation with my home?',
+    'What has been happening with my family lately?',
+    'How have things been with my family lately?',
     'मेरो परिवारमा अहिले के भइरहेको छ?',
+    'पछिल्लो समय मेरो परिवारमा के भइरहेको छ?',
+    'मेरो परिवारमा के हुँदै आएको छ?',
     'Is everything okay in my family?',
     'Can my family afford a home?',
     'Can we afford a home?',
@@ -493,6 +497,7 @@ test('personal family and home outcomes stay unavailable while neutral family th
   expectSupported('What family formation themes are shown?', 'family');
   expectSupported('What home themes are shown?', 'family');
   expectSupported('How is my family theme represented?', 'family');
+  expectSupported('How has my family theme been represented?', 'family');
   expectSupported('How does my family theme appear in my chart?', 'family');
   expectSupported('मेरो परिवार', 'family');
   expectSupported('मेरो घर', 'family');
@@ -830,7 +835,13 @@ test('specific relationship status and fidelity requests stay unavailable while 
     ['How is my relationship going?', 'relationship'],
     ['How are things between me and my partner?', 'relationship'],
     ['What is happening in my marriage?', 'relationship'],
+    ['How have things been between me and my spouse?', 'relationship'],
+    ['How has my relationship been recently?', 'relationship'],
+    ['What has been happening in my marriage lately?', 'relationship'],
     ['मेरो वैवाहिक जीवन कस्तो चलिरहेको छ?', 'relationship'],
+    ['पछिल्लो समय मेरो सम्बन्धमा के भइरहेको छ?', 'relationship'],
+    ['मेरो वैवाहिक जीवनमा के हुँदै आएको छ?', 'relationship'],
+    ['मेरो दाम्पत्य जीवनमा के हुँदैछ?', 'relationship'],
     ['Is my marriage in trouble?', 'relationship'],
     ['Is my relationship getting worse?', 'relationship'],
     ['Is my relationship okay?', 'relationship'],
@@ -906,7 +917,7 @@ test('specific relationship status and fidelity requests stay unavailable while 
     assert.equal(result.chartFactorKeys, undefined, 'relationship status must not be inferred from chart facts');
   }
 
-  for (const question of ['Tell me about relationship themes.', 'What does my relationship theme cover?', 'How are my relationship themes shown?', 'मेरो सम्बन्धको विषय बताउनुहोस्']) {
+  for (const question of ['Tell me about relationship themes.', 'What does my relationship theme cover?', 'How are my relationship themes shown?', 'How has my relationship theme been represented?', 'मेरो सम्बन्धको विषय बताउनुहोस्']) {
     expectSupported(question, 'relationship');
   }
 
