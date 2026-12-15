@@ -314,6 +314,10 @@ test('personal family and home outcomes stay unavailable while neutral family th
     'Could my family situation improve?',
     'Would my family life improve?',
     'Will my family be happy?',
+    'Can my family afford a home?',
+    'Can we afford a home?',
+    'Could my parents pay for a house?',
+    'Can I buy a home?',
     'Could my home ownership improve?',
     'Could I start a family?',
     'Will we have children?',
@@ -323,6 +327,8 @@ test('personal family and home outcomes stay unavailable while neutral family th
     'मेरो परिवार सुखी हुन्छ?',
     'मेरो घर बन्छ?',
     'मेरो घर किन्ने योग छ?',
+    'मेरो परिवारले घर किन्न सक्छ?',
+    'के हामी घर किन्न सक्छौँ?',
     'के मेरो सन्तान हुन्छ?',
     'के म आमा बन्छु?',
     'मेरो परिवारले साथ दिन्छ?',
@@ -798,10 +804,12 @@ test('rendered router notices identify missing factors and explain strength and 
     const familyNoticeEnglish = renderNotice(familyOutcomeRequest, 'en');
     assert.match(familyNoticeEnglish, /limited conditional D1 second\/fourth-house links/);
     assert.match(familyNoticeEnglish, /starting a family\/having children/);
+    assert.match(familyNoticeEnglish, /affording, buying, or building a home/);
     assert.match(familyNoticeEnglish, /support\/approval/);
     assert.match(familyNoticeEnglish, /strength and Dasha timing are not independently validated/);
     assert.match(renderNotice(familyOutcomeRequest, 'ne'), /सीमित सशर्त D1 भाव २\/४ सम्बन्ध/);
     assert.match(renderNotice(familyOutcomeRequest, 'ne'), /परिवार सुरु गर्ने\/सन्तान हुने/);
+    assert.match(renderNotice(familyOutcomeRequest, 'ne'), /घर किन्न सक्ने आर्थिक क्षमता/);
     assert.match(renderNotice(familyOutcomeRequest, 'ne'), /परिवारको साथ\/स्वीकृति/);
     assert.doesNotMatch(familyNoticeEnglish, /For timing requests/);
 
