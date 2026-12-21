@@ -869,6 +869,13 @@ test('present-perfect, personal-experience, and explicit history questions do no
     ['मेरो काममा के बित्यो?', 'career'],
     ['मेरो आम्दानीको विगत कस्तो रह्यो?', 'wealth'],
     ['मेरो पढाइको अनुभव कस्तो थियो?', 'education'],
+    ['What happened to me at work?', 'career'],
+    ['What happened to us at home?', 'family'],
+    ['What happened to us in our relationship?', 'relationship'],
+    ['मसँग काममा के भयो?', 'career'],
+    ['मलाई जागिरमा के भयो?', 'career'],
+    ['हामीलाई घरमा के भयो?', 'family'],
+    ['हामीसँग परिवारमा के भयो?', 'family'],
   ];
   for (const [question, topic] of blocked) {
     const result = routeJyotishaQuestion(question);

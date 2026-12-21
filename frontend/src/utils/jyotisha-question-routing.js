@@ -497,6 +497,7 @@ export const getVisibleJyotishaTopicCardKeys = (route, focusedTopicKey = null) =
 const SPECIFIC_OUTCOME_OR_TIMING = /(?:\b(?:when|date|timing|future\s+(?:events?|outcomes?|predictions?)|outcomes?|results?|what\s+lies\s+ahead|this\s+year|next\s+year|by\s+20\d{2}|in\s+20\d{2}|at\s+what\s+age|how\s+much|will\s+(?:i|my|we|our)|can\s+i|should\s+i|job\s+offer|promotion|salary|exam\s+result|visa|health|illness|diagnos(?:is|e)|property\s+(?:purchase|transaction)|relationship\s+status|marriage\s+(?:date|timing|status)|investment\s+advice|financial\s+advice)\b|\bwhat\s+(?:will|happens?\s+to)\b|कहिले|कति\s*बेला|कुन\s+मिति|कुन\s+वर्ष|यस\s+वर्ष|अर्को\s+वर्ष|कति\s+(?:रुपैयाँ|रुपियाँ|पैसा)|के\s+(?:हुन्छ|होला)|कस्तो\s+(?:हुन्छ|होला|हुनेछ)|भविष्यमा\s*(?:के|कस्तो)|भविष्यका?\s+घटना(?:हरू)?|भविष्यको\s+परिणाम|आगामी\s+घटना(?:हरू)?|परिणाम|नतिजा|हुनेछ|हुन्छ\s+कि|पाउनेछु|पाउँछु|विवाह(?:को)?\s+(?:समय|मिति)|सम्बन्धको\s+अवस्था|स्वास्थ्य|बिरामी|रोग|चिकित्सा|भिसा|लगानी\s+सल्लाह)/iu;
 const PERSONAL_TOPIC_HISTORY_REQUEST = new RegExp([
   String.raw`\bwhat\s+(?:(?:has|have)\s+)?(?:happened|occurred)\b.{0,48}\b(?:to|with|in|at|for)\s+(?:my|our)\b`,
+  String.raw`\bwhat\s+(?:(?:has|have)\s+)?(?:happened|occurred)\b.{0,48}\b(?:to|with)\s+(?:me|us)\b`,
   String.raw`\bhow\s+(?:did|was|were)\s+(?:my|our|i|we)\b[^?]{0,80}`,
   String.raw`\bwhat\s+was\s+(?:my|our)\b[^?]{0,80}\b(?:like|doing|going|happening)\b`,
   String.raw`\bwhat\s+(?:has|have)\s+(?:my|our)\b[^?]{0,80}\b(?:been\s+(?:like|through)|gone\s+through|experienced)\b`,
@@ -507,6 +508,8 @@ const PERSONAL_TOPIC_HISTORY_REQUEST = new RegExp([
   String.raw`(?:मेरो|हाम्रो)[^?]{0,80}(?:इतिहास|विगत|अनुभव|अहिलेसम्म|आजसम्म)`,
   String.raw`(?:मेरो|हाम्रो)[^?]{0,64}(?:के\s*(?:भयो|भएको|हुन\s+गयो|बित्यो|घट्यो|गुज्रियो)|कस्तो\s*(?:भयो|रह्यो|थियो))`,
   String.raw`(?:के\s*(?:भयो|भएको|हुन\s+गयो|बित्यो|घट्यो|गुज्रियो)|कस्तो\s*(?:भयो|रह्यो|थियो))[^?]{0,64}(?:मेरो|हाम्रो)`,
+  String.raw`(?:मलाई|हामीलाई|मसँग|हामीसँग)[^?]{0,64}(?:के\s*(?:भयो|भएको|हुन\s+गयो|बित्यो|घट्यो|गुज्रियो)|कस्तो\s*(?:भयो|रह्यो|थियो))`,
+  String.raw`(?:के\s*(?:भयो|भएको|हुन\s+गयो|बित्यो|घट्यो|गुज्रियो)|कस्तो\s*(?:भयो|रह्यो|थियो))[^?]{0,64}(?:मलाई|हामीलाई|मसँग|हामीसँग)`,
 ].join('|'), 'iu');
 const TOPIC_THEME_DESCRIPTION_REQUEST = /(?:\b(?:theme|themes|outlook|topic|domain|represented|shown|depicted|described|portrayed|illustrated|appear|appears|cover|covers|indicate|indicates|meaning)\b|विषय|थिम|पठन|देखाइएको|देखिएको|चित्रित|प्रतिनिधित्व|व्याख्या)/iu;
 const EXPLICIT_RELATIONSHIP_TIMING_REQUEST = /\b(?:when|date|timing|this\s+year|next\s+year|at\s+what\s+age|how\s+soon|by\s+20\d{2}|in\s+20\d{2})\b|कहिले|कति\s*बेला|कुन\s+मिति|कुन\s+वर्ष|यस\s+वर्ष|अर्को\s+वर्ष/iu;
