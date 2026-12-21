@@ -498,8 +498,15 @@ const SPECIFIC_OUTCOME_OR_TIMING = /(?:\b(?:when|date|timing|future\s+(?:events?
 const PERSONAL_TOPIC_HISTORY_REQUEST = new RegExp([
   String.raw`\bwhat\s+(?:(?:has|have)\s+)?(?:happened|occurred)\b.{0,48}\b(?:to|with|in|at|for)\s+(?:my|our)\b`,
   String.raw`\bhow\s+(?:did|was|were)\s+(?:my|our|i|we)\b[^?]{0,80}`,
-  String.raw`(?:मेरो|हाम्रो)[^?]{0,64}(?:के\s*(?:भयो|भएको|हुन\s+गयो)|कस्तो\s*(?:भयो|रह्यो|थियो))`,
-  String.raw`(?:के\s*(?:भयो|भएको|हुन\s+गयो)|कस्तो\s*(?:भयो|रह्यो|थियो))[^?]{0,64}(?:मेरो|हाम्रो)`,
+  String.raw`\bwhat\s+was\s+(?:my|our)\b[^?]{0,80}\b(?:like|doing|going|happening)\b`,
+  String.raw`\bwhat\s+(?:has|have)\s+(?:my|our)\b[^?]{0,80}\b(?:been\s+(?:like|through)|gone\s+through|experienced)\b`,
+  String.raw`\bwhat\s+(?:have|had|did)\s+(?:i|we)\b[^?]{0,80}\b(?:go(?:ne)?\s+through|went\s+through|been\s+through|experienced|faced|lived\s+through)\b`,
+  String.raw`\bhow\s+did\s+(?:things|it|everything)\s+go\b[^?]{0,48}\b(?:with|in|for)\s+(?:my|our)\b`,
+  String.raw`\bhow\s+have\s+(?:things|it|everything)\s+been\b[^?]{0,48}\b(?:with|in|for)\s+(?:my|our)\b`,
+  String.raw`\b(?:my|our)\b[^?]{0,80}\b(?:past|history|background|experience|experiences|so\s+far)\b`,
+  String.raw`(?:मेरो|हाम्रो)[^?]{0,80}(?:इतिहास|विगत|अनुभव|अहिलेसम्म|आजसम्म)`,
+  String.raw`(?:मेरो|हाम्रो)[^?]{0,64}(?:के\s*(?:भयो|भएको|हुन\s+गयो|बित्यो|घट्यो|गुज्रियो)|कस्तो\s*(?:भयो|रह्यो|थियो))`,
+  String.raw`(?:के\s*(?:भयो|भएको|हुन\s+गयो|बित्यो|घट्यो|गुज्रियो)|कस्तो\s*(?:भयो|रह्यो|थियो))[^?]{0,64}(?:मेरो|हाम्रो)`,
 ].join('|'), 'iu');
 const TOPIC_THEME_DESCRIPTION_REQUEST = /(?:\b(?:theme|themes|outlook|topic|domain|represented|shown|depicted|described|portrayed|illustrated|appear|appears|cover|covers|indicate|indicates|meaning)\b|विषय|थिम|पठन|देखाइएको|देखिएको|चित्रित|प्रतिनिधित्व|व्याख्या)/iu;
 const EXPLICIT_RELATIONSHIP_TIMING_REQUEST = /\b(?:when|date|timing|this\s+year|next\s+year|at\s+what\s+age|how\s+soon|by\s+20\d{2}|in\s+20\d{2})\b|कहिले|कति\s*बेला|कुन\s+मिति|कुन\s+वर्ष|यस\s+वर्ष|अर्को\s+वर्ष/iu;
