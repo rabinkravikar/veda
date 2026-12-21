@@ -864,6 +864,18 @@ test('present-perfect, personal-experience, and explicit history questions do no
     ['What did we go through on our trip?', 'travel'],
     ['What did I face in my relationship?', 'relationship'],
     ['What did I experience in spiritual practice?', 'spirituality'],
+    ['How have I been doing at work?', 'career'],
+    ['How have I performed in my studies?', 'education'],
+    ['How have we been doing at home?', 'family'],
+    ['How have I been with my finances?', 'wealth'],
+    ['How have I managed my money?', 'wealth'],
+    ['How have I been in my relationship?', 'relationship'],
+    ['What have I been dealing with at work?', 'career'],
+    ['What have we been facing in our family?', 'family'],
+    ['What have I been doing during my trip?', 'travel'],
+    ['What have I been doing in my spiritual practice?', 'spirituality'],
+    ['मैले पढाइमा कस्तो गरेको छु?', 'education'],
+    ['म काममा कस्तो गरिरहेको छु?', 'career'],
     ['What has my household been through?', 'family'],
     ['What did I go through with my family?', 'family'],
     ['Tell me about my past relationship.', 'relationship'],
@@ -894,6 +906,7 @@ test('present-perfect, personal-experience, and explicit history questions do no
   }
 
   expectSupported('What is shown for my career theme in the chart?', 'career');
+  expectSupported('How have I been represented by my career theme in the chart?', 'career');
   expectSupported('How does my relationship theme appear in my chart?', 'relationship');
   expectSupported('मेरो सम्बन्धको विषय कुण्डलीमा के देखाइएको छ?', 'relationship');
 });
