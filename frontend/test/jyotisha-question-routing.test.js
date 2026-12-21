@@ -948,6 +948,17 @@ test('negated and indirect personal status descriptions do not receive broad top
     ['I have been under pressure at work.', 'career'],
     ['How are things with my career lately?', 'career'],
     ['How are things going in my relationship lately?', 'relationship'],
+    ['My relationship feels unstable lately.', 'relationship'],
+    ['My relationship has felt tense lately.', 'relationship'],
+    ['I feel stressed about my job.', 'career'],
+    ['I am not feeling secure about my finances.', 'wealth'],
+    ['Things have been tense at home lately.', 'family'],
+    ['My work has felt overwhelming recently.', 'career'],
+    ['Things felt difficult at school for me.', 'education'],
+    ['I am having a rough time with my studies.', 'education'],
+    ['Work feels overwhelming lately.', 'career'],
+    ['मेरो आर्थिक अवस्था अनिश्चित लाग्छ।', 'wealth'],
+    ['म काममा अलमलिएको छु।', 'career'],
     ['हाम्रो परिवारमा तनाव छ।', 'family'],
   ];
   for (const [question, topic] of blocked) {
@@ -958,6 +969,7 @@ test('negated and indirect personal status descriptions do not receive broad top
   }
 
   expectSupported('How are things with my career theme in the chart?', 'career');
+  expectSupported('How does my relationship theme appear in my chart?', 'relationship');
 });
 
 test('personal career success and status questions stay unavailable while broad themes remain supported', () => {
