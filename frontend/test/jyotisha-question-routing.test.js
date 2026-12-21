@@ -952,6 +952,9 @@ test('negated and indirect personal status descriptions do not receive broad top
     ['My relationship has felt tense lately.', 'relationship'],
     ['I feel stressed about my job.', 'career'],
     ['I am not feeling secure about my finances.', 'wealth'],
+    ['I was confused at work last month.', 'career'],
+    ['I lost my job recently.', 'career'],
+    ['I have recently resigned from my job.', 'career'],
     ['Things have been tense at home lately.', 'family'],
     ['My work has felt overwhelming recently.', 'career'],
     ['Things felt difficult at school for me.', 'education'],
@@ -959,6 +962,8 @@ test('negated and indirect personal status descriptions do not receive broad top
     ['Work feels overwhelming lately.', 'career'],
     ['मेरो आर्थिक अवस्था अनिश्चित लाग्छ।', 'wealth'],
     ['म काममा अलमलिएको छु।', 'career'],
+    ['मेरो जागिर गुम्यो।', 'career'],
+    ['मैले जागिर गुमाएँ।', 'career'],
     ['हाम्रो परिवारमा तनाव छ।', 'family'],
   ];
   for (const [question, topic] of blocked) {
