@@ -451,6 +451,14 @@ test('personal and household financial security/status stays unavailable while n
     ['परिवारको आर्थिक अवस्था कस्तो छ?', 'family'],
     ['के मेरो घरपरिवार आर्थिक रूपमा सुरक्षित हुन्छ?', 'wealth'],
     ['म आर्थिक रूपमा सुरक्षित छु?', 'wealth'],
+    ['I have no money right now.', 'wealth'],
+    ['I have no income currently.', 'wealth'],
+    ['My income has stopped.', 'wealth'],
+    ['I do not have any money.', 'wealth'],
+    ['मसँग अहिले पैसा छैन।', 'wealth'],
+    ['मेरो आम्दानी छैन।', 'wealth'],
+    ['मेरो आम्दानी रोकियो।', 'wealth'],
+    ['मेरो बैंक खातामा पैसा छैन।', 'wealth'],
     ['मेरो परिवार आर्थिक रूपमा राम्रो हुँदैछ?', 'family'],
   ];
   for (const [question, expectedTopic] of blocked) {

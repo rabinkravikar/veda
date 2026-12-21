@@ -255,6 +255,10 @@ const PERSONAL_FINANCIAL_STATUS_REQUEST = new RegExp([
   String.raw`(?:(?:पछिल्लो\s+समय|हालै|हाल|अहिले)\s*)?(?:मेरो|हाम्रो)\s*(?:आर्थिक(?:\s+(?:स्थिति|अवस्था|सुरक्षा|स्थिरता))?|वित्तीय(?:\s+(?:स्थिति|अवस्था|सुरक्षा|स्थिरता))?|पैसा|धन|आम्दानी|आय|कमाइ|कमाई)(?:मा|को)?[^?]{0,32}(?:कस्तो\s*(?:चलिरहेको|चल्दैछ|भइरहेको|हुँदैछ|छ|हो)|(?:स्थिति|अवस्था)\s*(?:कस्तो\s*)?(?:के\s*)?(?:छ|हो|भइरहेको|रहेको|चलिरहेको|चल्दैछ))`,
   String.raw`(?:^|[^\p{L}\p{M}\p{N}])(?:आर्थिक(?:\s+(?:स्थिति|अवस्था|सुरक्षा|स्थिरता))?|वित्तीय(?:\s+(?:स्थिति|अवस्था|सुरक्षा|स्थिरता))?|पैसा|धन|आम्दानी|आय|कमाइ|कमाई)(?:मा|को)?(?=$|[^\p{L}\p{M}\p{N}])[^?]{0,32}(?:कस्तो\s*(?:चलिरहेको|चल्दैछ|भइरहेको|हुँदैछ|छ|हो)|(?:स्थिति|अवस्था)\s*(?:कस्तो\s*)?(?:के\s*)?(?:छ|हो|भइरहेको|रहेको|चलिरहेको|चल्दैछ))`,
   String.raw`(?:के\s*)?(?:मेरो\s+परिवार|हाम्रो\s+परिवार|मेरो\s+घरपरिवार|हाम्रो\s+घरपरिवार|मेरो|हाम्रो)[^?]{0,32}(?:आर्थिक|वित्तीय|पैसा|धन|आम्दानी|आय)[^?]{0,32}(?:संकट|समस्या|कठिन|नाजुक)[^?]{0,12}(?:छ|हुन्छ|हुनेछ|होला|रहन्छ|रहनेछ|पर्छ|पर्नेछ|परिरहेको(?:\s*छ)?)`,
+  String.raw`\b(?:i|we)\s+(?:do\s+not|don't|dont)\s+have\s+(?:any\s+)?(?:money|income|earnings?|cash|funds|resources)\b`,
+  String.raw`\b(?:i|we)\s+(?:have|has)\s+(?:no|not\s+any|little|very\s+little|hardly\s+any)\s+(?:money|income|earnings?|cash|funds|resources)\b`,
+  String.raw`\b(?:my|our)\s+(?:income|earnings?|pay)\s+(?:has|have|is|was|were)\s+(?:stopped|ended|cut\s+off|gone|lost)\b`,
+  String.raw`(?:^|[^\p{L}\p{M}\p{N}])(?:मसँग|हामीसँग|मेरो|हाम्रो|मैले|हामीले|म|हामी)(?=$|[^\p{L}\p{M}\p{N}])[^?]{0,40}(?:पैसा|धन|आम्दानी|आय|कमाइ|कमाई|बैंक(?:\s+खाता)?)[^?]{0,24}(?:छैन|छैनन्|थिएन|थिइनँ|थिएनौँ|थिएनौं|रोकियो|रोकिएको(?:\s+छ)?|बन्द\s+भयो|आएको\s+छैन|पाएको\s+छैन|शून्य\s+छ|खाली\s+छ)`,
 ].join('|'), 'iu');
 const TRAVEL_OUTCOME_REQUEST = new RegExp([
   String.raw`\b(?:my|our)\s+(?:travel(?:\s+plans?)?|trip|journey|journeys|holiday|vacation|pilgrimage)\b.{0,48}\b(?:will|could|might|would|can|may|going\s+to|be|is|are)\b.{0,32}\b(?:work\s+out|go\s+well|succeed\w*|safe|safely|successful|successfully|smooth\w*|happen|secure|enjoyable|pleasant|comfortable|worthwhile)\b`,
