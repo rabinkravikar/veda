@@ -937,6 +937,29 @@ test('present-perfect, personal-experience, and explicit history questions do no
   expectSupported('मेरो सम्बन्धको विषय कुण्डलीमा के देखाइएको छ?', 'relationship');
 });
 
+test('negated and indirect personal status descriptions do not receive broad topic outlooks', () => {
+  const blocked = [
+    ['My career has not been going well lately.', 'career'],
+    ['My job is not stable right now.', 'career'],
+    ['My studies have not been going well this term.', 'education'],
+    ['My relationship has not been stable lately.', 'relationship'],
+    ['My family has been under a lot of pressure.', 'family'],
+    ['Work has not been going well for me.', 'career'],
+    ['I have been under pressure at work.', 'career'],
+    ['How are things with my career lately?', 'career'],
+    ['How are things going in my relationship lately?', 'relationship'],
+    ['हाम्रो परिवारमा तनाव छ।', 'family'],
+  ];
+  for (const [question, topic] of blocked) {
+    const result = routeJyotishaQuestion(question);
+    assert.equal(result.status, 'unsupported', `${question}: ${JSON.stringify(result)}`);
+    assert.deepEqual(result.topicKeys, [topic], question);
+    assert.deepEqual(getVisibleJyotishaTopicCardKeys(result), [], 'personal status must not display a broad outlook as its answer');
+  }
+
+  expectSupported('How are things with my career theme in the chart?', 'career');
+});
+
 test('personal career success and status questions stay unavailable while broad themes remain supported', () => {
   const blocked = [
     'Is my career successful?',
