@@ -904,6 +904,18 @@ test('present-perfect, personal-experience, and explicit history questions do no
     ['What happened to me at work?', 'career'],
     ['What happened to us at home?', 'family'],
     ['What happened to us in our relationship?', 'relationship'],
+    ['My career has been tough lately.', 'career'],
+    ['My studies have been difficult this term.', 'education'],
+    ['Things have been rough in my relationship.', 'relationship'],
+    ['Work has been stressful for me.', 'career'],
+    ['My family has been under pressure.', 'family'],
+    ['My spiritual practice has been difficult lately.', 'spirituality'],
+    ['My trip has been stressful for us.', 'travel'],
+    ['मेरो काम कठिन छ।', 'career'],
+    ['मेरो करियर कठिन रह्यो।', 'career'],
+    ['मेरो सम्बन्ध कठिन रह्यो।', 'relationship'],
+    ['मेरो परिवार तनावपूर्ण छ।', 'family'],
+    ['मेरो साधना कठिन रह्यो।', 'spirituality'],
     ['मसँग काममा के भयो?', 'career'],
     ['मलाई जागिरमा के भयो?', 'career'],
     ['हामीलाई घरमा के भयो?', 'family'],
@@ -918,6 +930,8 @@ test('present-perfect, personal-experience, and explicit history questions do no
   }
 
   expectSupported('What is shown for my career theme in the chart?', 'career');
+  expectSupported('How have my career themes been represented in the chart?', 'career');
+  expectSupported('What does my education theme cover?', 'education');
   expectSupported('How have I been represented by my career theme in the chart?', 'career');
   expectSupported('How does my relationship theme appear in my chart?', 'relationship');
   expectSupported('मेरो सम्बन्धको विषय कुण्डलीमा के देखाइएको छ?', 'relationship');

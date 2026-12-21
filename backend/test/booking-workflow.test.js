@@ -33,12 +33,18 @@ test('puja requests require an accepting verified practitioner, listed service, 
 
   const token = signAccessToken({ _id: 'booking-availability-seeker-test', email: 'seeker@example.test', role: 'user', fullName: 'Test Seeker' });
   const headers = { authorization: `Bearer ${token}`, 'content-type': 'application/json' };
+  const futureMonday = (() => {
+    const date = new Date();
+    const daysUntilMonday = ((8 - date.getUTCDay()) % 7) || 7;
+    date.setUTCDate(date.getUTCDate() + daysUntilMonday);
+    return date.toISOString().slice(0, 10);
+  })();
   const makeBody = (overrides = {}) => ({
     panditId: profileId,
     serviceName: 'Griha Pravesh Puja',
     serviceCategory: 'griha_pravesh',
     ritualName: 'Griha Pravesh Puja',
-    scheduledDate: '2026-12-21',
+    scheduledDate: futureMonday,
     timeSlot: '10:15',
     mode: 'online',
     ...overrides,
