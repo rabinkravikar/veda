@@ -502,6 +502,8 @@ const PERSONAL_TOPIC_HISTORY_REQUEST = new RegExp([
   String.raw`\bwhat\s+was\s+(?:my|our)\b[^?]{0,80}\b(?:like|doing|going|happening)\b`,
   String.raw`\bwhat\s+(?:has|have)\s+(?:my|our)\b[^?]{0,80}\b(?:been\s+(?:like|through)|gone\s+through|experienced)\b`,
   String.raw`\bwhat\s+(?:have|had|did)\s+(?:i|we)\b[^?]{0,80}\b(?:go(?:ne)?\s+through|went\s+through|been\s+through|experienced|faced|lived\s+through)\b`,
+  String.raw`\bwhat\s+did\s+(?:i|we)\b[^?]{0,80}\b(?:experience|face|live\s+through)\b`,
+  String.raw`\bwhat\s+did\s+(?:my|our)\b[^?]{0,80}\b(?:go\s+through|experience|face|live\s+through)\b`,
   String.raw`\bhow\s+did\s+(?:things|it|everything)\s+go\b[^?]{0,48}\b(?:with|in|for)\s+(?:my|our)\b`,
   String.raw`\bhow\s+have\s+(?:things|it|everything)\s+been\b[^?]{0,48}\b(?:with|in|for)\s+(?:my|our)\b`,
   String.raw`\b(?:my|our)\b[^?]{0,80}\b(?:past|history|background|experience|experiences|so\s+far)\b`,
